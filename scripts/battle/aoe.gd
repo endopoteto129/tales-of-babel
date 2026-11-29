@@ -24,6 +24,7 @@ var heal_mode := false
 var z := 0.0            # 2.5D の奥行き
 var full_depth := false # 画面全体を覆う技は奥行きに関係なく当たる
 var dz := -1.0          # 奥行き方向の半分の幅（2.5D 用の技。-1 なら従来どおり）
+var inner := 0.0        # ring（ドーナツ型）の内側の安全な穴の大きさ（外径に対する割合）
 
 
 func setup(b: Node, f: Fighter, s: Dictionary, x: float, pw: float) -> void:
@@ -47,7 +48,8 @@ func setup(b: Node, f: Fighter, s: Dictionary, x: float, pw: float) -> void:
 		cx = (battle.LEFT + battle.RIGHT) / 2.0
 		w = battle.RIGHT - battle.LEFT + 100
 	dz = asp.get("dz", -1.0)
-	full_depth = (dz < 0.0 and (asp.get("at_self", false) or w >= 900)) or dz >= battle.Z_MAX
+	inner = asp.get("inner", 0.0)
+	full_depth = shape != "ring" and ((dz < 0.0 and (asp.get("at_self", false) or w >= 900)) or dz >= battle.Z_MAX)
 	if full_depth:
 		z = 0.0
 	position = Vector2(cx, battle.GROUND_Y - (z * battle.Z_TO_Y if battle.depth else 0.0))
@@ -69,6 +71,30 @@ func tick(dt: float) -> void:
 		queue_free()
 		return
 	queue_redraw()
+
+
+# 2.5D：床の位置 (x, z) にいる幅 bw の相手が、この範囲に入っているか（AIの回避判断用）
+func covers(x: float, zz: float, bw: float) -> bool:
+	if shape == "circle" or shape == "ring":
+		var ex: float = (x - cx) / (w / 2.0 + bw / 2.0)
+		var ez: float = (zz - z) / max(1.0, dz + 10.0)
+		var r2: float = ex * ex + ez * ez
+		if shape == "ring":
+			return r2 <= 1.0 and r2 >= _inner_r2(bw)
+		return r2 <= 1.0
+	var in_x: bool = abs(x - cx) < w / 2.0 + bw / 2.0
+	var in_z: bool = full_depth or abs(zz - z) < dz + 10.0
+	return in_x and in_z
+
+
+func ring_hits(f: Fighter) -> bool:
+	return covers(f.x, f.z, f.body.x)
+
+
+# 内側の穴：体が穴に収まっていれば安全（外径の割合を、体の幅のぶん少し狭める）
+func _inner_r2(bw: float) -> float:
+	var ri: float = inner * (w / 2.0) / (w / 2.0 + bw / 2.0)
+	return ri * ri
 
 
 func _pulse() -> void:
@@ -97,10 +123,10 @@ func _pulse() -> void:
 		if (full_depth or dz >= 0.0) and battle.depth:
 			r.position.y = f.ground_y() - hgt
 		var hit_depth: bool = full_depth or (battle.depth_ok(z, f.z, dz + 10.0) if dz >= 0.0 else battle.depth_ok(z, f.z, battle.DEPTH_HIT * 1.5))
-		if shape == "circle" and battle.depth:
-			var ex: float = (f.x - cx) / (w / 2.0 + f.body.x / 2.0)
-			var ez: float = (f.z - z) / max(1.0, dz + 10.0)
-			hit_depth = ex * ex + ez * ez <= 1.0 and f.h < hgt
+		if (shape == "circle" or shape == "ring") and battle.depth:
+			hit_depth = covers(f.x, f.z, f.body.x) and f.h < hgt
+			if shape == "ring" and hit_depth:
+				r = Rect2(f.body_rect().position, f.body_rect().size)  # 輪は床の判定だけで当てる
 		if r.intersects(f.body_rect()) and hit_depth:
 			var d = int(sign(f.x - cx))
 			if d == 0:
@@ -123,6 +149,9 @@ func _draw_floor_marker(p: float, active: float) -> void:
 	var a: float = 0.34 + 0.14 * sin(t * 24.0) if active <= 0.0 else active * 0.6
 	var z0: float = 0.0 if full_depth else max(0.0, z - dz)
 	var z1: float = battle.Z_MAX if full_depth else min(battle.Z_MAX, z + dz)
+	if shape == "ring":
+		_draw_ring_marker(p, active, col, a)
+		return
 	if shape == "circle":
 		var ry: float = dz * battle.Z_TO_Y
 		var pts := PackedVector2Array()
@@ -150,12 +179,40 @@ func _draw_floor_marker(p: float, active: float) -> void:
 	draw_polyline(outline, Color(col.r, col.g, col.b, 0.9), 3.0)
 
 
+# ドーナツ型の予告：外側の帯が赤く、内側の穴は安全（外から内へ満ちていく）
+func _draw_ring_marker(p: float, active: float, col: Color, a: float) -> void:
+	var rx: float = w / 2.0
+	var ry: float = dz * battle.Z_TO_Y
+	var outer := PackedVector2Array()
+	var hole := PackedVector2Array()
+	var fill := PackedVector2Array()
+	var fr: float = 1.0 - (1.0 - inner) * (p if active <= 0.0 else 1.0)
+	for i in range(41):
+		var ang := TAU * i / 40.0
+		var u := Vector2(cos(ang), sin(ang))
+		outer.append(Vector2(u.x * rx, u.y * ry))
+		hole.append(Vector2(u.x * rx * inner, u.y * ry * inner))
+		fill.append(Vector2(u.x * rx * fr, u.y * ry * fr))
+	for i in range(40):
+		UI.poly(self, PackedVector2Array([outer[i], outer[i + 1], hole[i + 1], hole[i]]), Color(col.r, col.g, col.b, a * 0.5))
+		UI.poly(self, PackedVector2Array([outer[i], outer[i + 1], fill[i + 1], fill[i]]), Color(col.r, col.g, col.b, a))
+	draw_polyline(outer, Color(col.r, col.g, col.b, 0.9), 3.0)
+	draw_polyline(hole, Color(0.6, 1.0, 0.7, 0.9), 3.0)
+
+
 func _draw() -> void:
+	if shape == "safe":
+		# 当たらない目印：安全な列を緑の枠で示す
+		if t < delay:
+			var q := _floor_quad(-w / 2.0, w / 2.0, max(0.0, z - dz), min(battle.Z_MAX, z + dz))
+			q.append(q[0])
+			draw_polyline(q, Color(0.5, 1.0, 0.6, 0.55 + 0.3 * sin(t * 10.0)), 3.0)
+		return
 	var k = 0.0
 	var floor_mark: bool = battle.depth and team == 1 and (dz >= 0.0 or full_depth)
 	if floor_mark and t < delay:
 		_draw_floor_marker(t / max(0.01, delay), 0.0)
-		if shape in ["lane", "column", "circle"]:
+		if shape in ["lane", "column", "circle", "ring"]:
 			return
 	if t < delay:
 		# 予告
@@ -170,13 +227,13 @@ func _draw() -> void:
 	k = (t - delay) / max(0.01, hits * interval + 0.45)
 	var a: float = clamp(1.0 - k, 0.0, 1.0)
 	var c = Color(color.r, color.g, color.b, a)
-	if floor_mark and shape in ["lane", "column", "circle"]:
+	if floor_mark and shape in ["lane", "column", "circle", "ring"]:
 		_draw_floor_marker(1.0, a)
 	# ドット絵（正方形のコマを横に並べた画像）があれば、範囲いっぱいに引き伸ばして描く
 	var artwork: String = asp.get("art", "")
 	var custom_texture: Texture2D = PixelArt.tex("fx/%s.png" % artwork) if not artwork.is_empty() else null
 	var pix: Texture2D = custom_texture if custom_texture else PixelArt.tex("fx/aoe_%s.png" % shape)
-	if pix and not shape in ["lane", "column", "circle"]:
+	if pix and not shape in ["lane", "column", "circle", "ring"]:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var n: int = PixelArt.strip_frames(pix)
 		var cs: float = pix.get_height()
@@ -196,6 +253,21 @@ func _draw() -> void:
 			# 奥から手前へ突き抜ける光の柱（左右にかわす）
 			draw_rect(Rect2(-w / 2, _floor_y(battle.Z_MAX) - hgt, w, hgt + battle.Z_MAX * battle.Z_TO_Y), Color(c.r, c.g, c.b, a * 0.35))
 			draw_line(Vector2(0, _floor_y(battle.Z_MAX) - hgt), Vector2(0, _floor_y(0.0)), Color(1, 1, 1, a), 6.0)
+		"ring":
+			# 外へ広がる衝撃の輪（内側の穴は無事）
+			var ry2: float = dz * battle.Z_TO_Y
+			for j in range(3):
+				var sc: float = inner + (1.0 - inner) * clamp(k * 1.6 - j * 0.15, 0.0, 1.0)
+				var pts2 := PackedVector2Array()
+				for i in range(33):
+					var ang3 := TAU * i / 32.0
+					pts2.append(Vector2(cos(ang3) * w / 2.0 * sc, sin(ang3) * ry2 * sc - 20.0))
+				draw_polyline(pts2, Color(c.r, c.g, c.b, a * (1.0 - j * 0.25)), 10.0 - j * 3.0)
+			for i in range(12):
+				var ang4: float = TAU * rnd[i].x
+				var rr4: float = lerp(inner, 1.0, rnd[i].y)
+				var base2 := Vector2(cos(ang4) * w / 2.0 * rr4, sin(ang4) * ry2 * rr4)
+				draw_line(base2, base2 + Vector2(3, -50 - rnd[i].y * 60 * a), Color(c.r, c.g, c.b, a), 5.0)
 		"circle":
 			var r3: float = w / 2.0 * (0.6 + k * 0.5)
 			draw_circle(Vector2(0, -hgt * 0.35), r3 * 0.7, Color(c.r, c.g, c.b, a * 0.5))

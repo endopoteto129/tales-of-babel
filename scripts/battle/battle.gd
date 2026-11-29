@@ -634,6 +634,55 @@ func spawn_aoe(f: Fighter, spec: Dictionary, x: float, power: float, z: float = 
 	aoes.append(a)
 
 
+# 2.5D の組み合わせ技（data/depth_attacks.gd の pattern）を、横一列・縦一列・円・輪の範囲に分けて出す
+func spawn_depth_pattern(f: Fighter, act: Dictionary, tx: float, tz: float, tgt: Fighter) -> void:
+	var asp: Dictionary = act["aoe"]
+	var pw: float = act.get("power", 1.0)
+	var piece := func(over: Dictionary) -> Dictionary:
+		var sp: Dictionary = act.duplicate()
+		var a2: Dictionary = {"h": asp.get("h", 200), "delay": asp.get("delay", 1.3), "hits": 1, "interval": 0.1}
+		a2.merge(over, true)
+		sp["aoe"] = a2
+		return sp
+	match asp["pattern"]:
+		"cross":
+			spawn_aoe(f, piece.call({"w": 1400, "dz": 22.0, "shape": "lane", "h": 90}), tx, pw, tz)
+			spawn_aoe(f, piece.call({"w": 130, "dz": 999.0, "shape": "column", "h": 420}), tx, pw, tz)
+		"gap":
+			# 奥・中・手前の三本のうち、狙った相手がいない一本を安全地帯に残す
+			var band: float = Z_MAX / 3.0
+			var mine: int = clampi(int(tz / band), 0, 2)
+			var safe: int = (mine + 1 + randi() % 2) % 3
+			for i in range(3):
+				var sh: String = "safe" if i == safe else "lane"
+				spawn_aoe(f, piece.call({"w": 1400, "dz": band / 2.0 - 2.0, "shape": sh, "hits": 0 if i == safe else 1}), (LEFT + RIGHT) / 2.0, pw, band * (i + 0.5))
+		"columns":
+			# 床を五つに割り、一つおきに二回に分けて柱が落ちる
+			var n := 5
+			var cw: float = (RIGHT - LEFT) / n
+			var odd: int = randi() % 2
+			for i in range(n):
+				var first: bool = i % 2 == odd
+				spawn_aoe(f, piece.call({"w": cw * 0.96, "dz": 999.0, "shape": "column",
+					"delay": asp.get("delay", 1.4) if first else asp.get("delay2", 2.4)}), LEFT + cw * (i + 0.5), pw, 0.0)
+		"ring":
+			spawn_aoe(f, piece.call({"w": asp.get("w", 1000), "dz": Z_MAX * 0.95, "shape": "ring", "inner": asp.get("inner", 0.3)}), f.x, pw, f.z)
+		"chase":
+			# 狙った相手の足元へ、少しずつ間をあけて円が落ち続ける
+			var cnt: int = asp.get("count", 5)
+			for i in range(cnt):
+				if i > 0:
+					await get_tree().create_timer(asp.get("step", 0.45)).timeout
+				if not is_inside_tree() or ended or not is_instance_valid(f) or not f.alive():
+					return
+				var px: float = tx
+				var pz: float = tz
+				if tgt != null and is_instance_valid(tgt) and tgt.alive():
+					px = tgt.x
+					pz = tgt.z
+				spawn_aoe(f, piece.call({"w": asp.get("w", 200), "dz": asp.get("dz", 34.0), "shape": "circle"}), px, pw, pz)
+
+
 func spawn_fx(k: String, pos: Vector2, c: Color, s: float = 1.0) -> void:
 	var fx = Fx.new()
 	fx.setup(k, pos, c, s)
@@ -719,30 +768,40 @@ func on_depth_attack(f: Fighter, at: Dictionary) -> void:
 		callout(at["depth_kind"], f)
 
 
-# 2.5D：f が敵の技の予告範囲に入っていれば、逃げる向き（x, z）を返す
+# 2.5D：f が敵の技の予告範囲に入っていれば、逃げる向き（x, z）を返す。
+# 次に当たる範囲（同時に来るもの）を避けられる一番近い場所を探して、そちらへ向かう
 func danger_escape(f: Fighter) -> Vector2:
+	var pend: Array = []
+	var soon := INF
 	for a in aoes:
-		if not is_instance_valid(a) or a.team == f.team or a.t >= a.delay or a.dz < 0.0:
+		if not is_instance_valid(a) or a.team == f.team or a.t >= a.delay or a.dz < 0.0 or a.shape == "safe":
 			continue
-		var in_x: bool = abs(f.x - a.cx) < a.w / 2.0 + f.body.x / 2.0
-		var in_z: bool = a.full_depth or abs(f.z - a.z) < a.dz + 10.0
-		if not (in_x and in_z):
-			continue
-		match a.shape:
-			"lane":
-				var dir: float = signf(f.z - a.z)
-				if dir == 0.0:
-					dir = 1.0 if f.z < Z_MAX / 2.0 else -1.0
-				# 端に追い詰められていたら反対側へ抜ける
-				if (dir > 0.0 and f.z > Z_MAX - 4.0) or (dir < 0.0 and f.z < 4.0):
-					dir = -dir
-				return Vector2(0, dir)
-			"column":
-				return Vector2(1.0 if f.x >= a.cx else -1.0, 0)
-			_:
-				var away := Vector2(f.x - a.cx, (f.z - a.z) * 3.0)
-				return away.normalized() if away.length() > 1.0 else Vector2(1, 0)
-	return Vector2.ZERO
+		pend.append(a)
+		soon = min(soon, a.delay - a.t)
+	if pend.is_empty():
+		return Vector2.ZERO
+	var bw: float = f.body.x
+	var imminent: Array = pend.filter(func(a) -> bool: return a.delay - a.t <= soon + 0.35)
+	if not imminent.any(func(a) -> bool: return a.covers(f.x, f.z, bw)):
+		return Vector2.ZERO
+	var best := Vector2.INF
+	var best_d := INF
+	for dx in range(-360, 361, 40):
+		var x2: float = clampf(f.x + dx, LEFT + 30.0, RIGHT - 30.0)
+		for zi in range(0, int(Z_MAX) + 1, 10):
+			var z2 := float(zi)
+			if imminent.any(func(a) -> bool: return a.covers(x2, z2, bw)):
+				continue
+			# 後から来る範囲にも入らない場所を少し優先する
+			var later: bool = pend.any(func(a) -> bool: return a.covers(x2, z2, bw))
+			var d: float = Vector2(x2 - f.x, (z2 - f.z) * 3.0).length() + (80.0 if later else 0.0)
+			if d < best_d:
+				best_d = d
+				best = Vector2(x2, z2)
+	if best == Vector2.INF:
+		return Vector2(1.0 if f.x < (LEFT + RIGHT) / 2.0 else -1.0, 0)
+	var v := Vector2(best.x - f.x, (best.y - f.z) * 3.0)
+	return v.normalized() if v.length() > 1.0 else Vector2.ZERO
 
 
 # 大技の予告中なら [種類, 当たるまでの残り秒, 予告の長さ] を返す

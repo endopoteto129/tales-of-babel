@@ -133,7 +133,7 @@ func setup_enemy(b: Node, eid: String, scale: float) -> void:
 	cid = eid
 	data = DB.enemy(eid)
 	if battle.depth:
-		data = DB.DepthAttacks.augment(data, battle.kind)
+		data = DB.DepthAttacks.augment(data, battle.kind, Game.floor_num)
 	role = data["ai"]
 	display_name = data["name"]
 	var st: Dictionary = data["stats"]
@@ -646,7 +646,10 @@ func _tick_act(dt: float) -> void:
 			if tgt and abs(tgt.x - x) < act["aoe"].get("range", 260) + 200:
 				tx = tgt.x
 				tz = tgt.z
-			battle.spawn_aoe(self, act, tx, act.get("power", 1.0), tz)
+			if act["aoe"].has("pattern"):
+				battle.spawn_depth_pattern(self, act, tx, tz, tgt)
+			else:
+				battle.spawn_aoe(self, act, tx, act.get("power", 1.0), tz)
 		if act.has("reach") or (not act.has("projectile") and not act.has("aoe")):
 			_melee_hits()
 	else:

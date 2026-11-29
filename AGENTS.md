@@ -76,7 +76,7 @@
 | `skilltree.gd` | スキルツリー | effect は stat / arte / skill |
 | `links.gd` `mystics.gd` `finishers.gd` | 共鳴秘技、秘奥義、ボスのとどめ演出 | |
 | `tutorials.gd` | チュートリアルの本文 | `{attack}` などはボタン名に置き換わる |
-| `depth_attacks.gd` | 2.5D戦闘用の敵の技（床に予告が出る横一列・縦一列・円） | |
+| `depth_attacks.gd` | 2.5D戦闘用の敵の技（床に予告が出る横一列・縦一列・円と、十字・三本の列・交互の柱・追尾・ドーナツ型の組み合わせ技） | 組み合わせ技は `battle.spawn_depth_pattern` が範囲を分けて出す。層ごとにボスへ足す技は `BOSS_EXTRA` |
 
 - 話者idは `characters.gd` のキー、表情は `validate.gd` の `EXPRS` にあるもの（`""` `smile` `laugh` `angry` `sad` `cry` `surprise` `serious` `cold` `think` `sweat` `blush` `blank`）だけが使えます。
 - 会話の演出命令は `scripts/ui/dialogue.gd` が処理します：`@title_card` `@bg` `@cg`（スチル）`@join` `@leave` `@title` `@flag` `@unflag` `@buff` `@item` `@recipe` `@shake` `@flash` `@sfx` `@clear` `@caption`。
@@ -115,6 +115,7 @@ cd C:\Users\endop\Documents\Godot\tales_of_babel
 | `--shots` `--fieldtest` | スクリーンショットを撮る（ヘッドレスではなく画面ありで実行） | 目で確認 |
 | `--uitest` | ゲームパッドだけで店を開き、カーソル移動・購入・Bで退店できるか（画面ありで実行） | 購入後もカーソルが残り、Bで map に戻る |
 | `--touchtest` | タッチだけでマップ移動、調べる、戦闘の攻撃、ポーズができるか（画面ありで実行） | 各行が true / shop |
+| `--depthtest` | 2.5Dの床予告技を一つずつボスに撃たせ、予告のスクリーンショットと、当たった味方の数を出す（画面ありで実行） | 予告が見え、SCRIPT ERROR がない |
 | `--ovltest` | 絆・OVLの解放前は出ないこと、第五層ボス戦の途中でOVL解放イベントが流れること（画面ありで実行） | 最後に `ovl_unlocked=true` |
 
 - `--headless` で起動したときの終了時の `ObjectDB instances leaked` / `resources still in use` の警告は、以前から出ているもので問題ありません。
