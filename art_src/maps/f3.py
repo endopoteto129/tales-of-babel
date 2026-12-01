@@ -1,47 +1,42 @@
+# 第三層：Codexが描いた1枚絵 (assets/field_paint/f3.png, 元は art_src/pixel/paint/src/f3_b.png) に合わせた配置。
+# 地形は f3_paint_grid.txt（塗り分け f3_b_mask から grid_from_mask.py で作り、離れた小道は竹林を抜けてつないだ）。
+import os
 from gen import *
+EXTRA = {"gate": True}
+HERE = os.path.dirname(os.path.abspath(__file__))
 def build():
-    m = M(44, 36, seed=33)
-    # 西の竹林（迷路）→ 月見の広場（中盤）→ 東の竹林（迷路）→ ボス
-    maze(m, 2, 2, 6, 11, seed=301, path=".")      # x 2..19, y 2..34
-    maze(m, 26, 2, 6, 11, seed=302, path=".")     # x 26..43
-    for y in range(36):
-        m.put(43, y, "#")
-    # 月見の広場（両方の竹林をつなぐ唯一の場所）
-    m.blob(22, 18, 3, 4)
-    m.rect(20, 17, 25, 18, ".")
-    m.hline(18, 21, 18, ".", 1); m.hline(19, 21, 17, ".", 1)
-    m.hline(23, 26, 18, ".", 1); m.hline(23, 26, 17, ".", 1)
-    m.rect(21, 15, 23, 15, "~")                  # 月を映す池
-    m.put(22, 19, "G")
-    m.put(21, 19, "G"); m.put(23, 19, "G")
-    m.rect(24, 1, 25, 34, "#"); m.rect(24, 17, 25, 18, "+")   # 東への門（竹の柵）。ここ以外は通れない
-    m.put(2, 34, "P")
-    # 西の竹林
-    m.put(8, 30, "E", g=["oni", "oni"], move="wander")
-    m.put(14, 24, "E", g=["oni", "wisp"], move="wander")
-    m.put(5, 13, "E", g=["bat", "bat", "oni"], move="wander")
-    m.put(17, 8, "E", g=["wolf", "oni"], move="guard")
-    m.put(2, 2, "C", recipe="azuma_soba")
-    m.put(19, 2, "C", item="mixed_gel", n=1)
-    m.put(11, 17, "?")
-    m.put(13, 34, "C", gald=220)
-    m.put(18, 20, "M")
-    m.put(19, 17, "E", g=["oni", "oni"], move="guard")      # 広場の手前の番
-    # 東の竹林
-    m.put(32, 29, "E", g=["oni", "oni"], move="wander")
-    m.put(38, 20, "E", g=["oni", "wisp"], move="wander")
-    m.put(29, 9, "E", g=["bat", "bat", "oni"], move="wander")
-    m.put(41, 34, "L", g=["oni", "oni", "golem"])
-    m.put(42, 34, "C", item="life_bottle", n=1)
-    m.put(35, 14, "?")
-    m.put(26, 34, "C", item="lemon_gel", n=2)
-    # ボスの広場
-    m.blob(36, 4, 5, 2)
-    m.put(36, 3, "B")
-    m.put(27, 17, "E", g=["wolf", "oni"], move="guard")     # 門を抜けた先の番
-    m.put(31, 5, "F")
-    m.scatter("T", 26, near_wall=True)
-    m.scatter("o", 6)
-    m.scatter(",", 40)
-    m.scatter('"', 30)
+    rows = open(os.path.join(HERE, "f3_paint_grid.txt"), encoding="utf-8").read().split("\n")
+    m = M(len(rows[0]), len(rows), seed=33)
+    for y, r in enumerate(rows):
+        for x, c in enumerate(r):
+            m.g[y][x] = c
+    # 月見の広場：竹の柵の門に触れるマスで中盤ストーリー
+    gate = [(x, y) for y in range(m.h) for x in range(m.w) if m.g[y][x] == "+"]
+    for (x, y) in gate:
+        for dx, dy in ((-1, 0), (0, -1), (0, 1)):
+            if m.g[y + dy][x + dx] == ".":
+                m.g[y + dy][x + dx] = "G"
+    # ---------------- 西の竹林
+    m.put(7, 26, "P")
+    m.put(5, 22, "E", g=["oni", "oni"], move="wander")
+    m.put(11, 12, "E", g=["oni", "wisp"], move="wander")
+    m.put(6, 5, "E", g=["bat", "bat", "oni"], move="wander")
+    m.put(10, 18, "E", g=["wolf", "oni"], move="guard")      # 広場の手前の番
+    m.put(4, 4, "C", recipe="azuma_soba")
+    m.put(19, 9, "C", item="mixed_gel", n=1)
+    m.put(11, 24, "?")
+    m.put(13, 26, "C", gald=220)
+    m.put(15, 19, "M")
+    # ---------------- 東の竹林
+    m.put(28, 16, "E", g=["wolf", "oni"], move="guard")      # 門を抜けた先の番
+    m.put(27, 25, "E", g=["oni", "oni"], move="wander")
+    m.put(38, 22, "E", g=["oni", "wisp"], move="wander")
+    m.put(28, 9, "E", g=["bat", "bat", "oni"], move="wander")
+    m.put(30, 28, "L", g=["oni", "oni", "golem"])
+    m.put(32, 29, "C", item="life_bottle", n=1)
+    m.put(41, 15, "?")
+    m.put(45, 6, "C", item="lemon_gel", n=2)
+    # ---------------- ボスの祠
+    m.put(44, 5, "F")
+    m.put(40, 4, "B")
     return m
