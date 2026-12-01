@@ -1,5 +1,5 @@
 # ドット絵素材の差し替え口。res://assets/pixel/ に画像があればそれを使い、なければ図形で描く。
-# 画像はすべて「1ドット＝画面の4ピクセル」（320×180 相当）で描かれている前提。
+# 画像は基本「1ドット＝画面の4ピクセル」（320×180 相当）。マップ用は2倍の細かさの HD 版も置ける（fit_k）。
 class_name PixelArt
 extends RefCounted
 
@@ -54,6 +54,12 @@ static func draw_strip(ci: CanvasItem, t: Texture2D, frame: int, center: Vector2
 		ci.draw_set_transform(Vector2.ZERO)
 	else:
 		ci.draw_texture_rect_region(t, dst, src, mod)
+
+
+# 高精細版（HD）への対応：1コマの高さが base_h の何倍かで、画面に出す倍率を決める。
+# 例：マップを歩くキャラは基準が 16×24。32×48 で描かれた HD 版なら倍率 2（画面上の大きさは同じで、細かさが2倍）
+static func fit_k(frame_h: float, base_h: float) -> float:
+	return SCALE * base_h / max(1.0, frame_h)
 
 
 static func strip_frames(t: Texture2D) -> int:

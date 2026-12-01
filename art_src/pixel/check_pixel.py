@@ -53,6 +53,12 @@ for k in ("beast_roar", "siren_song", "oni_moon", "nene_curse", "val_verdict",
     SPEC[f"fx/boss_{k}.png"] = (640, 80)
 
 
+# マップ用（field/ と tiles/）は、2倍の細かさで描いた HD 版（縦横2倍の大きさ）も受け付ける。ゲームが自動で縮尺を合わせる
+def rel_hd(path):
+    p = path.replace("\\", "/")
+    return "/field/" in p or "/tiles/" in p
+
+
 def check(path, rule):
     im = Image.open(path)
     errs = []
@@ -66,8 +72,10 @@ def check(path, rule):
         if h != fh or w % fw != 0 or not (lo <= w // fw <= hi):
             errs.append(f"大きさ {w}x{h}：高さ{fh}、幅は{fw}の倍数（{lo}〜{hi}コマ）にしてください")
     else:
-        if (w, h) != rule:
-            errs.append(f"大きさ {w}x{h}：{rule[0]}x{rule[1]} にしてください")
+        hd_ok = rel_hd(path) and (w, h) == (rule[0] * 2, rule[1] * 2)
+        if (w, h) != rule and not hd_ok:
+            hint = f"（HD版なら {rule[0] * 2}x{rule[1] * 2}）" if rel_hd(path) else ""
+            errs.append(f"大きさ {w}x{h}：{rule[0]}x{rule[1]} にしてください{hint}")
     alphas = im.getchannel("A").tobytes()
     semi = sum(1 for a in alphas if 0 < a < 255)
     if semi and "battle_bg" not in path:

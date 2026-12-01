@@ -415,7 +415,7 @@ static func draw_walker(ci: CanvasItem, sheet_name: String, cid: String, feet: V
 		frame = [0, 1, 2, 1][int(walk * 8.0) % 4]
 	_shadow(ci, feet, 20, 7)
 	if sheet:
-		PixelArt.draw_cell(ci, sheet, 3, 4, frame, dir, feet + Vector2(0, 4), false, mod)
+		PixelArt.draw_cell(ci, sheet, 3, 4, frame, dir, feet + Vector2(0, 4), false, mod, PixelArt.fit_k(sheet.get_height() / 4.0, 24.0))
 		return
 	var d: Dictionary = DB.Characters.DATA.get(cid, {})
 	var col: Color = d.get("color", Color(0.5, 0.5, 0.6))
@@ -479,8 +479,9 @@ static func draw_symbol(ci: CanvasItem, eid: String, p: Vector2, t: float, facin
 	_shadow(ci, p, 22 * sc, 7 * sc)
 	var sheet: Texture2D = PixelArt.tex("field/sym_%s.png" % eid)
 	if sheet:
-		PixelArt.draw_strip(ci, sheet, int(t * 4.0), p + Vector2(0, -sheet.get_height() * PixelArt.SCALE * sc / 2.0 + 4), mod, PixelArt.SCALE * sc, facing < 0)
-		_alert_mark(ci, p + Vector2(0, -sheet.get_height() * PixelArt.SCALE * sc - 10), alert)
+		var k: float = PixelArt.fit_k(sheet.get_height(), 24.0) * sc
+		PixelArt.draw_strip(ci, sheet, int(t * 4.0), p + Vector2(0, -sheet.get_height() * k / 2.0 + 4), mod, k, facing < 0)
+		_alert_mark(ci, p + Vector2(0, -sheet.get_height() * k - 10), alert)
 		return
 	var bob = sin(t * 5.0) * 3.0
 	var dark = col.darkened(0.45)
@@ -579,7 +580,8 @@ static func draw_boss(ci: CanvasItem, eid: String, p: Vector2, t: float) -> void
 	_shadow(ci, p, 48, 12, 0.4)
 	var sheet: Texture2D = PixelArt.tex("field/boss_%s.png" % eid.trim_prefix("boss_"))
 	if sheet:
-		PixelArt.draw_strip(ci, sheet, int(t * 3.0), p + Vector2(0, -sheet.get_height() * PixelArt.SCALE / 2.0 + 6))
+		var kb: float = PixelArt.fit_k(sheet.get_height(), 48.0)
+		PixelArt.draw_strip(ci, sheet, int(t * 3.0), p + Vector2(0, -sheet.get_height() * kb / 2.0 + 6), Color.WHITE, kb)
 		return
 	var bob = sin(t * 2.0) * 4.0
 	var c = col.darkened(0.35)
@@ -596,7 +598,8 @@ static func draw_chest(ci: CanvasItem, p: Vector2, opened: bool, t: float) -> vo
 	var sheet: Texture2D = PixelArt.tex("field/obj_chest.png")
 	_shadow(ci, p, 24, 6)
 	if sheet:
-		PixelArt.draw_strip(ci, sheet, 1 if opened else 0, p + Vector2(0, -sheet.get_height() * PixelArt.SCALE / 2.0 + 2))
+		var kc: float = PixelArt.fit_k(sheet.get_height(), 16.0)
+		PixelArt.draw_strip(ci, sheet, 1 if opened else 0, p + Vector2(0, -sheet.get_height() * kc / 2.0 + 2), Color.WHITE, kc)
 		return
 	var body = Rect2(p + Vector2(-22, -30), Vector2(44, 28))
 	ci.draw_rect(body, Color(0.62, 0.36, 0.16))
@@ -620,7 +623,8 @@ static func draw_campfire(ci: CanvasItem, p: Vector2, used: bool, t: float) -> v
 	if not used:
 		ci.draw_circle(p + Vector2(0, -16), 46.0 + sin(t * 9.0) * 3.0, Color(1.0, 0.6, 0.2, 0.12))
 	if sheet:
-		PixelArt.draw_strip(ci, sheet, int(t * 8.0) if not used else 0, p + Vector2(0, -sheet.get_height() * PixelArt.SCALE / 2.0 + 2), Color.WHITE if not used else Color(0.45, 0.45, 0.5))
+		var kf: float = PixelArt.fit_k(sheet.get_height(), 16.0)
+		PixelArt.draw_strip(ci, sheet, int(t * 8.0) if not used else 0, p + Vector2(0, -sheet.get_height() * kf / 2.0 + 2), Color.WHITE if not used else Color(0.45, 0.45, 0.5), kf)
 		return
 	for i in range(5):
 		var a = TAU * i / 5.0
@@ -640,7 +644,7 @@ static func draw_campfire(ci: CanvasItem, p: Vector2, used: bool, t: float) -> v
 static func draw_event_spot(ci: CanvasItem, p: Vector2, t: float) -> void:
 	var sheet: Texture2D = PixelArt.tex("field/obj_event.png")
 	if sheet:
-		PixelArt.draw_strip(ci, sheet, int(t * 6.0), p + Vector2(0, -32))
+		PixelArt.draw_strip(ci, sheet, int(t * 6.0), p + Vector2(0, -32), Color.WHITE, PixelArt.fit_k(sheet.get_height(), 16.0))
 		return
 	var c = p + Vector2(0, -34 + sin(t * 3.0) * 5.0)
 	ci.draw_circle(c, 22.0 + sin(t * 4.0) * 3.0, Color(0.7, 0.85, 1.0, 0.18))
