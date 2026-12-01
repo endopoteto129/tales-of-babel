@@ -958,7 +958,7 @@ func _draw_world(ci: CanvasItem) -> void:
 	for y in range(y0, min(H - 1, y1 + 2) + 1):
 		for x in range(x0, x1 + 1):
 			var c2 := ch(x, y)
-			if c2 == "T" or c2 == "o" or (c2 == "+" and not gate_open()):
+			if (field_paint == null and (c2 == "T" or c2 == "o")) or (c2 == "+" and not gate_open()):
 				items.append([y * TS + TS - 6, 0, Vector2i(x, y), c2])
 	for o in objs:
 		var p: Vector2 = o["pos"]
