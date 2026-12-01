@@ -939,6 +939,12 @@ func _draw_world(ci: CanvasItem) -> void:
 	var y1: int = min(H - 1, int((cam.y + VIEW.y) / TS) + 2)
 	if field_paint != null:
 		ci.draw_texture_rect(field_paint, Rect2(Vector2.ZERO, Vector2(W, H) * TS), false)
+		if gate_open():
+			# 絵の門は閉じて描かれているので、開いた後は門の中を暗い通路として描く
+			for gy in range(H):
+				for gx in range(W):
+					if ch(gx, gy) == "+":
+						ci.draw_rect(Rect2(gx * TS, gy * TS, TS, TS), Color(0.08, 0.06, 0.05, 0.82))
 	elif field_backdrop != null:
 		for y in range(y0, y1 + 1):
 			for x in range(x0, x1 + 1):
@@ -959,7 +965,7 @@ func _draw_world(ci: CanvasItem) -> void:
 	for y in range(y0, min(H - 1, y1 + 2) + 1):
 		for x in range(x0, x1 + 1):
 			var c2 := ch(x, y)
-			if (field_paint == null and (c2 == "T" or c2 == "o")) or (c2 == "+" and not gate_open()):
+			if field_paint == null and (c2 == "T" or c2 == "o" or (c2 == "+" and not gate_open())):
 				items.append([y * TS + TS - 6, 0, Vector2i(x, y), c2])
 	for o in objs:
 		var p: Vector2 = o["pos"]
