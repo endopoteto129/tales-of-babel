@@ -25,6 +25,9 @@ def build():
         for dx, dy in ((1, 0), (-1, 0), (0, 1)):
             if m.g[y + dy][x + dx] == ".":
                 m.g[y + dy][x + dx] = "G"
+    for x in range(1, 10):                                # 西の崩れた城壁の抜け道でも同じ会話が起きる
+        if m.g[13][x] == ".":
+            m.g[13][x] = "G"
     # ---------------- 北：崩れた旧市街（魔物が出る）
     m.put(22, 10, "E", g=["ikei", "slime"], move="wander")
     m.put(17, 7, "E", g=["wisp", "wolf"], move="wander")
