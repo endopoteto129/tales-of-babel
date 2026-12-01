@@ -3,7 +3,10 @@
 import sys, os
 import numpy as np
 from PIL import Image, ImageEnhance
-src, out = sys.argv[1], sys.argv[2]
+if __name__ != "__main__":
+    src = out = None
+else:
+    src, out = sys.argv[1], sys.argv[2]
 def load(name):
     a = np.array(Image.open(os.path.join(src, name + ".png")).convert("RGB")).astype(np.int32)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
@@ -48,26 +51,27 @@ def sym(name, src_name, bw, bh, frame=48, kind="bob"):
     else:
         place(sh, spr, frame, 0, frame, frame, 2)
     sh.save(os.path.join(out, name + ".png"))
-os.makedirs(out, exist_ok=True)
-sym("sym_slime", "slime", 36, 28, kind="squash")
-sym("sym_bat", "bat", 46, 26, kind="fly")
-sym("sym_wolf", "wolf", 46, 32)
-sym("sym_golem", "golem", 44, 46)
-sym("boss_beast", "beast", 94, 76, frame=96)
-# 行商人：歩かないので全コマ同じ絵（上向きの列だけ少し暗く）
-m = shrink(load("merchant"), 30, 46)
-sh = Image.new("RGBA", (96, 192), (0, 0, 0, 0))
-for row in range(4):
-    for col in range(3):
-        place(sh, m, col * 32, row * 48, 32, 48, 1 if col != 1 else 0)
-sh.save(os.path.join(out, "npc_merchant.png"))
-ch = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
-place(ch, shrink(load("chest_closed"), 30, 26), 0, 0, 32, 32, 1)
-place(ch, shrink(load("chest_open"), 30, 30), 32, 0, 32, 32, 1)
-ch.save(os.path.join(out, "obj_chest.png"))
-orb = shrink(load("event_orb"), 22, 22)
-ev = Image.new("RGBA", (128, 32), (0, 0, 0, 0))
-for i, (lift, br) in enumerate(((3, 1.0), (4, 1.15), (5, 1.3), (4, 1.15))):
-    place(ev, ImageEnhance.Brightness(orb).enhance(br), i * 32, 0, 32, 32, lift)
-ev.save(os.path.join(out, "obj_event.png"))
-print("ok")
+if __name__ == "__main__":
+    os.makedirs(out, exist_ok=True)
+    sym("sym_slime", "slime", 36, 28, kind="squash")
+    sym("sym_bat", "bat", 46, 26, kind="fly")
+    sym("sym_wolf", "wolf", 46, 32)
+    sym("sym_golem", "golem", 44, 46)
+    sym("boss_beast", "beast", 94, 76, frame=96)
+    # 行商人：歩かないので全コマ同じ絵（上向きの列だけ少し暗く）
+    m = shrink(load("merchant"), 30, 46)
+    sh = Image.new("RGBA", (96, 192), (0, 0, 0, 0))
+    for row in range(4):
+        for col in range(3):
+            place(sh, m, col * 32, row * 48, 32, 48, 1 if col != 1 else 0)
+    sh.save(os.path.join(out, "npc_merchant.png"))
+    ch = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
+    place(ch, shrink(load("chest_closed"), 30, 26), 0, 0, 32, 32, 1)
+    place(ch, shrink(load("chest_open"), 30, 30), 32, 0, 32, 32, 1)
+    ch.save(os.path.join(out, "obj_chest.png"))
+    orb = shrink(load("event_orb"), 22, 22)
+    ev = Image.new("RGBA", (128, 32), (0, 0, 0, 0))
+    for i, (lift, br) in enumerate(((3, 1.0), (4, 1.15), (5, 1.3), (4, 1.15))):
+        place(ev, ImageEnhance.Brightness(orb).enhance(br), i * 32, 0, 32, 32, lift)
+    ev.save(os.path.join(out, "obj_event.png"))
+    print("ok")

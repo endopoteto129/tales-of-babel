@@ -80,6 +80,7 @@ func _ready() -> void:
 		var paint := load(paint_path) as Texture2D
 		if paint and paint.get_size() == Vector2(W, H) * DETAIL_CELL:
 			field_paint = paint
+	FieldArt.walker_scale = 1.35 if field_paint != null else 1.0
 	view = View.new()
 	view.s = self
 	view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
