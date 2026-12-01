@@ -25,6 +25,8 @@ var W := 0
 var H := 0
 var ftheme := "grass"
 var field_backdrop: Texture2D
+# 層ごとに描き起こした地面の1枚絵（1マス=32ドット）。あればタイルの代わりに使う。
+var field_paint: Texture2D
 var backdrop_mask: PackedByteArray
 var field_detail: Texture2D
 var view: Node2D
@@ -73,6 +75,11 @@ func _ready() -> void:
 		var atlas := load(detail_path) as Texture2D
 		if atlas and atlas.get_size() == FIELD_DETAIL_ATLAS:
 			field_detail = atlas
+	var paint_path := "res://assets/field_paint/f%d.png" % Game.floor_num
+	if ResourceLoader.exists(paint_path):
+		var paint := load(paint_path) as Texture2D
+		if paint and paint.get_size() == Vector2(W, H) * DETAIL_CELL:
+			field_paint = paint
 	view = View.new()
 	view.s = self
 	view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -912,18 +919,7 @@ func _draw_detail_tree(ci: CanvasItem, x: int, y: int) -> void:
 	ci.draw_texture_rect_region(field_detail, dst, src)
 
 
-func _draw_world(ci: CanvasItem) -> void:
-	if field_backdrop != null:
-		_draw_field_backdrop(ci)
-	var x0: int = max(0, int(cam.x / TS) - 1)
-	var y0: int = max(0, int(cam.y / TS) - 1)
-	var x1: int = min(W - 1, int((cam.x + VIEW.x) / TS) + 1)
-	var y1: int = min(H - 1, int((cam.y + VIEW.y) / TS) + 2)
-	if field_backdrop != null:
-		for y in range(y0, y1 + 1):
-			for x in range(x0, x1 + 1):
-				if ch(x, y) == "#" and not _shows_backdrop(x, y) and _shows_backdrop(x, y + 1):
-					_draw_backdrop_ledge(ci, x, y)
+func _draw_ground_tiles(ci: CanvasItem, x0: int, y0: int, x1: int, y1: int) -> void:
 	for y in range(y0, y1 + 1):
 		for x in range(x0, x1 + 1):
 			if field_backdrop != null and _shows_backdrop(x, y):
@@ -931,6 +927,24 @@ func _draw_world(ci: CanvasItem) -> void:
 			var c := ch(x, y)
 			if not _draw_detail_ground(ci, c, x, y):
 				FieldArt.draw_ground(ci, ftheme, c, x, y, ch(x, y + 1), ch(x, y - 1), t)
+
+
+func _draw_world(ci: CanvasItem) -> void:
+	if field_backdrop != null:
+		_draw_field_backdrop(ci)
+	var x0: int = max(0, int(cam.x / TS) - 1)
+	var y0: int = max(0, int(cam.y / TS) - 1)
+	var x1: int = min(W - 1, int((cam.x + VIEW.x) / TS) + 1)
+	var y1: int = min(H - 1, int((cam.y + VIEW.y) / TS) + 2)
+	if field_paint != null:
+		ci.draw_texture_rect(field_paint, Rect2(Vector2.ZERO, Vector2(W, H) * TS), false)
+	elif field_backdrop != null:
+		for y in range(y0, y1 + 1):
+			for x in range(x0, x1 + 1):
+				if ch(x, y) == "#" and not _shows_backdrop(x, y) and _shows_backdrop(x, y + 1):
+					_draw_backdrop_ledge(ci, x, y)
+	if field_paint == null:
+		_draw_ground_tiles(ci, x0, y0, x1, y1)
 	# 中盤ストーリーの地点
 	if not gate_open():
 		for y in range(y0, y1 + 1):
