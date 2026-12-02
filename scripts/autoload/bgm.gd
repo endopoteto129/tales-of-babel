@@ -12,6 +12,25 @@ const STORY_BGM := {
 	"f3_boss_post": "sad", "f5_ovl": "tense", "f6_boss_post": "sad", "f7_boss_post": "sad",
 }
 
+# 一度だけ鳴らす曲（ループしない）
+const NO_LOOP := ["victory"]
+
+# スタッフロールに出す音楽クレジット（assets/bgm/CREDITS.txt と同じ内容）
+const MUSIC_CREDITS := [
+	"Winds Of Stories — HorrorPen (CC-BY 3.0)",
+	"The Field Of Dreams — pauliuw (CC0)",
+	"Mystical Theme / Rise of Spirit — Alexandr Zhelanov (CC-BY 3.0)",
+	"Shinrin-Yoku — Varon Kein (CC-BY 4.0)",
+	"Prepare your swords — bojidar-bg (CC0)",
+	"Mirror Lake — Joth (CC0)",
+	"Strange Factory — MintoDog (CC0)",
+	"Soliloquy / The Fall of Arcana / Leap into Eternity — Matthew Pablo (CC-BY 3.0)",
+	"Battle Theme A / Victory Fanfare Short — cynicmusic (CC0)",
+	"The Old Tower Inn / Lament for a Warrior's Soul — RandomMind (CC0)",
+	"Tense Situations — JSKNYC (CC-BY 3.0)",
+	"(OpenGameArt.org)",
+]
+
 var volume_db := -10.0
 var current := ""
 var _players: Array = []
@@ -42,10 +61,11 @@ func _stream(id: String) -> AudioStream:
 		if ResourceLoader.exists(path):
 			s = load(path)
 			break
+	var lp := not NO_LOOP.has(id)
 	if s is AudioStreamOggVorbis:
-		(s as AudioStreamOggVorbis).loop = true
+		(s as AudioStreamOggVorbis).loop = lp
 	elif s is AudioStreamMP3:
-		(s as AudioStreamMP3).loop = true
+		(s as AudioStreamMP3).loop = lp
 	_cache[id] = s
 	return s
 

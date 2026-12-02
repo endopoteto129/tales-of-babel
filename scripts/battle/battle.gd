@@ -1325,6 +1325,7 @@ func _victory() -> void:
 	slowmo = 0.25
 	slowmo_t = 0.9
 	Sfx.play("explode", 0.7)
+	Bgm.play("victory", 0.4)
 	await get_tree().create_timer(0.9).timeout
 	if not is_inside_tree():
 		return

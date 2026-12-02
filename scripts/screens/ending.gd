@@ -18,7 +18,15 @@ func _ready() -> void:
 	roll.custom_minimum_size = Vector2(1280, 0)
 	roll.add_theme_constant_override("separation", 18)
 	add_child(roll)
-	var lines: Array = DB.Story.CREDITS
+	var lines: Array = DB.Story.CREDITS.duplicate()
+	var at := lines.size()
+	for i in range(lines.size()):
+		if str(lines[i]).begins_with("Noto Sans JP"):
+			at = i + 1
+	var music: Array = ["", "", "## 音楽"]
+	music.append_array(Bgm.MUSIC_CREDITS)
+	for j in range(music.size()):
+		lines.insert(at + j, music[j])
 	for ln in lines:
 		var size = 22
 		var col = UI.C_TEXT
