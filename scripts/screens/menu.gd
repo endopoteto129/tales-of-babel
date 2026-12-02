@@ -407,4 +407,9 @@ func _system() -> void:
 	v.add_child(UI.button("セーブする", func() -> void:
 		Game.save_game()
 		Main.inst.toast("セーブしました", "info"), 20))
+	v.add_child(UI.button("設定", func() -> void:
+		for c in content.get_children():
+			c.queue_free()
+		var sv := Settings.build_panel(content, _rebuild)
+		Settings.focus(sv), 20))
 	v.add_child(UI.button("タイトルへ戻る", func() -> void: Main.inst.goto("title"), 20))

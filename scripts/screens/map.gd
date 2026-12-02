@@ -997,7 +997,9 @@ func _draw_world(ci: CanvasItem) -> void:
 				_draw_obj(ci, it[2])
 			2:
 				var blink: bool = invul > 0.0 and fmod(t, 0.2) < 0.1
+				FieldArt.walker_outline = field_paint != null
 				FieldArt.draw_walker(ci, "chara_" + Game.leader_id(), Game.leader_id(), ppos, pdir, walk_t, moving, Color(1, 1, 1, 0.45) if blink else Color.WHITE)
+				FieldArt.walker_outline = false
 	# 調べられる物の吹き出し
 	if not near.is_empty():
 		var label := _near_label(near)

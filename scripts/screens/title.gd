@@ -40,6 +40,7 @@ func _ready() -> void:
 	var cont = UI.button("つづきから", _continue, 24)
 	cont.disabled = not Game.has_save()
 	menu.add_child(cont)
+	menu.add_child(UI.button("設定", _show_settings, 24))
 	menu.add_child(UI.button("操作説明", _show_help, 24))
 	# エディタから実行したとき（デバッグビルド）だけ表示
 	menu.add_child(UI.button("デバッグ：層を選んで始める", _show_debug, 20))
@@ -110,6 +111,23 @@ func _new_game() -> void:
 func _continue() -> void:
 	if Game.load_game():
 		Main.inst.goto("map", {})
+
+
+func _show_settings() -> void:
+	if help:
+		help.queue_free()
+	help = ColorRect.new()
+	help.color = Color(0, 0, 0, 0.6)
+	UI.full(help)
+	add_child(help)
+	var p := UI.panel()
+	p.position = Vector2(340, 200)
+	help.add_child(p)
+	var v := Settings.build_panel(p, func() -> void:
+		help.queue_free()
+		help = null
+		UI.focus_first(menu))
+	Settings.focus(v)
 
 
 func _show_help() -> void:

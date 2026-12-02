@@ -9,6 +9,44 @@ const ROOT := "res://assets/pixel/"
 static var _cache := {}
 
 
+# 画像のまわりに 1 ドットの縁取りだけを描いた画像（マップで自分のキャラを見つけやすくする）。
+# 各コマの中で作るので、隣のコマにはみ出さない。
+static func outline(rel: String, cols: int, rows: int, col: Color) -> Texture2D:
+	var key := "%s#ol" % rel
+	if _cache.has(key):
+		return _cache[key]
+	var src: Texture2D = tex(rel)
+	if src == null:
+		return null
+	var img := src.get_image()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var w := img.get_width()
+	var h := img.get_height()
+	var cw := w / cols
+	var chh := h / rows
+	var out := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in range(h):
+		for x in range(w):
+			if img.get_pixel(x, y).a > 0.5:
+				continue
+			var hit := false
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var nx: int = x + d.x
+				var ny: int = y + d.y
+				if nx < 0 or ny < 0 or nx >= w or ny >= h or nx / cw != x / cw or ny / chh != y / chh:
+					continue
+				if img.get_pixel(nx, ny).a > 0.5:
+					hit = true
+					break
+			if hit:
+				out.set_pixel(x, y, col)
+	var t := ImageTexture.create_from_image(out)
+	_cache[key] = t
+	return t
+
+
 # 相対パス（例 "field/chara_ren.png"）の画像。なければ null
 static func tex(rel: String) -> Texture2D:
 	if _cache.has(rel):

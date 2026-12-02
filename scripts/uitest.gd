@@ -65,5 +65,18 @@ func _ready() -> void:
 	await _pad(JOY_BUTTON_B)
 	await get_tree().create_timer(1.0).timeout
 	print("[uitest] after B screen=", main.screen_name)
+	# 設定画面：パッドで BGM の音量スライダーを動かせるか
+	main.goto("title")
+	await get_tree().create_timer(1.2).timeout
+	main.screen._show_settings()
+	await get_tree().create_timer(0.3).timeout
+	var b0: int = Settings.bgm
+	print("[uitest] settings focus=", get_viewport().gui_get_focus_owner())
+	await _pad(JOY_BUTTON_DPAD_LEFT)
+	print("[uitest] settings bgm ", b0, " -> ", Settings.bgm)
+	Settings.bgm = b0
+	Settings.apply()
+	await get_tree().create_timer(0.3).timeout
+	get_viewport().get_texture().get_image().save_png("user://uitest_settings.png")
 	print("[uitest] done")
 	get_tree().quit()

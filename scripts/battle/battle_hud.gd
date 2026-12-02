@@ -692,6 +692,7 @@ func _pause_panel(title: String) -> VBoxContainer:
 func _pause_main() -> void:
 	var v = _pause_panel("メニュー")
 	v.add_child(UI.button("アイテム", _pause_items))
+	v.add_child(UI.button("設定", _pause_settings))
 	v.add_child(UI.button("操作説明", _pause_controls))
 	var esc = UI.button("逃げる", func() -> void:
 		_close_pause()
@@ -734,6 +735,12 @@ func _pause_item_target(iid: String) -> void:
 		v.add_child(b)
 	v.add_child(UI.button("戻る", _pause_items))
 	UI.focus_first(v)
+
+
+func _pause_settings() -> void:
+	var v = _pause_panel("")
+	var sv: VBoxContainer = Settings.build_panel(v, _pause_main)
+	Settings.focus(sv)
 
 
 func _pause_controls() -> void:

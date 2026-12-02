@@ -157,16 +157,17 @@ func _depth_floor(gr: Color) -> void:
 	for i in range(12):
 		var y0 = lerpf(back, gy, i / 12.0)
 		var y1 = lerpf(back, gy, (i + 1) / 12.0)
-		draw_rect(Rect2(-40, y0, 1360, y1 - y0 + 1), gr.darkened(0.28 * (1.0 - i / 12.0)))
-	draw_line(Vector2(-40, back), Vector2(1320, back), gr.lightened(0.3), 3)
+		# 背景の地面が透けて見えるよう、薄い影だけを重ねる（奥ほど薄い）
+		draw_rect(Rect2(-40, y0, 1360, y1 - y0 + 1), Color(gr.darkened(0.55), 0.10 + 0.22 * (i / 12.0)))
+	draw_line(Vector2(-40, back), Vector2(1320, back), Color(gr.lightened(0.45), 0.55), 2)
 	for i in range(5):
 		var y = lerpf(back, gy, (i + 1) / 6.0)
-		draw_line(Vector2(-40, y), Vector2(1320, y), Color(gr.darkened(0.35), 0.5), 1.5)
+		draw_line(Vector2(-40, y), Vector2(1320, y), Color(gr.darkened(0.4), 0.22), 2)
 	for i in range(-4, 17):
 		var bx = i * 100.0 - 160.0
 		var top = vp.lerp(Vector2(bx, gy), (back - vp.y) / (gy - vp.y))
-		draw_line(top, Vector2(bx, gy), Color(gr.darkened(0.35), 0.45), 1.5)
-	draw_rect(Rect2(-40, gy, 1360, 6), gr.lightened(0.25))
+		draw_line(top, Vector2(bx, gy), Color(gr.darkened(0.4), 0.18), 2)
+	draw_rect(Rect2(-40, gy, 1360, 4), Color(gr.lightened(0.3), 0.6))
 
 
 func _elevator(acc: Color) -> void:

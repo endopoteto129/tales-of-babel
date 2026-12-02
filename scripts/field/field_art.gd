@@ -405,6 +405,7 @@ static func _shadow(ci: CanvasItem, p: Vector2, rx: float, ry: float, a: float =
 # ------------------------------------------------------------ キャラ（歩きの4方向）
 # 1枚絵の層は絵の縮尺が大きいので、歩くキャラも少し大きく描く（map.gd が設定）
 static var walker_scale := 1.0
+static var walker_outline := false
 # dir: 0 下 1 左 2 右 3 上
 static func draw_walker(ci: CanvasItem, sheet_name: String, cid: String, feet: Vector2, dir: int, walk: float, moving: bool, mod: Color = Color.WHITE) -> void:
 	var sheet: Texture2D = null
@@ -415,9 +416,15 @@ static func draw_walker(ci: CanvasItem, sheet_name: String, cid: String, feet: V
 	var frame := 1
 	if moving:
 		frame = [0, 1, 2, 1][int(walk * 8.0) % 4]
-	_shadow(ci, feet, 20, 7)
+	_shadow(ci, feet, 20, 7, 0.45)
 	if sheet:
-		PixelArt.draw_cell(ci, sheet, 3, 4, frame, dir, feet + Vector2(0, 4), false, mod, PixelArt.fit_k(sheet.get_height() / 4.0, 24.0) * walker_scale)
+		var kw: float = PixelArt.fit_k(sheet.get_height() / 4.0, 24.0) * walker_scale
+		if walker_outline:
+			var rel := sheet.resource_path.trim_prefix("res://assets/pixel/")
+			var ol: Texture2D = PixelArt.outline(rel, 3, 4, Color(1.0, 0.95, 0.78))
+			if ol:
+				PixelArt.draw_cell(ci, ol, 3, 4, frame, dir, feet + Vector2(0, 4), false, Color(1, 1, 1, mod.a), kw)
+		PixelArt.draw_cell(ci, sheet, 3, 4, frame, dir, feet + Vector2(0, 4), false, mod, kw)
 		return
 	var d: Dictionary = DB.Characters.DATA.get(cid, {})
 	var col: Color = d.get("color", Color(0.5, 0.5, 0.6))

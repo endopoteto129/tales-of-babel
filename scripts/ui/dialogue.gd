@@ -43,6 +43,7 @@ func setup(d: Dictionary) -> void:
 
 func _ready() -> void:
 	UI.full(self)
+	speed = Settings.text_cps()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var stage = Control.new()
 	stage.name = "Stage"
@@ -259,7 +260,7 @@ func _command(line: Array, skipping: bool) -> bool:
 			cg_tex = load(path) if line.size() > 1 and ResourceLoader.exists(path) else null
 		"@shake":
 			if not skipping:
-				shake = 1.0
+				shake = 1.0 if Settings.shake else 0.0
 				Sfx.play("hit_heavy")
 		"@flash":
 			if not skipping:

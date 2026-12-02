@@ -707,6 +707,8 @@ func popup_text(pos: Vector2, text: String, col: Color, size: int = 22, bounce: 
 
 
 func shake(a: float) -> void:
+	if not Settings.shake:
+		return
 	shake_amt = max(shake_amt, a)
 
 

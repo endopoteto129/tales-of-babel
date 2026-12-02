@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/factory_boss.png-51d41e8983e89aaf11053ce74bc5
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0
