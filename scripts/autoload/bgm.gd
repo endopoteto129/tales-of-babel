@@ -1,0 +1,131 @@
+# BGM。assets/bgm/<id>.ogg（または .mp3）を探してループ再生し、曲の切り替えはクロスフェードする。
+# 曲ファイルが無い id は黙って無音にする（素材が揃う前でも動く）。
+extends Node
+
+const DIR := "res://assets/bgm/"
+const FADE := 0.8
+
+# 会話（ストーリー）ごとの曲。ここに無い会話は、いま流れている曲を続ける。
+# *_camp は焚火、*_boss_pre は緊迫（story_bgm() を参照）。
+const STORY_BGM := {
+	"p3_tragedy": "sad", "p4_prince": "tense",
+	"f3_boss_post": "sad", "f5_ovl": "tense", "f6_boss_post": "sad", "f7_boss_post": "sad",
+}
+
+var volume_db := -10.0
+var current := ""
+var _players: Array = []
+var _active := 0
+var _stack: Array = []
+var _cache: Dictionary = {}
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for i in range(2):
+		var p := AudioStreamPlayer.new()
+		p.volume_db = -80.0
+		add_child(p)
+		_players.append(p)
+
+
+func has_track(id: String) -> bool:
+	return _stream(id) != null
+
+
+func _stream(id: String) -> AudioStream:
+	if _cache.has(id):
+		return _cache[id]
+	var s: AudioStream = null
+	for ext in ["ogg", "mp3"]:
+		var path: String = DIR + id + "." + str(ext)
+		if ResourceLoader.exists(path):
+			s = load(path)
+			break
+	if s is AudioStreamOggVorbis:
+		(s as AudioStreamOggVorbis).loop = true
+	elif s is AudioStreamMP3:
+		(s as AudioStreamMP3).loop = true
+	_cache[id] = s
+	return s
+
+
+# id の曲に切り替える。同じ曲なら何もしない。"" で止める。
+func play(id: String, fade := FADE) -> void:
+	if id == current:
+		return
+	current = id
+	var old: AudioStreamPlayer = _players[_active]
+	_fade(old, -80.0, fade, true)
+	var s: AudioStream = _stream(id) if id != "" else null
+	if s == null:
+		return
+	_active = 1 - _active
+	var p: AudioStreamPlayer = _players[_active]
+	p.stream = s
+	p.volume_db = -40.0
+	p.play()
+	_fade(p, volume_db, fade, false)
+
+
+func stop(fade := FADE) -> void:
+	play("", fade)
+
+
+# 一時的に別の曲へ（会話など）。pop で元の曲に戻す。
+func push(id: String) -> void:
+	_stack.append(current)
+	play(id)
+
+
+func pop() -> void:
+	if _stack.is_empty():
+		return
+	play(_stack.pop_back())
+
+
+func set_volume(db: float) -> void:
+	volume_db = db
+	var p: AudioStreamPlayer = _players[_active]
+	if p.playing:
+		p.volume_db = db
+
+
+func _fade(p: AudioStreamPlayer, to_db: float, t: float, stop_after: bool) -> void:
+	if not p.playing:
+		return
+	var tw := create_tween()
+	tw.tween_property(p, "volume_db", to_db, max(t, 0.01))
+	if stop_after:
+		tw.tween_callback(p.stop)
+
+
+func story_bgm(id: String) -> String:
+	if STORY_BGM.has(id):
+		return STORY_BGM[id]
+	if id.ends_with("_camp"):
+		return "camp"
+	if id.ends_with("_boss_pre"):
+		return "tense"
+	return ""
+
+
+# 画面ごとの曲
+func for_screen(name: String, params: Dictionary) -> String:
+	match name:
+		"title":
+			return "title"
+		"map", "shop", "event":
+			return "field%d" % Game.floor_num
+		"camp":
+			return "camp"
+		"battle":
+			var kind: String = params.get("kind", "battle")
+			if kind == "boss":
+				return "final_boss" if Game.floor_num >= 7 and has_track("final_boss") else "boss"
+			return "battle"
+		"gameover":
+			return "sad"
+		"ending":
+			return "ending"
+	return current

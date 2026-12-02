@@ -91,6 +91,7 @@ func goto(name: String, params: Dictionary = {}) -> void:
 		screen.queue_free()
 		await get_tree().process_frame
 	clear_toasts_if_needed()
+	Bgm.play(Bgm.for_screen(name, params))
 	screen = load(SCREENS[name]).new()
 	screen_name = name
 	if screen.has_method("setup"):
@@ -127,7 +128,17 @@ func play_story(id: String, on_done: Callable = Callable()) -> void:
 	Game.flags["story_" + id] = true
 	var data: Dictionary = DB.Story.DATA[id].duplicate()
 	data["mode"] = "story"
+	var mood := Bgm.story_bgm(id)
+	if mood != "" and Bgm.has_track(mood):
+		Bgm.push(mood)
+		on_done = _pop_bgm_then.bind(on_done)
 	play_dialogue(data, on_done)
+
+
+func _pop_bgm_then(on_done: Callable) -> void:
+	Bgm.pop()
+	if on_done.is_valid():
+		on_done.call()
 
 
 func _on_notified(text: String, kind: String) -> void:
