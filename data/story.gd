@@ -1112,6 +1112,7 @@ const CREDITS := [
 	"",
 	"## フォント",
 	"Noto Sans JP（SIL Open Font License）",
+	"しっぽり明朝 B1（SIL Open Font License）",
 	"",
 	"",
 	"――この世に絶対はない。",

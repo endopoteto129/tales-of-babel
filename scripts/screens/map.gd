@@ -32,6 +32,8 @@ var backdrop_mask: PackedByteArray
 var field_detail: Texture2D
 var view: Node2D
 var hud: Control
+var _hud_small: StyleBox
+var _hud_bar: StyleBox
 var ppos := Vector2.ZERO
 var pdir := 0  # 0 下 1 左 2 右 3 上
 var walk_t := 0.0
@@ -675,7 +677,7 @@ func _buff_choice(title: String, n: int) -> void:
 	dim.color = Color(0, 0, 0, 0.65)
 	UI.full(dim)
 	layer.add_child(dim)
-	var head = UI.outlined(UI.label(title, 30, UI.C_GOLD, true), 6)
+	var head = UI.heading(title, 30)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	head.position = Vector2(0, 110)
 	head.size = Vector2(1280, 50)
@@ -1057,33 +1059,43 @@ func _draw_obj(ci: CanvasItem, o: Dictionary) -> void:
 # ------------------------------------------------------------ 描画（情報表示）
 func _draw_hud(ci: Control) -> void:
 	var fd: Dictionary = DB.floor_data(Game.floor_num)
-	# 層の名前
-	ci.draw_rect(Rect2(12, 12, 360, 64), Color(0.03, 0.04, 0.09, 0.78))
-	ci.draw_string(UI.FONT_BOLD, Vector2(26, 42), fd["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, fd["accent"])
+	if _hud_small == null:
+		_hud_small = UI.frame("panel_small.png", 12, Vector4.ZERO)
+		_hud_bar = UI.frame("bar_frame.png", 6, Vector4.ZERO)
+	# 層の名前（藍の帯に明朝の題字）
+	var nm: String = fd["name"]
+	var nw: float = UI.font_head().get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+	ci.draw_texture_rect(UI.tex("ribbon.png"), Rect2(0, 10, max(380.0, nw + 160.0), 50), false)
+	ci.draw_string_outline(UI.font_head(), Vector2(30, 45), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 6, Color(0.02, 0.02, 0.06, 0.9))
+	ci.draw_string(UI.font_head(), Vector2(30, 45), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(1.0, 0.95, 0.82))
 	var info := "%d ガルド" % Game.gald
 	if not Game.floor_buffs.is_empty():
 		info += "　加護 %d" % Game.floor_buffs.size()
 	if not Game.meal.is_empty():
 		info += "　料理 あと%d戦" % Game.meal["left"]
-	ci.draw_string(UI.FONT, Vector2(26, 66), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UI.C_GOLD)
+	ci.draw_texture_rect(UI.tex("icons/gald.png"), Rect2(26, 64, 24, 24), false)
+	ci.draw_string_outline(UI.FONT_BOLD, Vector2(56, 82), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 4, Color(0, 0, 0, 0.7))
+	ci.draw_string(UI.FONT_BOLD, Vector2(56, 82), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UI.C_GOLD)
 	# パーティ
 	var mem: Array = Game.present_party()
-	var y := 720.0 - 14 - mem.size() * 26
-	ci.draw_rect(Rect2(12, y - 8, 250, mem.size() * 26 + 12), Color(0.03, 0.04, 0.09, 0.72))
+	var y := 720.0 - 18 - mem.size() * 28
+	_hud_small.draw(ci.get_canvas_item(), Rect2(10, y - 14, 270, mem.size() * 28 + 22))
 	for i in range(mem.size()):
 		var m: Dictionary = mem[i]
-		var yy := y + i * 26
-		ci.draw_string(UI.FONT_BOLD, Vector2(22, yy + 15), "%s" % DB.cname(m["id"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, DB.ccolor(m["id"]).lightened(0.35))
-		ci.draw_string(UI.FONT, Vector2(88, yy + 15), "Lv%d" % m["level"], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UI.C_DIM)
+		var yy := y + i * 28
+		ci.draw_string(UI.font_head(), Vector2(24, yy + 16), "%s" % DB.cname(m["id"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, DB.ccolor(m["id"]).lightened(0.45))
+		ci.draw_string(UI.FONT, Vector2(96, yy + 15), "Lv%d" % m["level"], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UI.C_DIM)
 		var r: float = float(m["hp"]) / max(1, Game.max_hp(m["id"]))
-		ci.draw_rect(Rect2(130, yy + 6, 120, 9), Color(0, 0, 0, 0.6))
-		ci.draw_rect(Rect2(130, yy + 6, 120 * r, 9), UI.C_GREEN if r > 0.5 else (UI.C_GOLD if r > 0.25 else UI.C_RED))
+		var br := Rect2(140, yy + 3, 126, 14)
+		_hud_bar.draw(ci.get_canvas_item(), br)
+		var hc: Color = Color(0.35, 0.85, 0.45) if r > 0.5 else (Color(1.0, 0.78, 0.3) if r > 0.25 else Color(1.0, 0.32, 0.3))
+		ci.draw_rect(Rect2(br.position + Vector2(4, 4), Vector2((br.size.x - 8) * r, br.size.y - 8)), hc)
 	# 小さな地図（通った所だけ見える）
 	var mk := 4.0
 	var mw := W * mk
 	var mh := H * mk
 	var mo := Vector2(1280 - mw - 16, 14)
-	ci.draw_rect(Rect2(mo - Vector2(6, 6), Vector2(mw + 12, mh + 12)), Color(0.03, 0.04, 0.09, 0.72))
+	_hud_small.draw(ci.get_canvas_item(), Rect2(mo - Vector2(10, 10), Vector2(mw + 20, mh + 20)))
 	var P: Dictionary = FieldArt.THEMES[ftheme]
 	for yy2 in range(H):
 		for xx in range(W):
@@ -1138,8 +1150,8 @@ func _update_skit_btn() -> void:
 		return
 	var sd: Dictionary = DB.Skits.DATA.get(Game.pending_skits[0], {})
 	var b = Button.new()
-	var normal = UI.box(Color(0.32, 0.1, 0.24, 0.96), Color(1.0, 0.6, 0.85), 4, 14)
-	var hover = UI.box(Color(0.45, 0.14, 0.32, 0.98), UI.C_GOLD, 4, 14)
+	var normal = UI.frame("panel_card.png", 20, Vector4.ZERO)
+	var hover = UI.frame("panel_card_on.png", 20, Vector4.ZERO)
 	b.add_theme_stylebox_override("normal", normal)
 	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("pressed", hover)
@@ -1174,7 +1186,7 @@ func _update_skit_btn() -> void:
 	v.add_theme_constant_override("separation", 0)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hb.add_child(v)
-	var head = UI.outlined(UI.label("スキット発生！", 25, UI.C_GOLD, true), 5)
+	var head = UI.heading("スキット発生！", 25)
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(head)
 	var ttl = UI.label("「%s」" % sd.get("title", "") + ("" if n == 1 else " ほか%d件" % (n - 1)), 16, Color(1.0, 0.85, 0.95))

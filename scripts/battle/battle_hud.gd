@@ -54,7 +54,8 @@ func build() -> void:
 	warn_label.size = Vector2(1280, 50)
 	warn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(warn_label)
-	combo_label = UI.outlined(UI.label("", 44, Color(1, 0.85, 0.3), true), 8)
+	combo_label = UI.outlined(UI.label("", 46, Color(1, 0.85, 0.3), true), 8)
+	combo_label.add_theme_font_override("font", UI.font_head())
 	combo_label.position = Vector2(1000, 180)
 	combo_label.size = Vector2(260, 60)
 	combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -114,36 +115,109 @@ func _draw() -> void:
 		if battle.ovl_unlocked():
 			hint += "  Y:オーバーリミッツ" if Game.pad_mode else "  I:オーバーリミッツ"
 		hint += "  右スティック:仲間に指示  START:メニュー" if Game.pad_mode else "  Esc:メニュー"
-		draw_string(UI.FONT, Vector2(12, 612), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.55))
+		draw_string_outline(UI.FONT, Vector2(12, 610), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 3, Color(0, 0, 0, 0.5))
+		draw_string(UI.FONT, Vector2(12, 610), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.7))
+
+
+# 仲間のパネル：顔・名前・Lv・HP/TP。操作中は金の枠、HP が少ないと赤い枠
+var faces: Dictionary = {}
+var _sb_card: StyleBox
+var _sb_card_on: StyleBox
+var _sb_card_low: StyleBox
+var _sb_bar: StyleBox
+var _sb_plate: StyleBox
+
+
+func _styles() -> void:
+	if _sb_card:
+		return
+	_sb_card = UI.frame("panel_card.png", 20, Vector4.ZERO)
+	_sb_card_on = UI.frame("panel_card_on.png", 20, Vector4.ZERO)
+	_sb_card_low = UI.frame("panel_card_low.png", 20, Vector4.ZERO)
+	_sb_bar = UI.frame("bar_frame.png", 6, Vector4.ZERO)
+	_sb_plate = UI.frame("plate.png", 24, Vector4.ZERO)
+	(_sb_plate as StyleBoxTexture).texture_margin_top = 12
+	(_sb_plate as StyleBoxTexture).texture_margin_bottom = 12
+
+
+func _party_rect(i: int) -> Rect2:
+	return Rect2(8 + i * 318, 618, 310, 98)
+
+
+func _sync_faces() -> void:
+	for i in range(battle.party.size()):
+		var f: Fighter = battle.party[i]
+		var fc: Portrait = faces.get(f, null)
+		if fc == null:
+			var clip := Control.new()
+			clip.clip_contents = true
+			clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(clip)
+			move_child(clip, 0)
+			fc = Portrait.new()
+			fc.face = true
+			fc.setup(f.cid, "normal")
+			fc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			clip.add_child(fc)
+			faces[f] = fc
+		var r := _party_rect(i)
+		var clip2: Control = fc.get_parent()
+		clip2.position = r.position + Vector2(10, 10)
+		clip2.size = Vector2(78, 78)
+		fc.position = Vector2.ZERO
+		fc.size = Vector2(78, 78)
+		fc.modulate = Color(1, 1, 1) if f.alive() else Color(0.45, 0.4, 0.45)
+
+
+func _gauge(r: Rect2, ratio: float, col: Color) -> void:
+	_sb_bar.draw(get_canvas_item(), r)
+	var inner := Rect2(r.position + Vector2(4, 4), r.size - Vector2(8, 8))
+	var w: float = inner.size.x * clamp(ratio, 0.0, 1.0)
+	if w > 0.0:
+		draw_rect(Rect2(inner.position, Vector2(w, inner.size.y)), col.darkened(0.2))
+		draw_rect(Rect2(inner.position, Vector2(w, max(1.0, inner.size.y * 0.4))), col.lightened(0.25))
 
 
 func _draw_party() -> void:
+	_styles()
+	_sync_faces()
 	var n: int = battle.party.size()
 	for i in range(n):
 		var f: Fighter = battle.party[i]
-		var r = Rect2(10 + i * 316, 622, 306, 92)
-		var col: Color = f.data["color"]
-		draw_rect(r, Color(0.04, 0.05, 0.1, 0.85))
-		draw_rect(Rect2(r.position, Vector2(6, r.size.y)), col)
-		if f.is_player:
-			draw_rect(r, Color(1, 0.85, 0.4, 0.9), false, 2.0)
-		draw_string(UI.FONT_BOLD, r.position + Vector2(16, 26), f.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE if f.alive() else Color(0.6, 0.6, 0.6))
-		var lv: int = Game.member(f.cid).get("level", 1)
-		draw_string(UI.FONT, r.position + Vector2(120, 25), "Lv%d" % lv, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.8, 0.8, 0.85))
+		var r := _party_rect(i)
 		var hp_r: float = f.hp_ratio()
-		var hpc = Color(0.4, 0.9, 0.5) if hp_r > 0.5 else (Color(1.0, 0.8, 0.3) if hp_r > 0.25 else Color(1.0, 0.35, 0.3))
-		draw_string(UI.FONT, r.position + Vector2(16, 52), "HP", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.8, 0.8, 0.8))
-		draw_string(UI.FONT_BOLD, r.position + Vector2(174, 50), "%d/%d" % [int(f.hp), int(f.max_hp)], HORIZONTAL_ALIGNMENT_RIGHT, 120, 17, hpc)
-		UI.bar(self, Rect2(r.position + Vector2(44, 56), Vector2(250, 7)), hp_r, hpc)
-		draw_string(UI.FONT, r.position + Vector2(16, 84), "TP", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.8, 0.8, 0.8))
-		draw_string(UI.FONT, r.position + Vector2(174, 86), "%d/%d" % [int(f.tp), int(f.max_tp)], HORIZONTAL_ALIGNMENT_RIGHT, 120, 14, Color(0.6, 0.8, 1.0))
-		UI.bar(self, Rect2(r.position + Vector2(44, 68), Vector2(250, 5)), f.tp / max(1.0, f.max_tp), Color(0.45, 0.7, 1.0))
+		var sb: StyleBox = _sb_card_on if f.is_player else (_sb_card_low if (hp_r <= 0.25 or not f.alive()) else _sb_card)
+		sb.draw(get_canvas_item(), r)
+		var x0: float = r.position.x + 98
+		var nc: Color = Color.WHITE if f.alive() else Color(0.6, 0.6, 0.6)
+		draw_string_outline(UI.font_head(), Vector2(x0, r.position.y + 30), f.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, 4, Color(0, 0, 0, 0.6))
+		draw_string(UI.font_head(), Vector2(x0, r.position.y + 30), f.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, nc)
+		var lv: int = Game.member(f.cid).get("level", 1)
+		draw_string(UI.FONT, Vector2(r.end.x - 74, r.position.y + 29), "Lv.%d" % lv, HORIZONTAL_ALIGNMENT_RIGHT, 60, 14, Color(0.85, 0.82, 0.7))
+		var hpc = Color(0.35, 0.85, 0.45) if hp_r > 0.5 else (Color(1.0, 0.78, 0.3) if hp_r > 0.25 else Color(1.0, 0.32, 0.3))
+		var tc := Color(1, 0.45, 0.4) if hp_r <= 0.25 else Color.WHITE
+		draw_string(UI.FONT_BOLD, Vector2(x0, r.position.y + 54), "HP", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.85, 0.82, 0.7))
+		draw_string_outline(UI.FONT_BOLD, Vector2(x0 + 26, r.position.y + 54), "%d / %d" % [int(f.hp), int(f.max_hp)], HORIZONTAL_ALIGNMENT_RIGHT, r.end.x - x0 - 42, 17, 3, Color(0, 0, 0, 0.6))
+		draw_string(UI.FONT_BOLD, Vector2(x0 + 26, r.position.y + 54), "%d / %d" % [int(f.hp), int(f.max_hp)], HORIZONTAL_ALIGNMENT_RIGHT, r.end.x - x0 - 42, 17, tc)
+		_gauge(Rect2(x0 - 2, r.position.y + 58, r.end.x - x0 - 12, 14), hp_r, hpc)
+		draw_string(UI.FONT_BOLD, Vector2(x0, r.position.y + 86), "TP", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.85, 0.82, 0.7))
+		_gauge(Rect2(x0 + 24, r.position.y + 76, r.end.x - x0 - 112, 12), f.tp / max(1.0, f.max_tp), Color(0.35, 0.7, 1.0))
+		draw_string(UI.FONT, Vector2(r.end.x - 86, r.position.y + 87), "%d/%d" % [int(f.tp), int(f.max_tp)], HORIZONTAL_ALIGNMENT_RIGHT, 72, 13, Color(0.65, 0.85, 1.0))
+		# 状態（顔の上に重ねる）
+		var st := ""
+		var sc := Color.WHITE
 		if not f.alive():
-			draw_string(UI.FONT_BOLD, r.position + Vector2(200, 28), "戦闘不能", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 0.4, 0.4))
+			st = "戦闘不能"
+			sc = Color(1, 0.45, 0.45)
 		elif f.state == "cast":
-			draw_string(UI.FONT, r.position + Vector2(200, 26), "詠唱中", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.8, 0.9, 1.0))
+			st = "詠唱中"
+			sc = Color(0.75, 0.9, 1.0)
+		if st != "":
+			# 顔は上に重なる子ノードなので、状態は Lv の左に出す
+			draw_string_outline(UI.FONT_BOLD, Vector2(r.end.x - 160, r.position.y + 29), st, HORIZONTAL_ALIGNMENT_RIGHT, 80, 14, 4, Color(0, 0, 0, 0.7))
+			draw_string(UI.FONT_BOLD, Vector2(r.end.x - 160, r.position.y + 29), st, HORIZONTAL_ALIGNMENT_RIGHT, 80, 14, sc)
 		if f.buffs.size() > 0:
-			draw_string(UI.FONT, r.position + Vector2(250, 26), "▲", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.6, 0.9, 1.0))
+			draw_string(UI.FONT_BOLD, Vector2(r.end.x - 76, r.position.y + 29), "▲", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.6, 0.9, 1.0))
 
 
 func _draw_enemies() -> void:
@@ -161,18 +235,24 @@ func _draw_enemies() -> void:
 			elif e.armor_max > 0:
 				draw_rect(Rect2(p + Vector2(0, 7), Vector2(60 * e.armor / e.armor_max, 3)), Color(0.9, 0.9, 0.6))
 	if boss:
-		var r = Rect2(240, 40, 800, 22)
-		draw_string_outline(UI.FONT_BOLD, Vector2(244, 33), boss.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color(0.05, 0.03, 0.05, 0.9))
-		draw_string(UI.FONT_BOLD, Vector2(244, 33), boss.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.9, 0.85))
-		draw_rect(Rect2(r.position - Vector2(3, 3), r.size + Vector2(6, 6)), Color(0, 0, 0, 0.7))
-		draw_rect(Rect2(r.position, Vector2(r.size.x * boss.hp_ratio(), r.size.y)), Color(0.85, 0.15, 0.2))
-		draw_rect(Rect2(r.position, Vector2(r.size.x * boss.hp_ratio(), 6)), Color(1, 0.5, 0.5, 0.6))
+		_styles()
+		# 中央に名札、その下に HP と装甲のゲージ
+		var nm: String = boss.display_name
+		var nw: float = UI.font_head().get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 90.0
+		_sb_plate.draw(get_canvas_item(), Rect2(640 - nw / 2, 6, nw, 40))
+		draw_string_outline(UI.font_head(), Vector2(640 - nw / 2, 35), nm, HORIZONTAL_ALIGNMENT_CENTER, nw, 24, 5, Color(0.02, 0.02, 0.06, 0.9))
+		draw_string(UI.font_head(), Vector2(640 - nw / 2, 35), nm, HORIZONTAL_ALIGNMENT_CENTER, nw, 24, UI.C_GOLD_HI)
+		var r := Rect2(240, 50, 800, 22)
+		_gauge(r, boss.hp_ratio(), Color(0.9, 0.2, 0.25))
+		var ar := Rect2(440, 74, 400, 12)
 		if boss.break_t > 0.0:
-			draw_rect(Rect2(r.position + Vector2(0, 26), Vector2(r.size.x * boss.break_t / boss.BREAK_TIME, 5)), Color(1.0, 0.5, 0.2))
-			draw_string(UI.FONT_BOLD, Vector2(1046, 72), "BREAK", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.6, 0.3))
+			_gauge(ar, boss.break_t / boss.BREAK_TIME, Color(1.0, 0.5, 0.2))
+			draw_string_outline(UI.FONT_BOLD, Vector2(848, 86), "BREAK!", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color(0, 0, 0, 0.8))
+			draw_string(UI.FONT_BOLD, Vector2(848, 86), "BREAK!", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 0.6, 0.3))
 		elif boss.armor_max > 0:
-			draw_rect(Rect2(r.position + Vector2(0, 26), Vector2(r.size.x * boss.armor / boss.armor_max, 5)), Color(1.0, 0.9, 0.5))
-			draw_string(UI.FONT, Vector2(1046, 72), "装甲", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.9, 0.5))
+			_gauge(ar, boss.armor / boss.armor_max, Color(0.95, 0.85, 0.45))
+			draw_string_outline(UI.FONT_BOLD, Vector2(396, 86), "装甲", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color(0, 0, 0, 0.8))
+			draw_string(UI.FONT_BOLD, Vector2(396, 86), "装甲", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.9, 0.5))
 	# ターゲット表示
 	var tg: Fighter = battle.player_target
 	if tg and tg.alive():
@@ -336,8 +416,9 @@ func make_bubble(sp: String, text: String, urgent: bool = false) -> Control:
 	var known: bool = DB.Characters.DATA.has(sp)
 	var col: Color = DB.ccolor(sp) if known else UI.C_GOLD
 	var p = PanelContainer.new()
-	var bgc = Color(1.0, 0.95, 0.86, 0.97) if urgent else Color(1, 1, 1, 0.96)
-	p.add_theme_stylebox_override("panel", UI.box(bgc, Color(1.0, 0.45, 0.2) if urgent else col, 4 if urgent else 3, 12))
+	# 藍の地に金の細枠（会話の窓と同じ見た目）。急ぎの声だけ赤い枠
+	var bsb := UI.frame("panel_red.png" if urgent else "panel_small.png", 12, Vector4(14, 10, 18, 10))
+	p.add_theme_stylebox_override("panel", bsb)
 	var hb = HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 8)
 	p.add_child(hb)
@@ -355,10 +436,13 @@ func make_bubble(sp: String, text: String, urgent: bool = false) -> Control:
 	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	hb.add_child(v)
-	v.add_child(UI.label(DB.cname(sp), 15, col.darkened(0.3), true))
-	var l = UI.label(text, 23 if urgent else 21, Color(0.55, 0.1, 0.05) if urgent else Color(0.1, 0.1, 0.15), urgent)
+	v.add_child(UI.outlined(UI.label(DB.cname(sp), 15, col.lightened(0.35), true), 3))
+	# ポッツは画面の左上（HUDのそば）でしゃべるので、ひとまわり小さくする
+	var fs: int = 23 if urgent else (17 if sp == "pots" else 21)
+	var maxw: float = 300.0 if sp == "pots" and not urgent else 420.0
+	var l = UI.label(text, fs, Color(1.0, 0.85, 0.75) if urgent else UI.C_TEXT, urgent)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(min(420, 30 + text.length() * (23 if urgent else 21)), 0)
+	l.custom_minimum_size = Vector2(min(maxw, 30.0 + text.length() * fs), 0)
 	v.add_child(l)
 	p.z_index = 31 if urgent else 30
 	add_child(p)
@@ -606,14 +690,14 @@ class MysticRays extends Control:
 
 # ------------------------------------------------------------ リザルト
 func show_results(r: Dictionary) -> void:
-	results = UI.panel(Color(0.04, 0.05, 0.1, 0.92), UI.C_GOLD)
+	results = UI.panel()
 	results.position = Vector2(690, 70)
 	results.custom_minimum_size = Vector2(560, 0)
 	add_child(results)
 	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	results.add_child(v)
-	var ttl = UI.label("VICTORY", 40, UI.C_GOLD, true)
+	var ttl = UI.heading("VICTORY", 40)
 	ttl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(ttl)
 	var grid = GridContainer.new()
@@ -686,7 +770,7 @@ func _pause_panel(title: String) -> VBoxContainer:
 	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	p.add_child(v)
-	v.add_child(UI.label(title, 26, UI.C_GOLD, true))
+	v.add_child(UI.heading(title, 26))
 	return v
 
 

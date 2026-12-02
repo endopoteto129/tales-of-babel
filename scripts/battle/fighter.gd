@@ -893,8 +893,13 @@ func _ally_ai(dt: float) -> void:
 		set_state("idle")
 	match role:
 		"melee":
-			var want: float = 50.0 + body.x / 2.0 + enemy.body.x / 2.0
-			if dist > want:
+			# 同じ役割の仲間とは間合いを少しずつ変えて、敵の前で一か所に固まらないようにする
+			var want: float = 50.0 + body.x / 2.0 + enemy.body.x / 2.0 + _role_slot() * 40.0
+			if dist > want + 6.0:
+				_walk(sign(d))
+			elif dist < want - 60.0 and on_ground() and x > battle.LEFT + 80 and x < battle.RIGHT - 80:
+				_walk(-sign(d))
+			elif dist > want:
 				_walk(sign(d))
 			else:
 				facing = 1 if d > 0 else -1
@@ -909,8 +914,9 @@ func _ally_ai(dt: float) -> void:
 						start_normal()
 		"caster", "gunner":
 			var near = battle.nearest_enemy_dist(self)
-			var lo = 220.0 if role == "caster" else 200.0
-			var hi = 480.0 if role == "caster" else 420.0
+			var off: float = _role_slot() * 90.0
+			var lo = (220.0 if role == "caster" else 200.0) + off
+			var hi = (480.0 if role == "caster" else 420.0) + off
 			if near < lo and x > battle.LEFT + 80 and x < battle.RIGHT - 80:
 				_walk(-sign(d))
 			elif dist > hi:
@@ -935,6 +941,17 @@ func _ally_ai(dt: float) -> void:
 						use_arte(cands[randi() % cands.size()])
 					else:
 						start_normal()
+
+
+# 生きている味方のうち、自分より前に並んでいる同じ役割の仲間の数（操作キャラは数えない）
+func _role_slot() -> int:
+	var n := 0
+	for f in battle.party:
+		if f == self:
+			break
+		if f != battle.player and f.alive() and f.role == role:
+			n += 1
+	return n
 
 
 func _ai_follow_up() -> bool:

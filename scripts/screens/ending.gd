@@ -21,7 +21,7 @@ func _ready() -> void:
 	var lines: Array = DB.Story.CREDITS.duplicate()
 	var at := lines.size()
 	for i in range(lines.size()):
-		if str(lines[i]).begins_with("Noto Sans JP"):
+		if str(lines[i]).begins_with("Noto Sans JP") or str(lines[i]).begins_with("しっぽり明朝"):
 			at = i + 1
 	var music: Array = ["", "", "## 音楽"]
 	music.append_array(Bgm.MUSIC_CREDITS)

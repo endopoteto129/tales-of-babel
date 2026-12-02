@@ -5,6 +5,7 @@ var ev_id := ""
 var ev: Dictionary
 var box: VBoxContainer
 var t := 0.0
+var bg_tex: Texture2D
 
 
 func setup(params: Dictionary) -> void:
@@ -17,6 +18,11 @@ func _ready() -> void:
 		ev_id = _pick()
 	ev = DB.Events.DATA[ev_id]
 	Game.flags["event_seen_" + ev_id] = true
+	# 背景：いる層の遠景を暗く敷く（メニューと同じ）
+	var fm: Dictionary = DB.FieldMaps.MAPS.get(Game.floor_num, {})
+	var bgp := "res://assets/field_bg/%s.png" % fm.get("theme", "")
+	if ResourceLoader.exists(bgp):
+		bg_tex = load(bgp)
 	var p = UI.panel()
 	p.position = Vector2(190, 90)
 	p.custom_minimum_size = Vector2(900, 0)
@@ -24,7 +30,9 @@ func _ready() -> void:
 	box = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	p.add_child(box)
-	box.add_child(UI.label(ev["title"], 30, UI.C_GOLD, true))
+	box.add_child(UI.label("― 出来事 ―", 14, UI.C_DIM, true))
+	box.add_child(UI.heading(ev["title"], 30))
+	box.add_child(UI.divider(860))
 	var txt = UI.rich(ev["text"], 20)
 	txt.custom_minimum_size = Vector2(860, 0)
 	box.add_child(txt)
@@ -132,7 +140,7 @@ func _apply(res: Dictionary) -> void:
 
 
 func _show_result(text: String, res: Dictionary) -> void:
-	box.add_child(HSeparator.new())
+	box.add_child(UI.divider(860))
 	var r = UI.rich(text, 20)
 	r.custom_minimum_size = Vector2(860, 0)
 	box.add_child(r)
@@ -170,8 +178,12 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var fd: Dictionary = DB.floor_data(Game.floor_num)
-	for i in range(24):
-		draw_rect(Rect2(0, i * 30, 1280, 31), Color(fd["bg_top"]).lerp(fd["bg_bottom"], i / 23.0).darkened(0.5))
+	if bg_tex:
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		draw_texture_rect(bg_tex, Rect2(0, 0, 1280, 720), false, Color(0.45, 0.45, 0.55))
+	else:
+		for i in range(24):
+			draw_rect(Rect2(0, i * 30, 1280, 31), Color(fd["bg_top"]).lerp(fd["bg_bottom"], i / 23.0).darkened(0.5))
 	for i in range(20):
 		var p = Vector2(fmod(i * 173.0 + t * 10.0, 1280.0), fmod(i * 91.0, 720.0))
 		draw_circle(p, 2, Color(1, 1, 1, 0.15))

@@ -27,11 +27,15 @@ var busy := false
 func _ready() -> void:
 	inst = self
 	get_tree().root.theme = UI.theme()
+	# CanvasLayer の下の画面にはウィンドウのテーマが届かないので、既定のテーマそのものに重ねる
+	ThemeDB.get_default_theme().merge_with(UI.theme())
+	ThemeDB.get_default_theme().default_font = UI.FONT
 	overlay = CanvasLayer.new()
 	overlay.layer = 50
 	add_child(overlay)
 	toast_box = VBoxContainer.new()
-	toast_box.position = Vector2(400, 14)
+	toast_box.position = Vector2(1264 - 560, 170)
+	toast_box.size = Vector2(560, 0)
 	toast_box.add_theme_constant_override("separation", 6)
 	toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.add_child(toast_box)
@@ -158,15 +162,16 @@ func show_tutorial(id: String) -> void:
 	dim.color = Color(0, 0, 0, 0.6)
 	UI.full(dim)
 	layer.add_child(dim)
-	var p = UI.panel(Color(0.05, 0.07, 0.14, 0.98), UI.C_GOLD)
-	p.position = Vector2(240, 110)
-	p.custom_minimum_size = Vector2(800, 0)
+	var p = UI.panel()
+	p.position = Vector2(220, 96)
+	p.custom_minimum_size = Vector2(840, 0)
 	layer.add_child(p)
 	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	p.add_child(v)
-	v.add_child(UI.label("TUTORIAL", 16, UI.C_DIM, true))
-	v.add_child(UI.label(DB.Tutorials.DATA[id]["title"], 30, UI.C_GOLD, true))
+	v.add_child(UI.label("TUTORIAL", 14, UI.C_DIM, true))
+	v.add_child(UI.heading(DB.Tutorials.DATA[id]["title"], 30))
+	v.add_child(UI.divider(780))
 	var body = UI.rich(DB.Tutorials.text_of(id), 20)
 	body.custom_minimum_size = Vector2(760, 0)
 	v.add_child(body)
@@ -197,12 +202,17 @@ func toast(text: String, kind: String = "info") -> void:
 			Sfx.play("levelup")
 		"skit":
 			col = Color(1.0, 0.75, 0.9)
-	var p = UI.panel(Color(0.05, 0.05, 0.1, 0.9), col)
-	var l = UI.label(text, 18, col)
+	# 右端から差し込む札（左に金の菱形）。画面の右上、地図の下に積む
+	var p := PanelContainer.new()
+	var sb := UI.frame("toast.png", 12, Vector4(30, 9, 20, 9))
+	sb.texture_margin_left = 22
+	p.add_theme_stylebox_override("panel", sb)
+	var l = UI.outlined(UI.label(text, 18, col, kind in ["title", "join"]), 4)
 	p.add_child(l)
 	p.modulate.a = 0.0
 	# バトル中はボスのHPバーと重ならないよう下げる
-	toast_box.position.y = 84.0 if screen and screen.has_method("warning_state") else 14.0
+	toast_box.position.y = 84.0 if screen and screen.has_method("warning_state") else 170.0
+	p.size_flags_horizontal = Control.SIZE_SHRINK_END
 	toast_box.add_child(p)
 	var tw = p.create_tween()
 	tw.tween_property(p, "modulate:a", 1.0, 0.2)

@@ -10,11 +10,14 @@ var t := 0.0
 
 func _ready() -> void:
 	UI.full(self)
-	var head = UI.outlined(UI.label("異形の行商人", 34, UI.C_GOLD, true), 6)
-	head.position = Vector2(40, 26)
+	var head = UI.title_band("異形の行商人", 34)
+	head.position = Vector2(14, 18)
 	add_child(head)
 	gald_label = UI.label("", 22, UI.C_GOLD, true)
-	gald_label.position = Vector2(40, 80)
+	gald_label.position = Vector2(80, 84)
+	var gi := UI.icon("gald", 30)
+	gi.position = Vector2(44, 84)
+	add_child(gi)
 	add_child(gald_label)
 	var p = UI.panel()
 	p.position = Vector2(40, 130)
@@ -27,7 +30,7 @@ func _ready() -> void:
 	list = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 6)
 	sc.add_child(list)
-	var tp = UI.panel(Color(0.05, 0.05, 0.1, 0.9))
+	var tp = UI.panel()
 	tp.position = Vector2(780, 470)
 	tp.custom_minimum_size = Vector2(460, 180)
 	add_child(tp)
@@ -109,6 +112,10 @@ func _refresh() -> void:
 		var iid: String = id
 		var b2 = UI.button("%s　%dG\n　%s" % [name, _price(id), desc], func() -> void: _buy(iid), 17)
 		b2.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var ic := "light" if id.begins_with("buff:") else ("food" if id.begins_with("recipe:") else UI.item_icon_name(id))
+		b2.icon = UI.tex("icons/%s.png" % ic)
+		b2.add_theme_constant_override("icon_max_width", 40)
+		b2.add_theme_constant_override("h_separation", 10)
 		b2.disabled = Game.gald < _price(id)
 		list.add_child(b2)
 	list.add_child(UI.button("店を出る", _leave, 20))

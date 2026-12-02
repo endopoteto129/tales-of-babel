@@ -2,6 +2,7 @@
 extends Control
 
 var t := 0.0
+var menu_panel: PanelContainer
 var menu: VBoxContainer
 var sparks: Array = []
 var locked := false
@@ -9,17 +10,19 @@ var locked := false
 
 func _ready() -> void:
 	UI.full(self)
-	var head = UI.outlined(UI.label("焚火", 36, Color(1.0, 0.75, 0.45), true), 6)
-	head.position = Vector2(40, 30)
+	var head = UI.title_band("焚火", 36, "揺れる炎を囲んで、ひと休み。")
+	head.position = Vector2(0, 18)
+	head.custom_minimum_size = Vector2(620, 62)
 	add_child(head)
-	var sub = UI.label("揺れる炎を囲んで、ひと休み。", 18, UI.C_DIM)
-	sub.position = Vector2(42, 84)
-	add_child(sub)
+	# 右側の選択肢は窓に入れる
+	var mp := UI.panel()
+	mp.position = Vector2(770, 250)
+	mp.custom_minimum_size = Vector2(490, 0)
+	add_child(mp)
+	menu_panel = mp
 	menu = VBoxContainer.new()
-	menu.position = Vector2(860, 300)
-	menu.custom_minimum_size = Vector2(360, 0)
-	menu.add_theme_constant_override("separation", 10)
-	add_child(menu)
+	menu.add_theme_constant_override("separation", 8)
+	mp.add_child(menu)
 	# 層ごとの「キャンプ記録」（ストーリー）を最初に再生。
 	# 中盤のストーリーマスより後の出来事なので、そこを通るまでは流さない（加入前の仲間が出てしまうため）
 	var fs: Dictionary = DB.Story.FLOORS.get(Game.floor_num, {})
@@ -38,7 +41,8 @@ func _build_menu() -> void:
 		await Main.inst.show_tutorial("camp")
 	for c in menu.get_children():
 		c.queue_free()
-	menu.add_child(UI.label("どうする？（ひとつだけ選べる）", 20, UI.C_TEXT, true))
+	menu.add_child(UI.heading("どうする？", 24))
+	menu.add_child(UI.label("ひとつだけ選べます", 14, UI.C_DIM))
 	menu.add_child(UI.button("休む　―　HPとTPが全回復", _rest, 20))
 	menu.add_child(UI.button("料理する　―　HP30%回復＋3戦の間効果", _cook_menu, 20))
 	var talk = UI.button("語らう　―　HP30%回復＋仲間との会話", _talk, 20)
@@ -180,11 +184,14 @@ func _cook_menu() -> void:
 		return
 	for c in menu.get_children():
 		c.queue_free()
-	menu.add_child(UI.label("何を作る？", 20, UI.C_TEXT, true))
+	menu.add_child(UI.heading("何を作る？", 24))
 	for rid in Game.known_recipes:
 		var r: Dictionary = DB.Items.RECIPES[rid]
 		var id: String = rid
-		menu.add_child(UI.button("%s　―　%s" % [r["name"], r["desc"]], func() -> void: _cook(id), 17))
+		var rb := UI.button("%s\n%s" % [r["name"], r["desc"]], func() -> void: _cook(id), 16)
+		rb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		rb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		menu.add_child(rb)
 	menu.add_child(UI.button("戻る", _build_menu, 18))
 	UI.focus_first(menu)
 

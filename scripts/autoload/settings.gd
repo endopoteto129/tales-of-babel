@@ -57,7 +57,7 @@ func build_panel(parent: Control, on_back: Callable) -> VBoxContainer:
 	v.add_theme_constant_override("separation", 12)
 	v.custom_minimum_size = Vector2(560, 0)
 	parent.add_child(v)
-	v.add_child(UI.label("設定", 24, UI.C_GOLD, true))
+	v.add_child(UI.heading("設定", 24))
 	var first := _slider_row("BGM の音量", bgm, func(x: int) -> void:
 		bgm = x
 		apply())

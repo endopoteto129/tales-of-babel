@@ -35,20 +35,40 @@ func _ready() -> void:
 		bt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(bt)
 	# 左の項目と右の中身を、金の縁の板に載せる
-	for rr in [Rect2(12, 70, 214, 438), Rect2(232, 70, 1036, 636)]:
+	for rr in [Rect2(10, 70, 218, 446), Rect2(232, 70, 1038, 640), Rect2(10, 522, 218, 188)]:
 		var pn := Panel.new()
-		pn.add_theme_stylebox_override("panel", UI.box(Color(0.05, 0.06, 0.12, 0.86), Color(0.85, 0.7, 0.4, 0.75), 2, 10))
+		pn.add_theme_stylebox_override("panel", UI.frame())
 		pn.position = rr.position
 		pn.size = rr.size
 		pn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(pn)
-	var head = UI.outlined(UI.label("メニュー", 30, UI.C_GOLD, true), 5)
-	head.position = Vector2(30, 18)
+	var head = UI.title_band("メニュー", 30)
+	head.position = Vector2(0, 12)
+	head.custom_minimum_size = Vector2(250, 54)
 	add_child(head)
+	# 左下：いる層・所持金・プレイ時間
+	var info := VBoxContainer.new()
+	info.position = Vector2(30, 540)
+	info.custom_minimum_size = Vector2(180, 0)
+	info.add_theme_constant_override("separation", 4)
+	add_child(info)
+	info.add_child(UI.label("現在地", 14, UI.C_DIM))
+	var fname: String = str(DB.floor_data(Game.floor_num).get("name", "")) + " "
+	info.add_child(UI.heading(fname.get_slice(" ", 0), 22, UI.C_TEXT))
+	info.add_child(UI.label(fname.get_slice(" ", 1), 16, UI.C_TEXT))
+	info.add_child(UI.divider(170))
+	var gh := HBoxContainer.new()
+	gh.add_theme_constant_override("separation", 6)
+	gh.add_child(UI.icon("gald", 28))
+	var g := UI.label("%d ガルド" % Game.gald, 18, UI.C_GOLD, true)
+	gh.add_child(g)
+	info.add_child(gh)
+	var pt := int(Game.play_time)
+	info.add_child(UI.label("プレイ時間 %d:%02d:%02d" % [pt / 3600, pt / 60 % 60, pt % 60], 14, UI.C_DIM))
 	tabs_box = VBoxContainer.new()
-	tabs_box.position = Vector2(24, 80)
-	tabs_box.custom_minimum_size = Vector2(190, 0)
-	tabs_box.add_theme_constant_override("separation", 8)
+	tabs_box.position = Vector2(26, 86)
+	tabs_box.custom_minimum_size = Vector2(186, 0)
+	tabs_box.add_theme_constant_override("separation", 6)
 	add_child(tabs_box)
 	for i in range(TABS.size()):
 		var idx = i
@@ -86,6 +106,15 @@ func _cid() -> String:
 
 
 func _rebuild() -> void:
+	# 今開いている項目は、ボタンを金の地にして示す
+	for i in range(tabs_box.get_child_count()):
+		var tb: Button = tabs_box.get_child(i)
+		if i == tab:
+			tb.add_theme_stylebox_override("normal", UI._btn_box("btn_pressed.png"))
+			tb.add_theme_color_override("font_color", UI.C_GOLD_HI)
+		else:
+			tb.remove_theme_stylebox_override("normal")
+			tb.remove_theme_color_override("font_color")
 	for c in content.get_children():
 		c.queue_free()
 	for c in char_bar.get_children():
@@ -145,7 +174,7 @@ func _status() -> void:
 	v.custom_minimum_size = Vector2(640, 0)
 	v.add_theme_constant_override("separation", 6)
 	content.add_child(v)
-	v.add_child(UI.label(c["full_name"], 30, DB.ccolor(cid).lightened(0.35), true))
+	v.add_child(UI.heading(c["full_name"], 32, DB.ccolor(cid).lightened(0.45)))
 	var tt: String = DB.title(m["title"])["name"] if m["title"] != "" else "なし"
 	v.add_child(UI.label("称号：" + tt, 18, UI.C_GOLD))
 	v.add_child(UI.label("Lv %d　　EXP %d / %d　　SP %d" % [m["level"], m["exp"], Game.exp_to_next(m["level"]), m["sp"]], 20))
@@ -158,12 +187,12 @@ func _status() -> void:
 		g.add_child(UI.label(names[k], 18, UI.C_DIM))
 		g.add_child(UI.label(str(int(Game.stat(cid, k))), 20, UI.C_TEXT, true))
 	v.add_child(UI.label("HP %d / %d　　TP %d / %d" % [m["hp"], Game.max_hp(cid), m["tp"], Game.max_tp(cid)], 18))
-	v.add_child(HSeparator.new())
+	v.add_child(UI.divider(600))
 	var prof = UI.label(c["profile"], 18)
 	prof.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	prof.custom_minimum_size = Vector2(640, 0)
 	v.add_child(prof)
-	v.add_child(HSeparator.new())
+	v.add_child(UI.divider(600))
 	var bonds: Array = []
 	for o in Game.party:
 		if o["id"] != cid:
@@ -179,7 +208,8 @@ func _artes() -> void:
 	v.custom_minimum_size = Vector2(1000, 0)
 	v.add_theme_constant_override("separation", 6)
 	content.add_child(v)
-	v.add_child(UI.label("術技セット（バトル中：K / ↑+K / ↓+K / ←→+K）", 20, UI.C_GOLD, true))
+	v.add_child(UI.heading("術技セット", 24))
+	v.add_child(UI.label("バトル中：K / ↑+K / ↓+K / ←→+K", 15, UI.C_DIM))
 	if cid != "ren":
 		v.add_child(UI.label("※仲間は自動で術技を使う。セットした順に優先され、戦闘中に%sで1番目を指示できる。" % Game.key("allies"), 15, UI.C_DIM))
 	var hb = HBoxContainer.new()
@@ -222,7 +252,7 @@ func _tree() -> void:
 	var cid = _cid()
 	var m = Game.member(cid)
 	var nodes: Array = DB.tree(cid)
-	content.add_child(UI.label("%s のスキルツリー　　SP：%d" % [DB.cname(cid), m["sp"]], 22, UI.C_GOLD, true))
+	content.add_child(UI.heading("%s のスキルツリー　　SP：%d" % [DB.cname(cid), m["sp"]], 24))
 	var desc = UI.rich("ノードを選んで習得（SPはレベルアップと層の踏破で増える）", 17)
 	desc.position = Vector2(620, 60)
 	desc.custom_minimum_size = Vector2(390, 200)
@@ -247,11 +277,12 @@ func _tree() -> void:
 		b.custom_minimum_size = Vector2(160, 60)
 		if learned:
 			b.add_theme_color_override("font_color", UI.C_GOLD)
-			b.add_theme_stylebox_override("normal", UI.box(Color(0.3, 0.24, 0.1, 0.95), UI.C_GOLD, 2, 8))
+			b.add_theme_stylebox_override("normal", UI._btn_box("btn_pressed.png"))
+			b.add_theme_color_override("font_color", UI.C_GOLD_HI)
 		elif avail:
-			b.add_theme_stylebox_override("normal", UI.box(Color(0.1, 0.16, 0.26, 0.95), UI.C_BLUE, 2, 8))
+			b.add_theme_color_override("font_color", Color(0.7, 0.88, 1.0))
 		else:
-			b.modulate = Color(0.75, 0.75, 0.78)
+			b.modulate = Color(0.6, 0.6, 0.68)
 		b.focus_entered.connect(func() -> void:
 			Sfx.play("select")
 			desc.text = "[b]%s[/b]\n%s\n\n必要SP：%d\n%s" % [nd["name"], nd["desc"], nd["cost"], "習得済み" if learned else ("習得できる" if avail and m["sp"] >= nd["cost"] else "前提の習得かSPが必要")])
@@ -274,13 +305,24 @@ class TreeCanvas extends Control:
 		var p: Vector2 = n["pos"]
 		return Vector2(110 + p.x * 190, 40 + p.y * 110)
 
+	# 星図のように：うしろに小さな星を散らし、習得した道は金の光の線でつなぐ
 	func _draw() -> void:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7
+		for i in range(70):
+			var p := Vector2(rng.randf() * size.x, rng.randf() * size.y)
+			var s: float = 2.0 if rng.randf() < 0.2 else 1.0
+			draw_rect(Rect2(p.floor(), Vector2(s, s) * 2.0), Color(0.8, 0.85, 1.0, rng.randf_range(0.15, 0.5)))
 		for n in nodes:
 			for r in n["req"]:
 				for o in nodes:
 					if o["id"] == r:
 						var lit: bool = r in learned
-						draw_line(pos_of(o), pos_of(n), Color(1, 0.85, 0.4, 0.9) if lit else Color(1, 1, 1, 0.25), 4.0 if lit else 2.0)
+						if lit:
+							draw_line(pos_of(o), pos_of(n), Color(1, 0.8, 0.35, 0.25), 10.0)
+							draw_line(pos_of(o), pos_of(n), Color(1, 0.88, 0.5, 0.95), 3.0)
+						else:
+							draw_dashed_line(pos_of(o), pos_of(n), Color(0.7, 0.75, 1.0, 0.35), 2.0, 8.0)
 
 
 func _titles() -> void:
@@ -289,7 +331,8 @@ func _titles() -> void:
 	var v = VBoxContainer.new()
 	v.custom_minimum_size = Vector2(1000, 0)
 	content.add_child(v)
-	v.add_child(UI.label("称号（装備すると能力が上がる）　所持 %d" % m["titles"].size(), 20, UI.C_GOLD, true))
+	v.add_child(UI.heading("称号　所持 %d" % m["titles"].size(), 24))
+	v.add_child(UI.label("セットすると能力が上がります", 15, UI.C_DIM))
 	var sc = ScrollContainer.new()
 	sc.custom_minimum_size = Vector2(1000, 560)
 	v.add_child(sc)
@@ -315,7 +358,7 @@ func _items() -> void:
 	v.custom_minimum_size = Vector2(1000, 0)
 	v.add_theme_constant_override("separation", 6)
 	content.add_child(v)
-	v.add_child(UI.label("アイテム　　所持金 %d ガルド" % Game.gald, 20, UI.C_GOLD, true))
+	v.add_child(UI.heading("アイテム", 24))
 	var any = false
 	for id in DB.Items.DATA.keys():
 		var n = Game.use_item_count(id)
@@ -325,7 +368,13 @@ func _items() -> void:
 		var it: Dictionary = DB.item(id)
 		var iid: String = id
 		var row = HBoxContainer.new()
-		row.add_child(UI.label("%s ×%d　%s" % [it["name"], n, it["desc"]], 18))
+		row.add_theme_constant_override("separation", 10)
+		row.add_child(UI.icon(UI.item_icon_name(iid), 40))
+		row.add_child(UI.label("%s ×%d" % [it["name"], n], 19, UI.C_TEXT, true))
+		row.add_child(UI.label(it["desc"], 16, UI.C_DIM))
+		for rc in row.get_children():
+			if rc is Label:
+				rc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		v.add_child(row)
 		if it.has("hp") or it.has("tp"):
 			var hb = HBoxContainer.new()
@@ -344,7 +393,7 @@ func _items() -> void:
 			v.add_child(hb)
 	if not any:
 		v.add_child(UI.label("アイテムを持っていない", 18, UI.C_DIM))
-	v.add_child(HSeparator.new())
+	v.add_child(UI.divider(900))
 	v.add_child(UI.label("覚えたレシピ：" + "、".join(Game.known_recipes.map(func(r) -> String: return DB.Items.RECIPES[r]["name"])), 17))
 
 
@@ -353,7 +402,8 @@ func _formation() -> void:
 	v.custom_minimum_size = Vector2(1000, 0)
 	v.add_theme_constant_override("separation", 8)
 	content.add_child(v)
-	v.add_child(UI.label("隊列（戦闘に出るのは4人まで。レンは固定）", 20, UI.C_GOLD, true))
+	v.add_child(UI.heading("隊列", 24))
+	v.add_child(UI.label("戦闘に出るのは4人まで。レンは固定です", 15, UI.C_DIM))
 	for i in range(Game.party.size()):
 		var m: Dictionary = Game.party[i]
 		var mm = m
@@ -421,7 +471,7 @@ func _tutorials() -> void:
 	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	p.add_child(v)
-	v.add_child(UI.label(DB.Tutorials.DATA[tut_sel]["title"], 24, UI.C_GOLD, true))
+	v.add_child(UI.heading(DB.Tutorials.DATA[tut_sel]["title"], 24))
 	var body = UI.rich(DB.Tutorials.text_of(tut_sel), 18)
 	body.custom_minimum_size = Vector2(650, 0)
 	v.add_child(body)
@@ -432,7 +482,7 @@ func _system() -> void:
 	v.custom_minimum_size = Vector2(400, 0)
 	v.add_theme_constant_override("separation", 10)
 	content.add_child(v)
-	v.add_child(UI.label("システム", 22, UI.C_GOLD, true))
+	v.add_child(UI.heading("システム", 24))
 	var mins = int(Game.play_time / 60.0)
 	v.add_child(UI.label("プレイ時間 %d:%02d　　戦闘回数 %d" % [mins / 60, mins % 60, Game.counters.get("battles", 0)], 18))
 	v.add_child(UI.button("セーブする", func() -> void:

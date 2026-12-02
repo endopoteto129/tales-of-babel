@@ -567,7 +567,9 @@ func _dmg_number(tgt: Fighter, n: int, crit: bool, extra: String, ally: bool) ->
 		col = Color(1.0, 0.45, 0.4)
 	elif crit:
 		col = Color(1.0, 0.85, 0.3)
-	var p = tgt.head() + Vector2(randf_range(-20, 20), randf_range(-10, 4))
+	# 大きい敵（ボス）は体の幅いっぱいに散らして、数字が一か所に積み上がらないようにする
+	var sx: float = clamp(tgt.body.x * 0.45, 20.0, 90.0)
+	var p = tgt.head() + Vector2(randf_range(-sx, sx), randf_range(-10, 4 + sx * 0.3))
 	popup_text(p, str(n), col, 30 if crit else 24, true)
 	if crit:
 		popup_text(p + Vector2(0, -28), "CRITICAL", Color(1, 0.8, 0.3), 16)
@@ -713,16 +715,23 @@ func _separate_allies(dt: float) -> void:
 	if dt <= 0.0:
 		return
 	var ps: Array = party.filter(func(f) -> bool: return f.alive() and f.state in ["idle", "move", "guard", "cast", "act"])
+	# 敵が一体（ボス戦など）だと全員が同じ所に集まりやすいので、間隔を広めにとる
+	var solo: bool = enemies.filter(func(e) -> bool: return e.alive()).size() == 1
+	var gap: float = 130.0 if solo else 105.0
 	for i in range(ps.size()):
 		for j in range(i + 1, ps.size()):
 			var a: Fighter = ps[i]
 			var b: Fighter = ps[j]
 			var dx: float = b.x - a.x
-			if abs(dx) < 105.0 and abs(b.z - a.z) < 28.0:
-				# 同じ位置なら奥行きでずらす（技の途中でも少しだけ）
-				if abs(dx) < 4.0:
-					b.z = clamp(b.z + 40.0 * dt * (1.0 if b.z <= a.z else -1.0), 0.0, Z_MAX)
-				var push: float = (105.0 - abs(dx)) * 3.5 * dt * (1.0 if dx >= 0.0 else -1.0)
+			if abs(dx) < gap and abs(b.z - a.z) < 28.0:
+				# 近すぎるときは奥行きでもずらす（技の途中でも少しだけ）
+				if depth and (abs(dx) < 4.0 or solo):
+					var zs: float = 1.0 if b.z <= a.z else -1.0
+					if b != player:
+						b.z = clamp(b.z + 50.0 * dt * zs, 0.0, Z_MAX)
+					elif a != player:
+						a.z = clamp(a.z - 50.0 * dt * zs, 0.0, Z_MAX)
+				var push: float = (gap - abs(dx)) * 3.5 * dt * (1.0 if dx >= 0.0 else -1.0)
 				if a != player:
 					a.x -= push
 				if b != player:

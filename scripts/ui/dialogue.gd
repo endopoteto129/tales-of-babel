@@ -23,6 +23,7 @@ var title_label: Label
 var hint_label: Label
 var caption: Label
 var typing := false
+var next_mark: TextureRect
 var shown_chars := 0.0
 var speed := 45.0
 var t := 0.0
@@ -61,10 +62,9 @@ func _ready() -> void:
 		stage_view.bg = bg
 		stage.add_child(stage_view)
 
-	box = UI.panel(Color(0.04, 0.05, 0.1, 0.98), Color(0.8, 0.68, 0.45))
-	var bsb: StyleBoxFlat = box.get_theme_stylebox("panel")
-	bsb.content_margin_top = 30
-	bsb.content_margin_left = 30
+	box = PanelContainer.new()
+	var bsb := UI.frame("panel.png", 20, Vector4(34, 30, 30, 18))
+	box.add_theme_stylebox_override("panel", bsb)
 	box.position = Vector2(110, 520)
 	box.size = Vector2(1060, 170)
 	box.custom_minimum_size = Vector2(1060, 170)
@@ -78,11 +78,7 @@ func _ready() -> void:
 		bsb.content_margin_left = 196
 		text_label.custom_minimum_size = Vector2(850, 130)
 		face_frame = Panel.new()
-		var fsb := StyleBoxFlat.new()
-		fsb.bg_color = Color(0.1, 0.1, 0.16)
-		fsb.border_color = Color(0.8, 0.68, 0.45)
-		fsb.set_border_width_all(2)
-		face_frame.add_theme_stylebox_override("panel", fsb)
+		face_frame.add_theme_stylebox_override("panel", UI.frame("panel_small.png", 12, Vector4.ZERO))
 		face_frame.position = Vector2(128, 534)
 		face_frame.size = Vector2(150, 142)
 		face_frame.z_index = 6
@@ -90,19 +86,32 @@ func _ready() -> void:
 		add_child(face_frame)
 		face_icon = Portrait.new()
 		face_icon.face = true
-		face_icon.position = Vector2(3, 3)
-		face_icon.size = Vector2(144, 136)
+		face_icon.position = Vector2(8, 8)
+		face_icon.size = Vector2(134, 126)
 		face_icon.clip_contents = true
 		face_frame.add_child(face_icon)
 	text_label.fit_content = false
 	box.add_child(text_label)
 
-	name_panel = UI.panel(Color(0.15, 0.1, 0.1, 0.96), UI.C_GOLD)
-	name_panel.position = Vector2(130, 486)
+	name_panel = PanelContainer.new()
+	var nsb := UI.frame("nameplate.png", 16, Vector4(34, 4, 34, 4))
+	nsb.texture_margin_left = 20
+	nsb.texture_margin_right = 18
+	nsb.texture_margin_top = 8
+	nsb.texture_margin_bottom = 16
+	name_panel.add_theme_stylebox_override("panel", nsb)
+	name_panel.position = Vector2(124, 482)
 	add_child(name_panel)
-	name_panel.z_index = 5
-	name_label = UI.label("", 22, UI.C_GOLD, true)
+	name_panel.z_index = 6
+	name_label = UI.heading("", 24, UI.C_GOLD_HI)
 	name_panel.add_child(name_label)
+	# 文字を出し終えたら、枠の右下で「次へ」の印が上下に揺れる
+	next_mark = TextureRect.new()
+	next_mark.texture = UI.tex("next.png")
+	next_mark.position = Vector2(1132, 662)
+	next_mark.z_index = 6
+	next_mark.visible = false
+	add_child(next_mark)
 
 	narr_label = UI.outlined(UI.label("", 26, UI.C_TEXT), 4)
 	narr_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -114,7 +123,8 @@ func _ready() -> void:
 	narr_label.z_index = 5
 
 	title_label = UI.outlined(UI.label(title_text, 22, Color(0.9, 0.95, 1.0)), 4)
-	title_label.position = Vector2(30, 24)
+	title_label.add_theme_font_override("font", UI.font_head())
+	title_label.position = Vector2(34, 24)
 	add_child(title_label)
 	title_label.z_index = 5
 	if mode == "skit":
@@ -125,10 +135,11 @@ func _ready() -> void:
 		title_label.add_theme_color_override("font_color", Color(1.0, 0.8, 0.5))
 	if title_label.text != "":
 		# 下の画面の文字と重ならないよう、見出しに帯を敷く
-		var tb = ColorRect.new()
-		tb.color = Color(0.03, 0.03, 0.08, 0.92)
-		tb.position = Vector2(0, 18)
-		tb.size = Vector2(title_label.get_minimum_size().x + 80, 44)
+		var tb = TextureRect.new()
+		tb.texture = UI.tex("ribbon.png")
+		tb.stretch_mode = TextureRect.STRETCH_SCALE
+		tb.position = Vector2(0, 16)
+		tb.size = Vector2(title_label.get_minimum_size().x + 180, 48)
 		add_child(tb)
 		tb.z_index = 4
 		move_child(tb, title_label.get_index())
@@ -139,10 +150,10 @@ func _ready() -> void:
 				var who := str(ln[0])
 				if DB.Characters.DATA.has(who) and not who in seen:
 					seen.append(who)
-			var fx: float = tb.size.x + 12.0
+			var fx: float = title_label.get_minimum_size().x + 64.0
 			for who in seen:
 				var fr := Panel.new()
-				fr.add_theme_stylebox_override("panel", UI.box(Color(0.1, 0.1, 0.16), DB.ccolor(who).lightened(0.2), 2, 6))
+				fr.add_theme_stylebox_override("panel", UI.frame("panel_small.png", 12, Vector4.ZERO))
 				fr.position = Vector2(fx, 16)
 				fr.size = Vector2(46, 46)
 				fr.z_index = 5
@@ -151,8 +162,8 @@ func _ready() -> void:
 				var fc := Portrait.new()
 				fc.face = true
 				fc.setup(who, "normal")
-				fc.position = Vector2(2, 2)
-				fc.size = Vector2(42, 42)
+				fc.position = Vector2(5, 5)
+				fc.size = Vector2(36, 36)
 				fr.add_child(fc)
 				fx += 52.0
 
@@ -194,6 +205,9 @@ func _process(delta: float) -> void:
 		if shown_chars >= total:
 			typing = false
 			text_label.visible_characters = -1
+	if next_mark:
+		next_mark.visible = not typing and box.visible and _input_lock <= 0.0
+		next_mark.position.y = 662.0 + absf(sin(t * 4.0)) * -5.0
 	for k in portraits:
 		portraits[k].visible = cg_tex == null
 	if stage_view:
