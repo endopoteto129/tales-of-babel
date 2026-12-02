@@ -233,7 +233,8 @@ func _draw() -> void:
 				draw_rect(Rect2(-20, y - 20, 1320, 32), top.lerp(bot, i / 23.0))
 			draw_rect(r, Color(0, 0, 0, 0.35))
 		"none":
-			draw_rect(r, Color(0, 0, 0, 0.55))
+			# スキットなど：後ろの画面（メニューなど）が気にならないくらい暗くする
+			draw_rect(r, Color(0.02, 0.02, 0.05, 0.95))
 	if cg_tex:
 		# 画面を覆うように拡大して中央に置く
 		var sc: float = max(r.size.x / cg_tex.get_width(), r.size.y / cg_tex.get_height())

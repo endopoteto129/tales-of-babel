@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/camp.png-8f026a82f94ace501bdb744262da7ab0.cte
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

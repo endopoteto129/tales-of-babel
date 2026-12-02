@@ -238,6 +238,7 @@ func _process(delta: float) -> void:
 			popup_text(player.head() + Vector2(0, -30), "オーバーリミッツ終了", Color(1.0, 0.85, 0.5), 18)
 	for f in fighters.duplicate():
 		f.tick(dt)
+	_separate_allies(dt)
 	_check_ovl_event()
 	for p in projectiles.duplicate():
 		if is_instance_valid(p):
@@ -704,6 +705,24 @@ func popup_text(pos: Vector2, text: String, col: Color, size: int = 22, bounce: 
 		tw.tween_property(l, "position:y", l.position.y - 30, 0.6)
 	tw.tween_property(l, "modulate:a", 0.0, 0.3)
 	tw.tween_callback(l.queue_free)
+
+
+# 味方どうしが同じ場所に重なって見づらくならないよう、手が空いている味方を少しずつ離す
+func _separate_allies(dt: float) -> void:
+	if dt <= 0.0:
+		return
+	var ps: Array = party.filter(func(f) -> bool: return f.alive() and f.state in ["idle", "move", "guard", "cast"])
+	for i in range(ps.size()):
+		for j in range(i + 1, ps.size()):
+			var a: Fighter = ps[i]
+			var b: Fighter = ps[j]
+			var dx: float = b.x - a.x
+			if abs(dx) < 70.0 and abs(b.z - a.z) < 28.0:
+				var push: float = (70.0 - abs(dx)) * 2.5 * dt * (1.0 if dx >= 0.0 else -1.0)
+				if a != player:
+					a.x -= push
+				if b != player:
+					b.x += push
 
 
 func shake(a: float) -> void:

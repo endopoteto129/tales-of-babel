@@ -53,7 +53,8 @@ func _draw() -> void:
 	if pix:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var n: int = PixelArt.strip_frames(pix)
-		PixelArt.draw_strip(self, pix, min(n - 1, int(k * n)), Vector2.ZERO, Color(color.r, color.g, color.b, 1.0), PixelArt.SCALE * scale_k)
+		# 当たった相手（特にボス）が隠れないよう、少し透かして描く
+		PixelArt.draw_strip(self, pix, min(n - 1, int(k * n)), Vector2.ZERO, Color(color.r, color.g, color.b, 0.78 - 0.3 * k), PixelArt.SCALE * scale_k)
 		return
 	match kind:
 		"spark", "crit":

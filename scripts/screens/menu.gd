@@ -22,6 +22,26 @@ func _ready() -> void:
 	bgc.color = Color(0.05, 0.06, 0.11)
 	UI.full(bgc)
 	add_child(bgc)
+	# 背景：いる層の遠景（ドット絵）を暗く敷く
+	var fm: Dictionary = DB.FieldMaps.MAPS.get(Game.floor_num, {})
+	var bgp := "res://assets/field_bg/%s.png" % fm.get("theme", "")
+	if ResourceLoader.exists(bgp):
+		var bt := TextureRect.new()
+		bt.texture = load(bgp)
+		bt.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		bt.stretch_mode = TextureRect.STRETCH_SCALE
+		UI.full(bt)
+		bt.modulate = Color(0.42, 0.42, 0.5)
+		bt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(bt)
+	# 左の項目と右の中身を、金の縁の板に載せる
+	for rr in [Rect2(12, 70, 214, 438), Rect2(232, 70, 1036, 636)]:
+		var pn := Panel.new()
+		pn.add_theme_stylebox_override("panel", UI.box(Color(0.05, 0.06, 0.12, 0.86), Color(0.85, 0.7, 0.4, 0.75), 2, 10))
+		pn.position = rr.position
+		pn.size = rr.size
+		pn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(pn)
 	var head = UI.outlined(UI.label("メニュー", 30, UI.C_GOLD, true), 5)
 	head.position = Vector2(30, 18)
 	add_child(head)
@@ -80,6 +100,17 @@ func _rebuild() -> void:
 				_rebuild(), 18)
 			if i == cidx:
 				b.add_theme_color_override("font_color", UI.C_GOLD)
+			# 名前の左に顔アイコン
+			var face := Portrait.new()
+			face.face = true
+			face.setup(m["id"], "normal")
+			face.custom_minimum_size = Vector2(34, 34)
+			face.size = Vector2(34, 34)
+			face.position = Vector2(4, 3)
+			face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(face)
+			b.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			b.custom_minimum_size = Vector2(b.get_minimum_size().x + 44, 40)
 			char_bar.add_child(b)
 	match tab:
 		0:

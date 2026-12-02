@@ -66,14 +66,26 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if campsite:
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		draw_texture_rect(campsite, Rect2(0, 0, 1280, 720), false)
-		draw_rect(Rect2(780, 0, 500, 720), Color(0.02, 0.02, 0.06, 0.39))
+		# 右の選択肢の下は、絵を切らずに少しずつ暗くする
+		for i in range(40):
+			var x := 640.0 + i * 16.0
+			draw_rect(Rect2(x, 0, 16, 720), Color(0.02, 0.02, 0.06, 0.62 * smoothstep(0.0, 1.0, i / 28.0)))
 	if not campsite:
 		_draw_original_fire()
 	else:
-		var frame := int(t * 12.0) % PixelArt.strip_frames(fire)
-		var cell := float(fire.get_height())
-		draw_texture_rect_region(fire, Rect2(355, 339, 140, 140), Rect2(frame * cell, 0, cell, cell))
+		# 焚火のあかり（ゆらめく）と、ドット絵の炎
+		var glow := 0.85 + sin(t * 9.0) * 0.08 + sin(t * 23.0) * 0.05
+		for i in range(7):
+			draw_circle(Vector2(428, 448), (330.0 - i * 42.0) * glow, Color(1.0, 0.5, 0.15, 0.045))
+		var pf: Texture2D = PixelArt.tex("field/obj_campfire.png")
+		if pf:
+			PixelArt.draw_strip(self, pf, int(t * 8.0), Vector2(428, 430), Color.WHITE, 6.0)
+		else:
+			var frame := int(t * 12.0) % PixelArt.strip_frames(fire)
+			var cell := float(fire.get_height())
+			draw_texture_rect_region(fire, Rect2(355, 339, 140, 140), Rect2(frame * cell, 0, cell, cell))
 	_draw_camp_party()
 
 
@@ -131,13 +143,19 @@ func _draw_camp_party() -> void:
 			draw_rect(Rect2(p2 + Vector2(-16, -hgt), Vector2(32, hgt)), c)
 			draw_circle(p2 + Vector2(0, -hgt - 14), 15, c.lightened(0.1))
 			draw_rect(Rect2(p2 + Vector2(-16, -hgt), Vector2(6, hgt)), lit)
-		draw_string(UI.FONT, p2 + Vector2(-30, 26), DB.cname(members[i]), HORIZONTAL_ALIGNMENT_CENTER, 60, 14, Color(1, 0.85, 0.7, 0.8))
+		var nm := DB.cname(members[i])
+		draw_string_outline(UI.FONT_BOLD, p2 + Vector2(-50, 30), nm, HORIZONTAL_ALIGNMENT_CENTER, 100, 17, 5, Color(0.05, 0.03, 0.02, 0.9))
+		draw_string(UI.FONT_BOLD, p2 + Vector2(-50, 30), nm, HORIZONTAL_ALIGNMENT_CENTER, 100, 17, Color(1, 0.88, 0.72))
 	if not Game.flags.get("pots_absent", false):
 		var pp = Vector2(440, 330 + sin(t * 2.0) * 6)
-		draw_circle(pp, 12, Color(0.5, 0.7, 0.8))
-		draw_rect(Rect2(pp + Vector2(-8, -3), Vector2(16, 6)), Color(0.1, 0.1, 0.15))
-		draw_rect(Rect2(pp + Vector2(-6, -1), Vector2(4, 3)), Color(0.3, 1.0, 0.9))
-		draw_rect(Rect2(pp + Vector2(2, -1), Vector2(4, 3)), Color(0.3, 1.0, 0.9))
+		var pt: Texture2D = PixelArt.tex("battle/pots.png")
+		if pt:
+			PixelArt.draw_strip(self, pt, int(t * 6.0), pp, Color(0.95, 0.85, 0.75), 3.0)
+		else:
+			draw_circle(pp, 12, Color(0.5, 0.7, 0.8))
+			draw_rect(Rect2(pp + Vector2(-8, -3), Vector2(16, 6)), Color(0.1, 0.1, 0.15))
+			draw_rect(Rect2(pp + Vector2(-6, -1), Vector2(4, 3)), Color(0.3, 1.0, 0.9))
+			draw_rect(Rect2(pp + Vector2(2, -1), Vector2(4, 3)), Color(0.3, 1.0, 0.9))
 
 
 func _heal(ratio: float, tp: bool) -> void:

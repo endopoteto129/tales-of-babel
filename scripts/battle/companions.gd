@@ -25,7 +25,7 @@ func tick(dt: float) -> void:
 	var leftmost = 1e9
 	for p in battle.party:
 		leftmost = min(leftmost, p.x)
-	nine_x = lerp(nine_x, clamp(leftmost - 120.0, 50.0, 200.0), min(1.0, dt * 1.5))
+	nine_x = lerp(nine_x, clamp(leftmost - 120.0, 84.0, 200.0), min(1.0, dt * 1.5))
 	queue_redraw()
 
 
