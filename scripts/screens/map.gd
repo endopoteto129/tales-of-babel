@@ -27,6 +27,7 @@ var ftheme := "grass"
 var field_backdrop: Texture2D
 # 層ごとに描き起こした地面の1枚絵（1マス=32ドット）。あればタイルの代わりに使う。
 var field_paint: Texture2D
+var ambience: FieldAmbience
 var backdrop_mask: PackedByteArray
 var field_detail: Texture2D
 var view: Node2D
@@ -80,11 +81,15 @@ func _ready() -> void:
 		var paint := load(paint_path) as Texture2D
 		if paint and paint.get_size() == Vector2(W, H) * DETAIL_CELL:
 			field_paint = paint
-	FieldArt.walker_scale = 1.35 if field_paint != null else 1.0
+	FieldArt.walker_scale = 1.0
 	view = View.new()
 	view.s = self
 	view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(view)
+	if field_paint != null:
+		ambience = FieldAmbience.new()
+		ambience.setup(Game.floor_num, Vector2(W, H) * TS, VIEW)
+		view.add_child(ambience)
 	hud = Hud.new()
 	hud.s = self
 	UI.full(hud)
@@ -226,6 +231,8 @@ func _process(delta: float) -> void:
 	_update_near()
 	_update_cam(false)
 	view.position = -cam
+	if ambience != null:
+		ambience.step(delta, cam)
 	view.queue_redraw()
 	hud.queue_redraw()
 

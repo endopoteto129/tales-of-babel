@@ -474,7 +474,7 @@ static func draw_walker(ci: CanvasItem, sheet_name: String, cid: String, feet: V
 static func draw_symbol(ci: CanvasItem, eid: String, p: Vector2, t: float, facing: float, elite: bool, alert: float, mod: Color = Color.WHITE) -> void:
 	var d: Dictionary = DB.Enemies.DATA.get(eid, {})
 	var col: Color = d.get("color", Color(0.6, 0.6, 0.6)) * mod
-	var sc: float = 1.35 if elite else 1.0
+	var sc: float = 1.5 if elite else 1.0
 	if elite:
 		for i in range(3):
 			ci.draw_circle(p + Vector2(0, -26), 34.0 + i * 7 + sin(t * 4.0 + i) * 3.0, Color(1.0, 0.25, 0.2, 0.09))
