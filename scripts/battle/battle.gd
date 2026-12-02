@@ -561,6 +561,9 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 			chat("low_hp", {"who": tgt.cid})
 
 
+var _extra_shown: Dictionary = {}
+
+
 func _dmg_number(tgt: Fighter, n: int, crit: bool, extra: String, ally: bool) -> void:
 	var col = Color(1.0, 1.0, 1.0)
 	if ally:
@@ -573,7 +576,12 @@ func _dmg_number(tgt: Fighter, n: int, crit: bool, extra: String, ally: bool) ->
 	popup_text(p, str(n), col, 30 if crit else 24, true)
 	if crit:
 		popup_text(p + Vector2(0, -28), "CRITICAL", Color(1, 0.8, 0.3), 16)
+	# 同じ敵の「WEAK」などは、短い間に何度も出さない（文字が重なって読めなくなるため）
+	var now := Time.get_ticks_msec()
+	if extra != "" and now - int(_extra_shown.get(tgt, 0)) < 900:
+		extra = ""
 	if extra != "":
+		_extra_shown[tgt] = now
 		popup_text(p + Vector2(0, -28), extra, Color(0.6, 1.0, 0.6) if extra == "WEAK" else Color(0.7, 0.7, 0.8), 18)
 
 
@@ -717,7 +725,7 @@ func _separate_allies(dt: float) -> void:
 	var ps: Array = party.filter(func(f) -> bool: return f.alive() and f.state in ["idle", "move", "guard", "cast", "act"])
 	# 敵が一体（ボス戦など）だと全員が同じ所に集まりやすいので、間隔を広めにとる
 	var solo: bool = enemies.filter(func(e) -> bool: return e.alive()).size() == 1
-	var gap: float = 130.0 if solo else 105.0
+	var gap: float = 130.0 if solo else 118.0
 	for i in range(ps.size()):
 		for j in range(i + 1, ps.size()):
 			var a: Fighter = ps[i]
@@ -751,16 +759,28 @@ func flash(c: Color) -> void:
 # ------------------------------------------------------------ 通知
 # 近くにまだ出ている文字があれば、重ならないよう上へずらす
 func _avoid_overlap(l: Control, size: int) -> void:
-	var w: float = max(120.0, l.get_minimum_size().x)
-	for i in range(6):
+	# 実際の文字の幅どうしで重なりを調べ、重なれば上へ、上が詰まっていれば左右へ逃がす
+	var w: float = l.get_minimum_size().x
+	var base := l.position
+	var tries := [Vector2.ZERO]
+	for k in range(1, 6):
+		tries.append(Vector2(0, -(size + 6) * k))
+	for k in range(1, 4):
+		tries.append(Vector2(-(w * 0.6 + 20) * k, 0))
+		tries.append(Vector2((w * 0.6 + 20) * k, 0))
+	for off in tries:
+		l.position = base + off
 		var hit := false
 		for c in layer_fx.get_children():
-			if c is Label and c != l and c.modulate.a > 0.3 and abs(c.position.x - l.position.x) < w and abs(c.position.y - l.position.y) < size + 4:
-				hit = true
-				break
+			if c is Label and c != l and c.modulate.a > 0.3:
+				var cw: float = c.size.x if c.size.x > 0.0 else c.get_minimum_size().x
+				var ch: float = c.size.y if c.size.y > 0.0 else c.get_minimum_size().y
+				if Rect2(c.position, Vector2(cw, ch * 0.8)).intersects(Rect2(l.position, Vector2(w, size * 1.05))):
+					hit = true
+					break
 		if not hit:
-			break
-		l.position.y -= size + 6
+			return
+	l.position = base + Vector2(0, -(size + 6) * 2)
 
 
 func on_arte_used(f: Fighter, name: String, level: int) -> void:

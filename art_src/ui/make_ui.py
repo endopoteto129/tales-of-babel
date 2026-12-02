@@ -209,8 +209,7 @@ def tab(name, on):
     if on:
         grad_fill(im, (0, 0, w - 1, h - 1), (60, 52, 40, 250), (24, 22, 36, 250))
         d.line([(0, h - 1), (w - 1, h - 1)], fill=GOLD)
-        d.line([(0, 0), (w - 1, 0)], fill=GOLD_HI)
-        diamond(d, 3, h // 2, 2, GOLD, GOLD_HI)
+        d.line([(0, 0), (w - 1, 0)], fill=GOLD_DK)
     else:
         grad_fill(im, (0, 0, w - 1, h - 1), (18, 20, 40, 200), (10, 10, 24, 200))
         d.line([(0, h - 1), (w - 1, h - 1)], fill=GOLD_DK[:3] + (160,))

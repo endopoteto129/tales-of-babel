@@ -68,7 +68,7 @@ func _ready() -> void:
 	tabs_box = VBoxContainer.new()
 	tabs_box.position = Vector2(26, 86)
 	tabs_box.custom_minimum_size = Vector2(186, 0)
-	tabs_box.add_theme_constant_override("separation", 6)
+	tabs_box.add_theme_constant_override("separation", 3)
 	add_child(tabs_box)
 	for i in range(TABS.size()):
 		var idx = i
@@ -110,8 +110,9 @@ func _rebuild() -> void:
 	for i in range(tabs_box.get_child_count()):
 		var tb: Button = tabs_box.get_child(i)
 		if i == tab:
-			tb.add_theme_stylebox_override("normal", UI._btn_box("btn_pressed.png"))
-			tb.add_theme_color_override("font_color", UI.C_GOLD_HI)
+			# カーソル（金の地）と見分けられるよう、開いている項目は藍の地に金の文字と下線だけ
+			tb.add_theme_stylebox_override("normal", UI.frame("tab_on.png", 8, Vector4(22, 7, 22, 7)))
+			tb.add_theme_color_override("font_color", UI.C_GOLD)
 		else:
 			tb.remove_theme_stylebox_override("normal")
 			tb.remove_theme_color_override("font_color")

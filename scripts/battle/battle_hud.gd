@@ -115,8 +115,13 @@ func _draw() -> void:
 		if battle.ovl_unlocked():
 			hint += "  Y:オーバーリミッツ" if Game.pad_mode else "  I:オーバーリミッツ"
 		hint += "  右スティック:仲間に指示  START:メニュー" if Game.pad_mode else "  Esc:メニュー"
-		draw_string_outline(UI.FONT, Vector2(12, 610), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 3, Color(0, 0, 0, 0.5))
-		draw_string(UI.FONT, Vector2(12, 610), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.7))
+		# 操作の案内は戦闘の始めだけ帯に乗せて出し、少しすると消える（メニューの「操作説明」で読める）
+		var ha: float = clamp(1.0 - (t - 6.0) / 1.5, 0.0, 1.0)
+		if ha > 0.0:
+			var hw: float = UI.FONT.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 60.0
+			draw_texture_rect(UI.tex("ribbon.png"), Rect2(0, 590, max(hw, 400.0), 26), false, Color(1, 1, 1, ha))
+			draw_string_outline(UI.FONT, Vector2(30, 609), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 3, Color(0, 0, 0, 0.6 * ha))
+			draw_string(UI.FONT, Vector2(30, 609), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.85 * ha))
 
 
 # 仲間のパネル：顔・名前・Lv・HP/TP。操作中は金の枠、HP が少ないと赤い枠
@@ -260,8 +265,13 @@ func _draw_enemies() -> void:
 		var bobv = sin(t * 6.0) * 4.0
 		UI.poly(self, PackedVector2Array([hp2 + Vector2(-9, -14 + bobv), hp2 + Vector2(9, -14 + bobv), hp2 + Vector2(0, -2 + bobv)]), Color(1, 0.85, 0.3))
 		if not tg.data.get("boss", false):
-			draw_string(UI.FONT_BOLD, Vector2(16, 34), tg.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.9, 0.85))
-			UI.bar(self, Rect2(16, 42, 200, 8), tg.hp_ratio(), Color(1.0, 0.35, 0.3))
+			# 狙っている敵：左上に小さな名札と HP（ボスの名札と同じ見た目）
+			_styles()
+			var nw: float = max(220.0, UI.font_head().get_string_size(tg.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 70.0)
+			_sb_plate.draw(get_canvas_item(), Rect2(10, 8, nw, 32))
+			draw_string_outline(UI.font_head(), Vector2(10, 31), tg.display_name, HORIZONTAL_ALIGNMENT_CENTER, nw, 18, 4, Color(0.02, 0.02, 0.06, 0.9))
+			draw_string(UI.font_head(), Vector2(10, 31), tg.display_name, HORIZONTAL_ALIGNMENT_CENTER, nw, 18, Color(1.0, 0.92, 0.85))
+			_gauge(Rect2(22, 42, nw - 24, 12), tg.hp_ratio(), Color(0.9, 0.2, 0.25))
 
 
 # タッチ操作のときは右下にボタンが並ぶので、絆とOVLのゲージを上へ逃がす
