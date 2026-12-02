@@ -234,7 +234,13 @@ func _draw() -> void:
 			draw_rect(r, Color(0, 0, 0, 0.35))
 		"none":
 			# スキットなど：後ろの画面（メニューなど）が気にならないくらい暗くする
-			draw_rect(r, Color(0.02, 0.02, 0.05, 0.95))
+			draw_rect(r, Color(0.02, 0.02, 0.05, 1.0))
+			# 何も無い黒だと寂しいので、ゆっくり漂う小さな光
+			for i in range(24):
+				var p = Vector2(fmod(i * 197.0 + t * (6 + i % 5), 1300.0), fmod(i * 83.0 - t * (4 + i % 3) * 3.0, 740.0))
+				if p.y < 0:
+					p.y += 740
+				draw_rect(Rect2(p, Vector2(3, 3)), Color(1.0, 0.85, 0.95, 0.12))
 	if cg_tex:
 		# 画面を覆うように拡大して中央に置く
 		var sc: float = max(r.size.x / cg_tex.get_width(), r.size.y / cg_tex.get_height())

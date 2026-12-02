@@ -162,7 +162,8 @@ func _draw_enemies() -> void:
 				draw_rect(Rect2(p + Vector2(0, 7), Vector2(60 * e.armor / e.armor_max, 3)), Color(0.9, 0.9, 0.6))
 	if boss:
 		var r = Rect2(240, 40, 800, 22)
-		draw_string(UI.FONT_BOLD, Vector2(240, 32), boss.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.9, 0.85))
+		draw_string_outline(UI.FONT_BOLD, Vector2(244, 33), boss.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color(0.05, 0.03, 0.05, 0.9))
+		draw_string(UI.FONT_BOLD, Vector2(244, 33), boss.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.9, 0.85))
 		draw_rect(Rect2(r.position - Vector2(3, 3), r.size + Vector2(6, 6)), Color(0, 0, 0, 0.7))
 		draw_rect(Rect2(r.position, Vector2(r.size.x * boss.hp_ratio(), r.size.y)), Color(0.85, 0.15, 0.2))
 		draw_rect(Rect2(r.position, Vector2(r.size.x * boss.hp_ratio(), 6)), Color(1, 0.5, 0.5, 0.6))

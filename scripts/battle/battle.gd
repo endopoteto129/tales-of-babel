@@ -711,13 +711,16 @@ func popup_text(pos: Vector2, text: String, col: Color, size: int = 22, bounce: 
 func _separate_allies(dt: float) -> void:
 	if dt <= 0.0:
 		return
-	var ps: Array = party.filter(func(f) -> bool: return f.alive() and f.state in ["idle", "move", "guard", "cast"])
+	var ps: Array = party.filter(func(f) -> bool: return f.alive() and f.state in ["idle", "move", "guard", "cast", "act"])
 	for i in range(ps.size()):
 		for j in range(i + 1, ps.size()):
 			var a: Fighter = ps[i]
 			var b: Fighter = ps[j]
 			var dx: float = b.x - a.x
 			if abs(dx) < 70.0 and abs(b.z - a.z) < 28.0:
+				# 同じ位置なら奥行きでずらす（技の途中でも少しだけ）
+				if abs(dx) < 4.0:
+					b.z = clamp(b.z + 40.0 * dt * (1.0 if b.z <= a.z else -1.0), 0.0, Z_MAX)
 				var push: float = (70.0 - abs(dx)) * 2.5 * dt * (1.0 if dx >= 0.0 else -1.0)
 				if a != player:
 					a.x -= push

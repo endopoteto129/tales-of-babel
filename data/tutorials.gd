@@ -32,4 +32,5 @@ static func text_of(id: String) -> String:
 	var t: String = DATA[id]["text"]
 	for k in ["attack", "arte", "jump", "guard", "dodge", "target", "link", "overlimit", "skit", "menu", "accept", "move", "allies"]:
 		t = t.replace("{%s}" % k, "[color=#ffd27a][%s][/color]" % Game.key(k))
+	t = t.replace("{dir}", "[color=#ffd27a][%s][/color]" % Game.key("dir"))
 	return t
