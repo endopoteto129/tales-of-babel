@@ -132,6 +132,29 @@ func _ready() -> void:
 		add_child(tb)
 		tb.z_index = 4
 		move_child(tb, title_label.get_index())
+		if mode == "skit":
+			# 見出しの右に、このスキットに出てくる仲間の顔を並べる
+			var seen: Array = []
+			for ln in lines:
+				var who := str(ln[0])
+				if DB.Characters.DATA.has(who) and not who in seen:
+					seen.append(who)
+			var fx: float = tb.size.x + 12.0
+			for who in seen:
+				var fr := Panel.new()
+				fr.add_theme_stylebox_override("panel", UI.box(Color(0.1, 0.1, 0.16), DB.ccolor(who).lightened(0.2), 2, 6))
+				fr.position = Vector2(fx, 16)
+				fr.size = Vector2(46, 46)
+				fr.z_index = 5
+				fr.clip_contents = true
+				add_child(fr)
+				var fc := Portrait.new()
+				fc.face = true
+				fc.setup(who, "normal")
+				fc.position = Vector2(2, 2)
+				fc.size = Vector2(42, 42)
+				fr.add_child(fc)
+				fx += 52.0
 
 	caption = UI.outlined(UI.label("", 40, Color(1, 1, 1), true), 8)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

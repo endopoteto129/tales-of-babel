@@ -694,6 +694,7 @@ func spawn_fx(k: String, pos: Vector2, c: Color, s: float = 1.0) -> void:
 func popup_text(pos: Vector2, text: String, col: Color, size: int = 22, bounce: bool = false) -> void:
 	var l = UI.outlined(UI.label(text, size, col, true), 5)
 	l.position = pos - Vector2(text.length() * size * 0.3, size)
+	_avoid_overlap(l, size)
 	l.z_index = 20
 	layer_fx.add_child(l)
 	var tw = l.create_tween()
@@ -717,11 +718,11 @@ func _separate_allies(dt: float) -> void:
 			var a: Fighter = ps[i]
 			var b: Fighter = ps[j]
 			var dx: float = b.x - a.x
-			if abs(dx) < 70.0 and abs(b.z - a.z) < 28.0:
+			if abs(dx) < 105.0 and abs(b.z - a.z) < 28.0:
 				# 同じ位置なら奥行きでずらす（技の途中でも少しだけ）
 				if abs(dx) < 4.0:
 					b.z = clamp(b.z + 40.0 * dt * (1.0 if b.z <= a.z else -1.0), 0.0, Z_MAX)
-				var push: float = (70.0 - abs(dx)) * 2.5 * dt * (1.0 if dx >= 0.0 else -1.0)
+				var push: float = (105.0 - abs(dx)) * 3.5 * dt * (1.0 if dx >= 0.0 else -1.0)
 				if a != player:
 					a.x -= push
 				if b != player:
@@ -739,6 +740,20 @@ func flash(c: Color) -> void:
 
 
 # ------------------------------------------------------------ 通知
+# 近くにまだ出ている文字があれば、重ならないよう上へずらす
+func _avoid_overlap(l: Control, size: int) -> void:
+	var w: float = max(120.0, l.get_minimum_size().x)
+	for i in range(6):
+		var hit := false
+		for c in layer_fx.get_children():
+			if c is Label and c != l and c.modulate.a > 0.3 and abs(c.position.x - l.position.x) < w and abs(c.position.y - l.position.y) < size + 4:
+				hit = true
+				break
+		if not hit:
+			break
+		l.position.y -= size + 6
+
+
 func on_arte_used(f: Fighter, name: String, level: int) -> void:
 	if f == player:
 		hud.show_arte_name(name, level)
@@ -746,6 +761,7 @@ func on_arte_used(f: Fighter, name: String, level: int) -> void:
 		var col = Color(0.8, 0.9, 1.0) if f.team == 0 else Color(1.0, 0.6, 0.55)
 		var lbl = UI.outlined(UI.label(name, 18, col, true), 5)
 		lbl.position = f.head() + Vector2(-name.length() * 9, -60)
+		_avoid_overlap(lbl, 18)
 		lbl.z_index = 15
 		layer_fx.add_child(lbl)
 		var tw = lbl.create_tween()
@@ -1251,7 +1267,8 @@ func _tick_chat(delta: float) -> void:
 			var anchor = speaker_pos(chat_speaker)
 			chat_bubble.position = anchor - Vector2(chat_bubble.size.x / 2.0, chat_bubble.size.y + 8) + world.position
 			chat_bubble.position.x = clamp(chat_bubble.position.x, 8, 1272 - chat_bubble.size.x)
-			chat_bubble.position.y = max(chat_bubble.position.y, 120)
+			# 吹き出しの下端は、キャラの頭より上（y=320）に収めて、姿を隠さない
+			chat_bubble.position.y = clamp(chat_bubble.position.y, 110, 320 - chat_bubble.size.y)
 		if chat_t <= 0.0 and is_instance_valid(chat_bubble):
 			chat_bubble.queue_free()
 		return
