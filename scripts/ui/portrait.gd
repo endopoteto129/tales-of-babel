@@ -20,6 +20,7 @@ var expr := ""
 var flip := false
 var dim := false
 var bob := 0.0
+var face := false   # true なら顔のまわりだけを四角に切り出して描く（会話枠の顔アイコン）
 var _t := 0.0
 static var _tex_cache: Dictionary = {}
 
@@ -40,6 +41,15 @@ func _draw() -> void:
 	if cid == "" or not DB.Characters.DATA.has(cid):
 		return
 	var tex := _image()
+	if tex and face:
+		var fa: Vector2 = FACE_ANCHORS.get(cid, Vector2(0.5, 0.22))
+		var side: float = tex.get_width() * (0.62 if cid == "pots" else 0.42)
+		var c := Vector2(tex.get_width() * fa.x, tex.get_height() * fa.y + side * 0.08)
+		var src := Rect2(c - Vector2(side, side) / 2.0, Vector2(side, side))
+		src.position.x = clamp(src.position.x, 0.0, tex.get_width() - side)
+		src.position.y = clamp(src.position.y, 0.0, tex.get_height() - side)
+		draw_texture_rect_region(tex, Rect2(Vector2.ZERO, size), src)
+		return
 	if tex:
 		# 立ち絵画像があれば、それを足元合わせで描く（無ければ下の図形で描く）
 		var k: float = min(size.x / tex.get_width(), size.y / tex.get_height())

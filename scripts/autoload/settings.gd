@@ -8,6 +8,7 @@ var bgm := 7      # 0〜10
 var se := 8       # 0〜10
 var text_speed := 1
 var shake := true
+var event_style := 0   # イベントの見せ方 0: ドットの芝居 1: 立ち絵
 
 # 元の音量（10 段階の 8 で今までと同じ大きさになるようにする基準）
 const BGM_BASE_DB := -10.0
@@ -21,6 +22,7 @@ func _ready() -> void:
 		se = int(cf.get_value("audio", "se", se))
 		text_speed = int(cf.get_value("game", "text_speed", text_speed))
 		shake = bool(cf.get_value("game", "shake", shake))
+		event_style = int(cf.get_value("game", "event_style", event_style))
 	apply()
 
 
@@ -30,6 +32,7 @@ func save() -> void:
 	cf.set_value("audio", "se", se)
 	cf.set_value("game", "text_speed", text_speed)
 	cf.set_value("game", "shake", shake)
+	cf.set_value("game", "event_style", event_style)
 	cf.save(PATH)
 
 
@@ -80,6 +83,14 @@ func build_panel(parent: Control, on_back: Callable) -> VBoxContainer:
 		upd2.call()
 		Sfx.play("select"))
 	v.add_child(sh)
+	var es := UI.button("", func() -> void: pass, 20)
+	var upd3 := func() -> void: es.text = "イベントの見せ方：%s" % ("ドットの芝居" if event_style == 0 else "立ち絵")
+	upd3.call()
+	es.pressed.connect(func() -> void:
+		event_style = 1 - event_style
+		upd3.call()
+		Sfx.play("select"))
+	v.add_child(es)
 	v.add_child(UI.button("戻る", func() -> void:
 		save()
 		on_back.call(), 20))

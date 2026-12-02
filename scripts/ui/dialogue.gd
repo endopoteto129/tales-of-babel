@@ -30,6 +30,11 @@ var shake := 0.0
 var flash := 0.0
 var flash_color := Color.WHITE
 var _done := false
+var stage_mode := false        # ストーリーを、立ち絵ではなくドットの芝居で見せる
+var stage_view: StageView
+var face_icon: Portrait
+var face_frame: Panel
+var fx_layer: Control
 var _input_lock := 0.25
 
 
@@ -50,6 +55,11 @@ func _ready() -> void:
 	UI.full(stage)
 	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stage)
+	stage_mode = mode == "story" and Settings.event_style == 0
+	if stage_mode:
+		stage_view = StageView.new()
+		stage_view.bg = bg
+		stage.add_child(stage_view)
 
 	box = UI.panel(Color(0.04, 0.05, 0.1, 0.98), Color(0.8, 0.68, 0.45))
 	var bsb: StyleBoxFlat = box.get_theme_stylebox("panel")
@@ -63,6 +73,27 @@ func _ready() -> void:
 	box.z_index = 5
 	text_label = UI.rich("", 24)
 	text_label.custom_minimum_size = Vector2(1020, 130)
+	if stage_mode:
+		# 会話枠の左に話す人の顔を出す
+		bsb.content_margin_left = 196
+		text_label.custom_minimum_size = Vector2(850, 130)
+		face_frame = Panel.new()
+		var fsb := StyleBoxFlat.new()
+		fsb.bg_color = Color(0.1, 0.1, 0.16)
+		fsb.border_color = Color(0.8, 0.68, 0.45)
+		fsb.set_border_width_all(2)
+		face_frame.add_theme_stylebox_override("panel", fsb)
+		face_frame.position = Vector2(128, 534)
+		face_frame.size = Vector2(150, 142)
+		face_frame.z_index = 6
+		face_frame.visible = false
+		add_child(face_frame)
+		face_icon = Portrait.new()
+		face_icon.face = true
+		face_icon.position = Vector2(3, 3)
+		face_icon.size = Vector2(144, 136)
+		face_icon.clip_contents = true
+		face_frame.add_child(face_icon)
 	text_label.fit_content = false
 	box.add_child(text_label)
 
@@ -115,6 +146,13 @@ func _ready() -> void:
 	hint_label.position = Vector2(1000, 694)
 	add_child(hint_label)
 	hint_label.z_index = 5
+	# 画面の一番手前に描く効果（フラッシュ、記録の枠）
+	fx_layer = Control.new()
+	UI.full(fx_layer)
+	fx_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fx_layer.z_index = 4
+	fx_layer.draw.connect(_draw_fx)
+	add_child(fx_layer)
 	_next()
 
 
@@ -135,11 +173,31 @@ func _process(delta: float) -> void:
 			text_label.visible_characters = -1
 	for k in portraits:
 		portraits[k].visible = cg_tex == null
+	if stage_view:
+		stage_view.visible = cg_tex == null
 	queue_redraw()
+	fx_layer.queue_redraw()
+
+
+func _draw_fx() -> void:
+	var r = Rect2(Vector2(-20, -20), size + Vector2(40, 40))
+	if stage_mode and bg == "rec" and cg_tex == null:
+		# ドットの芝居の上に「P-02 の記録映像」の枠を重ねる
+		for y in range(0, 720, 4):
+			fx_layer.draw_line(Vector2(0, y), Vector2(1280, y), Color(0.3, 0.6, 0.6, 0.07), 1.0)
+		fx_layer.draw_rect(Rect2(20, 14, 1240, 692), Color(0.5, 0.9, 0.9, 0.35), false, 2.0)
+		if fmod(t, 1.2) < 0.7:
+			fx_layer.draw_circle(Vector2(1180, 40), 9, Color(1.0, 0.2, 0.2))
+		fx_layer.draw_string(UI.FONT_BOLD, Vector2(1196, 48), "REC", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1, 0.3, 0.3))
+		fx_layer.draw_string(UI.FONT, Vector2(1050, 76), "P-02 LOG", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.6, 1.0, 0.9, 0.8))
+	if flash > 0.0:
+		fx_layer.draw_rect(r, Color(flash_color.r, flash_color.g, flash_color.b, flash))
 
 
 func _draw() -> void:
 	var r = Rect2(Vector2(-20, -20), size + Vector2(40, 40))
+	if stage_mode and cg_tex == null:
+		return   # 背景は StageView が描く
 	match bg:
 		"black":
 			draw_rect(r, Color(0.02, 0.02, 0.04, 1.0))
@@ -181,8 +239,6 @@ func _draw() -> void:
 		var sc: float = max(r.size.x / cg_tex.get_width(), r.size.y / cg_tex.get_height())
 		var sz: Vector2 = cg_tex.get_size() * sc
 		draw_texture_rect(cg_tex, Rect2(r.position + (r.size - sz) / 2.0, sz), false)
-	if flash > 0.0:
-		draw_rect(r, Color(flash_color.r, flash_color.g, flash_color.b, flash))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -254,6 +310,8 @@ func _command(line: Array, skipping: bool) -> bool:
 		"@bg":
 			bg = line[1]
 			cg_tex = null
+			if stage_view:
+				stage_view.bg = bg
 		"@cg":
 			# スチル画像がまだ無いときは何もしない（仮の背景と立ち絵のまま進む）
 			var path := "res://assets/stills/%s.png" % (line[1] if line.size() > 1 else "")
@@ -271,10 +329,14 @@ func _command(line: Array, skipping: bool) -> bool:
 				Sfx.play(line[1])
 		"@leave":
 			_remove_portrait(line[1])
+			if stage_view:
+				stage_view.leave(line[1])
 		"@clear":
 			cg_tex = null
 			for k in portraits.keys():
 				_remove_portrait(k)
+			if stage_view:
+				stage_view.clear()
 		"@caption":
 			if not skipping:
 				_show_caption(line[1])
@@ -289,6 +351,8 @@ func _command(line: Array, skipping: bool) -> bool:
 func _show_caption(text: String, dur: float = 1.6) -> void:
 	caption.text = text
 	box.visible = false
+	if face_frame:
+		face_frame.visible = false
 	name_panel.visible = false
 	narr_label.text = ""
 	var tw = create_tween()
@@ -302,6 +366,8 @@ func _show_line(sp: String, text: String, expr: String) -> void:
 	text = text.replace("{leader}", DB.cname("ren"))
 	if sp == "":
 		box.visible = false
+		if face_frame:
+			face_frame.visible = false
 		name_panel.visible = false
 		narr_label.text = text
 		narr_label.modulate.a = 0.0
@@ -309,15 +375,27 @@ func _show_line(sp: String, text: String, expr: String) -> void:
 		typing = false
 		for k in portraits:
 			portraits[k].modulate = Color(0.45, 0.45, 0.5)
+		if stage_view:
+			stage_view.speaker = ""
 		return
 	narr_label.text = ""
 	box.visible = true
 	var known = DB.Characters.DATA.has(sp)
 	name_panel.visible = true
 	name_label.text = DB.cname(sp) if known else sp
+	if stage_mode:
+		face_frame.visible = known
+		if known:
+			face_icon.setup(sp, expr)
+		# 「（通信）」の台詞はその場にいない人なので、顔だけ出して立たせない
+		if StageView.can_act(sp) and not text.begins_with("（通信）"):
+			stage_view.act(sp, expr)
+		else:
+			stage_view.speaker = ""
 	if known:
 		name_label.add_theme_color_override("font_color", DB.ccolor(sp).lightened(0.35))
-		_ensure_portrait(sp, expr)
+		if not stage_mode:
+			_ensure_portrait(sp, expr)
 	else:
 		name_label.add_theme_color_override("font_color", UI.C_GOLD)
 	text_label.text = text

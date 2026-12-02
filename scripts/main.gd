@@ -70,6 +70,8 @@ func _ready() -> void:
 	if "--touchtest" in args:
 		add_child(load("res://scripts/touchtest.gd").new())
 		return
+	if "--stagetest" in args:
+		add_child(load("res://scripts/stagetest.gd").new())
 	if "--uitest" in args:
 		add_child(load("res://scripts/uitest.gd").new())
 		return
