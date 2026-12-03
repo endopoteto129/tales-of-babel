@@ -113,6 +113,8 @@ func _draw() -> void:
 		var hint = "WASD:移動  J:攻撃  K/L/I/O:術技  Space:ジャンプ  U:ガード(+方向で回避)  Tab:ターゲット"
 		if Game.pad_mode:
 			hint = "X:攻撃  Y/B:術技(RT+Y/Bで残り2つ)  A:ジャンプ  LB:ガード(+スティックで回避)  右スティック:ターゲット"
+		if battle.party.size() > 1:
+			hint += "  RB:交代" if Game.pad_mode else "  Q:交代"
 		if battle.link_unlocked():
 			hint += "  LT:共鳴秘技" if Game.pad_mode else "  E:共鳴秘技"
 		if battle.ovl_unlocked():
@@ -382,6 +384,17 @@ func _draw_buffs() -> void:
 		x += w + 6
 		if x > 900:
 			break
+
+
+# 交代：入ってきたキャラの名前を足元に小さく出す
+func on_switch(f: Fighter) -> void:
+	var l = UI.outlined(UI.label(f.display_name, 22, DB.ccolor(f.cid).lightened(0.3), true), 5)
+	l.position = f.head() + battle.world.position + Vector2(-40, -70)
+	add_child(l)
+	var tw = l.create_tween()
+	tw.tween_property(l, "position:y", l.position.y - 16, 0.5)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.5).set_delay(0.3)
+	tw.tween_callback(l.queue_free)
 
 
 # ------------------------------------------------------------ 演出

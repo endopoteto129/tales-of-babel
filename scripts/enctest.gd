@@ -91,6 +91,27 @@ func _ready() -> void:
 	await get_tree().create_timer(0.1).timeout
 	await _shot("5_cover")
 	print("[enc] cover: count=", b.assist_count, " covers_left=", b.covers_left, " ren hp=%.2f" % p.hp_ratio())
+	# 交代：術技が当たっている最中に交代すると交代連携
+	await get_tree().create_timer(1.0).timeout
+	p.hp = p.max_hp
+	p.tp = p.max_tp
+	b.player_target = e
+	p.x = e.x - 80
+	p.facing = 1
+	await _press("arte1")
+	await get_tree().create_timer(0.25).timeout
+	print("[enc] before switch: ren state=", p.state, " hit_any=", p.act_hit_any)
+	await _press("switch")
+	await get_tree().create_timer(0.1).timeout
+	await _shot("6_switch")
+	print("[enc] after switch: player=", b.player.cid, " is_player=", b.player.is_player, " ren is_player=", p.is_player, " chains=", b.chain_switch_count)
+	var p2 = b.player
+	p2.tp = p2.max_tp
+	await get_tree().create_timer(0.6).timeout
+	await _shot("6b_switch_later")
+	await _press("arte1")
+	await get_tree().create_timer(0.05).timeout
+	print("[enc] new player arte1 -> state=", p2.state, " act=", p2.act_name, " cast=", p2.cast_id)
 	# 2) 奇襲：マップに戻して、追ってきた敵に背中から触れられる
 	Game.debug_setup(1, false)
 	Game.flags["floor_started_1"] = true

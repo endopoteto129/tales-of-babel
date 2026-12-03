@@ -331,18 +331,25 @@ func _apply_advantage(adv: String) -> void:
 			adv_text = "奇襲された！"
 
 
+# 操作キャラは輪郭線で目立たせる（CanvasGroup に入れて縁取りのシェーダーをかける）
+func _wrap_player(f: Fighter, move: bool) -> void:
+	var g := CanvasGroup.new()
+	g.fit_margin = 8.0
+	var mat := ShaderMaterial.new()
+	mat.shader = OUTLINE_SHADER
+	g.material = mat
+	layer_fighters.add_child(g)
+	if move:
+		f.get_parent().remove_child(f)
+	g.add_child(f)
+	f.z_index = 0
+	player_group = g
+
+
 func _add_fighter(f: Fighter) -> void:
 	fighters.append(f)
 	if f.is_player:
-		# 操作キャラは輪郭線で目立たせる（CanvasGroup に入れて縁取りのシェーダーをかける）
-		var g := CanvasGroup.new()
-		g.fit_margin = 8.0
-		var mat := ShaderMaterial.new()
-		mat.shader = OUTLINE_SHADER
-		g.material = mat
-		layer_fighters.add_child(g)
-		g.add_child(f)
-		player_group = g
+		_wrap_player(f, false)
 	else:
 		layer_fighters.add_child(f)
 	f.position = Vector2(f.x, f.ground_y() - f.h)
@@ -391,7 +398,9 @@ func _tutorial(id: String) -> void:
 
 
 func _check_tutorials() -> void:
-	if link >= 100.0 and link_unlocked() and not Game.flags.get("tut_link", false):
+	if party.size() >= 2 and player.is_player and time > 2.0 and not Game.flags.get("tut_teamwork", false):
+		_tutorial("teamwork")
+	elif link >= 100.0 and link_unlocked() and not Game.flags.get("tut_link", false):
 		_tutorial("link")
 	elif ovl >= 100.0 and not Game.flags.get("tut_ovl", false):
 		_tutorial("ovl")
@@ -503,6 +512,8 @@ func _poll_commands() -> void:
 		fire_finisher()
 	elif Input.is_action_just_pressed("target"):
 		_cycle_target()
+	elif Input.is_action_just_pressed("switch"):
+		switch_next()
 	elif Input.is_action_just_pressed("link"):
 		try_link()
 	elif Input.is_action_just_pressed("overlimit"):
@@ -514,6 +525,84 @@ func _poll_commands() -> void:
 		for i in range(3):
 			if Input.is_action_just_pressed("ally%d" % (i + 1)):
 				_shortcut(i + 1)
+
+
+# ------------------------------------------------------------ 交代
+# 操作キャラを次の仲間へ。入ってきた仲間は狙っている敵へ飛び込んで「交代攻撃」。
+# 前のキャラの術技が当たっている最中なら「交代連携」でダメージと絆が増える
+var switch_cd := 0.0
+var switch_count := 0
+var chain_switch_count := 0
+const SWITCH_CD := 0.9
+
+
+func switch_next() -> void:
+	if player == null or not player.is_player or frozen or ended or time < switch_cd:
+		return
+	var alive: Array = party.filter(func(p) -> bool: return p.alive())
+	if alive.size() < 2:
+		return
+	var idx: int = alive.find(player)
+	var nxt: Fighter = alive[(idx + 1) % alive.size()]
+	switch_to(nxt)
+
+
+func switch_to(nxt: Fighter) -> void:
+	var old: Fighter = player
+	if nxt == old or not nxt.alive():
+		return
+	switch_cd = time + SWITCH_CD
+	old.is_player = false
+	old.ai_t = 0.4
+	old.tp = minf(old.max_tp, old.tp + old.max_tp * 0.06)
+	nxt.is_player = true
+	player = nxt
+	# 輪郭線の入れ物を付け替える
+	if is_instance_valid(player_group):
+		var og: CanvasGroup = player_group
+		og.remove_child(old)
+		layer_fighters.add_child(old)
+		og.queue_free()
+		_wrap_player(nxt, true)
+	Sfx.play("link", 1.6, -8)
+	switch_count += 1
+	var tgt: Fighter = player_target if player_target and player_target.alive() else nearest_enemy(nxt)
+	if tgt == null:
+		hud.on_switch(nxt)
+		return
+	# 前のキャラの攻撃がこの敵に当たったばかりなら、交代連携
+	var lh: Array = last_hitter.get(tgt, [])
+	var chained: bool = not lh.is_empty() and lh[0] == old and time - lh[1] < 0.6
+	var a: Dictionary = DB.Assists.DATA.get(nxt.cid, DB.Assists.DATA["ren"])
+	var side: int = int(signf(nxt.x - tgt.x))
+	if side == 0:
+		side = -1
+	if not a.get("ranged", false):
+		spawn_fx("dust", Vector2(nxt.x, nxt.ground_y()), Color(1, 1, 1, 0.7), 0.8)
+		nxt.x = clampf(tgt.x + side * (tgt.body.x / 2.0 + 36.0), LEFT + 30, RIGHT - 30)
+		nxt.z = tgt.z
+		nxt.h = 0.0
+		nxt.vy = 0.0
+	nxt.facing = 1 if tgt.x > nxt.x else -1
+	nxt.cast_id = ""
+	nxt.act = {"startup": 0.0, "active": 0.0, "recovery": 0.25}
+	nxt.act_t = 0.0
+	nxt.act_level = 1
+	nxt.set_state("act")
+	nxt.invul = maxf(nxt.invul, 0.4)
+	hud.on_switch(nxt)
+	var pw: float = a["power"] * (1.0 if chained else 0.55)
+	var spec := {"power": pw, "knock": a["knock"] * 0.6, "launch": a["launch"] * 0.6, "color": a["color"], "stun": 1.4,
+		"magic": a.get("magic", false), "element": a.get("element", "")}
+	apply_hit(nxt, tgt, spec, pw, a.get("ranged", false), nxt.facing)
+	spawn_hit(tgt.center(), a["color"], nxt.facing, "magic" if a.get("ranged", false) else "melee", chained, false)
+	if chained:
+		chain_switch_count += 1
+		popup_text(tgt.head() + Vector2(0, -24), "交代連携！", Color(1.0, 0.8, 0.5), 26, true)
+		hitstop = maxf(hitstop, 0.08)
+		shake(0.3)
+		if link_unlocked():
+			link = minf(100.0, link + 7.0 * Game.bmod("link_gain_mult"))
 
 
 func _cycle_target() -> void:
@@ -665,7 +754,7 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 	if tgt.team == 1 and tgt.guard_rate > 0.0 and tgt.state in ["idle", "move"] and tgt.facing == -dir and randf() < tgt.guard_rate * 0.5:
 		guarding = true
 	if guarding and not spec.get("link", false):
-		var just = (tgt.skills.has("perfect_guard") or (tgt.team == 0 and law.just_guard_ok())) and time - tgt.guard_pressed_at < 0.22
+		var just = (tgt == player or tgt.skills.has("perfect_guard") or (tgt.team == 0 and law.just_guard_ok())) and time - tgt.guard_pressed_at < (0.26 if tgt.skills.has("perfect_guard") else 0.2)
 		if just:
 			idmg = 0
 			law.on_just_guard(tgt)
@@ -1141,13 +1230,13 @@ func _end_combo() -> void:
 # ------------------------------------------------------------ 共鳴秘技
 # 共鳴秘技の相手は、戦える仲間からランダムに選ぶ
 func link_partner() -> String:
-	# 最後に助けてくれた仲間と、そのまま大技へ
+	# 共鳴秘技はレンと仲間の技。最後に助けてくれた仲間と、そのまま大技へ
 	for p in party:
-		if p.cid == last_helper and p != player and p.alive():
+		if p.cid == last_helper and p.cid != "ren" and p.alive():
 			return last_helper
 	var cands: Array = []
 	for p in party:
-		if p != player and p.alive():
+		if p.cid != "ren" and p.alive():
 			cands.append(p.cid)
 	if cands.is_empty():
 		return "nine" if companions.nine_visible else ""
@@ -1230,6 +1319,10 @@ func add_ovl(v: float) -> void:
 
 func _press_overlimit() -> void:
 	if player == null or not player.alive() or not ovl_unlocked():
+		return
+	if player.cid != "ren":
+		# OVLはポッツがレンに積んだ兵装
+		popup_text(player.head() + Vector2(0, -30), "OVLはレンだけ（%sで交代）" % Game.btn("switch"), Color(0.8, 0.8, 0.9), 16)
 		return
 	if ovl_t > 0.0:
 		if mystic_gauge() >= 100.0:

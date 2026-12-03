@@ -8,7 +8,7 @@ const DATA := {
 		{"id": "h_hp1", "name": "鍛錬", "cost": 1, "pos": Vector2(0, 1), "req": ["h_atk1"], "effect": {"stat": {"hp": 60}}, "desc": "最大HP+60"},
 		{"id": "h_akisasame", "name": "秋沙雨", "cost": 2, "pos": Vector2(1, 1), "req": ["h_atk1"], "effect": {"arte": "akisasame"}, "desc": "奥義「秋沙雨」を習得"},
 		{"id": "h_combo", "name": "四連斬", "cost": 2, "pos": Vector2(2, 1), "req": ["h_atk1"], "effect": {"skill": "combo_plus"}, "desc": "通常攻撃が1段増える"},
-		{"id": "h_def1", "name": "受け流し", "cost": 2, "pos": Vector2(0, 2), "req": ["h_hp1"], "effect": {"skill": "perfect_guard"}, "desc": "攻撃を受ける直前のガードでダメージ無効＆TP回復"},
+		{"id": "h_def1", "name": "受け流し", "cost": 2, "pos": Vector2(0, 2), "req": ["h_hp1"], "effect": {"skill": "perfect_guard"}, "desc": "ジャストガードの受付が長くなる（仲間はジャストガードできるようになる）"},
 		{"id": "h_shishi", "name": "獅子戦吼", "cost": 3, "pos": Vector2(1, 2), "req": ["h_akisasame"], "effect": {"arte": "shishisenkou"}, "desc": "奥義「獅子戦吼」を習得"},
 		{"id": "h_crit", "name": "見切り", "cost": 2, "pos": Vector2(2, 2), "req": ["h_combo"], "effect": {"skill": "crit_up"}, "desc": "クリティカル率+10%"},
 		{"id": "h_souga", "name": "魔神剣・双牙", "cost": 3, "pos": Vector2(1, 3), "req": ["h_shishi"], "effect": {"arte": "souga"}, "desc": "奥義「魔神剣・双牙」を習得"},
@@ -54,7 +54,7 @@ const DATA := {
 		{"id": "b_def1", "name": "鉄の守り", "cost": 1, "pos": Vector2(2, 1), "req": ["b_hp1"], "effect": {"stat": {"def": 6}}, "desc": "防御力+6"},
 		{"id": "b_combo", "name": "五連撃", "cost": 2, "pos": Vector2(0, 2), "req": ["b_atk1"], "effect": {"skill": "combo_plus"}, "desc": "通常攻撃が1段増える"},
 		{"id": "b_shikou", "name": "獅吼爆砕陣", "cost": 3, "pos": Vector2(1, 2), "req": ["b_bakusai"], "effect": {"arte": "shikou"}, "desc": "奥義「獅吼爆砕陣」を習得"},
-		{"id": "b_guard", "name": "見切りの構え", "cost": 2, "pos": Vector2(2, 2), "req": ["b_def1"], "effect": {"skill": "perfect_guard"}, "desc": "攻撃を受ける直前のガードでダメージ無効＆TP回復"},
+		{"id": "b_guard", "name": "見切りの構え", "cost": 2, "pos": Vector2(2, 2), "req": ["b_def1"], "effect": {"skill": "perfect_guard"}, "desc": "ジャストガードの受付が長くなる（仲間はジャストガードできるようになる）"},
 		{"id": "b_chain", "name": "闘気連環", "cost": 4, "pos": Vector2(1, 3), "req": ["b_shikou"], "effect": {"skill": "chain_plus"}, "desc": "奥義から特技へ繋げられる"},
 	],
 }
