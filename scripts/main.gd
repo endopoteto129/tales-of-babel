@@ -221,6 +221,8 @@ func toast(text: String, kind: String = "info") -> void:
 	p.modulate.a = 0.0
 	# バトル中はボスのHPバーと重ならないよう下げる
 	toast_box.position.y = 84.0 if screen and screen.has_method("warning_state") else 170.0
+	if screen and screen.has_method("warning_state") and screen.get("ended"):
+		toast_box.position.y = 14.0  # リザルトの枠と重ならないよう上へ
 	p.size_flags_horizontal = Control.SIZE_SHRINK_END
 	toast_box.add_child(p)
 	var tw = p.create_tween()

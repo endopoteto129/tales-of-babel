@@ -105,5 +105,15 @@ func _ready() -> void:
 	_act("switch", false)
 	await get_tree().create_timer(0.2).timeout
 	print("[con] tap switched=", b.player != p0)
+	# リザルト：助けてくれた仲間とEXPの伸び
+	b = await _battle(main, 5, ["book", "book"], "battle")
+	b.helps = {}
+	b.dealt = {"angie": 300, "sona": 120}
+	Game.party[0]["exp"] = Game.exp_to_next(Game.party[0]["level"]) - 5
+	for e in b.enemies:
+		e.hp = 1.0
+		e.take_hit(5, 0, 0, 1, 1.0, false)
+	await get_tree().create_timer(3.2).timeout
+	await _shot("9_results")
 	print("[con] done")
 	get_tree().quit()

@@ -741,39 +741,215 @@ class MysticRays extends Control:
 
 
 # ------------------------------------------------------------ リザルト
+# 戦闘のリザルト。右に戦果、まん中に仲間ごとのEXPの伸び、下に「仲間の活躍」（助けてくれた仲間の一言）
 func show_results(r: Dictionary) -> void:
-	results = UI.panel()
-	results.position = Vector2(690, 70)
-	results.custom_minimum_size = Vector2(560, 0)
+	results = Control.new()
+	UI.full(results)
+	results.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(results)
-	var v = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
-	results.add_child(v)
-	var ttl = UI.heading("VICTORY", 40)
-	ttl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(ttl)
-	var grid = GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 40)
-	v.add_child(grid)
-	for row in [["獲得経験値", "%d EXP" % r["exp"]], ["獲得ガルド", "%d ガルド" % r["gald"]], ["最大コンボ", "%d HITS" % r["combo"]], ["戦闘時間", "%.1f 秒" % r["time"]]]:
-		grid.add_child(UI.label(row[0], 20, UI.C_DIM))
-		grid.add_child(UI.label(row[1], 22, UI.C_TEXT, true))
-	if r["drops"].size() > 0:
-		var names: Array = []
-		for d in r["drops"]:
-			names.append(DB.item(d)["name"])
-		v.add_child(UI.label("入手： " + "、".join(names), 18, UI.C_GREEN))
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.02, 0.06, 0.45)
+	UI.full(dim)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	results.add_child(dim)
+	var pnl := PanelContainer.new()
+	pnl.add_theme_stylebox_override("panel", UI.frame("panel.png", 20, Vector4(26, 20, 26, 20)))
+	pnl.position = Vector2(640, 122 if r.get("party", []).size() < 4 else 112)
+	pnl.custom_minimum_size = Vector2(600, 0)
+	results.add_child(pnl)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	pnl.add_child(v)
+	v.add_child(UI.title_band("VICTORY", 34))
+	# 戦果
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 18)
+	v.add_child(hb)
+	var stats: Array = [["title", "EXP", "%d" % r["exp"]], ["gald", "ガルド", "%d" % r["gald"]], ["sword", "最大コンボ", "%d" % r["combo"]]]
+	for st in stats:
+		var cell := HBoxContainer.new()
+		cell.add_theme_constant_override("separation", 6)
+		cell.add_child(UI.icon(st[0], 30))
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", -4)
+		cv.add_child(UI.label(st[1], 14, UI.C_DIM))
+		var num := UI.label("0", 24, UI.C_GOLD_HI, true)
+		num.set_meta("to", int(st[2]))
+		cv.add_child(num)
+		cell.add_child(cv)
+		hb.add_child(cell)
+		_count_up(num, int(st[2]))
+	var tcell := VBoxContainer.new()
+	tcell.add_theme_constant_override("separation", -4)
+	tcell.add_child(UI.label("時間", 14, UI.C_DIM))
+	tcell.add_child(UI.label("%.1f秒" % r["time"], 24, UI.C_GOLD_HI, true))
+	hb.add_child(tcell)
+	v.add_child(UI.divider(548))
+	# 仲間ごとのEXP
+	var before: Dictionary = r.get("before", {})
+	var ups_by: Dictionary = {}
 	for u in r["ups"]:
-		var l = UI.label("%s は Lv%d になった！ (SP+1)" % [DB.cname(u["id"]), u["level"]], 20, UI.C_GOLD, true)
-		v.add_child(l)
-	var hint = UI.label("", 16, UI.C_DIM)
+		ups_by[u["id"]] = u["level"]
+	for cid in r.get("party", []):
+		var m: Dictionary = Game.member(cid)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		v.add_child(row)
+		row.add_child(_face(cid, 40 if r.get("party", []).size() < 4 else 34))
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 2)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(col)
+		var top := HBoxContainer.new()
+		col.add_child(top)
+		var nl := UI.label(DB.cname(cid), 18, UI.C_TEXT, true)
+		nl.custom_minimum_size.x = 110
+		top.add_child(nl)
+		var lv := UI.label("Lv%d" % int(before.get(cid, [m["level"], 0])[0]), 18, UI.C_GOLD_HI, true)
+		lv.custom_minimum_size.x = 70
+		top.add_child(lv)
+		var up := UI.label("LEVEL UP!  SP+%d" % (int(m["level"]) - int(before.get(cid, [m["level"], 0])[0])), 16, UI.C_GOLD, true)
+		up.modulate.a = 0.0
+		top.add_child(up)
+		var bar := ExpBar.new()
+		bar.custom_minimum_size = Vector2(400, 10)
+		bar.col = DB.ccolor(cid).lightened(0.2)
+		col.add_child(bar)
+		var b0: Array = before.get(cid, [int(m["level"]), int(m["exp"])])
+		bar.start(int(b0[0]), int(b0[1]), int(m["level"]), int(m["exp"]), lv, up)
+	# 仲間の活躍
+	var star := _star_of(r)
+	if star != "":
+		v.add_child(UI.divider(548))
+		var sh := HBoxContainer.new()
+		sh.add_theme_constant_override("separation", 12)
+		v.add_child(sh)
+		sh.add_child(_face(star, 64))
+		var sv := VBoxContainer.new()
+		sv.add_theme_constant_override("separation", 2)
+		sh.add_child(sv)
+		var hn: int = int(r.get("helps", {}).get(star, 0))
+		var head := "今回助けてくれた仲間　援護 ×%d" % hn if hn > 0 else "今回の活躍　与えたダメージ %d" % int(r.get("dealt", {}).get(star, 0))
+		sv.add_child(UI.label(head, 15, UI.C_DIM))
+		var lines: Array = DB.Assists.LINES.get("thanks" if hn > 0 else "mvp", {}).get(star, [])
+		var q := UI.label("%s「%s」" % [DB.cname(star), lines[randi() % lines.size()] if not lines.is_empty() else "……"], 20, DB.ccolor(star).lightened(0.45), true)
+		sv.add_child(q)
+	# 入手（右端に「進む」の案内を同じ行で）
+	var dh := HBoxContainer.new()
+	dh.add_theme_constant_override("separation", 6)
+	v.add_child(dh)
+	if r["drops"].size() > 0:
+		dh.add_child(UI.label("入手", 15, UI.C_DIM))
+		var counts: Dictionary = {}
+		for d in r["drops"]:
+			counts[d] = int(counts.get(d, 0)) + 1
+		for d in counts.keys():
+			dh.add_child(UI.icon(UI.item_icon_name(d), 26))
+			dh.add_child(UI.label("%s%s" % [DB.item(d)["name"], "" if counts[d] == 1 else " ×%d" % counts[d]], 17, UI.C_GREEN))
+	var hint = UI.label("", 15, UI.C_DIM)
 	UI.live_text(hint, func() -> String: return "タップで進む" if Game.touch_mode else Game.btn("accept") + " で進む")
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(hint)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dh.add_child(hint)
 	results.modulate.a = 0.0
-	create_tween().tween_property(results, "modulate:a", 1.0, 0.3)
+	pnl.position.x = 700
+	var tw := create_tween().set_parallel()
+	tw.tween_property(results, "modulate:a", 1.0, 0.25)
+	tw.tween_property(pnl, "position:x", 640.0, 0.3).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	set_process_unhandled_input(true)
+
+
+# 助けてくれた回数が一番多い仲間。誰にも助けられていなければ、一番ダメージを与えた仲間（操作キャラ以外）
+func _star_of(r: Dictionary) -> String:
+	var best := ""
+	var bn := 0
+	var helps: Dictionary = r.get("helps", {})
+	for cid in helps.keys():
+		if int(helps[cid]) > bn and cid in r.get("party", []):
+			best = cid
+			bn = int(helps[cid])
+	if best != "":
+		return best
+	var dealt: Dictionary = r.get("dealt", {})
+	var bd := 0
+	var me: String = battle.player.cid if battle.player else ""
+	for cid in dealt.keys():
+		if cid != me and cid in r.get("party", []) and int(dealt[cid]) > bd:
+			best = cid
+			bd = int(dealt[cid])
+	return best
+
+
+func _face(cid: String, px: float) -> Control:
+	var clip := Control.new()
+	clip.clip_contents = true
+	clip.custom_minimum_size = Vector2(px, px)
+	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fc := Portrait.new()
+	fc.face = true
+	fc.setup(cid, "smile")
+	fc.size = Vector2(px, px)
+	fc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clip.add_child(fc)
+	return clip
+
+
+func _count_up(l: Label, to: int) -> void:
+	var tw := create_tween()
+	tw.tween_interval(0.25)
+	tw.tween_method(func(x: float) -> void: l.text = str(int(x)), 0.0, float(to), 0.6).set_ease(Tween.EASE_OUT)
+
+
+# EXPの伸び。レベルが上がるときは一度満タンにして光らせ、次のレベルの分を伸ばす
+class ExpBar extends Control:
+	var col := Color.WHITE
+	var k := 0.0
+	var flash := 0.0
+	var steps: Array = []   # [[from_k, to_k, level_after], ...]
+	var lv_label: Label
+	var up_label: Label
+	var t := 0.0
+
+	func start(l0: int, e0: int, l1: int, e1: int, lvl: Label, upl: Label) -> void:
+		lv_label = lvl
+		up_label = upl
+		k = float(e0) / Game.exp_to_next(l0)
+		var cur := l0
+		var from := k
+		while cur < l1:
+			steps.append([from, 1.0, cur + 1])
+			cur += 1
+			from = 0.0
+		steps.append([from, float(e1) / Game.exp_to_next(l1), -1])
+		t = -0.35
+
+	func _process(delta: float) -> void:
+		flash = maxf(0.0, flash - delta * 2.5)
+		if steps.is_empty():
+			queue_redraw()
+			return
+		t += delta
+		var st: Array = steps[0]
+		var dur := 0.45
+		if t >= 0.0:
+			k = lerpf(st[0], st[1], clampf(t / dur, 0.0, 1.0))
+		if t >= dur:
+			steps.pop_front()
+			t = 0.0
+			if int(st[2]) > 0:
+				flash = 1.0
+				lv_label.text = "Lv%d" % int(st[2])
+				up_label.modulate.a = 1.0
+				Sfx.play("levelup", 1.0, -6)
+		queue_redraw()
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		draw_rect(r, Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(r.position, Vector2(size.x * clampf(k, 0.0, 1.0), size.y)), col)
+		if flash > 0.0:
+			draw_rect(r, Color(1, 1, 0.8, 0.6 * flash))
+		draw_rect(r, Color(0.85, 0.7, 0.4, 0.6), false, 1.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:

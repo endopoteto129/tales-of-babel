@@ -291,7 +291,13 @@ func _try_cover(att: Fighter, tgt: Fighter, idmg: int) -> bool:
 	return true
 
 
+# リザルトで見せる「仲間の活躍」：助けてくれた回数と与えたダメージ
+var helps: Dictionary = {}
+var dealt: Dictionary = {}
+
+
 func _helped_by(h: Fighter, bond: float) -> void:
+	helps[h.cid] = int(helps.get(h.cid, 0)) + 1
 	last_helper = h.cid
 	assist_count += 1
 	if link_unlocked():
@@ -890,6 +896,8 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 		return
 	if tgt.team == 0 and law.try_hero(tgt, idmg):
 		idmg = 0
+	if att.team == 0 and tgt.team == 1:
+		dealt[att.cid] = int(dealt.get(att.cid, 0)) + idmg
 	tgt.take_hit(idmg, knock, launch, dir, spec.get("stun", 1.0), heavy)
 	_dmg_number(tgt, idmg, crit, label_extra, tgt.team == 0)
 	var sc = Color(1, 0.95, 0.7) if att.team == 0 else Color(1, 0.5, 0.4)
@@ -1931,13 +1939,18 @@ func _victory() -> void:
 	Game.add_gald(gald)
 	for d in drops:
 		Game.add_item(d)
+	var before: Dictionary = {}
+	for p in party:
+		var bm = Game.member(p.cid)
+		before[p.cid] = [int(bm["level"]), int(bm["exp"])]
 	var ups = Game.gain_exp(exp)
 	Game.consume_meal()
 	Game.count("battles")
 	Game.award_title("first_victory", "")
 	if no_damage and enemies.size() >= 2:
 		Game.award_title("no_damage", "")
-	rewards = {"exp": exp, "gald": gald, "drops": drops, "ups": ups, "combo": max_combo, "time": time}
+	rewards = {"exp": exp, "gald": gald, "drops": drops, "ups": ups, "combo": max_combo, "time": time,
+		"before": before, "helps": helps.duplicate(), "dealt": dealt.duplicate(), "party": party.map(func(p) -> String: return p.cid)}
 	chat_queue.clear()
 	chat_t = 0.0
 	if is_instance_valid(chat_bubble):
