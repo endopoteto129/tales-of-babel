@@ -6,6 +6,14 @@ var menu_panel: PanelContainer
 var menu: VBoxContainer
 var sparks: Array = []
 var locked := false
+var in_cook := false
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if in_cook and not locked and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		Sfx.play("cancel")
+		_build_menu()
 
 
 func _ready() -> void:
@@ -16,7 +24,7 @@ func _ready() -> void:
 	add_child(head)
 	# 右側の選択肢は窓に入れる
 	var mp := UI.panel()
-	mp.position = Vector2(770, 250)
+	mp.position = Vector2(770, 120)
 	mp.custom_minimum_size = Vector2(490, 0)
 	add_child(mp)
 	menu_panel = mp
@@ -39,18 +47,109 @@ func _ready() -> void:
 func _build_menu() -> void:
 	if Game.should_tutorial("camp"):
 		await Main.inst.show_tutorial("camp")
-	for c in menu.get_children():
-		c.queue_free()
+	_clear_menu()
+	in_cook = false
 	menu.add_child(UI.heading("どうする？", 24))
 	menu.add_child(UI.label("ひとつだけ選べます", 14, UI.C_DIM))
-	menu.add_child(UI.button("休む　―　HPとTPが全回復", _rest, 20))
-	menu.add_child(UI.button("料理する　―　HP30%回復＋3戦の間効果", _cook_menu, 20))
-	var talk = UI.button("語らう　―　HP30%回復＋仲間との会話", _talk, 20)
-	talk.disabled = _pick_talk() == ""
-	if talk.disabled:
-		talk.text = "語らう　―　（今は話すことがない）"
+	menu.add_child(_opt("bottle", "休む", "HPとTPが全回復", _rest))
+	var meal := ""
+	if not Game.meal.is_empty():
+		meal = "（いまの料理：%s あと%d戦）" % [DB.Items.RECIPES[Game.meal["id"]]["name"], Game.meal["left"]]
+	menu.add_child(_opt("food", "料理する", "HPとTPを30%回復＋3戦の間効果" + meal, _cook_menu))
+	var tid := _pick_talk()
+	var talk: Button
+	if tid == "":
+		talk = _opt("fire", "語らう", "今は話すことがない", _talk)
+		talk.disabled = true
+	else:
+		var who := _talk_members(tid)
+		talk = _opt("fire", "語らう", "HPとTPを30%回復　・　話したそうにしている", _talk, who)
 	menu.add_child(talk)
+	_party_strip()
 	UI.focus_first(menu)
+
+
+func _clear_menu() -> void:
+	for c in menu.get_children():
+		menu.remove_child(c)
+		c.queue_free()
+
+
+# 選択肢の1行：アイコン、題、小さな説明。faces があれば右に顔を並べる
+func _opt(icon: String, title: String, sub: String, cb: Callable, faces: Array = []) -> Button:
+	var b := UI.button("", cb, 20)
+	b.custom_minimum_size = Vector2(470, 62)
+	var ic := UI.icon(icon, 34)
+	ic.position = Vector2(14, 14)
+	b.add_child(ic)
+	var tl := UI.label(title, 21, UI.C_TEXT, true)
+	tl.position = Vector2(60, 5)
+	b.add_child(tl)
+	var sl := UI.label(sub, 14, UI.C_DIM)
+	sl.position = Vector2(60, 34)
+	sl.custom_minimum_size = Vector2(400 - faces.size() * 36, 0)
+	sl.clip_text = true
+	sl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	b.add_child(sl)
+	for i in range(faces.size()):
+		var f := Portrait.new()
+		f.face = true
+		f.setup(faces[i], "smile")
+		f.size = Vector2(32, 32)
+		f.position = Vector2(470 - 12 - (faces.size() - i) * 36, 7)
+		b.add_child(f)
+	for c in b.get_children():
+		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
+
+
+func _talk_members(id: String) -> Array:
+	var who: Array = []
+	for line in DB.Skits.CAMP[id]["lines"]:
+		if DB.Characters.DATA.has(line[0]) and not line[0] in who:
+			who.append(line[0])
+	return who.slice(0, 4)
+
+
+# 選択肢の下に、みんなのHPとTP
+func _party_strip() -> void:
+	if has_node("Strip"):
+		get_node("Strip").queue_free()
+	var p := UI.panel()
+	p.name = "Strip"
+	p.position = Vector2(770, 572)
+	p.custom_minimum_size = Vector2(490, 0)
+	add_child(p)
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 18)
+	g.add_theme_constant_override("v_separation", 6)
+	p.add_child(g)
+	for m in Game.present_party():
+		var cid: String = m["id"]
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 6)
+		var f := Portrait.new()
+		f.face = true
+		f.setup(cid, "normal")
+		f.custom_minimum_size = Vector2(30, 30)
+		h.add_child(f)
+		var bars := Control.new()
+		bars.custom_minimum_size = Vector2(170, 30)
+		for k in range(2):
+			var ratio: float = float(m["hp"]) / maxf(1.0, Game.max_hp(cid)) if k == 0 else float(m["tp"]) / maxf(1.0, Game.max_tp(cid))
+			var bg := ColorRect.new()
+			bg.color = Color(0, 0, 0, 0.6)
+			bg.position = Vector2(0, 7 + k * 11)
+			bg.size = Vector2(170, 6)
+			bars.add_child(bg)
+			var fg := ColorRect.new()
+			fg.color = Color(0.45, 0.85, 0.45) if k == 0 else Color(0.45, 0.7, 1.0)
+			fg.position = bg.position
+			fg.size = Vector2(170 * clampf(ratio, 0.0, 1.0), 6)
+			bars.add_child(fg)
+		h.add_child(bars)
+		g.add_child(h)
 
 
 func _process(delta: float) -> void:
@@ -182,17 +281,20 @@ func _rest() -> void:
 func _cook_menu() -> void:
 	if locked:
 		return
-	for c in menu.get_children():
-		c.queue_free()
+	_clear_menu()
+	in_cook = true
+	if has_node("Strip"):
+		get_node("Strip").queue_free()
 	menu.add_child(UI.heading("何を作る？", 24))
+	menu.add_child(UI.label("得意な仲間が作ると、効果が1戦長く続きます", 14, UI.C_DIM))
+	var here: Array = Game.present_party().map(func(m) -> String: return m["id"])
 	for rid in Game.known_recipes:
 		var r: Dictionary = DB.Items.RECIPES[rid]
 		var id: String = rid
-		var rb := UI.button("%s\n%s" % [r["name"], r["desc"]], func() -> void: _cook(id), 16)
-		rb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		rb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		menu.add_child(rb)
-	menu.add_child(UI.button("戻る", _build_menu, 18))
+		var faces: Array = [r["best"]] if r["best"] in here else []
+		menu.add_child(_opt("food", r["name"], r["desc"], func() -> void: _cook(id), faces))
+	var back := UI.button("戻る", _build_menu, 18)
+	menu.add_child(back)
 	UI.focus_first(menu)
 
 

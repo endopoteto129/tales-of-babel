@@ -273,88 +273,257 @@ func _status() -> void:
 	var cid = _cid()
 	var m = Game.member(cid)
 	var c: Dictionary = DB.chara(cid)
+	# 左：立ち絵を色の窓に収める
+	var win := Panel.new()
+	win.add_theme_stylebox_override("panel", UI.frame())
+	win.position = Vector2(0, 0)
+	win.size = Vector2(340, 610)
+	win.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(win)
+	var clip := Control.new()
+	clip.clip_contents = true
+	clip.position = Vector2(10, 10)
+	clip.size = Vector2(320, 590)
+	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	win.add_child(clip)
+	var bg := ColorRect.new()
+	bg.color = DB.ccolor(cid).darkened(0.6)
+	bg.size = clip.size
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clip.add_child(bg)
+	# 下から淡く明るくなる光
+	var gt := GradientTexture2D.new()
+	var gr := Gradient.new()
+	gr.set_color(0, Color(DB.ccolor(cid).lightened(0.3), 0.0))
+	gr.set_color(1, Color(DB.ccolor(cid).lightened(0.3), 0.28))
+	gt.gradient = gr
+	gt.fill_from = Vector2(0.5, 0.0)
+	gt.fill_to = Vector2(0.5, 1.0)
+	var glow := TextureRect.new()
+	glow.texture = gt
+	glow.stretch_mode = TextureRect.STRETCH_SCALE
+	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	glow.size = clip.size
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clip.add_child(glow)
 	var por = Portrait.new()
-	por.size = Vector2(320, 380)
-	por.position = Vector2(0, 40)
+	por.size = Vector2(440, 550)
+	por.position = Vector2(-60, 20)
 	por.setup(cid, "")
-	content.add_child(por)
+	por.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clip.add_child(por)
+	# 右：名前・称号・数値
 	var v = VBoxContainer.new()
-	v.position = Vector2(360, 0)
-	v.custom_minimum_size = Vector2(640, 0)
+	v.position = Vector2(370, 0)
+	v.custom_minimum_size = Vector2(630, 0)
 	v.add_theme_constant_override("separation", 6)
 	content.add_child(v)
-	v.add_child(UI.heading(c["full_name"], 32, DB.ccolor(cid).lightened(0.45)))
+	var top := HBoxContainer.new()
+	var nm := UI.heading(c["full_name"], 32, DB.ccolor(cid).lightened(0.45))
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(nm)
+	var lvl := UI.heading("Lv %d" % m["level"], 28, UI.C_GOLD_HI)
+	top.add_child(lvl)
+	v.add_child(top)
 	var tt: String = DB.title(m["title"])["name"] if m["title"] != "" else "なし"
-	v.add_child(UI.label("称号：" + tt, 18, UI.C_GOLD))
-	v.add_child(UI.label("Lv %d　　EXP %d / %d　　SP %d" % [m["level"], m["exp"], Game.exp_to_next(m["level"]), m["sp"]], 20))
+	var th := HBoxContainer.new()
+	th.add_theme_constant_override("separation", 6)
+	th.add_child(UI.icon("light", 22))
+	th.add_child(UI.label(tt, 17, UI.C_GOLD))
+	v.add_child(th)
+	v.add_child(UI.label("", 2))
+	for bar in [["HP", float(m["hp"]) / maxf(1.0, Game.max_hp(cid)), Color(0.45, 0.85, 0.45), "%d/%d" % [m["hp"], Game.max_hp(cid)]],
+			["TP", float(m["tp"]) / maxf(1.0, Game.max_tp(cid)), Color(0.45, 0.7, 1.0), "%d/%d" % [m["tp"], Game.max_tp(cid)]],
+			["EXP", float(m["exp"]) / maxf(1.0, Game.exp_to_next(int(m["level"]))), Color(0.95, 0.8, 0.4), "次まで %d" % (Game.exp_to_next(int(m["level"])) - int(m["exp"]))]]:
+		var mb := _mini_bar(bar[0], bar[1], bar[2], "", 630)
+		var tl := UI.label(bar[3], 14, UI.C_TEXT)
+		tl.position = Vector2(470, -2)
+		tl.custom_minimum_size = Vector2(160, 0)
+		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		mb.add_child(tl)
+		mb.get_child(1).size.x = 430
+		mb.get_child(2).size.x = 430 * clampf(bar[1], 0.0, 1.0)
+		v.add_child(mb)
+	v.add_child(UI.label("", 2))
+	# 能力：数値と短い棒（全員共通の目盛り）
 	var g = GridContainer.new()
-	g.columns = 4
+	g.columns = 2
 	g.add_theme_constant_override("h_separation", 30)
+	g.add_theme_constant_override("v_separation", 6)
 	v.add_child(g)
-	var names = {"hp": "最大HP", "tp": "最大TP", "atk": "攻撃力", "def": "防御力", "matk": "魔攻", "mdef": "魔防", "agi": "素早さ"}
-	for k in ["hp", "tp", "atk", "def", "matk", "mdef", "agi"]:
-		g.add_child(UI.label(names[k], 18, UI.C_DIM))
-		g.add_child(UI.label(str(int(Game.stat(cid, k))), 20, UI.C_TEXT, true))
-	v.add_child(UI.label("HP %d / %d　　TP %d / %d" % [m["hp"], Game.max_hp(cid), m["tp"], Game.max_tp(cid)], 18))
+	var names = {"atk": "攻撃力", "def": "防御力", "matk": "魔攻", "mdef": "魔防", "agi": "素早さ"}
+	var scale_max := 10.0
+	for k in names:
+		scale_max = maxf(scale_max, Game.stat(cid, k))
+	scale_max *= 1.15
+	for k in ["atk", "matk", "def", "mdef", "agi"]:
+		var val := int(Game.stat(cid, k))
+		var cell := Control.new()
+		cell.custom_minimum_size = Vector2(300, 30)
+		var kl := UI.label(names[k], 16, UI.C_DIM)
+		kl.position = Vector2(0, 3)
+		cell.add_child(kl)
+		var vl := UI.label(str(val), 20, UI.C_TEXT, true)
+		vl.position = Vector2(70, 0)
+		vl.custom_minimum_size = Vector2(44, 0)
+		vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		cell.add_child(vl)
+		var bb := ColorRect.new()
+		bb.color = Color(0, 0, 0, 0.55)
+		bb.position = Vector2(126, 13)
+		bb.size = Vector2(170, 6)
+		cell.add_child(bb)
+		var bf := ColorRect.new()
+		bf.color = Color(1.0, 0.78, 0.4) if k in ["atk", "matk"] else (Color(0.55, 0.75, 1.0) if k in ["def", "mdef"] else Color(0.6, 0.95, 0.7))
+		bf.position = bb.position
+		bf.size = Vector2(170 * val / scale_max, 6)
+		cell.add_child(bf)
+		g.add_child(cell)
+	var sp := UI.label("SP  %d" % m["sp"], 18, UI.C_GREEN if m["sp"] > 0 else UI.C_DIM, true)
+	sp.custom_minimum_size = Vector2(300, 30)
+	g.add_child(sp)
 	v.add_child(UI.divider(600))
-	var prof = UI.label(c["profile"], 18)
+	var prof = UI.label(c["profile"], 17)
 	prof.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	prof.custom_minimum_size = Vector2(640, 0)
+	prof.custom_minimum_size = Vector2(630, 0)
 	v.add_child(prof)
-	v.add_child(UI.divider(600))
-	var bonds: Array = []
-	for o in Game.party:
-		if o["id"] != cid:
-			bonds.append("%s %d" % [DB.cname(o["id"]), Game.get_bond(cid, o["id"])])
-	if not bonds.is_empty():
-		v.add_child(UI.label("絆：" + "　".join(bonds), 17, Color(1, 0.75, 0.9)))
+	# 絆：仲間の顔とハート
+	var others: Array = Game.party.filter(func(o) -> bool: return o["id"] != cid)
+	if not others.is_empty():
+		v.add_child(UI.divider(600))
+		v.add_child(UI.label("絆", 15, Color(1, 0.75, 0.9)))
+		var bh := HBoxContainer.new()
+		bh.add_theme_constant_override("separation", 16)
+		v.add_child(bh)
+		for o in others:
+			var oc := HBoxContainer.new()
+			oc.add_theme_constant_override("separation", 6)
+			var f := Portrait.new()
+			f.face = true
+			f.setup(o["id"], "smile")
+			f.custom_minimum_size = Vector2(36, 36)
+			oc.add_child(f)
+			var bl := UI.label("♥ %d" % Game.get_bond(cid, o["id"]), 17, Color(1, 0.72, 0.88), true)
+			bl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			oc.add_child(bl)
+			bh.add_child(oc)
 
 
 func _artes() -> void:
 	var cid = _cid()
 	var m = Game.member(cid)
-	var v = VBoxContainer.new()
-	v.custom_minimum_size = Vector2(1000, 0)
-	v.add_theme_constant_override("separation", 6)
-	content.add_child(v)
-	v.add_child(UI.heading("術技セット", 24))
-	v.add_child(UI.label("バトル中：それぞれのボタンで出す（%s / %s / %s / %s）" % [Game.key("arte1"), Game.key("arte2"), Game.key("arte3"), Game.key("arte4")], 15, UI.C_DIM))
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	head.add_child(UI.heading("術技セット", 24))
+	var hint := "上の枠を選んでから、下の術技を選ぶ" if slot_sel < 0 else "セットする術技を選んでください"
 	if cid != "ren":
-		v.add_child(UI.label("※仲間は自動で術技を使う。セットした順に優先され、戦闘中に%sで1番目を指示できる。" % Game.key("allies"), 15, UI.C_DIM))
+		hint += "　・　仲間はセットした順に優先して使う"
+	var hl := UI.label(hint, 15, UI.C_GOLD if slot_sel >= 0 else UI.C_DIM)
+	hl.size_flags_vertical = Control.SIZE_SHRINK_END
+	head.add_child(hl)
+	content.add_child(head)
+	# 4つの枠：ボタン名・術技名・TP
 	var hb = HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 8)
-	v.add_child(hb)
-	var slot_names = [Game.key("arte1"), Game.key("arte2"), Game.key("arte3"), Game.key("arte4")]
+	hb.position = Vector2(0, 46)
+	hb.add_theme_constant_override("separation", 10)
+	content.add_child(hb)
+	var keys := [Game.key("arte1"), Game.key("arte2"), Game.key("arte3"), Game.key("arte4")]
+	var focus_slot: Button = null
 	for i in range(4):
 		var aid: String = m["slots"][i]
-		var nm: String = DB.arte(aid)["name"] if aid != "" else "（なし）"
 		var idx = i
-		var b = UI.button("%s\n%s" % [slot_names[i], nm], func() -> void:
-			slot_sel = idx
+		var b := UI.button("", func() -> void:
+			slot_sel = -1 if slot_sel == idx else idx
 			_rebuild(), 17)
-		b.custom_minimum_size = Vector2(240, 64)
+		b.name = "Slot%d" % i
+		b.custom_minimum_size = Vector2(242, 74)
 		if slot_sel == i:
-			b.add_theme_color_override("font_color", UI.C_GOLD)
+			b.add_theme_stylebox_override("normal", UI._btn_box("btn_pressed.png"))
+			focus_slot = b
+		var kl := UI.label(keys[i], 14, UI.C_GOLD, true)
+		kl.position = Vector2(14, 8)
+		b.add_child(kl)
+		var an := UI.label(DB.arte(aid)["name"] if aid != "" else "（なし）", 19, UI.C_TEXT if aid != "" else UI.C_DIM, true)
+		an.position = Vector2(14, 34)
+		b.add_child(an)
+		if aid != "":
+			var tl := UI.label("TP %d" % DB.arte(aid)["tp"], 14, UI.C_BLUE)
+			tl.position = Vector2(170, 8)
+			b.add_child(tl)
+		for ch in b.get_children():
+			(ch as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hb.add_child(b)
-	v.add_child(UI.label("習得済みの術技" + ("（セットする術技を選んでください）" if slot_sel >= 0 else "（先に上のスロットを選択）"), 17, UI.C_DIM))
-	var sc = ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(1000, 420)
-	v.add_child(sc)
-	var lv = VBoxContainer.new()
+	# 習得済みの一覧と説明
+	var sc := ScrollContainer.new()
+	sc.position = Vector2(0, 134)
+	sc.size = Vector2(560, 476)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.follow_focus = true
+	content.add_child(sc)
+	var lv := VBoxContainer.new()
+	lv.add_theme_constant_override("separation", 6)
+	lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(lv)
+	var dp := PanelContainer.new()
+	dp.add_theme_stylebox_override("panel", UI.box(Color(0.03, 0.03, 0.09, 0.75), Color(UI.C_BORDER, 0.5), 1, 6))
+	dp.position = Vector2(580, 134)
+	dp.custom_minimum_size = Vector2(420, 220)
+	content.add_child(dp)
+	var dv := VBoxContainer.new()
+	dv.add_theme_constant_override("separation", 8)
+	dp.add_child(dv)
+	var first_list: Button = null
 	for aid in m["artes"]:
 		var a: Dictionary = DB.arte(aid)
 		var id: String = aid
-		var b2 = UI.button("【%s】%s　TP%d　―　%s" % [DB.Artes.KIND_NAME[a["kind"]], a["name"], a["tp"], a["desc"]], func() -> void:
-			if slot_sel >= 0:
-				for j in range(4):
-					if m["slots"][j] == id:
-						m["slots"][j] = ""
-				m["slots"][slot_sel] = id
-				slot_sel = -1
-				_rebuild(), 17)
-		b2.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var at: int = m["slots"].find(id)
+		var b2 := _row_button("", "【%s】%s" % [DB.Artes.KIND_NAME[a["kind"]], a["name"]], "TP %d" % a["tp"], UI.C_BLUE, func() -> void:
+			if slot_sel < 0:
+				Sfx.play("cancel")
+				Main.inst.toast("先に上の枠を選んでください", "info")
+				return
+			for j in range(4):
+				if m["slots"][j] == id:
+					m["slots"][j] = ""
+			m["slots"][slot_sel] = id
+			var back := slot_sel
+			slot_sel = -1
+			_rebuild()
+			await get_tree().process_frame
+			var sb := content.find_child("Slot%d" % back, true, false)
+			if sb:
+				sb.grab_focus(), 46)
+		if at >= 0:
+			var tag := UI.label(keys[at], 13, UI.C_GOLD, true)
+			tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			var hbox: HBoxContainer = b2.get_child(0)
+			hbox.add_child(tag)
+			hbox.move_child(tag, 0)
+			tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b2.focus_entered.connect(func() -> void: _arte_detail(dv, a, at, keys))
+		b2.mouse_entered.connect(func() -> void: _arte_detail(dv, a, at, keys))
 		lv.add_child(b2)
+		if first_list == null:
+			first_list = b2
+	if m["artes"].size() > 0:
+		_arte_detail(dv, DB.arte(m["artes"][0]), m["slots"].find(m["artes"][0]), keys)
+	if focus_slot and first_list:
+		first_list.grab_focus.call_deferred()
+
+
+func _arte_detail(dv: VBoxContainer, a: Dictionary, at: int, keys: Array) -> void:
+	_clear(dv)
+	dv.add_child(UI.label(DB.Artes.KIND_NAME[a["kind"]] + ("　・　%s にセット中" % keys[at] if at >= 0 else ""), 14, UI.C_GOLD if at >= 0 else UI.C_DIM))
+	dv.add_child(UI.heading(a["name"], 26))
+	dv.add_child(UI.divider(390))
+	var d := UI.label(a["desc"], 17)
+	d.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	d.custom_minimum_size = Vector2(390, 0)
+	dv.add_child(d)
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dv.add_child(sp)
+	dv.add_child(UI.label("消費TP  %d" % a["tp"], 18, UI.C_BLUE, true))
 
 
 func _tree() -> void:

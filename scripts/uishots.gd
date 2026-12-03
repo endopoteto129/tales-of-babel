@@ -34,16 +34,23 @@ func _ready() -> void:
 	await _shot("2_shop_buy")
 	await _go(main, "camp")
 	await _shot("3_camp")
+	main.screen._cook_menu()
+	await get_tree().create_timer(0.3).timeout
+	await _shot("3b_cook")
 	Game.party[0]["sp"] = 4
 	await _go(main, "menu")
 	main.screen.tab = 3
 	main.screen._rebuild()
 	await get_tree().create_timer(0.6).timeout
 	await _shot("4_tree")
-	for tb in [4, 5, 6]:
+	for tb in [1, 2, 4, 5, 6]:
 		main.screen.tab = tb
 		main.screen._rebuild()
 		await get_tree().create_timer(0.5).timeout
 		await _shot("5_tab%d" % tb)
+	Game.floor_snapshot = {"x": 1}
+	await _go(main, "gameover")
+	await get_tree().create_timer(1.6).timeout
+	await _shot("6_gameover")
 	print("[ui] done")
 	get_tree().quit()
