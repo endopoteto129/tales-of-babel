@@ -46,6 +46,9 @@ var near: Dictionary = {}
 var fog: PackedByteArray
 var skit_btn: Button
 var flash := 0.0
+var swing_t := 0.0     # マップで剣を振っている残り時間（能動エンカウント）
+var swing_cd := 0.0
+const SWING_TIME := 0.24
 var boss_obj: Dictionary = {}
 var bot_input := Vector2.ZERO  # 自動テストプレイ用の入力（0 なら人の入力）
 var bot_mode := false
@@ -236,6 +239,8 @@ func move_body(p: Vector2, v: Vector2, for_enemy: bool = false) -> Vector2:
 func _process(delta: float) -> void:
 	t += delta
 	flash = max(0.0, flash - delta * 2.0)
+	swing_t = maxf(0.0, swing_t - delta)
+	swing_cd = maxf(0.0, swing_cd - delta)
 	if invul > 0.0:
 		invul -= delta
 	hint_cd -= delta
@@ -350,9 +355,11 @@ func _update_enemies(delta: float, active: bool) -> void:
 			o["pos"] = move_body(o["pos"], v * delta, true)
 		elif guard:
 			o["face"] = sign(to_p.x) if abs(to_p.x) > 4.0 else o["face"]
-		# 接触
+		# 接触。追ってきた敵に背中から触れられたら奇襲される
 		if dist < CONTACT * (1.3 if guard else 1.0) and invul <= 0.0 and active:
-			_encounter(o)
+			var fv: Vector2 = [Vector2(0, 1), Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1)][pdir]
+			var behind: bool = o["state"] == "chase" and fv.dot((o["pos"] - ppos).normalized()) < -0.3
+			_encounter(o, "ambush" if behind else "")
 			return
 
 
@@ -367,7 +374,37 @@ func _line_clear(a: Vector2, b: Vector2) -> bool:
 	return true
 
 
-func _encounter(o: Dictionary) -> void:
+# 能動エンカウント：マップで剣を振り、先に当てた敵とは有利な状態で戦闘を始める
+func _swing() -> void:
+	if swing_cd > 0.0 or locked:
+		return
+	swing_t = SWING_TIME
+	swing_cd = 0.4
+	Sfx.play("slash", 1.1, -4)
+	var fv: Vector2 = [Vector2(0, 1), Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1)][pdir]
+	var best: Dictionary = {}
+	var bd := 9999.0
+	for o in objs:
+		if not o["ch"] in "EL" or o["done"]:
+			continue
+		var d: Vector2 = o["pos"] - ppos
+		var dist := d.length()
+		if dist > TS * 1.6:
+			continue
+		if dist > TS * 0.7 and d.normalized().dot(fv) < 0.25:
+			continue
+		if dist < bd:
+			bd = dist
+			best = o
+	if best.is_empty():
+		return
+	# 気づかれる前（追われていない）なら背後から
+	var adv := "strike_back" if best["state"] != "chase" else "strike"
+	best["stun"] = 1.0
+	_encounter(best, adv)
+
+
+func _encounter(o: Dictionary, adv: String = "") -> void:
 	if locked:
 		return
 	if bot_mode:
@@ -381,12 +418,19 @@ func _encounter(o: Dictionary) -> void:
 	moving = false
 	Game.map["engage"] = o["id"]
 	_save_pos()
-	Sfx.play("warn", 1.2, -4)
+	if adv.begins_with("strike"):
+		# 剣が当たった手応えを見せてから戦闘へ
+		Sfx.play("hit_heavy" if Sfx.has("hit_heavy") else "hit", 1.0, -2)
+		await get_tree().create_timer(0.14).timeout
+	elif adv == "ambush":
+		Sfx.play("warn", 0.9, -2)
+	else:
+		Sfx.play("warn", 1.2, -4)
 	flash = 1.0
 	var kind := "elite" if o["ch"] == "L" else "battle"
 	var g: Array = o["props"].get("g", DB.floor_data(Game.floor_num)["groups"][0])
 	await get_tree().create_timer(0.35).timeout
-	Main.inst.goto("battle", {"enemies": g, "kind": kind})
+	Main.inst.goto("battle", {"enemies": g, "kind": kind, "adv": adv})
 
 
 # ------------------------------------------------------------ 触れる・調べる
@@ -915,6 +959,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_play_next_skit()
 	elif event.is_action_pressed("menu") or event.is_action_pressed("pause"):
 		_open_menu()
+	elif event.is_action_pressed("attack") and near.is_empty():
+		_swing()
 	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("attack"):
 		interact()
 
@@ -1163,6 +1209,8 @@ func _draw_world(ci: CanvasItem) -> void:
 				FieldArt.walker_outline = field_paint != null
 				FieldArt.draw_walker(ci, "chara_" + Game.leader_id(), Game.leader_id(), ppos, pdir, walk_t, moving, Color(1, 1, 1, 0.45) if blink else Color.WHITE)
 				FieldArt.walker_outline = false
+				if swing_t > 0.0:
+					_draw_swing(ci)
 	# 調べられる物の吹き出し
 	if not near.is_empty():
 		var label := _near_label(near)
@@ -1172,6 +1220,18 @@ func _draw_world(ci: CanvasItem) -> void:
 		ci.draw_rect(Rect2(bp - Vector2(w / 2.0, 18), Vector2(w, 32)), Color(0.05, 0.06, 0.12, 0.9))
 		ci.draw_rect(Rect2(bp - Vector2(w / 2.0, 18), Vector2(w, 32)), UI.C_GOLD, false, 2.0)
 		ci.draw_string(UI.FONT_BOLD, bp + Vector2(-w / 2.0 + 12, 6), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
+
+
+# 剣の軌跡：向いている方へ三日月の弧
+func _draw_swing(ci: CanvasItem) -> void:
+	var k: float = 1.0 - swing_t / SWING_TIME
+	var base: float = [PI / 2, PI, 0.0, -PI / 2][pdir]
+	var c: Vector2 = ppos + Vector2(0, -36)
+	var a0: float = base - 1.2
+	var a1: float = a0 + 2.4 * minf(1.0, k * 1.6)
+	var col := Color(1.0, 0.97, 0.85, 1.0 - k * 0.8)
+	for i in range(3):
+		ci.draw_arc(c, 74.0 - i * 9.0, a0, a1, 20, Color(col.r, col.g, col.b, col.a * (1.0 - i * 0.3)), 11.0 - i * 3.0)
 
 
 func _near_label(o: Dictionary) -> String:
@@ -1303,7 +1363,7 @@ func _draw_hud(ci: Control) -> void:
 	ci.draw_circle(pp, 3.5 + sin(t * 6.0), Color(1.0, 0.3, 0.3))
 	# 操作
 	if not Game.touch_mode:
-		var help := "%s 移動　%s 調べる　%s ダッシュ　%s メニュー" % [Game.key("dir") if not Game.pad_mode else Game.key("move"), Game.key("accept"), Game.key("guard"), Game.key("menu")]
+		var help := "%s 移動　%s 斬る（先制）　%s 調べる　%s ダッシュ　%s メニュー" % [Game.key("dir") if not Game.pad_mode else Game.key("move"), Game.key("attack"), Game.key("accept"), Game.key("guard"), Game.key("menu")]
 		ci.draw_string(UI.FONT, Vector2(1280 - 16 - UI.FONT.get_string_size(help, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, 708), help, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.75))
 	if flash > 0.0:
 		ci.draw_rect(Rect2(0, 0, 1280, 720), Color(1, 1, 1, flash * 0.8))

@@ -110,14 +110,14 @@ func _draw() -> void:
 		battle.law.draw_hud(self, Vector2(1034, ly), t)
 	if battle.started and not battle.ended and not Game.touch_mode:
 		# 絆技・OVLは物語で解放されるまで出さない
-		var hint = "WASD:移動  J:攻撃  K(+方向):術技  Space:ジャンプ  L:ガード  O:回避  Tab:ターゲット"
+		var hint = "WASD:移動  J:攻撃  K/L/I/O:術技  Space:ジャンプ  U:ガード(+方向で回避)  Tab:ターゲット"
 		if Game.pad_mode:
-			hint = "X:攻撃  B(+方向):術技  A:ジャンプ  LB:ガード  RT:回避  RB:ターゲット"
+			hint = "X:攻撃  Y/B:術技(RT+Y/Bで残り2つ)  A:ジャンプ  LB:ガード(+スティックで回避)  右スティック:ターゲット"
 		if battle.link_unlocked():
-			hint += "  LT:共鳴秘技" if Game.pad_mode else "  U:共鳴秘技"
+			hint += "  LT:共鳴秘技" if Game.pad_mode else "  E:共鳴秘技"
 		if battle.ovl_unlocked():
-			hint += "  Y:オーバーリミッツ" if Game.pad_mode else "  I:オーバーリミッツ"
-		hint += "  右スティック:仲間に指示  START:メニュー" if Game.pad_mode else "  Esc:メニュー"
+			hint += "  L3:オーバーリミッツ" if Game.pad_mode else "  R:オーバーリミッツ"
+		hint += "  START:メニュー" if Game.pad_mode else "  Esc:メニュー"
 		# 操作の案内は戦闘の始めだけ帯に乗せて出し、少しすると消える（メニューの「操作説明」で読める）
 		var ha: float = clamp(1.0 - (t - 6.0) / 1.5, 0.0, 1.0)
 		if ha > 0.0:
@@ -363,7 +363,7 @@ func _draw_finish_prompt() -> void:
 	draw_arc(p, r + 8, 0, TAU, 40, Color(1.0, 0.85, 0.3), 3.0)
 	var tri = PackedVector2Array([p + Vector2(0, -r * 0.7), p + Vector2(r * 0.65, r * 0.45), p + Vector2(-r * 0.65, r * 0.45)])
 	draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color(0.4, 1.0, 0.75), 5.0)
-	var txt = "とどめ " + Game.btn("overlimit")
+	var txt = "とどめ " + Game.btn("attack")
 	draw_string(UI.FONT_BOLD, p + Vector2(-110, r + 40), txt, HORIZONTAL_ALIGNMENT_CENTER, 220, 26, Color(1.0, 0.9, 0.4, 0.75 + sin(t * 9.0) * 0.25))
 
 

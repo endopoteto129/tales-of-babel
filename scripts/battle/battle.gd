@@ -48,6 +48,7 @@ var slowmo_t := 0.0
 var shake_amt := 0.0
 var flash_col := Color(1, 1, 1, 0)
 var first_strike_t := 0.0
+var ambush_t := 0.0      # 奇襲された：味方がしばらく動けない
 
 var combo_hits := 0
 var combo_dmg := 0
@@ -161,8 +162,29 @@ func _ready() -> void:
 	law.setup(self)
 	first_strike_t = Game.bmod("first_strike")
 	link = Game.bmod("link_start")
+	_apply_advantage(str(params.get("adv", "")))
 	hud.build()
 	_intro()
+
+
+# 能動エンカウントの結果：先制（マップで先に斬った）／奇襲（背中を取られた）
+var adv_text := ""
+
+
+func _apply_advantage(adv: String) -> void:
+	match adv:
+		"strike", "strike_back":
+			var hard: bool = kind != "battle"
+			first_strike_t = maxf(first_strike_t, 1.5 if hard else (5.0 if adv == "strike_back" else 3.0))
+			if not hard:
+				var e0: Fighter = enemies[0]
+				e0.hp = maxf(1.0, e0.hp - e0.max_hp * 0.15)
+			if link_unlocked():
+				link = minf(100.0, link + 20.0)
+			adv_text = "背後から先制！" if adv == "strike_back" else "先制！"
+		"ambush":
+			ambush_t = 2.0
+			adv_text = "奇襲された！"
 
 
 func _add_fighter(f: Fighter) -> void:
@@ -184,13 +206,23 @@ func _add_fighter(f: Fighter) -> void:
 
 func _intro() -> void:
 	var title = "BOSS BATTLE" if kind == "boss" else ("STRONG ENEMY" if kind == "elite" else "ENCOUNTER")
-	hud.show_banner(title, Color(1, 0.4, 0.3) if kind != "battle" else Color(1, 0.9, 0.6))
+	var tcol := Color(1, 0.4, 0.3) if kind != "battle" else Color(1, 0.9, 0.6)
+	if adv_text != "":
+		title = "AMBUSH" if ambush_t > 0.0 else "FIRST STRIKE"
+		tcol = Color(1.0, 0.45, 0.4) if ambush_t > 0.0 else Color(0.6, 0.9, 1.0)
+	hud.show_banner(title, tcol)
 	Sfx.play("warn" if kind == "boss" else "confirm")
 	await get_tree().create_timer(1.0).timeout
 	if not is_inside_tree():
 		return
 	started = true
-	if first_strike_t > 0.0:
+	if adv_text != "":
+		popup_text(Vector2(640, 380), adv_text, Color(1.0, 0.5, 0.45) if ambush_t > 0.0 else Color(0.6, 0.9, 1.0), 30, true)
+		if ambush_t > 0.0:
+			Sfx.play("warn", 0.9)
+			for e in enemies:
+				e.ai_t = 0.0
+	elif first_strike_t > 0.0:
 		popup_text(Vector2(900, 380), "先制！", Color(0.6, 0.9, 1.0), 34)
 	chat("start_boss" if kind == "boss" else "start", {})
 	if Game.flags.get("debug_full_gauges", false):
@@ -235,6 +267,8 @@ func _process(delta: float) -> void:
 		dt = 0.0
 	time += dt
 	first_strike_t = max(0.0, first_strike_t - dt)
+	if started:
+		ambush_t = maxf(0.0, ambush_t - dt)
 	if ovl_t > 0.0:
 		ovl_t -= dt
 		if ovl_t <= 0.0:
@@ -317,7 +351,9 @@ func debug_enemies_to_10() -> void:
 func _poll_commands() -> void:
 	if not started or ended or paused or frozen:
 		return
-	if Input.is_action_just_pressed("target"):
+	if finish_target and is_instance_valid(finish_target) and (Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("overlimit")):
+		fire_finisher()
+	elif Input.is_action_just_pressed("target"):
 		_cycle_target()
 	elif Input.is_action_just_pressed("link"):
 		try_link()

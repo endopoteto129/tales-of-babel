@@ -280,7 +280,7 @@ func tick(dt: float) -> void:
 		"win", "link":
 			pass
 
-	if state in ["idle", "move", "jump", "guard"] and battle.started and not battle.frozen:
+	if state in ["idle", "move", "jump", "guard"] and battle.started and not battle.frozen and not (team == 0 and battle.ambush_t > 0.0):
 		if is_player:
 			_player_control(dt)
 		elif team == 0:
@@ -360,7 +360,7 @@ func _player_control(dt: float) -> void:
 	if Input.is_action_just_pressed("guard"):
 		guard_pressed_at = battle.time
 		# キーボードでは、方向を入れながらガードでも回避できる（パッドは RT）
-		if not Game.pad_mode and on_ground() and Vector2(dir, dz).length() > 0.35 and dodge_cd <= 0.0:
+		if on_ground() and Vector2(dir, dz).length() > 0.35 and dodge_cd <= 0.0:
 			_dodge(Vector2(dir, dz))
 			return
 	if guarding:
@@ -370,10 +370,10 @@ func _player_control(dt: float) -> void:
 		vx = 0.0
 		vz = 0.0
 		# ガード中に方向を入れても回避
-		if not Game.pad_mode and dodge_cd <= 0.0 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right") or (battle.depth and (Input.is_action_just_pressed("move_up") or Input.is_action_just_pressed("move_down")))):
+		if dodge_cd <= 0.0 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right") or (battle.depth and (Input.is_action_just_pressed("move_up") or Input.is_action_just_pressed("move_down")))):
 			_dodge(Vector2(dir, dz) if Vector2(dir, dz).length() > 0.35 else Vector2(-1 if Input.is_action_just_pressed("move_left") else 1, 0))
 			return
-		if Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("arte"):
+		if Input.is_action_just_pressed("attack") or arte_pressed() >= 0:
 			pass
 		else:
 			return
@@ -390,10 +390,10 @@ func _player_control(dt: float) -> void:
 		_depth_assist()
 		start_normal()
 		return
-	if Input.is_action_just_pressed("arte"):
+	var aslot := arte_pressed()
+	if aslot >= 0:
 		_auto_face()
-		var slot = _dir_slot()
-		use_slot(slot)
+		use_slot(aslot)
 		return
 	vz = dz * speed * 0.65
 	if abs(dir) > 0.2 or abs(dz) > 0.2:
@@ -447,6 +447,19 @@ func _ai_escape() -> void:
 		set_state("move")
 
 
+# 押された術技ボタンのスロット（押されていなければ -1）。
+# キーボードは K/L/I/O、パッドは Y/B と RT＋Y/B。タッチの［術技］だけ方向と組み合わせる
+func arte_pressed() -> int:
+	for i in range(4):
+		if Input.is_action_just_pressed("arte%d" % (i + 1)):
+			if i < 2 and Input.is_action_pressed("arte_shift"):
+				return i + 2
+			return i
+	if Input.is_action_just_pressed("arte"):
+		return _dir_slot()
+	return -1
+
+
 func _dir_slot() -> int:
 	if Input.is_action_pressed("move_up"):
 		return 1
@@ -482,9 +495,11 @@ func handle_buffered_input() -> void:
 	if Input.is_action_just_pressed("attack"):
 		buffered = "attack"
 		buffer_t = 0.3
-	elif Input.is_action_just_pressed("arte"):
-		buffered = "arte%d" % _dir_slot()
-		buffer_t = 0.3
+	else:
+		var s := arte_pressed()
+		if s >= 0:
+			buffered = "arte%d" % s
+			buffer_t = 0.3
 
 
 # ------------------------------------------------------------ 行動

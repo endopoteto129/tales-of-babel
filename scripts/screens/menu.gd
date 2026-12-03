@@ -210,13 +210,13 @@ func _artes() -> void:
 	v.add_theme_constant_override("separation", 6)
 	content.add_child(v)
 	v.add_child(UI.heading("術技セット", 24))
-	v.add_child(UI.label("バトル中：K / ↑+K / ↓+K / ←→+K", 15, UI.C_DIM))
+	v.add_child(UI.label("バトル中：それぞれのボタンで出す（%s / %s / %s / %s）" % [Game.key("arte1"), Game.key("arte2"), Game.key("arte3"), Game.key("arte4")], 15, UI.C_DIM))
 	if cid != "ren":
 		v.add_child(UI.label("※仲間は自動で術技を使う。セットした順に優先され、戦闘中に%sで1番目を指示できる。" % Game.key("allies"), 15, UI.C_DIM))
 	var hb = HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 8)
 	v.add_child(hb)
-	var slot_names = ["K", "↑+K", "↓+K", "←→+K"]
+	var slot_names = [Game.key("arte1"), Game.key("arte2"), Game.key("arte3"), Game.key("arte4")]
 	for i in range(4):
 		var aid: String = m["slots"][i]
 		var nm: String = DB.arte(aid)["name"] if aid != "" else "（なし）"
