@@ -513,11 +513,16 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 	tgt.take_hit(idmg, knock, launch, dir, spec.get("stun", 1.0), heavy)
 	_dmg_number(tgt, idmg, crit, label_extra, tgt.team == 0)
 	var sc = Color(1, 0.95, 0.7) if att.team == 0 else Color(1, 0.5, 0.4)
-	spawn_fx("crit" if crit else "spark", tgt.center() + Vector2(-dir * 10, randf_range(-12, 12)), spec.get("color", sc), 1.3 if heavy else 1.0)
+	var style := "magic" if magic else ("shot" if ranged else "melee")
+	spawn_hit(tgt.center() + Vector2(-dir * 10, randf_range(-12, 12)), spec.get("color", sc), dir, style, heavy, crit)
 	Sfx.play("hit_heavy" if heavy else "hit", 1.0 + randf() * 0.15, -2 if heavy else -5)
-	hitstop = max(hitstop, 0.08 if heavy else 0.035)
+	if crit:
+		Sfx.play("crit", 1.0, -3)
+	hitstop = max(hitstop, 0.09 if heavy else 0.05)
 	if heavy:
-		shake(0.4)
+		shake(0.45)
+	elif att.team == 0:
+		shake(0.12)
 
 	if att.team == 0:
 		combo_hits += 1
@@ -692,6 +697,13 @@ func spawn_depth_pattern(f: Fighter, act: Dictionary, tx: float, tz: float, tgt:
 					px = tgt.x
 					pz = tgt.z
 				spawn_aoe(f, piece.call({"w": asp.get("w", 200), "dz": asp.get("dz", 34.0), "shape": "circle"}), px, pw, pz)
+
+
+func spawn_hit(pos: Vector2, c: Color, d: int, style: String, heavy: bool, crit: bool) -> void:
+	var fx = Fx.new()
+	fx.setup_hit(pos, c, d, style, heavy, crit)
+	layer_fx.add_child(fx)
+	fxs.append(fx)
 
 
 func spawn_fx(k: String, pos: Vector2, c: Color, s: float = 1.0) -> void:
@@ -1183,17 +1195,31 @@ func fire_finisher() -> void:
 	if not is_inside_tree():
 		return
 	frozen = false
-	# 大きな斬撃でとどめ
+	# 大きな斬撃でとどめ：画面を横切る斬撃のあと、連続の会心ヒット
 	var col: Color = fd.get("color", Color(1, 0.4, 0.3))
-	for i in range(5):
-		spawn_fx("crit", f.center() + Vector2(randf_range(-40, 40), randf_range(-50, 30)), col, 2.2)
-		spawn_fx("break", f.center(), col.lightened(0.3), 1.6)
-		flash(Color(col.r, col.g, col.b, 0.5))
-		shake(0.9)
-		Sfx.play("hit_heavy", 0.8 + i * 0.1)
-		await get_tree().create_timer(0.12).timeout
+	hud.screen_slash(col)
+	Sfx.play("slash", 0.7)
+	await get_tree().create_timer(0.14).timeout
+	for i in range(6):
 		if not is_inside_tree():
 			return
+		var off := Vector2(randf_range(-50, 50), randf_range(-60, 30))
+		spawn_hit(f.center() + off, col, -1 if i % 2 else 1, "melee", true, true)
+		if i % 2 == 0:
+			spawn_fx("break", f.center(), col.lightened(0.3), 1.2 + i * 0.15)
+		flash(Color(col.r, col.g, col.b, 0.35))
+		shake(0.7 + i * 0.08)
+		hitstop = 0.05
+		Sfx.play("hit_heavy", 0.8 + i * 0.08)
+		await get_tree().create_timer(0.1).timeout
+	if not is_inside_tree():
+		return
+	# 最後の一撃：一瞬止めてから白く弾ける
+	hitstop = 0.28
+	hud.screen_slash(Color(1, 1, 1))
+	spawn_hit(f.center(), col, player.facing if player else 1, "melee", true, true)
+	spawn_fx("ring", f.center(), Color(1, 1, 1), 3.0)
+	Sfx.play("crit", 0.7)
 	flash(Color(1, 1, 1, 0.95))
 	slowmo = 0.3
 	slowmo_t = 1.0

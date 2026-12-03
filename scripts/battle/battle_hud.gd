@@ -559,6 +559,15 @@ func play_link_cutin(a: String, b: String, ld: Dictionary) -> void:
 	await get_tree().create_timer(0.1).timeout
 
 
+# 画面を斜めに横切る大きな斬撃（とどめの一撃）
+func screen_slash(col: Color) -> void:
+	var s := ScreenSlash.new()
+	s.col = col
+	s.ang = randf_range(-0.42, -0.22) * (1.0 if randf() < 0.5 else -1.0)
+	UI.full(s)
+	add_child(s)
+
+
 # 秘奥義のカットイン。参加者が順に現れ、最後に技名を大きく出す
 func play_mystic_cutin(md: Dictionary) -> void:
 	var members: Array = md["members"]
@@ -593,51 +602,33 @@ func play_mystic_cutin(md: Dictionary) -> void:
 	head.position = Vector2(40, 18)
 	root.add_child(head)
 	var n = members.size()
-	var band_h = 170.0 if n > 1 else 220.0
-	var top = 360.0 - (n * band_h + (n - 1) * 14.0) / 2.0
+	var band_h = 168.0 if n > 1 else 220.0
+	var top = 360.0 - (n * band_h + (n - 1) * 18.0) / 2.0
 	for i in range(n):
 		var cid: String = members[i]
 		var from_left = i % 2 == 0
-		var band = ColorRect.new()
-		band.color = DB.ccolor(cid).darkened(0.35)
-		band.color.a = 0.92
-		band.size = Vector2(1500, band_h)
-		band.position = Vector2(-1500 if from_left else 1400, top + i * (band_h + 14.0))
-		band.rotation = -0.05
-		band.clip_contents = true
+		# 目元を大きく切り出した帯（左右から交互に滑り込む）
+		var band := CutinBand.new()
+		band.cid = cid
+		band.col = col
+		band.from_left = from_left
+		band.line = lines.get(cid, "")
+		band.size = Vector2(1400, band_h)
+		band.pivot_offset = Vector2(700, band_h / 2.0)
+		band.position = Vector2(-1500 if from_left else 1400, top + i * (band_h + 18.0))
+		band.rotation = -0.035
+		band.add_to_group("cutin_band")
 		root.add_child(band)
-		var edge = ColorRect.new()
-		edge.color = col.lightened(0.4)
-		edge.size = Vector2(1500, 5)
-		band.add_child(edge)
-		var art := UI.art("mystic_%s.png" % cid)
-		if art:
-			var plate := TextureRect.new()
-			plate.texture = art
-			plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			plate.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-			plate.flip_h = not from_left
-			plate.size = band.size
-			plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			band.add_child(plate)
-			band.move_child(plate, 0)
-		else:
-			var por = Portrait.new()
-			por.size = Vector2(band_h * 1.15, band_h * 1.6)
-			por.position = Vector2(150 if from_left else 1050, band_h - band_h * 1.6 + 30)
-			por.setup(cid, "serious" if cid != "nine" else "smile", not from_left)
-			band.add_child(por)
-		var l = UI.outlined(UI.label(lines.get(cid, ""), 32, Color.WHITE, true), 7)
-		l.position = Vector2(650 if art and from_left else (460 if from_left else 260), band_h / 2.0 - 26)
-		band.add_child(l)
 		var tw = create_tween()
-		tw.tween_property(band, "position:x", -110.0, 0.22).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+		tw.tween_property(band, "position:x", -60.0, 0.2).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 		Sfx.play("slash", 0.6 + i * 0.12)
 		battle.flash(Color(col.r, col.g, col.b, 0.3))
-		await get_tree().create_timer(0.9).timeout
+		battle.shake(0.5)
+		await get_tree().create_timer(0.95).timeout
 	# 叫び（一語ずつ大きく）
 	for word in md.get("shout", []):
 		var w = UI.outlined(UI.label(word, 110, Color(1.0, 0.3, 0.25), true), 16, Color(1, 1, 1, 0.95))
+		w.add_theme_font_override("font", UI.font_head())
 		w.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		w.size = Vector2(1280, 160)
 		w.position = Vector2(0, 280)
@@ -657,18 +648,17 @@ func play_mystic_cutin(md: Dictionary) -> void:
 	UI.full(flash_rect)
 	root.add_child(flash_rect)
 	create_tween().tween_property(flash_rect, "color:a", 0.0, 0.5)
-	var title = UI.outlined(UI.label(md.get("name", ""), 84, col.lightened(0.45), true), 14)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.size = Vector2(1280, 120)
-	title.position = Vector2(0, 300)
-	title.pivot_offset = Vector2(640, 60)
-	title.scale = Vector2(3.0, 3.0)
-	title.modulate.a = 0.0
-	root.add_child(title)
-	var tw2 = create_tween().set_parallel()
-	tw2.tween_property(title, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw2.tween_property(title, "modulate:a", 1.0, 0.15)
+	for b in get_tree().get_nodes_in_group("cutin_band"):
+		create_tween().tween_property(b, "modulate:a", 0.22, 0.2)
+	# 技名：金の明朝で叩きつけ、左右に金の線が走る
+	var plate := CutinTitle.new()
+	plate.text = md.get("name", "")
+	plate.col = col
+	plate.size = Vector2(1280, 200)
+	plate.position = Vector2(0, 260)
+	root.add_child(plate)
 	Sfx.play("explode", 0.6)
+	Sfx.play("crit", 0.8)
 	battle.shake(1.0)
 	await get_tree().create_timer(1.3).timeout
 	var tw3 = create_tween()
@@ -844,3 +834,172 @@ func _pause_controls() -> void:
 	v.add_child(UI.rich(txt, 16))
 	v.add_child(UI.button("戻る", _pause_main))
 	UI.focus_first(v)
+
+
+# カットインの帯。キャラの目元を横長に大きく切り出し、流れる集中線と金の縁で飾る
+class CutinBand extends Control:
+	var cid := ""
+	var col := Color(1, 0.4, 0.3)
+	var from_left := true
+	var line := ""
+	var t := 0.0
+	var tex: Texture2D
+
+	func _ready() -> void:
+		clip_contents = true
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var p := Portrait.new()
+		p.cid = cid
+		p.expr = "serious" if cid != "nine" else "smile"
+		tex = p._image()
+		p.free()
+
+	func _process(delta: float) -> void:
+		t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		var ink := UI.C_INK
+		var cc := DB.ccolor(cid)
+		# 地：キャラの色から藍へのグラデーション
+		var dark := Color(cc.r * 0.35, cc.g * 0.35, cc.b * 0.4, 0.97)
+		var pts := PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, h), Vector2(0, h)])
+		var cols := PackedColorArray([dark, Color(ink.r, ink.g, ink.b, 0.97), Color(ink.r, ink.g, ink.b, 0.97), dark]) if from_left else PackedColorArray([Color(ink.r, ink.g, ink.b, 0.97), dark, dark, Color(ink.r, ink.g, ink.b, 0.97)])
+		draw_polygon(pts, cols)
+		# 目元の切り出し
+		var area := Rect2(Vector2(60 if from_left else w * 0.48, 0), Vector2(w * 0.52 - 60, h))
+		if tex:
+			var fa: Vector2 = Portrait.FACE_ANCHORS.get(cid, Vector2(0.5, 0.22))
+			var tw: float = tex.get_width()
+			var th: float = tex.get_height()
+			var zoom: float = 1.0 + minf(t, 1.2) * 0.06
+			var sw: float = tw * (0.62 if cid == "pots" else 0.44) / zoom
+			var sh: float = sw * area.size.y / area.size.x
+			var c := Vector2(tw * fa.x, th * fa.y + (0.0 if cid == "pots" else tw * 0.01))
+			var src := Rect2(c - Vector2(sw, sh) / 2.0, Vector2(sw, sh))
+			src.position.x = clamp(src.position.x, 0.0, tw - sw)
+			src.position.y = clamp(src.position.y, 0.0, th - sh)
+			var dst := area
+			if not from_left:
+				dst = Rect2(area.position, Vector2(-area.size.x, area.size.y))
+			draw_texture_rect_region(tex, dst, src)
+			# 切り出しの内側の端を地の色へ溶かす
+			var e0 := area.position.x + area.size.x if from_left else area.position.x
+			var e1 := e0 - 160.0 if from_left else e0 + 160.0
+			var clear := Color(ink.r, ink.g, ink.b, 0.0)
+			var solid := Color(ink.r, ink.g, ink.b, 0.97)
+			draw_polygon(PackedVector2Array([Vector2(e1, 0), Vector2(e0, 0), Vector2(e0, h), Vector2(e1, h)]),
+				PackedColorArray([clear, solid, solid, clear]))
+			var o0 := area.position.x if from_left else area.position.x + area.size.x
+			var o1 := o0 + 90.0 if from_left else o0 - 90.0
+			var dk := Color(dark.r, dark.g, dark.b, 0.0)
+			draw_polygon(PackedVector2Array([Vector2(o0, 0), Vector2(o1, 0), Vector2(o1, h), Vector2(o0, h)]),
+				PackedColorArray([dark, dk, dk, dark]))
+		# 流れる集中線
+		for i in range(30):
+			var y := fmod(i * 37.7 + 11.0, h)
+			var ln := 120.0 + fmod(i * 53.0, 220.0)
+			var x := fmod(t * (1500.0 + (i % 5) * 300.0) + i * 211.0, w + 600.0) - 300.0
+			if not from_left:
+				x = w - x
+			var a := 0.12 + (i % 4) * 0.05
+			draw_line(Vector2(x, y), Vector2(x + (ln if from_left else -ln), y), Color(1, 1, 1, a), 2.0 if i % 3 else 3.0)
+		# 金の縁（二重線）
+		for yy in [0.0, h - 6.0]:
+			draw_rect(Rect2(0, yy, w, 4), UI.C_GOLD)
+			draw_rect(Rect2(0, yy + (5.0 if yy == 0.0 else -3.0), w, 1), Color(UI.C_GOLD_HI.r, UI.C_GOLD_HI.g, UI.C_GOLD_HI.b, 0.7))
+		draw_rect(Rect2(0, h * 0.5 - 1, w, 2), Color(col.r, col.g, col.b, 0.0))
+		# 台詞（明朝）と名前
+		var font := UI.font_head()
+		var fs := 32 if h > 180.0 else 28
+		var tx := w * 0.54 if from_left else 110.0
+		var maxw := w * 0.42 - 90.0
+		var nm := DB.cname(cid)
+		var reveal: int = int(clamp((t - 0.12) * 40.0, 0.0, float(line.length())))
+		var shown := line.substr(0, reveal)
+		draw_string_outline(font, Vector2(tx, h * 0.5 - 22), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 5, Color(0, 0, 0, 0.8))
+		draw_string(font, Vector2(tx, h * 0.5 - 22), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UI.C_GOLD)
+		draw_rect(Rect2(tx, h * 0.5 - 14, min(maxw, 260.0), 2), Color(UI.C_GOLD.r, UI.C_GOLD.g, UI.C_GOLD.b, 0.8))
+		draw_multiline_string_outline(font, Vector2(tx, h * 0.5 + 22), shown, HORIZONTAL_ALIGNMENT_LEFT, maxw, fs, 2, 7, Color(0, 0, 0, 0.9))
+		draw_multiline_string(font, Vector2(tx, h * 0.5 + 22), shown, HORIZONTAL_ALIGNMENT_LEFT, maxw, fs, 2, Color.WHITE)
+
+
+# 技名の札。大きく叩きつけてから、左右に金の線が伸び、光が走る
+class CutinTitle extends Control:
+	var text := ""
+	var col := Color(1, 0.4, 0.3)
+	var t := 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(delta: float) -> void:
+		t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var font := UI.font_head()
+		var c := size / 2.0
+		var fs := 88
+		var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		if tw > 1180.0:
+			fs = int(fs * 1180.0 / tw)
+			tw = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		# 叩きつけ（大きい→等倍）
+		var k: float = clamp(t / 0.22, 0.0, 1.0)
+		var sc := lerpf(2.6, 1.0, 1.0 - pow(1.0 - k, 3.0))
+		var a := clampf(t / 0.1, 0.0, 1.0)
+		# 背の帯
+		var bw: float = (tw + 220.0) * clampf((t - 0.15) / 0.25, 0.0, 1.0)
+		if bw > 1.0:
+			draw_polygon(PackedVector2Array([c + Vector2(-bw / 2.0 - 40, -66), c + Vector2(bw / 2.0, -66), c + Vector2(bw / 2.0 + 40, 66), c + Vector2(-bw / 2.0, 66)]),
+				PackedColorArray([Color(0, 0, 0, 0.0), Color(UI.C_INK.r, UI.C_INK.g, UI.C_INK.b, 0.85), Color(0, 0, 0, 0.0), Color(UI.C_INK.r, UI.C_INK.g, UI.C_INK.b, 0.85)]))
+			for yy in [-70.0, 64.0]:
+				draw_rect(Rect2(c.x - bw / 2.0, c.y + yy, bw, 4), UI.C_GOLD)
+				draw_rect(Rect2(c.x - bw / 2.0, c.y + yy + (6.0 if yy < 0 else -3.0), bw, 1), UI.C_GOLD_HI)
+			# 菱形の留め
+			for sx in [-1.0, 1.0]:
+				var dp := c + Vector2(sx * bw / 2.0, -68 if sx < 0 else 66)
+				draw_colored_polygon(PackedVector2Array([dp + Vector2(0, -9), dp + Vector2(9, 0), dp + Vector2(0, 9), dp + Vector2(-9, 0)]), UI.C_GOLD_HI)
+		draw_set_transform(c, 0.0, Vector2(sc, sc))
+		var base := Vector2(-tw / 2.0, fs * 0.36)
+		draw_string_outline(font, base, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 14, Color(col.r * 0.3, col.g * 0.2, col.b * 0.2, a))
+		draw_string_outline(font, base, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(UI.C_GOLD.r, UI.C_GOLD.g, UI.C_GOLD.b, a))
+		draw_string(font, base, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.98, 0.9, a))
+		# 文字の上を光が走る
+		var sweep := (t - 0.3) / 0.45
+		if sweep > 0.0 and sweep < 1.0:
+			var sx2 := -tw / 2.0 - 60.0 + (tw + 120.0) * sweep
+			draw_colored_polygon(PackedVector2Array([Vector2(sx2, -fs * 0.6), Vector2(sx2 + 40, -fs * 0.6), Vector2(sx2 + 10, fs * 0.5), Vector2(sx2 - 30, fs * 0.5)]), Color(1, 1, 1, 0.45))
+		draw_set_transform(Vector2.ZERO)
+
+
+class ScreenSlash extends Control:
+	var col := Color.WHITE
+	var ang := -0.3
+	var t := 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(delta: float) -> void:
+		t += delta
+		if t > 0.5:
+			queue_free()
+			return
+		queue_redraw()
+
+	func _draw() -> void:
+		var c := Vector2(640, 330)
+		var d := Vector2(cos(ang), sin(ang))
+		var nrm := Vector2(-d.y, d.x)
+		var grow: float = clamp(t / 0.12, 0.0, 1.0)
+		var fade: float = clamp(1.0 - (t - 0.12) / 0.38, 0.0, 1.0)
+		var half := 900.0 * grow
+		var a := c - d * 900.0
+		var b := a + d * half * 2.0
+		for layer in [[34.0, Color(col.r, col.g, col.b, 0.55 * fade)], [16.0, Color(1, 1, 1, 0.9 * fade)], [5.0, Color(1, 1, 1, fade)]]:
+			var w: float = layer[0] * (0.6 + 0.4 * fade)
+			draw_colored_polygon(PackedVector2Array([a, a + d * 60.0 + nrm * w, b - d * 60.0 + nrm * w, b, b - d * 60.0 - nrm * w, a + d * 60.0 - nrm * w]), layer[1])

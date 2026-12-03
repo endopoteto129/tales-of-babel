@@ -33,6 +33,7 @@ const MUSIC_CREDITS := [
 	"Unsolved Investigation — isaiah658 (CC0)",
 	"Bluebonnet / Hot Springs Town — Kistol (CC0)",
 	"Dark Ambience Loop — Iwan Gabovitch (CC-BY 3.0)",
+	"SE: Juhani Junkala, rubberduck, JaggedStone, StarNinjas, Kenney (CC0)",
 	"(OpenGameArt.org)",
 ]
 

@@ -1,4 +1,4 @@
-# 効果音。素材ファイルを使わず、起動時に波形を合成して AudioStreamWAV を作る。
+# 効果音。assets/se/<id>.ogg があればそれを使い、無い音は起動時に波形を合成して作る。
 extends Node
 
 const RATE := 22050
@@ -62,6 +62,15 @@ func _ready() -> void:
 	_streams["coin"] = _make(0.25, func(t: float, i: int) -> float:
 		var f = 988.0 if t < 0.07 else 1319.0
 		return _sq(t * f) * 0.13 * _env(t, 0.25, 0.002))
+	# 素材の効果音（CC0、assets/se/CREDITS.txt）で置き換える
+	for id in _streams.keys() + ["crit", "item", "door", "step", "page"]:
+		var path := "res://assets/se/%s.ogg" % id
+		if ResourceLoader.exists(path):
+			_streams[id] = load(path)
+
+
+func has(id: String) -> bool:
+	return _streams.has(id)
 
 
 func play(id: String, pitch: float = 1.0, vol: float = 0.0) -> void:

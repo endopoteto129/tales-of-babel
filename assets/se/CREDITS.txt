@@ -1,0 +1,29 @@
+# SE credits / 効果音のクレジット
+# All sounds CC0 from OpenGameArt.org (credit not required, listed for reference).
+# Trimmed, RMS-levelled by role (combat louder, UI quieter, peak <= -1 dBFS), mono 44.1 kHz Vorbis.
+# id | title / file | author | licence | source
+hit        | 512 Sound Effects (8-bit style) / sfx_wpn_punch1.wav           | Juhani Junkala (SubspaceAudio) | CC0       | https://opengameart.org/content/512-sound-effects-8-bit-style
+hit_heavy  | 512 Sound Effects (8-bit style) / sfx_wpn_punch4.wav           | Juhani Junkala (SubspaceAudio) | CC0       | https://opengameart.org/content/512-sound-effects-8-bit-style
+slash      | 512 Sound Effects (8-bit style) / sfx_wpn_sword1.wav           | Juhani Junkala (SubspaceAudio) | CC0       | https://opengameart.org/content/512-sound-effects-8-bit-style
+shot       | 512 Sound Effects (8-bit style) / sfx_weapon_singleshot2.wav   | Juhani Junkala (SubspaceAudio) | CC0       | https://opengameart.org/content/512-sound-effects-8-bit-style
+magic      | 80 CC0 RPG SFX / spell_01.ogg                                  | rubberduck                     | CC0       | https://opengameart.org/content/80-cc0-rpg-sfx
+cast       | Magic Spell SFX / magical_2.ogg                                | JaggedStone                    | CC0       | https://opengameart.org/content/magic-spell-sfx
+explode    | 512 Sound Effects (8-bit style) / sfx_exp_short_hard1.wav      | Juhani Junkala (SubspaceAudio) | CC0       | https://opengameart.org/content/512-sound-effects-8-bit-style
+heal       | 512 Sound Effects (8-bit style) / sfx_sounds_powerup2.wav      | Juhani Junkala (SubspaceAudio) | CC0       | https://opengameart.org/content/512-sound-effects-8-bit-style
+guard      | 20 Sword Sound Effects / sword_clash.1.ogg                     | StarNinjas                     | CC0       | https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
+select     | 512 Sound Effects (8-bit style) / sfx_menu_move1.wav           | Juhani Junkala (SubspaceAudio) | CC0       | https://opengameart.org/content/512-sound-effects-8-bit-style
+confirm    | 512 Sound Effects (8-bit style) / sfx_menu_select1.wav         | Juhani Junkala (SubspaceAudio) | CC0       | https://opengameart.org/content/512-sound-effects-8-bit-style
+cancel     | Interface Sounds / back_001.ogg                                | Kenney                         | CC0       | https://opengameart.org/content/interface-sounds
+levelup    | 512 Sound Effects (8-bit style) / sfx_sounds_fanfare1.wav      | Juhani Junkala (SubspaceAudio) | CC0       | https://opengameart.org/content/512-sound-effects-8-bit-style
+link       | 512 Sound Effects (8-bit style) / sfx_movement_portal1.wav     | Juhani Junkala (SubspaceAudio) | CC0       | https://opengameart.org/content/512-sound-effects-8-bit-style
+text       | 512 Sound Effects (8-bit style) / sfx_sounds_Blip1.wav         | Juhani Junkala (SubspaceAudio) | CC0       | https://opengameart.org/content/512-sound-effects-8-bit-style
+jump       | 512 Sound Effects (8-bit style) / sfx_movement_jump1.wav       | Juhani Junkala (SubspaceAudio) | CC0       | https://opengameart.org/content/512-sound-effects-8-bit-style
+down       | 512 Sound Effects (8-bit style) / sfx_sounds_negative1.wav     | Juhani Junkala (SubspaceAudio) | CC0       | https://opengameart.org/content/512-sound-effects-8-bit-style
+warn       | 512 Sound Effects (8-bit style) / sfx_lowhealth_alarmloop1.wav | Juhani Junkala (SubspaceAudio) | CC0       | https://opengameart.org/content/512-sound-effects-8-bit-style
+chat       | 512 Sound Effects (8-bit style) / sfx_sounds_interaction1.wav  | Juhani Junkala (SubspaceAudio) | CC0       | https://opengameart.org/content/512-sound-effects-8-bit-style
+coin       | 512 Sound Effects (8-bit style) / sfx_coin_double1.wav         | Juhani Junkala (SubspaceAudio) | CC0       | https://opengameart.org/content/512-sound-effects-8-bit-style
+crit       | 20 Sword Sound Effects / sword.3.ogg                           | StarNinjas                     | CC0       | https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
+item       | 80 CC0 RPG SFX / item_gem_01.ogg                               | rubberduck                     | CC0       | https://opengameart.org/content/80-cc0-rpg-sfx
+door       | 50 RPG sound effects / doorOpen_1.ogg                          | Kenney                         | CC0       | https://opengameart.org/content/50-rpg-sound-effects
+step       | 50 RPG sound effects / footstep00.ogg                          | Kenney                         | CC0       | https://opengameart.org/content/50-rpg-sound-effects
+page       | 80 CC0 RPG SFX / book_01.ogg                                   | rubberduck                     | CC0       | https://opengameart.org/content/80-cc0-rpg-sfx
