@@ -45,7 +45,7 @@ func _play(f: int, mode: String) -> void:
 			was_open = true
 			skip.clear()
 			unreachable.clear()
-		var dt := tree.root.get_process_delta_time() if false else 1.0 / 60.0 * Engine.time_scale
+		var dt: float = s.get_process_delta_time()  # 実際に進んだゲーム内時間（フレームレートに左右されない）
 		game_t += dt
 		if s.bot_log.size() > 0 and s.bot_log[-1][0] == "boss":
 			break

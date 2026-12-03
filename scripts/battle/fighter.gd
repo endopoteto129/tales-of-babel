@@ -77,6 +77,7 @@ var target: Fighter
 var ai_t := 0.0
 var ai_cd := 0.0
 var cooldowns: Dictionary = {}
+var cast_dmg := 0.0          # 詠唱（interrupt つきの技）の溜め中に受けたダメージ
 var phase := 0
 var warned := false
 var arte_slots: Array = []
@@ -654,6 +655,9 @@ func _tick_act(dt: float) -> void:
 			vx = facing * act["dash"]
 		if act.get("dive", false):
 			h = move_toward(h, 0.0, 900.0 * dt)
+		if team == 1 and act.get("support", false) and not act.get("_fx_done", false):
+			act["_fx_done"] = true
+			battle.enemy_special(self, act)
 		if act.has("projectile"):
 			_spawn_projectiles()
 		elif act.has("aoe") and act_spawned == 0:
@@ -668,7 +672,7 @@ func _tick_act(dt: float) -> void:
 				battle.spawn_depth_pattern(self, act, tx, tz, tgt)
 			else:
 				battle.spawn_aoe(self, act, tx, act.get("power", 1.0), tz)
-		if act.has("reach") or (not act.has("projectile") and not act.has("aoe")):
+		if act.has("reach") or (not act.has("projectile") and not act.has("aoe") and not act.get("support", false)):
 			_melee_hits()
 	else:
 		act["dash_now"] = false
@@ -685,6 +689,17 @@ func _tick_act(dt: float) -> void:
 					return
 		if not is_player and team == 0 and _ai_follow_up():
 			return
+	if team == 1 and act.get("chain_left", 0) > 0 and act_t >= su + ac + act.get("chain_gap", 0.12):
+		# 連撃：短い間で同じ技を続けて出す（見切りの練習台）
+		var nx: Dictionary = act.duplicate(true)
+		nx["chain_left"] = act["chain_left"] - 1
+		nx["startup"] = act.get("chain_windup", 0.3) / enemy_speed_mult
+		nx.erase("_fx_done")
+		var tgt2 = target
+		if tgt2 and is_instance_valid(tgt2):
+			facing = 1 if tgt2.x > x else -1
+		_begin_act(nx, 1, "")
+		return
 	if act_t >= su + ac + rc:
 		act = {}
 		act_level = 0
@@ -777,6 +792,16 @@ func take_hit(dmg: int, knock: float, launch: float, from_dir: int, stun: float,
 		return
 	if is_player and battle.ovl_t > 0.0:
 		return  # オーバーリミッツ中はのけぞらない
+	if team == 1 and state == "act" and act.has("interrupt") and act_t < act.get("startup", 0.0):
+		cast_dmg += dmg
+		if cast_dmg >= max_hp * float(act["interrupt"]):
+			battle.on_interrupt(self)
+			act = {}
+			act_level = 0
+			_stagger(1.3, from_dir, 140)
+			return
+		# 詠唱中はのけぞらない（決まった量を殴り込むまで止まらない）
+		return
 	if armor_max > 0.0 and break_t <= 0.0:
 		# ボスは割れにくい（1戦で2〜3回ブレイクする程度。ブレイクを狙って攻める価値を残す）
 		armor -= (dmg * 0.6 + 6) * 0.5 * (0.32 if data.get("boss", false) else 1.0)
@@ -1029,6 +1054,10 @@ func _enemy_ai(dt: float) -> void:
 				continue
 			if at.get("phase", 0) > phase_level():
 				continue
+			if at.get("support", false):
+				if battle.support_ok(self, at):
+					usable.append(i)
+				continue
 			if dist <= at["range"] and (at.has("aoe") or battle.depth_ok(z, target.z)):
 				usable.append(i)
 		if not usable.is_empty():
@@ -1085,6 +1114,15 @@ func _enemy_attack(i: int) -> void:
 	at["hit_interval"] = at.get("active", 0.2) / max(1, at.get("hits", 1))
 	if at.get("magic", false):
 		at["magic_attack"] = true
+	cast_dmg = 0.0
+	if at.has("chain"):
+		at["chain_left"] = at["chain"]
+	if at.get("glint", false):
+		# 居合・溜め斬りの前に目が光る。ここで構えればジャストガード
+		battle.popup_text(head() + Vector2(0, -24), "！", Color(1.0, 0.95, 0.5), 30, true)
+		Sfx.play("guard", 1.6, -6)
+	if at.has("interrupt"):
+		battle.popup_text(head() + Vector2(0, -24), "詠唱", Color(0.75, 0.6, 1.0), 18)
 	_begin_act(at, 1, at["name"] if (role == "boss" or at.has("warn")) else "")
 	if at.has("warn"):
 		battle.boss_warning(self, at["warn"], act)

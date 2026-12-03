@@ -14,6 +14,11 @@ var results: Control
 var pause_menu: Control
 var t := 0.0
 var link_full_t := 0.0
+# カットインは攻撃・ジャンプ・決定で飛ばせる。同じものの2回目以降は短縮版
+var cut_active := false
+var cut_skip := false
+var cut_t := 0.0
+var seen_cuts: Dictionary = {}
 
 
 static func officer_of(eid: String) -> String:
@@ -69,6 +74,11 @@ func build() -> void:
 
 func _process(delta: float) -> void:
 	t += delta
+	cut_t += delta
+	if cut_active and not cut_skip and cut_t > 0.2:
+		for a in ["attack", "jump", "ui_accept"]:
+			if Input.is_action_just_pressed(a):
+				cut_skip = true
 	if warn_layer:
 		warn_layer.queue_redraw()
 	if arte_t > 0.0:
@@ -113,7 +123,7 @@ func _draw() -> void:
 		if Game.pad_mode:
 			hint = "X:攻撃  R1+□△○×:術技  A:ジャンプ  LB:ガード(+スティックで回避)  右スティック:ターゲット"
 		if battle.party.size() > 1:
-			hint += "  RT:交代" if Game.pad_mode else "  Q:交代"
+			hint += "  RT:交代(長押しで相棒)" if Game.pad_mode else "  Q:交代(長押しで相棒)"
 		if battle.link_unlocked():
 			hint += "  LT:共鳴秘技" if Game.pad_mode else "  E:共鳴秘技"
 		if battle.ovl_unlocked():
@@ -234,6 +244,15 @@ func _draw_enemies() -> void:
 	for e in battle.enemies:
 		if e.data.get("boss", false) and e.alive():
 			boss = e
+		# 詠唱（止められる技）：頭上に紫の帯。下の細い帯が「あとどれだけ殴れば止まるか」
+		if e.alive() and e.state == "act" and e.act.has("interrupt") and e.act_t < e.act.get("startup", 0.0):
+			var cp: Vector2 = e.head() + battle.world.position + Vector2(-44, -34)
+			var su: float = maxf(0.01, e.act.get("startup", 1.0))
+			var need: float = maxf(1.0, e.max_hp * float(e.act["interrupt"]))
+			draw_rect(Rect2(cp - Vector2(2, 2), Vector2(92, 16)), Color(0, 0, 0, 0.7))
+			draw_rect(Rect2(cp, Vector2(88 * e.act_t / su, 7)), Color(0.75, 0.55, 1.0))
+			draw_rect(Rect2(cp + Vector2(0, 8), Vector2(88 * clampf(1.0 - e.cast_dmg / need, 0.0, 1.0), 4)), Color(1.0, 0.85, 0.4))
+			draw_string(UI.FONT_BOLD, cp + Vector2(0, -4), "詠唱 ― 殴って止めろ", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.85, 0.75, 1.0))
 		# 頭上の小さなHPバー
 		if e.alive() and not e.data.get("boss", false):
 			var p: Vector2 = e.head() + battle.world.position + Vector2(-30, -6)
@@ -288,12 +307,12 @@ func _draw_link() -> void:
 	if not battle.link_unlocked():
 		return
 	var x = 1000.0
-	var y = 560.0 + _gauge_dy()
+	var y = 574.0 + _gauge_dy()
 	var w = 264.0
 	var pulse = 0.6 + sin(t * 8.0) * 0.4
 	var stocks: int = battle.link_stocks()
 	var ovl_on: bool = battle.ovl_t > 0.0
-	draw_rect(Rect2(x - 10, y - 30, w + 20, 70), Color(0, 0, 0, 0.55))
+	draw_rect(Rect2(x - 10, y - 4, w + 20, 26), Color(0, 0, 0, 0.45))
 	draw_string(UI.FONT_BOLD, Vector2(x, y + 15), "絆", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE)
 	var bx = x + 32.0
 	var sw = (w - 32.0 - 8.0) / 3.0
@@ -324,8 +343,8 @@ func _draw_link() -> void:
 		draw_string(UI.FONT_BOLD, Vector2(tx, y - 8), tp[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, tp[1])
 		tx += UI.FONT_BOLD.get_string_size(tp[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 16.0
 	if ovl_on:
-		draw_string(UI.FONT_BOLD, Vector2(x, y + 34), "OVER LIMIT", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.85, 0.35, pulse))
-		UI.bar(self, Rect2(bx + 60, y + 24, w - 32 - 60, 7), battle.ovl_t / battle.OVL_TIME, Color(1.0, 0.85, 0.35))
+		draw_string(UI.FONT_BOLD, Vector2(bx, y - 28), "OVER LIMIT", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.85, 0.35, pulse))
+		UI.bar(self, Rect2(bx + 92, y - 37, w - 32 - 92, 7), battle.ovl_t / battle.OVL_TIME, Color(1.0, 0.85, 0.35))
 
 
 # オーバーリミッツ中は画面の縁を金色に光らせる
@@ -505,7 +524,31 @@ func _draw_warning(ci: CanvasItem) -> void:
 	ci.draw_string(UI.FONT_BOLD, c + Vector2(-60, r_in + 33), key, HORIZONTAL_ALIGNMENT_CENTER, 120, 22, kl)
 
 
+# 飛ばされたら途中で戻る待ち時間
+func _cut_wait(sec: float) -> void:
+	var e := 0.0
+	while e < sec and not cut_skip and is_inside_tree():
+		await get_tree().process_frame
+		e += get_process_delta_time()
+
+
+func _cut_begin(key: String) -> bool:
+	cut_active = true
+	cut_skip = false
+	cut_t = 0.0
+	var short: bool = seen_cuts.has(key) or Game.flags.get("cut_" + key, false)
+	seen_cuts[key] = true
+	Game.flags["cut_" + key] = true
+	return short
+
+
+func _cut_end() -> void:
+	cut_active = false
+	cut_skip = false
+
+
 func play_link_cutin(a: String, b: String, ld: Dictionary) -> void:
+	var short := _cut_begin("link_" + a + b)
 	var root = Control.new()
 	UI.full(root)
 	add_child(root)
@@ -516,7 +559,7 @@ func play_link_cutin(a: String, b: String, ld: Dictionary) -> void:
 	create_tween().tween_property(dim, "color:a", 0.65, 0.2)
 	var bands: Array = []
 	var lines: Array = ld.get("lines", [])
-	for i in range(2):
+	for i in range(0 if short else 2):
 		var cid = a if i == 0 else b
 		var band = ColorRect.new()
 		band.color = DB.ccolor(cid).darkened(0.3)
@@ -542,7 +585,7 @@ func play_link_cutin(a: String, b: String, ld: Dictionary) -> void:
 		var tw = create_tween()
 		tw.tween_property(band, "position:x", -60.0, 0.25).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 		Sfx.play("slash", 0.7)
-		await get_tree().create_timer(0.75).timeout
+		await _cut_wait(0.75)
 	# 必殺技名
 	var title = UI.outlined(UI.label(ld.get("name", ""), 64, Color(1.0, 0.9, 0.5), true), 12)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -556,7 +599,8 @@ func play_link_cutin(a: String, b: String, ld: Dictionary) -> void:
 	tw2.tween_property(title, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw2.tween_property(title, "modulate:a", 1.0, 0.15)
 	Sfx.play("explode", 0.8)
-	await get_tree().create_timer(1.0).timeout
+	await _cut_wait(0.6 if short else 1.0)
+	_cut_end()
 	var tw3 = create_tween()
 	tw3.tween_property(root, "modulate:a", 0.0, 0.25)
 	tw3.tween_callback(root.queue_free)
@@ -576,6 +620,7 @@ func screen_slash(col: Color) -> void:
 func play_mystic_cutin(md: Dictionary) -> void:
 	var members: Array = md["members"]
 	var lines: Dictionary = md["lines"]
+	var short := _cut_begin("my_" + str(md.get("name", "")))
 	var col: Color = md.get("color", Color(1, 0.4, 0.3))
 	var root = Control.new()
 	UI.full(root)
@@ -628,9 +673,9 @@ func play_mystic_cutin(md: Dictionary) -> void:
 		Sfx.play("slash", 0.6 + i * 0.12)
 		battle.flash(Color(col.r, col.g, col.b, 0.3))
 		battle.shake(0.5)
-		await get_tree().create_timer(0.95).timeout
+		await _cut_wait(0.2 if short else 0.95)
 	# 叫び（一語ずつ大きく）
-	for word in md.get("shout", []):
+	for word in ([] if short or cut_skip else md.get("shout", [])):
 		var w = UI.outlined(UI.label(word, 110, Color(1.0, 0.3, 0.25), true), 16, Color(1, 1, 1, 0.95))
 		w.add_theme_font_override("font", UI.font_head())
 		w.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -644,8 +689,10 @@ func play_mystic_cutin(md: Dictionary) -> void:
 		Sfx.play("hit_heavy", 0.7)
 		battle.shake(1.0)
 		battle.flash(Color(1.0, 0.3, 0.25, 0.4))
-		await get_tree().create_timer(0.62).timeout
+		await _cut_wait(0.62)
 		w.queue_free()
+		if cut_skip:
+			break
 	# 技名
 	var flash_rect = ColorRect.new()
 	flash_rect.color = Color(1, 1, 1, 0.9)
@@ -664,7 +711,8 @@ func play_mystic_cutin(md: Dictionary) -> void:
 	Sfx.play("explode", 0.6)
 	Sfx.play("crit", 0.8)
 	battle.shake(1.0)
-	await get_tree().create_timer(1.3).timeout
+	await _cut_wait(0.8 if short else 1.3)
+	_cut_end()
 	var tw3 = create_tween()
 	tw3.tween_property(root, "modulate:a", 0.0, 0.25)
 	tw3.tween_callback(root.queue_free)

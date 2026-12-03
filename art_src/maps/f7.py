@@ -11,11 +11,11 @@ def build():
             m.g[y][x] = c
     m.put(15, 45, "P")
     m.put(4, 32, "C", item="mixed_gel", n=2)                  # 左下の羅針盤の足場
-    m.put(6, 32, "E", g=["soldier", "soldier", "mage_soldier"], move="guard")
-    m.put(22, 30, "E", g=["soldier", "soldier", "gunner"], move="guard")
+    m.put(6, 32, "E", g=["lion", "book", "gear"], move="guard")
+    m.put(22, 30, "E", g=["oni", "mage_soldier", "gunner"], move="guard")
     m.put(27, 24, "C", item="lemon_gel", n=3)                 # 右の天球儀の足場
-    m.put(13, 21, "E", g=["soldier", "soldier", "mage_soldier"], move="wander")
-    m.put(13, 13, "L", g=["soldier", "mage_soldier", "gunner"])
+    m.put(13, 21, "E", g=["lion", "book", "gear"], move="wander")
+    m.put(13, 13, "L", g=["gear", "engineer", "mage_soldier"])
     m.put(4, 14, "C", item="life_bottle", n=1)                # 左上のあずまや
     m.put(22, 9, "F")                                         # 玉座の手前の焚火
     m.put(15, 6, "B")

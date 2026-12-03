@@ -23,17 +23,17 @@ def build():
     m.put(36, 5, "E", g=["wolf"], move="wander")
     m.put(44, 5, "C", item="orange_gel", n=2)
     m.put(43, 2, "C", gald=150)
-    m.put(16, 10, "L", g=["golem"]); m.put(14, 9, "C", item="life_bottle", n=1)   # 強敵が守る見晴らし台
+    m.put(16, 10, "L", g=["wolf", "wolf"]); m.put(14, 9, "C", item="life_bottle", n=1)   # 強敵が守る見晴らし台
     # --- 橋の手前（行商人）
-    m.put(24, 24, "E", g=["bat", "slime"], move="wander")
+    m.put(24, 24, "E", g=["wolf", "bat"], move="wander")
     m.put(21, 21, "M")
     m.put(42, 19, "C", item="lemon_gel", n=1)             # 草原の奥の小さな隙間
     # --- 橋（ここだけは戦闘を避けられない）
-    m.put(15, 20, "E", g=["slime", "slime"], move="guard")
+    m.put(15, 20, "E", g=["bat", "bat"], move="guard")
     m.put(12, 19, "G"); m.put(12, 20, "G")              # 橋を渡った所で ナイン「さっきの見た？」
     # --- 西の川沿い → 北西の森（ボスへ）
-    m.put(5, 16, "E", g=["slime", "slime"], move="wander")
-    m.put(7, 13, "E", g=["bat", "slime"], move="guard")   # 北への小道の番
+    m.put(5, 16, "E", g=["bat", "bat"], move="wander")
+    m.put(7, 13, "E", g=["wolf", "bat"], move="guard")   # 北への小道の番
     m.put(6, 10, "E", g=["wolf"], move="wander")
     m.put(4, 6, "F")
     m.put(3, 5, "?")

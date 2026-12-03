@@ -33,13 +33,13 @@ def build():
         if m.g[13][x] == ".":
             m.g[13][x] = "G"
     # ---------------- 北：崩れた旧市街（魔物が出る）
-    m.put(22, 10, "E", g=["ikei", "slime"], move="wander")
-    m.put(17, 7, "E", g=["wisp", "wolf"], move="wander")
-    m.put(28, 9, "E", g=["bat", "bat", "wisp"], move="wander")
-    m.put(24, 4, "E", g=["wisp", "wolf"], move="wander")
+    m.put(22, 10, "E", g=["ikei", "wisp"], move="wander")
+    m.put(17, 7, "E", g=["wisp", "wisp"], move="wander")
+    m.put(28, 9, "E", g=["wisp", "ikei", "wisp"], move="wander")
+    m.put(24, 4, "E", g=["wisp", "wisp"], move="wander")
     m.put(31, 8, "E", g=["ikei", "ikei"], move="guard")  # ボスの舞台への道の番
-    m.put(39, 9, "E", g=["ikei", "slime"], move="wander")
-    m.put(9, 7, "L", g=["golem", "wisp"]); m.put(7, 7, "C", item="life_bottle", n=1)   # 強敵の奥に宝箱
+    m.put(39, 9, "E", g=["ikei", "wisp"], move="wander")
+    m.put(9, 7, "L", g=["ikei", "ikei", "wisp"]); m.put(7, 7, "C", item="life_bottle", n=1)   # 強敵の奥に宝箱
     m.put(18, 2, "C", recipe="herb_soup")
     m.put(14, 10, "C", item="lemon_gel", n=2)
     m.put(29, 3, "C", gald=200)

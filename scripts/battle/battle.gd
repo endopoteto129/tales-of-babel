@@ -364,7 +364,8 @@ func _intro() -> void:
 		tcol = Color(1.0, 0.45, 0.4) if ambush_t > 0.0 else Color(0.6, 0.9, 1.0)
 	hud.show_banner(title, tcol)
 	Sfx.play("warn" if kind == "boss" else "confirm")
-	await get_tree().create_timer(1.0).timeout
+	# 入りは短く（ボスだけ少し溜める）
+	await get_tree().create_timer(0.9 if kind == "boss" else 0.5).timeout
 	if not is_inside_tree():
 		return
 	started = true
@@ -510,8 +511,8 @@ func _poll_commands() -> void:
 		fire_finisher()
 	elif Input.is_action_just_pressed("target"):
 		_cycle_target()
-	elif Input.is_action_just_pressed("switch"):
-		switch_next()
+	elif _poll_switch_hold():
+		pass
 	elif Input.is_action_just_pressed("link"):
 		try_link()
 	elif Input.is_action_just_pressed("overlimit"):
@@ -534,6 +535,94 @@ var chain_switch_count := 0
 const SWITCH_CD := 0.9
 
 
+# 交代ボタン：短く押すと交代、長押しで相棒が術技を撃つ（イースX風の同時操作の試作）
+var switch_held := false
+var switch_hold_t := 0.0
+var partner_fired := false
+var partner_cid := ""
+var partner_count := 0
+const PARTNER_HOLD := 0.28
+const PARTNER_CD := 2.5
+var partner_cd := 0.0
+
+
+func _poll_switch_hold() -> bool:
+	if Input.is_action_just_pressed("switch"):
+		switch_held = true
+		switch_hold_t = 0.0
+		partner_fired = false
+		return true
+	if not switch_held:
+		return false
+	if Input.is_action_pressed("switch"):
+		switch_hold_t += get_process_delta_time()
+		if switch_hold_t >= PARTNER_HOLD and not partner_fired:
+			partner_fired = true
+			partner_arte()
+		return false
+	switch_held = false
+	if not partner_fired:
+		switch_next()
+	return true
+
+
+func partner() -> Fighter:
+	var best: Fighter = null
+	for p in party:
+		if p == player or not p.alive():
+			continue
+		if p.cid == partner_cid:
+			return p
+		if best == null or p.cid == last_helper:
+			best = p
+	return best
+
+
+func partner_arte() -> void:
+	var f: Fighter = partner()
+	if f == null or frozen or ended or not player.is_player:
+		return
+	if time < partner_cd:
+		popup_text(f.head() + Vector2(0, -30), "相棒 準備中", Color(0.8, 0.8, 0.9), 16)
+		return
+	if f.state in ["hit", "dead"] or f.held:
+		popup_text(f.head() + Vector2(0, -30), "手が離せない", Color(0.8, 0.8, 0.9), 16)
+		return
+	var aid: String = ""
+	for a in f.arte_slots:
+		if a != "" and DB.arte(a)["kind"] != "heal":
+			aid = a
+			break
+	if aid == "":
+		return
+	var tgt: Fighter = player_target if player_target and player_target.alive() else nearest_enemy(f)
+	if tgt == null:
+		return
+	var a: Dictionary = DB.arte(aid)
+	f.act = {}
+	f.cast_id = ""
+	f.set_state("idle")
+	f.target = tgt
+	if not a["kind"] in ["spell", "support"] and absf(tgt.x - f.x) > 200.0:
+		# 前衛の相棒は敵の横へ駆けつける
+		var side: float = -1.0 if player.x < tgt.x else 1.0
+		f.x = clampf(tgt.x + side * (tgt.body.x / 2.0 + 40.0), LEFT + 30, RIGHT - 30)
+		f.z = tgt.z
+		spawn_fx("hit", f.center(), DB.ccolor(f.cid), 0.8)
+	f.facing = 1 if tgt.x > f.x else -1
+	if f.tp < f.arte_cost(aid):
+		f.tp = f.arte_cost(aid)  # 相棒への指示はTPが足りなくても一度は応える（試作）
+	if f.use_arte(aid):
+		if f.state == "cast":
+			f.cast_time *= 0.5
+		partner_count += 1
+		partner_cd = time + PARTNER_CD
+		popup_text(f.head() + Vector2(0, -36), "相棒！ " + DB.cname(f.cid), DB.ccolor(f.cid).lightened(0.4), 20, true)
+		Sfx.play("confirm", 1.3, -6)
+		add_link(3.0 * Game.bmod("link_gain_mult"))
+		Game.count("partner_artes")
+
+
 func switch_next() -> void:
 	if player == null or not player.is_player or frozen or ended or time < switch_cd:
 		return
@@ -550,6 +639,7 @@ func switch_to(nxt: Fighter) -> void:
 	if nxt == old or not nxt.alive():
 		return
 	switch_cd = time + SWITCH_CD
+	partner_cid = old.cid
 	old.is_player = false
 	old.ai_t = 0.4
 	old.tp = minf(old.max_tp, old.tp + old.max_tp * 0.06)
@@ -1101,6 +1191,84 @@ func on_break(f: Fighter) -> void:
 	shake(0.6)
 	if f.data.get("boss", false):
 		chat("break", {})
+
+
+# ------------------------------------------------------------ 層ごとの敵の仕掛け
+# 詠唱（interrupt つきの技）を溜め中に止めた
+func on_interrupt(f: Fighter) -> void:
+	if warn_f == f:
+		warn_f = null
+	popup_text(f.head() + Vector2(0, -40), "詠唱阻止！", Color(0.8, 0.65, 1.0), 28, true)
+	spawn_fx("break", f.center(), Color(0.75, 0.6, 1.0), 0.8)
+	Sfx.play("guard", 0.8)
+	hitstop = 0.1
+	# 止めたのが仲間なら、その仲間の手柄として声と絆
+	var lh: Array = last_hitter.get(f, [])
+	if not lh.is_empty() and is_instance_valid(lh[0]) and lh[0] != player and lh[0].team == 0:
+		popup_text(lh[0].head() + Vector2(0, -30), "%sが止めた！" % DB.cname(lh[0].cid), Color(1.0, 0.8, 0.9), 18)
+		_helped_by(lh[0], 10.0)
+	else:
+		add_link(8.0 * Game.bmod("link_gain_mult"))
+	Game.count("interrupts")
+
+
+# 補助技（鼓舞・修理・分身）を今使ってよいか
+func support_ok(f: Fighter, at: Dictionary) -> bool:
+	if at.has("rally"):
+		var st: String = at["rally"]["stat"]
+		return enemies.any(func(e) -> bool: return e != f and e.alive() and not e.buffs.has(st))
+	if at.has("repair"):
+		return enemies.any(func(e) -> bool: return e != f and e.alive() and e.armor_max > 0.0 and (e.break_t > 0.0 or e.armor < e.armor_max * 0.6))
+	if at.has("clones"):
+		return not enemies.any(func(e) -> bool: return e.alive() and e.data.get("clone", false))
+	return true
+
+
+func enemy_special(f: Fighter, at: Dictionary) -> void:
+	if at.has("rally"):
+		var r: Dictionary = at["rally"]
+		for e in enemies:
+			if e != f and e.alive():
+				e.add_buff(r["stat"], r["mult"], r["time"])
+				spawn_fx("heal", e.center(), Color(1.0, 0.5, 0.3), 0.7)
+		popup_text(f.head() + Vector2(0, -30), "鼓舞！ 先に倒せ", Color(1.0, 0.6, 0.35), 20, true)
+		Sfx.play("magic", 0.7, -4)
+	elif at.has("repair"):
+		var best: Fighter = null
+		for e in enemies:
+			if e != f and e.alive() and e.armor_max > 0.0:
+				if best == null or e.data.get("boss", false):
+					best = e
+		if best:
+			if best.break_t > 0.0:
+				best.break_t *= 0.4
+				popup_text(best.head() + Vector2(0, -40), "応急修理！", Color(1.0, 0.85, 0.4), 22, true)
+			else:
+				best.armor = min(best.armor_max, best.armor + best.armor_max * float(at["repair"]))
+				popup_text(best.head() + Vector2(0, -40), "装甲修理", Color(1.0, 0.85, 0.4), 20)
+			spawn_fx("heal", best.center(), Color(1.0, 0.85, 0.4), 0.9)
+			Sfx.play("guard", 0.6, -4)
+	elif at.has("clones"):
+		var n: int = at["clones"]
+		for i in range(n):
+			var side: float = -1.0 if i % 2 == 0 else 1.0
+			var cx: float = clampf(f.x + side * (160.0 + i * 60.0), LEFT + 60.0, RIGHT - 60.0)
+			var c: Fighter = spawn_enemy(str(at.get("clone_id", f.cid + "_clone")), cx, clampf(f.z + side * 30.0, 0.0, Z_MAX))
+			c.facing = f.facing
+			spawn_fx("break", c.center(), Color(0.85, 0.4, 0.55), 0.8)
+		popup_text(f.head() + Vector2(0, -40), "分身！ 本体を叩け", Color(1.0, 0.5, 0.7), 22, true)
+		Sfx.play("magic", 1.2, -4)
+
+
+func spawn_enemy(eid: String, px: float, pz: float) -> Fighter:
+	var e = Fighter.new()
+	var sc: float = DB.floor_data(Game.floor_num)["scale"]
+	e.setup_enemy(self, eid, sc)
+	e.x = px
+	e.z = pz if depth else 0.0
+	_add_fighter(e)
+	enemies.append(e)
+	return e
 
 
 func on_boss_phase(f: Fighter) -> void:
@@ -1704,6 +1872,12 @@ func _check_events() -> void:
 
 # ------------------------------------------------------------ 決着
 func _check_end() -> void:
+	# 本体が倒れたら分身は消える
+	if enemies.any(func(e) -> bool: return e.data.get("clone", false) and e.alive()) and not enemies.any(func(e) -> bool: return e.alive() and not e.data.get("clone", false)):
+		for e in enemies:
+			if e.alive() and e.data.get("clone", false):
+				e.hp = 0.0
+				e.die(1)
 	var foes_alive = enemies.filter(func(e) -> bool: return e.alive()).size()
 	var allies_alive = party.filter(func(p) -> bool: return p.alive()).size()
 	if foes_alive == 0:
@@ -1716,10 +1890,10 @@ func _victory() -> void:
 	_save_link()
 	ended = true
 	slowmo = 0.25
-	slowmo_t = 0.9
+	slowmo_t = 0.9 if kind == "boss" else 0.45
 	Sfx.play("explode", 0.7)
 	Bgm.play("victory", 0.4)
-	await get_tree().create_timer(0.9).timeout
+	await get_tree().create_timer(0.9 if kind == "boss" else 0.45).timeout
 	if not is_inside_tree():
 		return
 	for p in party:
@@ -1735,7 +1909,7 @@ func _victory() -> void:
 	for e in enemies:
 		exp += int(e.data.get("exp", 10) * DB.floor_data(Game.floor_num)["scale"])
 		gald += int(e.data.get("gald", 10) * DB.floor_data(Game.floor_num)["scale"])
-		if randf() < (0.35 if not e.data.get("boss", false) else 1.0):
+		if not e.data.get("clone", false) and randf() < (0.35 if not e.data.get("boss", false) else 1.0):
 			drops.append(["apple_gel", "orange_gel", "apple_gel", "lemon_gel", "mixed_gel", "life_bottle"][randi() % (4 if Game.floor_num < 3 else 6)])
 	exp = int(exp * DB.Floors.EXP_MULT)
 	if kind == "elite":

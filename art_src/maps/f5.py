@@ -24,18 +24,18 @@ def build():
     m.put(13, 14, "?")
     # ---------------- 焚火の広場（ベンチ）
     m.put(21, 23, "F")
-    m.put(26, 24, "E", g=["gunner", "book"], move="wander")
+    m.put(26, 24, "E", g=["book", "mage_soldier"], move="wander")
     m.put(29, 23, "C", gald=320)
     m.put(23, 18, "M")
-    m.put(18, 20, "E", g=["book", "wisp", "wisp"], move="guard")
+    m.put(18, 20, "E", g=["book", "book", "mage_soldier"], move="guard")
     # ---------------- 天球儀の広場
-    m.put(15, 15, "E", g=["gunner", "book"], move="wander")
-    m.put(20, 12, "L", g=["golem", "book", "book"]); m.put(21, 12, "C", item="life_bottle", n=1)
+    m.put(15, 15, "E", g=["book", "mage_soldier"], move="wander")
+    m.put(20, 12, "L", g=["book", "book", "book", "mage_soldier"]); m.put(21, 12, "C", item="life_bottle", n=1)
     m.put(30, 17, "N", cid="towner", sprite="librarian", lines=[["", "本の山に埋もれて、古い司書の影が頁をめくっている。"], ["towner", "……シッ。ココハ書庫。オ静カニ。", ""], ["towner", "星ノ本ハ、読ム者ノ『認識』ヲ映ス。……アナタタチノ本ハ、マダ白紙ネ。", ""], ["angie", "……ちょっと、ここに住みたいんだけど。", "laugh"], ["sona", "だめよ。", ""]])
     m.put(28, 20, "C", item="lemon_gel", n=2)
     # ---------------- 星の門の奥 → 星図の広場（ボス）
     m.put(34, 9, "E", g=["mage_soldier", "soldier"], move="guard")
     m.put(43, 6, "C", item="mixed_gel", n=2)
     m.put(38, 5, "B")
-    m.put(32, 6, "E", g=["book", "wisp", "wisp"], move="wander")
+    m.put(32, 6, "E", g=["book", "book", "mage_soldier"], move="wander")
     return m

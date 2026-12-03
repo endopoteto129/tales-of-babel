@@ -51,6 +51,9 @@ const DATA := {
 		"ai": "melee", "speed": 100, "weak": ["light"], "exp": 28, "gald": 30,
 		"attacks": [
 			{"name": "触腕", "range": 120, "windup": 0.6, "active": 0.25, "recovery": 0.6, "power": 1.1, "reach": 120, "height": 60, "knock": 140, "cooldown": 1.6},
+			# 詠唱：溜めている間に殴れば止まる（第二層で覚えること）
+			{"name": "呪詛", "range": 600, "windup": 1.6, "active": 0.1, "recovery": 0.8, "power": 1.6, "magic": true, "interrupt": 0.12,
+				"aoe": {"w": 220, "h": 200, "dz": 40.0, "delay": 0.3, "hits": 1, "interval": 0.1, "shape": "circle"}, "cooldown": 5.0},
 		],
 	},
 	"oni": {
@@ -58,8 +61,9 @@ const DATA := {
 		"stats": {"hp": 300, "atk": 30, "def": 14, "matk": 8, "mdef": 10, "agi": 16},
 		"ai": "charger", "speed": 150, "weak": ["ice"], "exp": 28, "gald": 28,
 		"attacks": [
-			{"name": "金棒", "range": 90, "windup": 0.5, "active": 0.2, "recovery": 0.5, "power": 1.2, "reach": 84, "height": 80, "knock": 200, "cooldown": 1.5},
-			{"name": "突進", "range": 300, "windup": 0.6, "active": 0.3, "recovery": 0.6, "power": 1.1, "reach": 60, "height": 60, "knock": 220, "dash": 520, "cooldown": 2.4},
+			# 連撃と居合（第三層で覚えること：見切り）
+			{"name": "金棒連打", "range": 90, "windup": 0.5, "active": 0.2, "recovery": 0.5, "power": 0.7, "reach": 84, "height": 80, "knock": 60, "cooldown": 1.8, "chain": 2, "chain_windup": 0.3},
+			{"name": "居合", "range": 320, "windup": 0.8, "active": 0.25, "recovery": 0.7, "power": 1.4, "reach": 70, "height": 70, "knock": 260, "dash": 700, "cooldown": 3.4, "glint": true},
 		],
 	},
 	"lion": {
@@ -77,6 +81,9 @@ const DATA := {
 		"attacks": [
 			{"name": "ページカッター", "range": 560, "windup": 0.7, "active": 0.1, "recovery": 0.9, "power": 0.6, "magic": true,
 				"projectile": {"speed": 420, "w": 30, "h": 14, "life": 2.0, "shape": "lance", "count": 3, "interval": 0.15}, "cooldown": 2.6},
+			# 床の魔法陣：予告を見て範囲から出る（第五層で覚えること）
+			{"name": "魔法陣", "range": 700, "windup": 0.6, "active": 0.1, "recovery": 0.8, "power": 1.2, "magic": true,
+				"aoe": {"w": 220, "h": 200, "dz": 40.0, "delay": 1.1, "hits": 1, "interval": 0.1, "shape": "circle"}, "cooldown": 4.0},
 		],
 	},
 	"gear": {
@@ -104,6 +111,9 @@ const DATA := {
 		"attacks": [
 			{"name": "魔学銃", "range": 620, "windup": 0.8, "active": 0.1, "recovery": 0.9, "power": 0.7,
 				"projectile": {"speed": 700, "w": 18, "h": 10, "life": 1.5, "shape": "bullet", "count": 2, "interval": 0.12}, "cooldown": 2.2},
+			# 号令：前衛の攻撃力を上げる。後衛から崩すと楽になる（第四層で覚えること）
+			{"name": "号令", "range": 900, "windup": 0.9, "active": 0.1, "recovery": 0.6, "power": 0.0, "support": true,
+				"rally": {"stat": "atk", "mult": 1.35, "time": 8.0}, "cooldown": 9.0},
 		],
 	},
 	"drone": {
@@ -113,6 +123,8 @@ const DATA := {
 		"attacks": [
 			{"name": "レーザー", "range": 600, "windup": 0.9, "active": 0.1, "recovery": 0.8, "power": 1.0, "magic": true,
 				"projectile": {"speed": 800, "w": 50, "h": 8, "life": 1.2, "shape": "lance"}, "cooldown": 2.4},
+			{"name": "狙撃", "range": 800, "windup": 1.5, "active": 0.1, "recovery": 0.8, "power": 1.8, "magic": true, "glint": true,
+				"projectile": {"speed": 1100, "w": 70, "h": 8, "life": 1.0, "shape": "lance"}, "cooldown": 5.0},
 		],
 	},
 	"mage_soldier": {
@@ -124,6 +136,27 @@ const DATA := {
 				"aoe": {"w": 100, "h": 140, "delay": 0.6, "hits": 2, "interval": 0.15, "shape": "pillar"}, "cooldown": 3.0},
 		],
 	},
+	"engineer": {
+		"name": "王国工兵", "sprite": "mage_soldier", "tint": Color(1.25, 1.0, 0.6, 1.0), "shape": "humanoid", "weapon": "rod", "color": Color(0.7, 0.5, 0.25), "size": Vector2(50, 92),
+		"stats": {"hp": 300, "atk": 22, "def": 14, "matk": 12, "mdef": 14, "agi": 12},
+		"ai": "ranged", "speed": 100, "weak": ["thunder"], "exp": 32, "gald": 46,
+		"attacks": [
+			{"name": "スパナ投げ", "range": 500, "windup": 0.7, "active": 0.1, "recovery": 0.9, "power": 0.8,
+				"projectile": {"speed": 460, "w": 22, "h": 22, "life": 2.0, "shape": "orb"}, "cooldown": 2.6},
+			# 修理：仲間の装甲を直す。詠唱中に殴れば止まる（第六層で覚えること：優先順位）
+			{"name": "緊急修理", "range": 900, "windup": 1.4, "active": 0.1, "recovery": 0.6, "power": 0.0, "support": true, "interrupt": 0.15,
+				"repair": 0.45, "cooldown": 6.0},
+		],
+	},
+	# ---------- 分身（ボスの技で出る。倒しても経験値はない） ----------
+	"boss_nene_clone": {
+		"name": "ネネの分身", "sprite": "boss_nene", "tint": Color(1.0, 0.75, 0.9, 0.7), "shape": "humanoid", "weapon": "blades", "mask": true, "color": Color(0.85, 0.4, 0.55), "size": Vector2(56, 104),
+		"stats": {"hp": 120, "atk": 22, "def": 10, "matk": 16, "mdef": 10, "agi": 26},
+		"ai": "melee", "speed": 170, "clone": true, "weak": [], "exp": 0, "gald": 0,
+		"attacks": [
+			{"name": "双刃", "range": 110, "windup": 0.55, "active": 0.3, "recovery": 0.7, "power": 0.5, "reach": 100, "height": 90, "knock": 40, "hits": 2, "cooldown": 2.0},
+		],
+	},
 	# ---------- ボス ----------
 	"boss_beast": {
 		"name": "巨獣グランバウロス", "shape": "beast", "color": Color(0.5, 0.42, 0.35), "size": Vector2(190, 150),
@@ -131,7 +164,8 @@ const DATA := {
 		"ai": "boss", "speed": 80, "armor": 170, "boss": true, "weak": ["fire"], "exp": 200, "gald": 260,
 		"attacks": [
 			{"name": "爪撃", "range": 170, "windup": 0.7, "active": 0.2, "recovery": 0.8, "power": 1.4, "reach": 170, "height": 110, "knock": 300, "cooldown": 1.8},
-			{"name": "突進", "range": 900, "windup": 1.0, "active": 0.7, "recovery": 1.0, "power": 1.5, "reach": 120, "height": 120, "knock": 380, "dash": 520, "cooldown": 4.5},
+			{"name": "連続突進", "range": 900, "windup": 1.0, "active": 0.7, "recovery": 1.0, "power": 1.3, "reach": 120, "height": 120, "knock": 380, "dash": 520, "cooldown": 5.0, "chain": 1, "chain_windup": 0.6},
+			{"name": "跳びかかり", "range": 520, "windup": 0.8, "active": 0.5, "recovery": 0.9, "power": 1.4, "reach": 140, "height": 120, "knock": 320, "dash": 560, "jump": 520, "cooldown": 4.0, "phase": 1},
 			{"name": "大咆哮", "range": 900, "windup": 1.4, "active": 0.2, "recovery": 1.2, "power": 1.2,
 				"aoe": {"art": "boss_beast_roar", "w": 1400, "h": 50, "delay": 0.0, "hits": 1, "interval": 0.1, "shape": "quake", "at_self": true}, "cooldown": 7.0, "phase": 1, "warn": "跳んで避けろ！"},
 		],
@@ -146,7 +180,9 @@ const DATA := {
 			{"name": "水泡弾", "range": 900, "windup": 0.7, "active": 0.1, "recovery": 0.6, "power": 0.9, "magic": true,
 				"projectile": {"speed": 300, "w": 30, "h": 30, "life": 3.2, "shape": "orb", "count": 4, "interval": 0.2, "homing": true}, "cooldown": 3.2},
 			{"name": "滅びの旋律", "range": 900, "windup": 2.0, "active": 0.2, "recovery": 1.5, "power": 2.0, "magic": true,
-				"aoe": {"art": "boss_siren_song", "w": 1400, "h": 400, "delay": 0.0, "hits": 1, "interval": 0.1, "shape": "wave", "at_self": true}, "cooldown": 12.0, "phase": 1, "warn": "ガードで耐えろ！", "guardable": true},
+				"aoe": {"art": "boss_siren_song", "w": 1400, "h": 400, "delay": 0.0, "hits": 1, "interval": 0.1, "shape": "wave", "at_self": true}, "cooldown": 12.0, "phase": 1, "warn": "ガードで耐えろ！", "guardable": true, "interrupt": 0.05},
+			{"name": "水泡の弾幕", "range": 900, "windup": 0.9, "active": 0.1, "recovery": 0.9, "power": 0.5, "magic": true, "phase": 1,
+				"projectile": {"speed": 260, "w": 26, "h": 26, "life": 3.4, "shape": "orb", "count": 6, "interval": 0.16, "homing": true}, "cooldown": 8.0},
 		],
 	},
 	"boss_oni": {
@@ -154,7 +190,8 @@ const DATA := {
 		"stats": {"hp": 4800, "atk": 44, "def": 22, "matk": 24, "mdef": 18, "agi": 12},
 		"ai": "boss", "speed": 90, "armor": 160, "boss": true, "weak": ["ice", "light"], "resist": ["fire"], "exp": 520, "gald": 520,
 		"attacks": [
-			{"name": "大金棒", "range": 170, "windup": 0.75, "active": 0.25, "recovery": 0.8, "power": 1.6, "reach": 170, "height": 140, "knock": 340, "cooldown": 1.7},
+			{"name": "大金棒・乱打", "range": 170, "windup": 0.75, "active": 0.25, "recovery": 0.9, "power": 0.6, "reach": 170, "height": 140, "knock": 90, "cooldown": 2.4, "chain": 3, "chain_windup": 0.32},
+			{"name": "月影の溜め斬り", "range": 260, "windup": 1.3, "active": 0.25, "recovery": 1.1, "power": 1.7, "reach": 220, "height": 160, "knock": 420, "dash": 300, "cooldown": 6.0, "glint": true},
 			{"name": "竹槍の雨", "range": 900, "windup": 1.0, "active": 0.1, "recovery": 0.8, "power": 0.9,
 				"aoe": {"w": 140, "h": 220, "delay": 0.6, "hits": 3, "interval": 0.12, "shape": "spikes"}, "cooldown": 3.0},
 			{"name": "月落とし", "range": 900, "windup": 1.5, "active": 0.2, "recovery": 1.2, "power": 1.5,
@@ -167,6 +204,7 @@ const DATA := {
 		"ai": "boss", "speed": 180, "armor": 120, "boss": true, "weak": [], "exp": 700, "gald": 600,
 		"attacks": [
 			{"name": "双刃乱舞", "range": 120, "windup": 0.45, "active": 0.4, "recovery": 0.5, "power": 0.6, "reach": 110, "height": 90, "knock": 40, "hits": 4, "cooldown": 1.4},
+			{"name": "影分身", "range": 900, "windup": 0.8, "active": 0.1, "recovery": 0.6, "power": 0.0, "support": true, "clones": 2, "cooldown": 16.0},
 			{"name": "瞬影", "range": 500, "windup": 0.5, "active": 0.25, "recovery": 0.6, "power": 1.4, "reach": 80, "height": 80, "knock": 260, "dash": 900, "cooldown": 2.6},
 			{"name": "呪いの言の葉", "range": 900, "windup": 1.0, "active": 0.1, "recovery": 0.8, "power": 0.8, "magic": true,
 				"projectile": {"speed": 360, "w": 28, "h": 28, "life": 3.0, "shape": "orb", "count": 5, "interval": 0.15, "homing": true}, "cooldown": 3.4},
@@ -208,7 +246,12 @@ const DATA := {
 		"stats": {"hp": 11000, "atk": 46, "def": 30, "matk": 46, "mdef": 32, "agi": 22},
 		"ai": "boss", "speed": 140, "armor": 200, "boss": true, "weak": [], "exp": 0, "gald": 0,
 		"attacks": [
-			{"name": "王剣", "range": 170, "windup": 0.55, "active": 0.25, "recovery": 0.6, "power": 1.5, "reach": 170, "height": 140, "knock": 320, "cooldown": 1.4},
+			# 各層で覚えたことを順に試してくる
+			{"name": "王剣・連", "range": 170, "windup": 0.55, "active": 0.25, "recovery": 0.6, "power": 1.0, "reach": 170, "height": 140, "knock": 120, "cooldown": 1.8, "chain": 2, "chain_windup": 0.3},
+			{"name": "王の突撃", "range": 700, "windup": 0.9, "active": 0.5, "recovery": 0.9, "power": 1.2, "reach": 120, "height": 120, "knock": 340, "dash": 640, "cooldown": 4.5},
+			{"name": "光の追尾弾", "range": 900, "windup": 0.8, "active": 0.1, "recovery": 0.7, "power": 0.8, "magic": true,
+				"projectile": {"speed": 320, "w": 28, "h": 28, "life": 3.2, "shape": "orb", "count": 5, "interval": 0.16, "homing": true}, "cooldown": 4.0},
+			{"name": "神速の居合", "range": 320, "windup": 1.0, "active": 0.25, "recovery": 1.0, "power": 1.6, "reach": 200, "height": 140, "knock": 380, "dash": 520, "cooldown": 6.0, "glint": true, "phase": 1},
 			{"name": "勅命の雷", "range": 900, "windup": 1.0, "active": 0.1, "recovery": 0.7, "power": 0.9, "magic": true, "element": "thunder",
 				"aoe": {"w": 140, "h": 300, "delay": 0.5, "hits": 3, "interval": 0.12, "shape": "pillar"}, "cooldown": 2.2},
 			{"name": "王権の鎖", "range": 900, "windup": 1.4, "active": 0.2, "recovery": 1.0, "power": 1.4,

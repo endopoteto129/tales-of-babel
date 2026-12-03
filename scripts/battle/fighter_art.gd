@@ -27,7 +27,8 @@ static func draw_fighter(f: Fighter) -> void:
 	if f.cid == "ren" and Game.flags.get("red_cape", false):
 		sheet = PixelArt.tex("battle/ren_cape.png")
 	if sheet == null:
-		sheet = PixelArt.tex("battle/%s.png" % f.cid)
+		# 分身や工兵のように、別の敵の絵を借りるものは data の sprite で指す
+		sheet = PixelArt.tex("battle/%s.png" % (f.data.get("sprite", f.cid) if f.team == 1 else f.cid))
 	if sheet:
 		_draw_sheet(f, sheet, a)
 	else:
@@ -109,6 +110,9 @@ static func _draw_sheet(f: Fighter, sheet: Texture2D, a: float) -> void:
 	var rows: int = max(1, int(round(sheet.get_height() / cell)))
 	var fr: Vector2i = sheet_frame(f)
 	var mod := Color(1, 1, 1, a)
+	if f.team == 1 and f.data.has("tint"):
+		var tn: Color = f.data["tint"]
+		mod = Color(tn.r, tn.g, tn.b, a * tn.a)
 	if f.flash_t > 0.0:
 		mod = Color(2.2, 2.2, 2.2, a)
 	elif f.invul > 0.0 and fmod(f.anim_t, 0.12) < 0.06 and f.team == 0:

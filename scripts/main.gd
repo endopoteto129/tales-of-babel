@@ -73,6 +73,8 @@ func _ready() -> void:
 		return
 	if "--enctest" in args:
 		add_child(load("res://scripts/enctest.gd").new())
+	if "--concepttest" in args:
+		add_child(load("res://scripts/concepttest.gd").new())
 		return
 	if "--roomtest" in args:
 		add_child(load("res://scripts/roomtest.gd").new())

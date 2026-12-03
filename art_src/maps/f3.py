@@ -19,20 +19,20 @@ def build():
     # ---------------- 西の竹林
     m.put(7, 26, "P")
     m.put(5, 22, "E", g=["oni", "oni"], move="wander")
-    m.put(11, 12, "E", g=["oni", "wisp"], move="wander")
-    m.put(6, 5, "E", g=["bat", "bat", "oni"], move="wander")
-    m.put(10, 18, "E", g=["wolf", "oni"], move="guard")      # 広場の手前の番
+    m.put(11, 12, "E", g=["oni"], move="wander")
+    m.put(6, 5, "E", g=["oni", "oni", "oni"], move="wander")
+    m.put(10, 18, "E", g=["oni", "oni"], move="guard")      # 広場の手前の番
     m.put(4, 4, "C", recipe="azuma_soba")
     m.put(19, 9, "C", item="mixed_gel", n=1)
     m.put(11, 24, "?")
     m.put(13, 26, "C", gald=220)
     m.put(15, 19, "M")
     # ---------------- 東の竹林
-    m.put(28, 16, "E", g=["wolf", "oni"], move="guard")      # 門を抜けた先の番
+    m.put(28, 16, "E", g=["oni", "oni"], move="guard")      # 門を抜けた先の番
     m.put(27, 25, "E", g=["oni", "oni"], move="wander")
-    m.put(38, 22, "E", g=["oni", "wisp"], move="wander")
-    m.put(28, 9, "E", g=["bat", "bat", "oni"], move="wander")
-    m.put(30, 28, "L", g=["oni", "oni", "golem"])
+    m.put(38, 22, "E", g=["oni"], move="wander")
+    m.put(28, 9, "E", g=["oni", "oni", "oni"], move="wander")
+    m.put(30, 28, "L", g=["oni", "oni", "oni"])
     m.put(32, 29, "C", item="life_bottle", n=1)
     m.put(41, 15, "?")
     m.put(45, 6, "C", item="lemon_gel", n=2)

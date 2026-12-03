@@ -30,17 +30,19 @@ const CHASE := {"name": "追尾流星", "range": 1000, "windup": 0.5, "active": 
 const RING := {"name": "外輪爆", "range": 520, "windup": 0.6, "active": 0.2, "recovery": 1.0, "power": 1.5, "cooldown": 10.0,
 	"aoe": {"pattern": "ring", "w": 1000, "h": 200, "inner": 0.3, "delay": 1.5, "hits": 1, "interval": 0.1}, "depth_kind": "inside"}
 
-# 層ごとにボスへ足す組み合わせ技（上の層ほど種類が増える）
+# 層ごとにボスへ足す範囲技。層のコンセプト（雑魚が基礎、ボスが応用）に合わせ、
+# 範囲を読む第五層だけ種類を一気に増やす。ほかの層は少なめにして、その層で覚えることを主役にする
 const BOSS_EXTRA := {
-	1: [RING],
-	2: [RING, CROSS],
-	3: [RING, CROSS, COLUMNS],
-	4: [CROSS, COLUMNS, GAP],
-	5: [RING, COLUMNS, GAP, CHASE],
-	6: [CROSS, GAP, CHASE],
-	7: [RING, CROSS, COLUMNS, GAP, CHASE],
+	1: [LANE],
+	2: [CIRCLE],
+	3: [LANE],
+	4: [LANE, CIRCLE],
+	5: [COLUMN, CIRCLE, RING, CROSS, COLUMNS, GAP, CHASE],
+	6: [CIRCLE, CROSS, CHASE],
+	7: [LANE, COLUMN, CIRCLE, RING, CROSS, GAP, CHASE],
 }
-# 強敵（elite）が第三層から使う組み合わせ技
+# 範囲技を雑魚・強敵も使う層
+const AOE_FLOORS := [5, 7]
 const ELITE_EXTRA := [CROSS, RING, COLUMNS]
 
 
@@ -48,17 +50,19 @@ const ELITE_EXTRA := [CROSS, RING, COLUMNS]
 static func augment(data: Dictionary, kind: String, floor_num: int = 1) -> Dictionary:
 	var d: Dictionary = data.duplicate(true)
 	var adds: Array = []
+	if d.get("clone", false):
+		return d
+	var aoe_floor: bool = floor_num in AOE_FLOORS
 	if d.get("boss", false):
-		adds = [LANE, COLUMN, CIRCLE]
 		adds.append_array(BOSS_EXTRA.get(clampi(floor_num, 1, 7), []))
 	elif kind == "elite":
-		adds = [LANE if d["ai"] in ["melee", "charger"] else CIRCLE]
-		if floor_num >= 3:
+		if d["ai"] == "charger":
+			adds = [LANE]
+		if aoe_floor:
+			adds.append(CIRCLE if d["ai"] == "ranged" else LANE)
 			adds.append(ELITE_EXTRA[(floor_num + d["ai"].length()) % ELITE_EXTRA.size()])
-	elif d["ai"] == "ranged":
+	elif aoe_floor and d["ai"] == "ranged":
 		adds = [CIRCLE]
-	elif d["ai"] == "charger":
-		adds = [LANE]
 	for a in adds:
 		var at: Dictionary = a.duplicate(true)
 		if not d.get("boss", false):

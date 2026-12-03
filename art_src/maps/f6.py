@@ -13,27 +13,27 @@ def build():
     # ---------------- 入口の階段 → 環状の道
     m.put(43, 29, "P")
     m.put(40, 23, "E", g=["gear", "drone"], move="wander")
-    m.put(34, 18, "E", g=["soldier", "drone", "drone"], move="guard")
+    m.put(34, 18, "E", g=["gear", "drone", "drone"], move="guard")
     m.put(27, 23, "N", cid="towner", sprite="robot", lines=[["", "古い作業ロボットが、同じ動きを繰り返している。"], ["towner", "ピ……ピピ。作業手順、三万六千五百回目。……ハカセ、マダ帰ッテキマセン。", ""], ["pots", "……あなたも、誰かを待っているのですね。", ""], ["towner", "ピ。マッテイマス。ズット。", ""]])
     m.put(22, 22, "E", g=["gear", "drone"], move="wander")
-    m.put(12, 18, "E", g=["soldier", "drone", "drone"], move="wander")
+    m.put(12, 18, "E", g=["gear", "drone", "drone"], move="wander")
     m.put(11, 20, "C", item="mixed_gel", n=2)
     m.put(19, 24, "C", item="lemon_gel", n=3)
     m.put(36, 14, "M")
     m.put(13, 22, "?")
     # ---------------- 焚火の広場（隔壁の前）
     m.put(15, 12, "F")
-    m.put(20, 12, "E", g=["gunner", "gunner", "soldier"], move="guard")
+    m.put(20, 12, "E", g=["gear", "engineer", "gunner"], move="guard")
     m.put(11, 14, "C", item="orange_gel", n=3)
     # ---------------- 制御室（隔壁を開ける）
     m.put(28, 9, "E", g=["gear", "gear"], move="wander")
-    m.put(38, 9, "L", g=["gear", "gear", "drone"]); m.put(39, 10, "C", item="life_bottle", n=2)
+    m.put(38, 9, "L", g=["gear", "gear", "engineer"]); m.put(39, 10, "C", item="life_bottle", n=2)
     m.put(37, 8, "C", gald=380)
     for (x, y) in ((25, 8), (26, 8), (27, 8)):
         if m.g[y][x] == ".":
             m.g[y][x] = "G"
     # ---------------- 隔壁の奥 → ボスの部屋
-    m.put(7, 5, "E", g=["gunner", "gunner", "soldier"], move="wander")
+    m.put(7, 5, "E", g=["gear", "engineer", "gunner"], move="wander")
     m.put(15, 4, "?")
     m.put(10, 4, "B")
     return m

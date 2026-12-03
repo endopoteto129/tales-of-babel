@@ -172,7 +172,11 @@ func _run() -> void:
 	Game.floor_num = 1
 	main.goto("battle", {"enemies": ["boss_beast"], "kind": "boss"})
 	await get_tree().create_timer(2.0).timeout
-	main.screen.enemies[0]._enemy_attack(2)
+	var bf0: Fighter = main.screen.enemies[0]
+	for ai in range(bf0.data["attacks"].size()):
+		if bf0.data["attacks"][ai].has("warn"):
+			bf0._enemy_attack(ai)
+			break
 	await get_tree().create_timer(1.0).timeout
 	await shot("30_boss_jump")
 	await get_tree().create_timer(1.5).timeout
@@ -180,9 +184,9 @@ func _run() -> void:
 	if Game.battle_25d:
 		# 2.5D：床に予告が出る技（横一列・縦一列・円）
 		var boss_f = main.screen.enemies[0]
-		var n: int = boss_f.data["attacks"].size()
+		var deps: Array = [DB.DepthAttacks.LANE, DB.DepthAttacks.COLUMN, DB.DepthAttacks.CIRCLE]
 		for k in range(3):
-			var at: Dictionary = boss_f.data["attacks"][n - 3 + k].duplicate(true)
+			var at: Dictionary = deps[k].duplicate(true)
 			main.screen.spawn_aoe(boss_f, at, main.screen.player.x, 1.0, main.screen.player.z)
 			await get_tree().create_timer(0.9).timeout
 			await shot("33_depth_%d" % k)

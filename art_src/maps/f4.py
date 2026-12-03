@@ -15,14 +15,14 @@ def build():
     m.put(16, 22, "F")
     m.put(9, 25, "E", g=["lion", "soldier"], move="wander")
     m.put(3, 27, "C", gald=260)
-    m.put(23, 20, "E", g=["gunner", "soldier"], move="guard")        # 門の前の番
+    m.put(23, 20, "E", g=["soldier", "soldier", "gunner"], move="guard")        # 門の前の番
     m.put(29, 19, "N", cid="towner", sprite="ghost", lines=[["", "鎧だけの剣闘士が、閉ざされた門を見上げている。"], ["towner", "……歓声ガ、聞コエルカ。オレハ、百年、ココデ戦ッテイル。", ""], ["towner", "門ヲ開ケタイナラ、北ノ遺跡ノ石碑ヲ読メ。石畳ノ道ノ先ダ。", ""], ["john", "……ここで戦った者たちの墓標か。", "serious"]])
     m.put(12, 23, "M")
     # ---------------- 柱の広場と石畳の道（北西の遺跡へ）
-    m.put(11, 16, "E", g=["soldier", "soldier"], move="wander")
+    m.put(11, 16, "E", g=["soldier", "gunner"], move="wander")
     m.put(13, 14, "?")
-    m.put(19, 12, "E", g=["lion", "lion"], move="wander")
-    m.put(16, 7, "E", g=["gunner", "soldier"], move="wander")
+    m.put(19, 12, "E", g=["lion", "gunner"], move="wander")
+    m.put(16, 7, "E", g=["soldier", "soldier", "gunner"], move="wander")
     m.put(12, 5, "L", g=["soldier", "soldier", "gunner"]); m.put(12, 4, "C", item="orange_gel", n=3)
     m.put(17, 5, "C", item="mixed_gel", n=1)
     for (x, y) in ((14, 4), (15, 4), (16, 4)):                       # 石碑（門の仕掛け）

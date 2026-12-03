@@ -1,0 +1,109 @@
+# 層ごとの敵の仕掛けの確認：詠唱阻止（F2）、連撃と居合（F3）、号令（F4）、分身（F4ボス）、修理（F6ボス）
+# 使い方: -- --concepttest
+extends Node
+
+
+func _shot(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	DirAccess.make_dir_recursive_absolute("/home/claude/shots")
+	get_viewport().get_texture().get_image().save_png("/home/claude/shots/con_%s.png" % name)
+	print("[con] shot ", name)
+
+
+func _battle(main: Main, f: int, ids: Array, kind: String) -> Node:
+	Game.debug_setup(f, kind == "boss")
+	for k in DB.Tutorials.ORDER:
+		Game.flags["tut_" + k] = true
+	main.busy = false
+	main.goto("battle", {"enemies": ids, "kind": kind})
+	await get_tree().create_timer(1.6).timeout
+	return main.screen
+
+
+func _act(a: String, on: bool) -> void:
+	var e = InputEventAction.new()
+	e.action = a
+	e.pressed = on
+	Input.parse_input_event(e)
+
+
+func _force(e: Fighter, name: String) -> void:
+	var atks: Array = e.data["attacks"]
+	for i in range(atks.size()):
+		if atks[i]["name"] == name:
+			e._enemy_attack(i)
+			return
+	print("[con] no attack ", name, " on ", e.cid)
+
+
+func _ready() -> void:
+	var main: Main = get_parent()
+	await get_tree().create_timer(0.5).timeout
+	# F2: 異形の呪詛を、溜め中に殴って止める
+	var b = await _battle(main, 2, ["ikei"], "battle")
+	var ik: Fighter = b.enemies[0]
+	_force(ik, "呪詛")
+	await get_tree().create_timer(0.5).timeout
+	await _shot("1_cast")
+	var n0 = Game.counters.get("interrupts", 0)
+	for i in range(6):
+		ik.take_hit(int(ik.max_hp * 0.03), 0, 0, 1, 1.0, false)
+	print("[con] interrupted=", Game.counters.get("interrupts", 0) > n0, " state=", ik.state)
+	# F3: 鬼の連撃と居合
+	b = await _battle(main, 3, ["oni"], "battle")
+	var oni: Fighter = b.enemies[0]
+	_force(oni, "金棒連打")
+	var hits := 0
+	var last_t := -1.0
+	for i in range(90):
+		await get_tree().process_frame
+		if oni.state == "act" and oni.act_t < last_t:
+			hits += 1
+		last_t = oni.act_t if oni.state == "act" else -1.0
+	print("[con] oni chain restarts=", hits)
+	_force(oni, "居合")
+	await get_tree().create_timer(0.15).timeout
+	await _shot("2_iai")
+	# F4: 銃兵の号令
+	b = await _battle(main, 4, ["soldier", "gunner"], "battle")
+	_force(b.enemies[1], "号令")
+	await get_tree().create_timer(1.2).timeout
+	print("[con] rally buffs on soldier=", b.enemies[0].buffs)
+	await _shot("3_rally")
+	# F4ボス: ネネの分身
+	b = await _battle(main, 4, ["boss_nene"], "boss")
+	_force(b.enemies[0], "影分身")
+	await get_tree().create_timer(1.2).timeout
+	print("[con] nene enemies=", b.enemies.size(), " clones alive=", b.enemies.filter(func(e) -> bool: return e.alive() and e.data.get("clone", false)).size())
+	await _shot("4_clones")
+	# F6ボス: 工兵の修理
+	b = await _battle(main, 6, ["boss_zone", "engineer", "gunner"], "boss")
+	var z: Fighter = b.enemies[0]
+	z.armor = z.armor_max * 0.2
+	var before: float = z.armor
+	_force(b.enemies[1], "緊急修理")
+	for p in b.party:
+		p.ai_t = 99.0
+	await get_tree().create_timer(2.0).timeout
+	print("[con] zone armor %.0f -> %.0f (max %.0f)" % [before, z.armor, z.armor_max])
+	await _shot("5_repair")
+	# 相棒ボタン：交代ボタンの長押し
+	b = await _battle(main, 3, ["oni", "oni"], "battle")
+	var p0: Fighter = b.player
+	print("[con] dbg started=", b.started, " paused=", b.paused, " frozen=", b.frozen, " party=", b.party.size())
+	_act("switch", true)
+	await get_tree().process_frame
+	print("[con] dbg held=", b.switch_held)
+	await get_tree().create_timer(0.45).timeout
+	await _shot("6_partner")
+	_act("switch", false)
+	await get_tree().create_timer(0.2).timeout
+	print("[con] partner count=", b.partner_count, " player kept=", b.player == p0)
+	_act("switch", true)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_act("switch", false)
+	await get_tree().create_timer(0.2).timeout
+	print("[con] tap switched=", b.player != p0)
+	print("[con] done")
+	get_tree().quit()
