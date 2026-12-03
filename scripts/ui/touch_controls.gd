@@ -76,6 +76,7 @@ func _layout(m: String) -> void:
 		"map":
 			buttons.append(_btn("ui_accept", "調べる", Vector2(R - 110, B - 110), 66))
 			buttons.append(_btn("guard", "ダッシュ", Vector2(R - 250, B - 80), 50))
+			buttons.append(_btn("attack", "斬る", Vector2(R - 120, B - 250), 50))
 			buttons.append(_btn("menu", "メニュー", Vector2(R - 60, 210), 40))
 		"battle":
 			buttons.append(_btn("attack", "攻撃", Vector2(R - 105, B - 105), 64))
@@ -83,6 +84,7 @@ func _layout(m: String) -> void:
 			buttons.append(_btn("jump", "跳ぶ", Vector2(R - 110, B - 260), 50))
 			buttons.append(_btn("guard", "ガード", Vector2(R - 250, B - 210), 50))
 			buttons.append(_btn("dodge", "回避", Vector2(R - 375, B - 70), 42))
+			buttons.append(_btn("switch", "交代", Vector2(R - 380, B - 190), 40))
 			buttons.append(_btn("target", "狙う", Vector2(R - 60, B - 380), 36))
 			if Game.flags.get("link_unlocked", false):
 				buttons.append(_btn("link", "秘技", Vector2(R - 150, B - 400), 36))

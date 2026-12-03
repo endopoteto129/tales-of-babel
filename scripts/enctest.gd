@@ -150,5 +150,32 @@ func _ready() -> void:
 	print("[enc] ambush: screen=", b.name, " adv=", b.get("params").get("adv", "") if b.get("params") else "-", " ambush_t=%.1f" % float(b.get("ambush_t") if b.get("ambush_t") != null else -1.0))
 	await get_tree().create_timer(1.0).timeout
 	await _shot("3_ambush_battle")
+	# 格下の雑魚1体は先制の一撃で倒れる（戦闘に入らない）
+	Game.debug_setup(1, false)
+	Game.flags["floor_started_1"] = true
+	for k in DB.Tutorials.ORDER:
+		Game.flags["tut_" + k] = true
+	Game.party[0]["level"] = 10
+	Game.map["engage"] = ""
+	main.busy = false
+	main.goto("map", {"after": "door"})
+	await get_tree().create_timer(0.6).timeout
+	m = main.screen
+	var single: Dictionary = {}
+	for o3 in m.objs:
+		if o3["ch"] == "E" and not o3["done"] and o3["props"].get("g", []).size() == 1:
+			single = o3
+		elif o3["ch"] in "EL":
+			o3["stun"] = 99.0
+	if not single.is_empty():
+		single["state"] = "idle"
+		single["stun"] = 9.0
+		m.ppos = single["pos"] + Vector2(0, 60)
+		m.pdir = 3
+		var g0: int = Game.gald
+		m._swing()
+		await get_tree().create_timer(0.5).timeout
+		print("[enc] one-shot: done=", single["done"], " screen=", main.screen.name, " gald+", Game.gald - g0)
+		await _shot("7_oneshot_map")
 	print("[enc] done")
 	get_tree().quit()

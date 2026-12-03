@@ -401,7 +401,39 @@ func _swing() -> void:
 	# 気づかれる前（追われていない）なら背後から
 	var adv := "strike_back" if best["state"] != "chase" else "strike"
 	best["stun"] = 1.0
+	if _one_shot(best):
+		return
 	_encounter(best, adv)
+
+
+# 格下の雑魚1体は、先制の一撃でそのまま倒して戦闘に入らない（テンポ）
+const ONE_SHOT_LV := [3, 5, 8, 10, 13, 15, 17]   # 各層のボス前の目安レベル
+
+
+func _one_shot(o: Dictionary) -> bool:
+	var g: Array = o["props"].get("g", [])
+	if o["ch"] != "E" or g.size() != 1 or Game.party.is_empty():
+		return false
+	var need: int = ONE_SHOT_LV[clampi(Game.floor_num - 1, 0, 6)] + 2
+	if int(Game.party[0]["level"]) < need:
+		return false
+	var e: Dictionary = DB.enemy(g[0])
+	var sc: float = DB.floor_data(Game.floor_num)["scale"]
+	var exp: int = int(e.get("exp", 10) * sc * DB.Floors.EXP_MULT)
+	var gald: int = int(e.get("gald", 10) * sc * Game.bmod("gald_mult"))
+	o["done"] = true
+	Game.map["done"][o["id"]] = true
+	objs.erase(o)
+	Game.add_gald(gald)
+	var ups: Array = Game.gain_exp(exp)
+	Game.count("battles")
+	Sfx.play("hit_heavy" if Sfx.has("hit_heavy") else "hit", 1.2, -2)
+	Main.inst.toast("一刀両断！　%dEXP・%dガルド" % [exp, gald], "info")
+	for u in ups:
+		Main.inst.toast("%sはLv%dになった！" % [DB.cname(u["id"]), u["level"]], "info")
+	_save_pos()
+	Game.save_game()
+	return true
 
 
 func _encounter(o: Dictionary, adv: String = "") -> void:
@@ -1212,7 +1244,15 @@ func _draw_obj(ci: CanvasItem, o: Dictionary) -> void:
 		"E", "L":
 			var g: Array = o["props"].get("g", ["slime"])
 			var mod := Color(1, 1, 1, 0.5) if o["stun"] > 0.0 and fmod(t, 0.25) < 0.12 else Color.WHITE
-			FieldArt.draw_symbol(ci, g[0], p, o["walk"], o["face"], o["ch"] == "L", o["alert"], mod)
+			# 追ってくる敵は「！」が残り、気づいていない敵は「…」。背後を取れるかが見て分かる
+			var al: float = o["alert"]
+			if o["stun"] > 0.0:
+				al = 0.0
+			elif o["state"] == "chase":
+				al = maxf(al, 0.6)
+			elif al <= 0.0:
+				al = -1.0
+			FieldArt.draw_symbol(ci, g[0], p, o["walk"], o["face"], o["ch"] == "L", al, mod)
 			if g.size() > 1 and o["ch"] == "E":
 				# 群れの数（小さな点）
 				for i in range(g.size()):

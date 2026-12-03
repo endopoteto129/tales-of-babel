@@ -574,6 +574,10 @@ static func draw_symbol(ci: CanvasItem, eid: String, p: Vector2, t: float, facin
 
 
 static func _alert_mark(ci: CanvasItem, p: Vector2, alert: float) -> void:
+	# alert < 0：まだ気づいていない（背後から斬れば有利）。小さな「…」
+	if alert < 0.0:
+		ci.draw_string(UI.FONT_BOLD, p + Vector2(-10, 6), "…", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.85, 0.9, 1.0, 0.75))
+		return
 	if alert <= 0.0:
 		return
 	var a = clamp(alert, 0.0, 1.0)
