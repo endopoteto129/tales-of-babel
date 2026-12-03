@@ -71,6 +71,9 @@ func _ready() -> void:
 	if "--ovltest" in args:
 		add_child(load("res://scripts/ovltest.gd").new())
 		return
+	if "--roomtest" in args:
+		add_child(load("res://scripts/roomtest.gd").new())
+		return
 	if "--touchtest" in args:
 		add_child(load("res://scripts/touchtest.gd").new())
 		return

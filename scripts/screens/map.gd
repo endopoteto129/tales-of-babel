@@ -5,7 +5,7 @@ extends Control
 const TS := 64.0
 const SPEED := 270.0
 const DASH_MULT := 1.55
-const SOLID_TILES := "#To~ "
+const SOLID_TILES := "#To~ WHKZ"
 const OBJ_SOLID := "CMNF?B"
 const VIEW := Vector2(1280, 720)
 const DETAIL_CELL := 32
@@ -51,6 +51,9 @@ var bot_input := Vector2.ZERO  # 自動テストプレイ用の入力（0 なら
 var bot_mode := false
 var hint_cd := 0.0
 var bot_log: Array = []
+# 建物の中にいるときの部屋 id（街の扉 D から入る）。空なら層のマップ
+var room := ""
+var door_cd := 0.0
 
 
 class View extends Node2D:
@@ -72,13 +75,14 @@ func setup(p: Dictionary) -> void:
 func _ready() -> void:
 	UI.full(self)
 	_load_floor()
-	_load_field_backdrop()
+	if room == "":
+		_load_field_backdrop()
 	var detail_path := "res://assets/field_detail/%s.png" % ftheme
 	if ResourceLoader.exists(detail_path):
 		var atlas := load(detail_path) as Texture2D
 		if atlas and atlas.get_size() == FIELD_DETAIL_ATLAS:
 			field_detail = atlas
-	var paint_path := "res://assets/field_paint/f%d.png" % Game.floor_num
+	var paint_path := ("res://assets/field_paint/f%d_%s.png" % [Game.floor_num, room]) if room != "" else "res://assets/field_paint/f%d.png" % Game.floor_num
 	if ResourceLoader.exists(paint_path):
 		var paint := load(paint_path) as Texture2D
 		if paint and paint.get_size() == Vector2(W, H) * DETAIL_CELL:
@@ -88,7 +92,7 @@ func _ready() -> void:
 	view.s = self
 	view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(view)
-	if field_paint != null:
+	if field_paint != null and room == "":
 		ambience = FieldAmbience.new()
 		ambience.setup(Game.floor_num, Vector2(W, H) * TS, VIEW)
 		view.add_child(ambience)
@@ -113,6 +117,13 @@ func _load_floor() -> void:
 		Game.init_field()
 	fm = DB.FieldMaps.MAPS.get(Game.floor_num, DB.FieldMaps.MAPS[1])
 	ftheme = fm["theme"]
+	room = str(Game.map.get("room", ""))
+	if room != "":
+		if fm.get("rooms", {}).has(room):
+			fm = fm["rooms"][room]
+		else:
+			room = ""
+			Game.map.erase("room")
 	rows = fm["rows"]
 	H = rows.size()
 	W = rows[0].length()
@@ -124,9 +135,12 @@ func _load_floor() -> void:
 			var c := r[x]
 			if c == "P" and (Game.map.get("pos", []) as Array).is_empty():
 				ppos = _tile_center(x, y) + Vector2(0, 20)
+			if c == "D" and room != "":
+				# 部屋の入口（扉の一つ上のマス）から始める
+				ppos = _tile_center(x, y - 1) + Vector2(0, 12)
 			if c in "ELCMNF?B":
-				var id := "%d,%d" % [x, y]
-				var props: Dictionary = fm["objects"].get(id, {})
+				var id := ("%s:%d,%d" % [room, x, y]) if room != "" else "%d,%d" % [x, y]
+				var props: Dictionary = fm["objects"].get("%d,%d" % [x, y], {})
 				var o := {"id": id, "ch": c, "tile": Vector2i(x, y), "pos": _tile_center(x, y) + Vector2(0, 20), "props": props,
 					"done": done.has(id), "home": _tile_center(x, y) + Vector2(0, 20), "state": "idle", "wait": randf_range(0.5, 2.0),
 					"target": Vector2.ZERO, "face": 1.0, "alert": 0.0, "stun": 0.0, "walk": randf() * 3.0}
@@ -135,13 +149,16 @@ func _load_floor() -> void:
 				objs.append(o)
 				if c == "B":
 					boss_obj = o
-	var pos: Array = Game.map.get("pos", [])
+	var pos: Array = Game.map.get("room_pos" if room != "" else "pos", [])
 	if pos.size() == 2:
 		ppos = Vector2(float(pos[0]), float(pos[1]))
 	pdir = int(Game.map.get("dir", 3))
 	var f: String = Game.map.get("fog", "")
 	fog = PackedByteArray()
 	fog.resize(W * H)
+	if room != "":
+		fog.fill(1)
+		f = ""
 	if f.length() == W * H:
 		for i in range(W * H):
 			fog[i] = 1 if f[i] == "1" else 0
@@ -222,6 +239,7 @@ func _process(delta: float) -> void:
 	if invul > 0.0:
 		invul -= delta
 	hint_cd -= delta
+	door_cd -= delta
 	var can_move: bool = not locked and not Main.inst.busy and is_inside_tree()
 	if can_move:
 		_move_player(delta)
@@ -374,6 +392,9 @@ func _encounter(o: Dictionary) -> void:
 # ------------------------------------------------------------ 触れる・調べる
 func _check_triggers() -> void:
 	var tp := tile_at(ppos)
+	if ch(tp.x, tp.y) == "D" and door_cd <= 0.0 and not bot_mode:
+		_use_door(tp)
+		return
 	if ch(tp.x, tp.y) == "G" and not gate_open():
 		_mid_story()
 		return
@@ -484,8 +505,40 @@ func _talk(o: Dictionary) -> void:
 		return
 	locked = true
 	Sfx.play("select")
+	var inn: bool = o["props"].get("inn", false)
 	Main.inst.play_dialogue({"lines": lines, "mode": "talk", "bg": "none"}, func() -> void:
+		if inn:
+			# 宿屋：泊まって全員回復
+			Game.full_heal_party()
+			Sfx.play("heal")
+			flash = 0.6
+			Main.inst.toast("ひと休みした。全員の HP と TP が回復した！", "info")
+			_save_pos()
+			Game.save_game()
 		locked = false)
+
+
+# 扉：街から建物へ、建物から街へ
+func _use_door(tp: Vector2i) -> void:
+	locked = true
+	Sfx.play("door" if Sfx.has("door") else "confirm")
+	if room == "":
+		var props: Dictionary = fm["objects"].get("%d,%d" % [tp.x, tp.y], {})
+		var rid := str(props.get("door", ""))
+		if rid == "" or not fm.get("rooms", {}).has(rid):
+			locked = false
+			return
+		# 戻ったときは扉の一つ下に立つ
+		ppos = _tile_center(tp.x, tp.y + 1) + Vector2(0, 8)
+		pdir = 0
+		_save_pos()
+		Game.map["room"] = rid
+		Game.map["room_pos"] = []
+	else:
+		Game.map.erase("room")
+		Game.map.erase("room_pos")
+		Game.map["dir"] = 0
+	Main.inst.goto("map", {"after": "door"})
 
 
 func _mid_story() -> void:
@@ -526,8 +579,11 @@ func _start_boss() -> void:
 
 
 func _save_pos() -> void:
-	Game.map["pos"] = [ppos.x, ppos.y]
 	Game.map["dir"] = pdir
+	if room != "":
+		Game.map["room_pos"] = [ppos.x, ppos.y]
+		return
+	Game.map["pos"] = [ppos.x, ppos.y]
 	var s := ""
 	for i in range(fog.size()):
 		s += "1" if fog[i] == 1 else "0"
@@ -568,6 +624,7 @@ func _arrive() -> void:
 			Game.check_skits("after_battle")
 	elif params.get("after", "") != "":
 		invul = 1.0
+		door_cd = 0.6
 		Game.check_skits("after_" + params["after"])
 	elif params.get("new_floor", false) or not Game.flags.get("floor_started_%d" % Game.floor_num, false):
 		await _floor_start()
@@ -959,7 +1016,9 @@ func _draw_world(ci: CanvasItem) -> void:
 			for x in range(x0, x1 + 1):
 				if ch(x, y) == "#" and not _shows_backdrop(x, y) and _shows_backdrop(x, y + 1):
 					_draw_backdrop_ledge(ci, x, y)
-	if field_paint == null:
+	if room != "" and field_paint == null:
+		_draw_room_base(ci)
+	elif field_paint == null:
 		_draw_ground_tiles(ci, x0, y0, x1, y1)
 	# 中盤ストーリーの地点
 	if not gate_open():
@@ -969,12 +1028,20 @@ func _draw_world(ci: CanvasItem) -> void:
 					var cc := _tile_center(x, y)
 					ci.draw_circle(cc, 20.0 + sin(t * 4.0) * 4.0, Color(1.0, 0.75, 0.9, 0.22))
 					ci.draw_arc(cc, 26.0 + sin(t * 4.0) * 4.0, 0, TAU, 24, Color(1.0, 0.8, 0.95, 0.5), 2.0)
+	# 入れる建物の扉（近づくと光る）
+	for y in range(y0, y1 + 1):
+		for x in range(x0, x1 + 1):
+			if ch(x, y) == "D":
+				_draw_door_mark(ci, x, y)
 	# 奥から手前の順に、背の高いもの・置物・キャラを描く
 	var items: Array = []
 	for y in range(y0, min(H - 1, y1 + 2) + 1):
 		for x in range(x0, x1 + 1):
 			var c2 := ch(x, y)
-			if field_paint == null and (c2 == "T" or c2 == "o" or (c2 == "+" and not gate_open())):
+			if room != "" and field_paint == null:
+				if c2 in "ToKZH":
+					items.append([y * TS + TS - 6, 0, Vector2i(x, y), c2])
+			elif field_paint == null and (c2 == "T" or c2 == "o" or (c2 == "+" and not gate_open())):
 				items.append([y * TS + TS - 6, 0, Vector2i(x, y), c2])
 	for o in objs:
 		var p: Vector2 = o["pos"]
@@ -989,7 +1056,9 @@ func _draw_world(ci: CanvasItem) -> void:
 		match it[1]:
 			0:
 				var pos: Vector2i = it[2]
-				if field_detail != null and it[3] == "T":
+				if room != "":
+					_draw_furniture(ci, it[3], pos.x, pos.y)
+				elif field_detail != null and it[3] == "T":
 					_draw_detail_tree(ci, pos.x, pos.y)
 				elif field_detail != null and it[3] == "o":
 					_draw_detail_tile(ci, Vector2(pos) * TS, Vector2i(4, 12))
@@ -1063,7 +1132,7 @@ func _draw_hud(ci: Control) -> void:
 		_hud_small = UI.frame("panel_small.png", 12, Vector4.ZERO)
 		_hud_bar = UI.frame("bar_frame.png", 6, Vector4.ZERO)
 	# 層の名前（藍の帯に明朝の題字）
-	var nm: String = fd["name"]
+	var nm: String = fd["name"] if room == "" else str(fm.get("name", fd["name"]))
 	var nw: float = UI.font_head().get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
 	ci.draw_texture_rect(UI.tex("ribbon.png"), Rect2(0, 10, max(380.0, nw + 160.0), 50), false)
 	ci.draw_string_outline(UI.font_head(), Vector2(30, 45), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 6, Color(0.02, 0.02, 0.06, 0.9))
@@ -1204,3 +1273,201 @@ func _update_skit_btn() -> void:
 	var glow = b.create_tween().set_loops()
 	glow.tween_property(b, "modulate", Color(1.25, 1.15, 1.25), 0.6).set_trans(Tween.TRANS_SINE)
 	glow.tween_property(b, "modulate", Color.WHITE, 0.6).set_trans(Tween.TRANS_SINE)
+
+
+# ------------------------------------------------------------ 建物の中（絵が無いときの描き方）
+const ROOM_WOOD := Color(0.50, 0.33, 0.20)
+const ROOM_WOOD_D := Color(0.38, 0.24, 0.14)
+const ROOM_WOOD_L := Color(0.62, 0.43, 0.27)
+const ROOM_PLASTER := Color(0.86, 0.78, 0.62)
+const ROOM_PLASTER_D := Color(0.70, 0.60, 0.45)
+const ROOM_TOP := Color(0.14, 0.10, 0.08)
+
+
+func _room_wall(c: String) -> bool:
+	return c in "#WH"
+
+
+func _draw_room_base(ci: CanvasItem) -> void:
+	ci.draw_rect(Rect2(-2000, -2000, W * TS + 4000, H * TS + 4000), Color(0.02, 0.02, 0.04))
+	for y in range(H):
+		for x in range(W):
+			var c := ch(x, y)
+			var r := Rect2(x * TS, y * TS, TS, TS)
+			if _room_wall(c):
+				var below := ch(x, y + 1)
+				if not _room_wall(below) and y + 1 < H:
+					_draw_wall_face(ci, r, c)
+				else:
+					ci.draw_rect(r, ROOM_TOP)
+					if y + 1 < H and _room_wall(below) and not _room_wall(ch(x, y + 2)) and y + 2 < H:
+						# 壁の上端の縁
+						ci.draw_rect(Rect2(r.position + Vector2(0, TS - 8), Vector2(TS, 8)), Color(0.32, 0.22, 0.15))
+				continue
+			# 床板（横に長い板を、段ごとに継ぎ目をずらして）
+			for k in range(4):
+				var py := r.position.y + k * 16
+				var shade := ROOM_WOOD if (y * 4 + k) % 2 == 0 else ROOM_WOOD_L.lerp(ROOM_WOOD, 0.5)
+				ci.draw_rect(Rect2(r.position.x, py, TS, 16), shade)
+				ci.draw_rect(Rect2(r.position.x, py + 14, TS, 2), ROOM_WOOD_D)
+				var sx := fmod(float(x * 64 + ((y * 4 + k) * 40) % 64), 64.0)
+				ci.draw_rect(Rect2(r.position.x + sx, py, 2, 14), ROOM_WOOD_D)
+			if c == "^":
+				_draw_rug(ci, x, y)
+			elif c == "D":
+				# 出口：外の光が差しこむ
+				ci.draw_rect(Rect2(r.position + Vector2(8, 0), Vector2(TS - 16, TS)), Color(0.95, 0.85, 0.6, 0.35))
+			# 壁ぎわの影
+			if _room_wall(ch(x, y - 1)):
+				ci.draw_rect(Rect2(r.position, Vector2(TS, 12)), Color(0, 0, 0, 0.28))
+			if _room_wall(ch(x - 1, y)):
+				ci.draw_rect(Rect2(r.position, Vector2(8, TS)), Color(0, 0, 0, 0.2))
+			if _room_wall(ch(x + 1, y)):
+				ci.draw_rect(Rect2(r.position + Vector2(TS - 8, 0), Vector2(8, TS)), Color(0, 0, 0, 0.2))
+	# 窓から差しこむ光
+	for y in range(H):
+		for x in range(W):
+			if ch(x, y) == "W" and not _room_wall(ch(x, y + 1)):
+				var base := Vector2(x * TS, (y + 1) * TS)
+				UI.poly(ci, PackedVector2Array([base + Vector2(12, 0), base + Vector2(52, 0), base + Vector2(84, TS * 2.2), base + Vector2(-4, TS * 2.2)]), Color(1.0, 0.92, 0.7, 0.08 + sin(t * 0.8 + x) * 0.015))
+
+
+func _draw_wall_face(ci: CanvasItem, r: Rect2, c: String) -> void:
+	ci.draw_rect(r, ROOM_PLASTER)
+	# 梁と腰板
+	ci.draw_rect(Rect2(r.position, Vector2(TS, 10)), ROOM_WOOD_D)
+	ci.draw_rect(Rect2(r.position + Vector2(0, TS - 22), Vector2(TS, 22)), ROOM_WOOD)
+	ci.draw_rect(Rect2(r.position + Vector2(0, TS - 22), Vector2(TS, 3)), ROOM_WOOD_L)
+	ci.draw_rect(Rect2(r.position + Vector2(0, TS - 4), Vector2(TS, 4)), ROOM_WOOD_D)
+	ci.draw_rect(Rect2(r.position + Vector2(0, 10), Vector2(TS, 3)), ROOM_PLASTER_D)
+	if c == "W":
+		var wr := Rect2(r.position + Vector2(14, 16), Vector2(36, 24))
+		ci.draw_rect(wr.grow(3), ROOM_WOOD_D)
+		ci.draw_rect(wr, Color(0.55, 0.75, 0.95))
+		ci.draw_rect(Rect2(wr.position, Vector2(wr.size.x, 8)), Color(0.75, 0.88, 1.0))
+		ci.draw_rect(Rect2(wr.position + Vector2(wr.size.x / 2 - 1, 0), Vector2(3, wr.size.y)), ROOM_WOOD_D)
+		ci.draw_rect(Rect2(wr.position + Vector2(0, wr.size.y / 2 - 1), Vector2(wr.size.x, 3)), ROOM_WOOD_D)
+	elif c == "H":
+		# 暖炉（石の口と火）
+		var hr := Rect2(r.position + Vector2(6, 14), Vector2(52, 46))
+		ci.draw_rect(hr, Color(0.45, 0.42, 0.40))
+		ci.draw_rect(hr.grow(-6), Color(0.08, 0.05, 0.04))
+		for i in range(3):
+			var fh := 14.0 + sin(t * 9.0 + i * 2.0) * 5.0
+			ci.draw_rect(Rect2(hr.position + Vector2(12 + i * 10, hr.size.y - 8 - fh), Vector2(8, fh)), Color(1.0, 0.55 + i * 0.12, 0.2))
+		ci.draw_circle(r.position + Vector2(32, 70), 70.0, Color(1.0, 0.6, 0.25, 0.08 + sin(t * 7.0) * 0.02))
+
+
+func _draw_rug(ci: CanvasItem, x: int, y: int) -> void:
+	var r := Rect2(x * TS, y * TS, TS, TS)
+	ci.draw_rect(r, Color(0.55, 0.16, 0.16))
+	# 縁取り（敷物の外側の辺だけ）
+	var gold := Color(0.95, 0.75, 0.35)
+	if ch(x, y - 1) != "^":
+		ci.draw_rect(Rect2(r.position + Vector2(0, 4), Vector2(TS, 4)), gold)
+	if ch(x, y + 1) != "^":
+		ci.draw_rect(Rect2(r.position + Vector2(0, TS - 8), Vector2(TS, 4)), gold)
+	if ch(x - 1, y) != "^":
+		ci.draw_rect(Rect2(r.position + Vector2(4, 0), Vector2(4, TS)), gold)
+	if ch(x + 1, y) != "^":
+		ci.draw_rect(Rect2(r.position + Vector2(TS - 8, 0), Vector2(4, TS)), gold)
+	if (x + y) % 2 == 0:
+		var c := r.get_center()
+		ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -10), c + Vector2(10, 0), c + Vector2(0, 10), c + Vector2(-10, 0)]), Color(0.85, 0.55, 0.3, 0.8))
+
+
+func _draw_furniture(ci: CanvasItem, c: String, x: int, y: int) -> void:
+	var p := Vector2(x * TS, y * TS)
+	match c:
+		"T":
+			# 本棚（壁ぎわでは壁の前に立つ）
+			var h := 96.0
+			var top := p + Vector2(4, TS - h)
+			ci.draw_rect(Rect2(top, Vector2(TS - 8, h)), ROOM_WOOD_D)
+			ci.draw_rect(Rect2(top + Vector2(4, 4), Vector2(TS - 16, h - 8)), Color(0.22, 0.14, 0.09))
+			var cols := [Color(0.7, 0.2, 0.2), Color(0.2, 0.4, 0.7), Color(0.3, 0.6, 0.3), Color(0.8, 0.65, 0.3), Color(0.5, 0.3, 0.6)]
+			for sh in range(3):
+				var sy := top.y + 8 + sh * 28
+				var bx := top.x + 6
+				var i := (x * 3 + sh * 5 + y) % 5
+				while bx < top.x + TS - 16:
+					var bw := 5.0 + float((i * 7) % 4)
+					ci.draw_rect(Rect2(bx, sy + float(i % 3) * 2, bw, 20 - float(i % 3) * 2), cols[i % 5])
+					bx += bw + 1
+					i += 1
+				ci.draw_rect(Rect2(top.x + 4, sy + 20, TS - 16, 4), ROOM_WOOD)
+		"o":
+			# 机（隣り合う机はつなげて一つに見せる）
+			var l := ch(x - 1, y) == "o"
+			var rr := ch(x + 1, y) == "o"
+			var u := ch(x, y - 1) == "o"
+			var dn := ch(x, y + 1) == "o"
+			var tr := Rect2(p + Vector2(0 if l else 6, 10 if not u else 0), Vector2(TS - (0 if l else 6) - (0 if rr else 6), TS - (10 if not u else 0) - (18 if not dn else 0)))
+			ci.draw_rect(tr, ROOM_WOOD_L)
+			if not dn:
+				ci.draw_rect(Rect2(tr.position + Vector2(0, tr.size.y), Vector2(tr.size.x, 8)), ROOM_WOOD_D)
+				if not l:
+					ci.draw_rect(Rect2(p + Vector2(10, TS - 10), Vector2(6, 10)), ROOM_WOOD_D)
+				if not rr:
+					ci.draw_rect(Rect2(p + Vector2(TS - 16, TS - 10), Vector2(6, 10)), ROOM_WOOD_D)
+			if (x + y) % 3 == 0:
+				ci.draw_rect(Rect2(p + Vector2(22, 20), Vector2(14, 10)), Color(0.9, 0.9, 0.85))
+				ci.draw_rect(Rect2(p + Vector2(24, 16), Vector2(10, 6)), Color(0.85, 0.5, 0.25))
+			elif (x + y) % 3 == 1:
+				ci.draw_rect(Rect2(p + Vector2(30, 18), Vector2(8, 12)), Color(0.4, 0.7, 0.9, 0.9))
+		"K":
+			# カウンター
+			ci.draw_rect(Rect2(p + Vector2(0, 8), Vector2(TS, TS - 16)), ROOM_WOOD)
+			ci.draw_rect(Rect2(p + Vector2(0, 8), Vector2(TS, 12)), ROOM_WOOD_L)
+			ci.draw_rect(Rect2(p + Vector2(0, TS - 10), Vector2(TS, 6)), ROOM_WOOD_D)
+			if x % 3 == 0:
+				ci.draw_rect(Rect2(p + Vector2(18, 0), Vector2(12, 14)), Color(0.75, 0.55, 0.35))
+				ci.draw_rect(Rect2(p + Vector2(20, -4), Vector2(8, 6)), Color(0.6, 0.85, 0.5))
+		"Z":
+			# ベッド（2×2マス。上の段は頭板と枕、下の段は掛け布と足板）
+			var upper := ch(x, y + 1) == "Z"
+			var left := ch(x + 1, y) == "Z"
+			var bx0 := p.x + (8.0 if left else 0.0)
+			var bw2 := TS - 8.0
+			if upper:
+				ci.draw_rect(Rect2(bx0, p.y + 2, bw2, 14), ROOM_WOOD_D)
+				ci.draw_rect(Rect2(bx0 + 4, p.y + 16, bw2 - 8, TS - 16), Color(0.93, 0.92, 0.88))
+				ci.draw_rect(Rect2(bx0 + (10.0 if left else 2.0), p.y + 20, bw2 - 12, 16), Color(1, 1, 1))
+				ci.draw_rect(Rect2(bx0 + (10.0 if left else 2.0), p.y + 34, bw2 - 12, 2), Color(0.8, 0.8, 0.78))
+				ci.draw_rect(Rect2(bx0 + 4, p.y + 46, bw2 - 8, TS - 46), Color(0.36, 0.48, 0.78))
+				ci.draw_rect(Rect2(bx0 + 4, p.y + 44, bw2 - 8, 6), Color(0.92, 0.92, 0.96))
+			else:
+				ci.draw_rect(Rect2(bx0 + 4, p.y, bw2 - 8, TS - 18), Color(0.36, 0.48, 0.78))
+				ci.draw_rect(Rect2(bx0 + 4, p.y + 18, bw2 - 8, 3), Color(0.28, 0.38, 0.65))
+				ci.draw_rect(Rect2(bx0, p.y + TS - 18, bw2, 12), ROOM_WOOD_D)
+				ci.draw_rect(Rect2(bx0, p.y + TS - 18, bw2, 3), ROOM_WOOD_L)
+			# 外側の枠
+			ci.draw_rect(Rect2(bx0, p.y + (2.0 if upper else 0.0), 4, TS - (2.0 if upper else 6.0)), ROOM_WOOD_D)
+			ci.draw_rect(Rect2(bx0 + bw2 - 4, p.y + (2.0 if upper else 0.0), 4, TS - (2.0 if upper else 6.0)), ROOM_WOOD_D)
+		"H":
+			pass
+
+
+func _draw_door_mark(ci: CanvasItem, x: int, y: int) -> void:
+	var c := _tile_center(x, y)
+	var d := ppos.distance_to(c)
+	if room == "":
+		# 街：扉の上に、入れる印（縁取りした金の菱形）。近づくと「入る」と出る
+		var a: float = clamp(1.0 - (d - 160.0) / 360.0, 0.35, 1.0)
+		var bob := sin(t * 3.0) * 4.0
+		var top := c + Vector2(0, -60 + bob)
+		ci.draw_circle(c + Vector2(0, 6), 28.0 + sin(t * 3.0) * 3.0, Color(1.0, 0.85, 0.45, 0.22 * a))
+		var dia := func(r: float) -> PackedVector2Array:
+			return PackedVector2Array([top + Vector2(0, -r), top + Vector2(r * 0.8, 0), top + Vector2(0, r), top + Vector2(-r * 0.8, 0)])
+		ci.draw_colored_polygon(dia.call(17.0), Color(0.1, 0.06, 0.15, 0.85 * a))
+		ci.draw_colored_polygon(dia.call(13.0), Color(1.0, 0.82, 0.35, a))
+		ci.draw_colored_polygon(dia.call(6.0), Color(1, 1, 0.92, a))
+		if d < 150.0:
+			var lb := "入る"
+			ci.draw_string_outline(UI.font_head(), top + Vector2(-20, -24), lb, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 5, Color(0, 0, 0, 0.8))
+			ci.draw_string(UI.font_head(), top + Vector2(-20, -24), lb, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, UI.C_GOLD_HI)
+	else:
+		# 部屋：出口の矢印
+		var a2: float = clamp(1.0 - (d - 80.0) / 260.0, 0.3, 1.0)
+		var tip := c + Vector2(0, 22 + sin(t * 4.0) * 4.0)
+		ci.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-14, -14), tip + Vector2(-6, -14), tip + Vector2(-6, -28), tip + Vector2(6, -28), tip + Vector2(6, -14), tip + Vector2(14, -14)]), Color(1.0, 0.9, 0.55, 0.85 * a2))

@@ -147,6 +147,8 @@ func for_screen(name: String, params: Dictionary) -> String:
 		"title":
 			return "title"
 		"map", "shop", "event":
+			if str(Game.map.get("room", "")) != "" and has_track("town_inside"):
+				return "town_inside"
 			return "field%d" % Game.floor_num
 		"camp":
 			return "camp"

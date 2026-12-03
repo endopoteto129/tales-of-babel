@@ -2,7 +2,8 @@
 # 地形は f2_paint_grid.txt（1文字=1マス=絵の32ドット）。歩ける所はCodexの塗り分け(f2_a_mask)から作り、手で直した。
 import os
 from gen import *
-EXTRA = {"gate": True}
+from f2_rooms import ROOMS, DOORS
+EXTRA = {"gate": True, "rooms": ROOMS}
 T = "towner"
 HERE = os.path.dirname(os.path.abspath(__file__))
 def build():
@@ -11,6 +12,9 @@ def build():
     for y, r in enumerate(rows):
         for x, c in enumerate(r):
             m.g[y][x] = c
+    # ---------------- 建物の扉（中に入れる）
+    for (x, y), rid in DOORS.items():
+        m.put(x, y, "D", door=rid)
     # ---------------- 南：魔物のいない街（安全）
     m.put(23, 28, "P")
     m.put(24, 25, "N", cid=T, lines=[["towner", "ヨウコソ、上ヘ昇ル人。ココハ魔物ノ来ナイ街。", ""], ["towner", "北ノ門ノ外ハ、ズット昔ニ壊レタ街。魔物ガ住ンデイル。", ""], ["nine", "おしえてくれて、ありがとう！", "smile"]])
