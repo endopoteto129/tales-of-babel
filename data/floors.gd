@@ -53,7 +53,7 @@ const DATA := [
 		"deco": "factory", "bg_top": Color(0.18, 0.12, 0.08), "bg_bottom": Color(0.42, 0.3, 0.16), "ground": Color(0.3, 0.24, 0.18), "accent": Color(1.0, 0.75, 0.3),
 		"groups": [["gear", "drone"], ["soldier", "drone", "drone"], ["gear", "gear"], ["gunner", "gunner", "soldier"]],
 		"elites": [["gear", "gear", "drone"], ["soldier", "mage_soldier", "gunner"]],
-		"boss": ["boss_zone", "soldier", "gunner"], "boss_hp": 0.38, "scale": 3.6,
+		"boss": ["boss_zone", "soldier", "gunner"], "boss_hp": 0.38, "scale": 3.45,
 	},
 	{
 		"name": "頂上 神の座", "sub": "認識が真実になる場所",

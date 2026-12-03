@@ -191,13 +191,13 @@ const DATA := {
 	},
 	"boss_zone": {
 		"name": "幹部ゾーン", "shape": "humanoid", "weapon": "gun", "coat": true, "color": Color(0.3, 0.32, 0.3), "size": Vector2(56, 108),
-		"stats": {"hp": 8400, "atk": 38, "def": 26, "matk": 35, "mdef": 30, "agi": 20},
+		"stats": {"hp": 8400, "atk": 32, "def": 26, "matk": 30, "mdef": 30, "agi": 20},
 		"ai": "boss", "speed": 120, "armor": 160, "boss": true, "weak": [], "exp": 1100, "gald": 1000,
 		"attacks": [
 			{"name": "精密射撃", "range": 900, "windup": 0.6, "active": 0.1, "recovery": 0.5, "power": 0.9,
-				"projectile": {"speed": 900, "w": 20, "h": 10, "life": 1.5, "shape": "bullet", "count": 3, "interval": 0.1}, "cooldown": 1.8},
+				"projectile": {"speed": 900, "w": 20, "h": 10, "life": 1.5, "shape": "bullet", "count": 3, "interval": 0.1}, "cooldown": 2.6},
 			{"name": "地雷設置", "range": 900, "windup": 0.8, "active": 0.1, "recovery": 0.6, "power": 1.3, "element": "fire",
-				"aoe": {"w": 120, "h": 100, "delay": 1.0, "hits": 1, "interval": 0.1, "shape": "burst"}, "cooldown": 3.2},
+				"aoe": {"w": 120, "h": 100, "delay": 1.0, "hits": 1, "interval": 0.1, "shape": "burst"}, "cooldown": 4.2},
 			{"name": "近接制圧", "range": 120, "windup": 0.4, "active": 0.2, "recovery": 0.5, "power": 1.3, "reach": 100, "height": 90, "knock": 300, "cooldown": 1.6},
 			{"name": "包囲殲滅", "range": 900, "windup": 1.6, "active": 0.2, "recovery": 1.2, "power": 1.5,
 				"aoe": {"art": "boss_zone_barrage", "w": 1400, "h": 50, "delay": 0.0, "hits": 1, "interval": 0.1, "shape": "quake", "at_self": true}, "cooldown": 7.0, "phase": 1, "warn": "跳んで避けろ！"},
