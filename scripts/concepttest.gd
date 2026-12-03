@@ -115,5 +115,12 @@ func _ready() -> void:
 		e.take_hit(5, 0, 0, 1, 1.0, false)
 	await get_tree().create_timer(3.2).timeout
 	await _shot("9_results")
+	# メニューの仲間一覧（5人以上で2段）
+	Game.debug_setup(7, false)
+	main.busy = false
+	main.goto("menu", {})
+	await get_tree().create_timer(1.0).timeout
+	print("[con] party size=", Game.party.size())
+	await _shot("10_menu_party")
 	print("[con] done")
 	get_tree().quit()

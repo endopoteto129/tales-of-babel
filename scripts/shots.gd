@@ -59,7 +59,8 @@ func _run() -> void:
 	main.busy = false
 	main.goto("menu", {})
 	await get_tree().create_timer(1.0).timeout
-	main.screen.tab = 2
+	await shot("08a_menu_party")
+	main.screen.tab = 3
 	main.screen._rebuild()
 	await get_tree().create_timer(0.5).timeout
 	await shot("08_tree")
@@ -203,7 +204,7 @@ func _run() -> void:
 	Game.flags["tut_boss_jump"] = true
 	main.goto("menu", {"back": "map"})
 	await get_tree().create_timer(0.5).timeout
-	main.screen.tab = 6
+	main.screen.tab = 7
 	main.screen._rebuild()
 	await get_tree().create_timer(0.5).timeout
 	await shot("32_menu_tutorial")

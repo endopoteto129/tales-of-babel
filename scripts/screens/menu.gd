@@ -1,7 +1,7 @@
 # キャンプメニュー（ステータス・術技・スキルツリー・称号・アイテム・隊列・システム）
 extends Control
 
-const TABS := ["ステータス", "術技", "スキルツリー", "称号", "アイテム", "隊列", "チュートリアル", "システム"]
+const TABS := ["パーティ", "ステータス", "術技", "スキルツリー", "称号", "アイテム", "隊列", "チュートリアル", "システム"]
 
 var params: Dictionary
 var tab := 0
@@ -68,14 +68,14 @@ func _ready() -> void:
 	tabs_box = VBoxContainer.new()
 	tabs_box.position = Vector2(26, 86)
 	tabs_box.custom_minimum_size = Vector2(186, 0)
-	tabs_box.add_theme_constant_override("separation", 3)
+	tabs_box.add_theme_constant_override("separation", 1)
 	add_child(tabs_box)
 	for i in range(TABS.size()):
 		var idx = i
 		tabs_box.add_child(UI.button(TABS[i], func() -> void:
 			tab = idx
-			_rebuild(), 20))
-	var close_btn = UI.button("", _close, 20)
+			_rebuild(), 18))
+	var close_btn = UI.button("", _close, 18)
 	UI.live_text(close_btn, func() -> String: return "閉じる " + Game.btn("pause"))
 	tabs_box.add_child(close_btn)
 	char_bar = HBoxContainer.new()
@@ -120,11 +120,11 @@ func _rebuild() -> void:
 		c.queue_free()
 	for c in char_bar.get_children():
 		c.queue_free()
-	if tab in [0, 1, 2, 3]:
+	if tab in [1, 2, 3, 4]:
 		for i in range(Game.party.size()):
 			var m: Dictionary = Game.party[i]
 			var idx = i
-			var b = UI.button(DB.cname(m["id"]) + (" ●" if m["sp"] > 0 and tab == 2 else ""), func() -> void:
+			var b = UI.button(DB.cname(m["id"]) + (" ●" if m["sp"] > 0 and tab == 3 else ""), func() -> void:
 				cidx = idx
 				slot_sel = -1
 				_rebuild(), 18)
@@ -144,21 +144,119 @@ func _rebuild() -> void:
 			char_bar.add_child(b)
 	match tab:
 		0:
-			_status()
+			_party()
 		1:
-			_artes()
+			_status()
 		2:
-			_tree()
+			_artes()
 		3:
-			_titles()
+			_tree()
 		4:
-			_items()
+			_titles()
 		5:
-			_formation()
+			_items()
 		6:
-			_tutorials()
+			_formation()
 		7:
+			_tutorials()
+		8:
 			_system()
+
+
+# 仲間を並べて見る一覧。札を選ぶとその仲間のステータスへ
+func _party() -> void:
+	var n: int = Game.party.size()
+	var cols: int = 4 if n <= 4 else 3
+	var cw: float = (1020.0 - (cols - 1) * 12.0) / cols
+	var one_row: bool = n <= cols
+	var ch: float = 612.0 if one_row else 300.0
+	var ph: float = 400.0 if one_row else 128.0   # 上半身の窓の高さ
+	var active: Array = Game.active_party().map(func(m) -> String: return m["id"])
+	for i in range(n):
+		var m: Dictionary = Game.party[i]
+		var cid: String = m["id"]
+		var idx := i
+		var card := Button.new()
+		card.position = Vector2((i % cols) * (cw + 12.0), (i / cols) * (ch + 12.0))
+		card.size = Vector2(cw, ch)
+		card.add_theme_stylebox_override("normal", UI.frame())
+		card.pressed.connect(func() -> void:
+			cidx = idx
+			tab = 1
+			Sfx.play("confirm")
+			_rebuild())
+		content.add_child(card)
+		# 上半身
+		var clip := Control.new()
+		clip.clip_contents = true
+		clip.position = Vector2(10, 10)
+		clip.size = Vector2(cw - 20, ph)
+		clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(clip)
+		var bg := ColorRect.new()
+		bg.color = DB.ccolor(cid).darkened(0.55)
+		bg.size = clip.size
+		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clip.add_child(bg)
+		var por := Portrait.new()
+		por.setup(cid, "smile")
+		# 立ち絵は余白が広いので、拡大して上半身を窓に収める
+		var zw: float = (cw - 20) * (1.7 if one_row else 1.5)
+		por.size = Vector2(zw, zw * 1.25)
+		por.position = Vector2(-(zw - (cw - 20)) / 2.0, -zw * 1.25 * (0.05 if one_row else 0.04))
+		por.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clip.add_child(por)
+		var v := VBoxContainer.new()
+		v.position = Vector2(16, ph + 18)
+		v.custom_minimum_size = Vector2(cw - 32, 0)
+		v.add_theme_constant_override("separation", 3)
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(v)
+		var top := HBoxContainer.new()
+		top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(top)
+		var nl := UI.heading(DB.cname(cid), 22, DB.ccolor(cid).lightened(0.45))
+		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(nl)
+		top.add_child(UI.label("Lv%d" % int(m["level"]), 20, UI.C_GOLD_HI, true))
+		var tt: String = DB.title(m["title"])["name"] if str(m.get("title", "")) != "" else "称号なし"
+		v.add_child(UI.label(tt, 14, UI.C_GOLD))
+		for bar in [["HP", float(m["hp"]) / maxf(1.0, Game.max_hp(cid)), Color(0.45, 0.85, 0.45), "%d/%d" % [m["hp"], Game.max_hp(cid)]],
+				["TP", float(m["tp"]) / maxf(1.0, Game.max_tp(cid)), Color(0.45, 0.7, 1.0), "%d/%d" % [m["tp"], Game.max_tp(cid)]],
+				["EXP", float(m["exp"]) / maxf(1.0, Game.exp_to_next(int(m["level"]))), Color(0.95, 0.8, 0.4), ""]]:
+			v.add_child(_mini_bar(bar[0], bar[1], bar[2], bar[3], cw - 32))
+		var tags: Array = []
+		if cid in active:
+			tags.append("戦闘メンバー")
+		if int(m["sp"]) > 0:
+			tags.append("SP %d あり" % int(m["sp"]))
+		v.add_child(UI.label("　".join(tags), 14, UI.C_GREEN if int(m["sp"]) > 0 else UI.C_DIM))
+
+
+func _mini_bar(lbl: String, k: float, col: Color, txt: String, w: float) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(w, 18)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := UI.label(lbl, 13, UI.C_DIM)
+	l.position = Vector2(0, -1)
+	c.add_child(l)
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0, 0, 0.6)
+	bg.position = Vector2(36, 6)
+	bg.size = Vector2(w - 36 - (70 if txt != "" else 0), 7)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(bg)
+	var fg := ColorRect.new()
+	fg.color = col
+	fg.position = bg.position
+	fg.size = Vector2(bg.size.x * clampf(k, 0.0, 1.0), 7)
+	fg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(fg)
+	if txt != "":
+		var t := UI.label(txt, 13, UI.C_TEXT)
+		t.position = Vector2(w - 66, -1)
+		c.add_child(t)
+	return c
 
 
 func _status() -> void:
