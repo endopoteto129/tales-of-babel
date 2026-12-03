@@ -303,7 +303,7 @@ func on_ground_or_flyer() -> bool:
 
 
 func _physics(dt: float) -> void:
-	var grav = GRAVITY
+	var grav = GRAVITY * battle.law.grav_mult(self)
 	if state == "act" and act.get("float", false):
 		grav *= 0.25
 	if fly_h > 0.0 and not dead:
@@ -519,7 +519,7 @@ func arte_cost(aid: String) -> float:
 	if is_player and battle.ovl_t > 0.0:
 		return 0.0  # オーバーリミッツ中はTPを消費しない
 	var a: Dictionary = DB.arte(aid)
-	return ceil(a["tp"] * Game.bmod("tp_cost_mult"))
+	return ceil(a["tp"] * Game.bmod("tp_cost_mult") * battle.law.tp_cost_mult(self))
 
 
 func arte_level(a: Dictionary) -> int:
@@ -565,7 +565,7 @@ func use_arte(aid: String) -> bool:
 		tp -= cost
 		cast_id = aid
 		cast_t = 0.0
-		var ct: float = a["cast"] * Game.bmod("cast_mult")
+		var ct: float = a["cast"] * Game.bmod("cast_mult") * battle.law.cast_mult(self)
 		if skills.has("fast_cast"):
 			ct *= 0.8
 		cast_time = ct
@@ -616,7 +616,7 @@ func _begin_act(spec: Dictionary, level: int, name: String) -> void:
 	if not on_ground() and not spec.has("jump"):
 		vy = max(vy, 60.0)
 	if name != "":
-		battle.on_arte_used(self, name, level)
+		battle.on_arte_used(self, name, level, str(spec.get("arte_id", "")))
 		Sfx.play("slash", 0.8)
 	elif spec.has("projectile"):
 		pass
@@ -731,7 +731,7 @@ func _tick_cast(dt: float) -> void:
 			return
 	if cast_t >= cast_time:
 		var a: Dictionary = DB.arte(cast_id)
-		battle.on_arte_used(self, a["name"], 1)
+		battle.on_arte_used(self, a["name"], 1, cast_id)
 		battle.resolve_spell(self, cast_id, cast_target)
 		set_state("act")
 		act = {"startup": 0.0, "active": 0.0, "recovery": 0.35}

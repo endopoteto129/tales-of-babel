@@ -14,6 +14,8 @@ var items: Dictionary = {}
 var floor_num := 1
 var map: Dictionary = {}       # 探索マップの状態（init_field を参照）
 var floor_buffs: Array = []    # 層限定の加護 id
+var floor_law: Dictionary = {}  # 層の理 {"floor", "id", "lv"}
+var debug_law := ""             # バランス確認：ボス前から始めるときの理を決める
 var meal: Dictionary = {}      # {"id": recipe_id, "left": 3}
 var flags: Dictionary = {}
 var counters: Dictionary = {}
@@ -188,6 +190,7 @@ func new_game() -> void:
 	items = {"apple_gel": 4, "orange_gel": 2, "life_bottle": 1}
 	floor_num = 1
 	floor_buffs.clear()
+	floor_law = {}
 	meal = {}
 	flags = {}
 	counters = {}
@@ -411,6 +414,28 @@ func add_floor_buff(id: String) -> void:
 		notified.emit("加護『%s』を得た！" % DB.buff(id)["name"], "buff")
 
 
+# 層の理を選ぶ／強敵を倒して段階を上げる
+func set_floor_law(vid: String, lv: int = 1) -> void:
+	floor_law = {"floor": floor_num, "id": vid, "lv": lv}
+
+
+func floor_law_info() -> Dictionary:
+	if floor_law.is_empty():
+		return {}
+	var fd: Dictionary = DB.FloorLaws.DATA.get(int(floor_law["floor"]), {})
+	for v in fd.get("variants", []):
+		if v["id"] == floor_law["id"]:
+			return v
+	return {}
+
+
+func law_level_up() -> bool:
+	if floor_law.is_empty() or int(floor_law["lv"]) >= 3:
+		return false
+	floor_law["lv"] = int(floor_law["lv"]) + 1
+	return true
+
+
 func random_buffs(n: int, exclude: Array = []) -> Array:
 	var pool: Array = []
 	for id in DB.Buffs.DATA.keys():
@@ -550,6 +575,7 @@ func init_field() -> void:
 func next_floor() -> void:
 	floor_num += 1
 	floor_buffs.clear()
+	floor_law = {}
 	gen_map()
 	full_heal_party()
 
@@ -569,7 +595,7 @@ func restore_floor_snapshot() -> bool:
 func to_dict() -> Dictionary:
 	return {
 		"party": party, "gald": gald, "items": items, "floor": floor_num, "map": _map_to_json(),
-		"floor_buffs": floor_buffs, "meal": meal, "flags": flags, "counters": counters,
+		"floor_buffs": floor_buffs, "floor_law": floor_law, "meal": meal, "flags": flags, "counters": counters,
 		"bond": bond, "seen_skits": seen_skits, "pending_skits": pending_skits,
 		"known_recipes": known_recipes, "play_time": play_time,
 	}.duplicate(true)
@@ -600,6 +626,10 @@ func from_dict(d: Dictionary) -> void:
 		map = md
 		map["floor"] = int(map.get("floor", floor_num))
 	floor_buffs = d["floor_buffs"]
+	floor_law = d.get("floor_law", {})
+	if floor_law.has("lv"):
+		floor_law["lv"] = int(floor_law["lv"])
+		floor_law["floor"] = int(floor_law.get("floor", floor_num))
 	meal = d["meal"]
 	if meal.has("left"):
 		meal["left"] = int(meal["left"])
@@ -694,10 +724,14 @@ func debug_setup(target_floor: int, at_boss: bool) -> void:
 	# マップ
 	gen_map()
 	floor_buffs.clear()
+	floor_law = {}
 	if at_boss:
 		flags["floor_started_%d" % target_floor] = true
-		# 道中で手に入れていたはずの加護（層の加護＋強敵の加護）
-		for b in random_buffs(2):
+		# 道中で手に入れていたはずの理（強敵ひとりぶん育った）と加護
+		var vs: Array = DB.FloorLaws.DATA.get(target_floor, {}).get("variants", [])
+		if not vs.is_empty():
+			set_floor_law(debug_law if debug_law != "" else vs[randi() % vs.size()]["id"], 2)
+		for b in random_buffs(1):
 			add_floor_buff(b)
 		_debug_move_before_boss()
 	full_heal_party()

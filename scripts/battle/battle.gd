@@ -13,6 +13,8 @@ var depth := false
 const HudScript := preload("res://scripts/battle/battle_hud.gd")
 const BgScript := preload("res://scripts/battle/battle_bg.gd")
 const CompanionScript := preload("res://scripts/battle/companions.gd")
+const LawScript := preload("res://scripts/battle/floor_law.gd")
+var law: RefCounted
 const OUTLINE_SHADER := preload("res://shaders/outline.gdshader")
 var player_group: CanvasGroup
 
@@ -155,6 +157,8 @@ func _ready() -> void:
 		_add_fighter(e)
 		enemies.append(e)
 	player_target = enemies[0]
+	law = LawScript.new()
+	law.setup(self)
 	first_strike_t = Game.bmod("first_strike")
 	link = Game.bmod("link_start")
 	hud.build()
@@ -236,6 +240,8 @@ func _process(delta: float) -> void:
 		if ovl_t <= 0.0:
 			ovl_t = 0.0
 			popup_text(player.head() + Vector2(0, -30), "オーバーリミッツ終了", Color(1.0, 0.85, 0.5), 18)
+	if started and not ended:
+		law.tick(dt)
 	for f in fighters.duplicate():
 		f.tick(dt)
 	_separate_allies(dt)
@@ -441,8 +447,10 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 		var dead_n = party.filter(func(p) -> bool: return not p.alive()).size()
 		if dead_n > 0:
 			dmg *= 1.0 + Game.bmod("vengeance")
-		var cr = 0.05 + att.agi * 0.002 + Game.bmod("crit") + (0.1 if att.skills.has("crit_up") else 0.0)
-		if randf() < cr:
+		var lm: Array = law.hit_mods(att, tgt, magic, dir)
+		dmg *= lm[0]
+		var cr = 0.05 + att.agi * 0.002 + Game.bmod("crit") + (0.1 if att.skills.has("crit_up") else 0.0) + lm[2]
+		if lm[1] or randf() < cr:
 			crit = true
 			dmg *= 1.5
 		if spec.get("link", false):
@@ -451,7 +459,7 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 			# 秘奥義は最大HPの一定割合を保証する（雑魚には3倍）
 			dmg = max(dmg, tgt.max_hp * spec["pct"] * (1.0 if tgt.data.get("boss", false) else 3.0))
 	else:
-		dmg *= Game.bmod("taken_mult")
+		dmg *= Game.bmod("taken_mult") * law.taken_mult()
 		if Game.flags.get("red_cape", false) and tgt.cid == "ren":
 			dmg *= 0.45
 	var el: String = spec.get("element", "")
@@ -473,9 +481,10 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 	if tgt.team == 1 and tgt.guard_rate > 0.0 and tgt.state in ["idle", "move"] and tgt.facing == -dir and randf() < tgt.guard_rate * 0.5:
 		guarding = true
 	if guarding and not spec.get("link", false):
-		var just = tgt.skills.has("perfect_guard") and time - tgt.guard_pressed_at < 0.22
+		var just = (tgt.skills.has("perfect_guard") or (tgt.team == 0 and law.just_guard_ok())) and time - tgt.guard_pressed_at < 0.22
 		if just:
 			idmg = 0
+			law.on_just_guard(tgt)
 			tgt.tp = min(tgt.max_tp, tgt.tp + 6)
 			popup_text(tgt.head(), "JUST GUARD!", Color(0.6, 1.0, 1.0), 24)
 			if tgt == player and randf() < 0.35:
@@ -507,9 +516,13 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 	var knock: float = spec.get("knock", 60.0)
 	var launch: float = spec.get("launch", 0.0)
 	var heavy: bool = power >= 2.0 or knock >= 250.0 or crit
+	if att.team == 0 and launch > 0.0:
+		launch *= law.launch_mult()
 	if tgt.team == 1 and tgt.data.get("boss", false):
 		launch *= 0.4
 		knock *= 0.5
+	if tgt.team == 0 and law.try_hero(tgt, idmg):
+		idmg = 0
 	tgt.take_hit(idmg, knock, launch, dir, spec.get("stun", 1.0), heavy)
 	_dmg_number(tgt, idmg, crit, label_extra, tgt.team == 0)
 	var sc = Color(1, 0.95, 0.7) if att.team == 0 else Color(1, 0.5, 0.4)
@@ -558,6 +571,7 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 			Game.award_title("combo50", "")
 		if combo_hits in [15, 30]:
 			chat("big_combo", {"who": att.cid})
+		law.after_hit(att, tgt, spec, power, magic)
 	else:
 		if tgt == player:
 			add_ovl(OVL_PER_DAMAGE)
@@ -795,7 +809,8 @@ func _avoid_overlap(l: Control, size: int) -> void:
 	l.position = base + Vector2(0, -(size + 6) * 2)
 
 
-func on_arte_used(f: Fighter, name: String, level: int) -> void:
+func on_arte_used(f: Fighter, name: String, level: int, aid: String = "") -> void:
+	law.on_arte(f, aid if aid != "" else name)
 	if f == player:
 		hud.show_arte_name(name, level)
 	else:
@@ -899,6 +914,8 @@ func on_death(f: Fighter) -> void:
 	if f.team == 1:
 		Sfx.play("down", 0.8)
 		spawn_fx("ring", f.center(), Color(1, 1, 1), 1.5)
+		var lh2: Array = last_hitter.get(f, [])
+		law.on_kill(f, lh2[0] if not lh2.is_empty() else null)
 		var kh = Game.bmod("kill_heal")
 		if kh > 0.0:
 			for p in party:
@@ -1008,7 +1025,7 @@ func add_ovl(v: float) -> void:
 	if ovl_t > 0.0 or ended or not ovl_unlocked():
 		return
 	var before = ovl
-	ovl = min(100.0, ovl + v * Game.bmod("link_gain_mult"))
+	ovl = min(100.0, ovl + v * Game.bmod("link_gain_mult") * law.ovl_gain())
 	if before < 100.0 and ovl >= 100.0:
 		Sfx.play("link", 1.3, -6)
 		chat("ovl_ready", {})

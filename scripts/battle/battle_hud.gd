@@ -105,6 +105,9 @@ func _draw() -> void:
 	_draw_ovl_gauges()
 	_draw_finish_prompt()
 	_draw_buffs()
+	if battle.law:
+		var ly: float = 16.0 if not battle.enemies.any(func(e) -> bool: return e.data.get("boss", false)) else 92.0
+		battle.law.draw_hud(self, Vector2(1034, ly), t)
 	if battle.started and not battle.ended and not Game.touch_mode:
 		# 絆技・OVLは物語で解放されるまで出さない
 		var hint = "WASD:移動  J:攻撃  K(+方向):術技  Space:ジャンプ  L:ガード  O:回避  Tab:ターゲット"

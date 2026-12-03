@@ -426,7 +426,7 @@ func _update_near() -> void:
 			continue
 		var d: Vector2 = o["pos"] - ppos
 		var dist := d.length()
-		if dist > TS * 1.25:
+		if dist > TS * float(o["props"].get("reach", 1.25)):
 			continue
 		if dist > TS * 0.8 and d.normalized().dot(face_v) < 0.3:
 			continue
@@ -618,7 +618,10 @@ func _arrive() -> void:
 		Game.map["engage"] = ""
 		invul = 2.0
 		if after == "elite" and won:
-			await _buff_choice("強敵を倒した！ 加護をひとつ選ぼう", 3)
+			if Game.law_level_up():
+				await _law_up()
+			else:
+				await _buff_choice("強敵を倒した！ 加護をひとつ選ぼう", 3)
 			Game.check_skits("after_elite")
 		elif won:
 			Game.check_skits("after_battle")
@@ -653,7 +656,10 @@ func _floor_start() -> void:
 		await _story(fs["intro"])
 	_show_floor_title()
 	await get_tree().create_timer(1.6).timeout
-	await _buff_choice("%s ― 層の加護をひとつ選ぼう" % DB.floor_data(Game.floor_num)["name"], 3)
+	if DB.FloorLaws.DATA.has(Game.floor_num):
+		await _law_choice()
+	else:
+		await _buff_choice("%s ― 層の加護をひとつ選ぼう" % DB.floor_data(Game.floor_num)["name"], 3)
 	Game.take_floor_snapshot()
 	Game.check_skits("floor_start")
 
@@ -717,6 +723,92 @@ func _prologue_after_battle() -> void:
 	Game.full_heal_party()
 	Game.gen_map()
 	Main.inst.goto("map", {"new_floor": true})
+
+
+# ------------------------------------------------------------ 層の理
+# 層に入ったとき：この層の理を3つの型から1つ選ぶ。強敵を倒すと段階が上がる
+func _law_choice() -> void:
+	var fd: Dictionary = DB.FloorLaws.DATA[Game.floor_num]
+	if Game.should_tutorial("law"):
+		await Main.inst.show_tutorial("law")
+	var col: Color = fd["color"]
+	var picked = [""]
+	var layer = Control.new()
+	UI.full(layer)
+	add_child(layer)
+	var dim = ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.72)
+	UI.full(dim)
+	layer.add_child(dim)
+	var head = UI.outlined(UI.label("この層の理 ―― %s" % fd["name"], 36, col, true), 8)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.position = Vector2(0, 92)
+	head.size = Vector2(1280, 50)
+	layer.add_child(head)
+	var lore = UI.label(fd["lore"], 20, Color(0.9, 0.88, 0.8))
+	lore.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lore.position = Vector2(0, 146)
+	lore.size = Vector2(1280, 30)
+	layer.add_child(lore)
+	var sub2 = UI.label("型をひとつ選ぶ。強敵を倒すたびに理が強まる（Lv3まで）", 16, UI.C_DIM)
+	sub2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub2.position = Vector2(0, 178)
+	sub2.size = Vector2(1280, 26)
+	layer.add_child(sub2)
+	var hb = HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 30)
+	hb.position = Vector2(110, 226)
+	layer.add_child(hb)
+	for v in fd["variants"]:
+		var btn = Button.new()
+		btn.custom_minimum_size = Vector2(330, 300)
+		btn.text = ""
+		var vb = VBoxContainer.new()
+		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.position = Vector2(22, 20)
+		vb.size = Vector2(286, 260)
+		vb.add_theme_constant_override("separation", 10)
+		btn.add_child(vb)
+		var nl = UI.outlined(UI.label(v["name"], 30, col, true), 5)
+		nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(nl)
+		var dl = UI.label(v["desc"], 19)
+		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		dl.custom_minimum_size = Vector2(286, 0)
+		dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(dl)
+		var vid: String = v["id"]
+		btn.pressed.connect(func() -> void:
+			Sfx.play("confirm")
+			picked[0] = vid)
+		btn.focus_entered.connect(func() -> void: Sfx.play("select"))
+		btn.mouse_entered.connect(btn.grab_focus)
+		hb.add_child(btn)
+	UI.focus_first(hb)
+	while picked[0] == "":
+		await get_tree().process_frame
+	Game.set_floor_law(picked[0], 1)
+	Game.notified.emit("理『%s』を宿した" % Game.floor_law_info()["name"], "buff")
+	layer.queue_free()
+
+
+func _law_up() -> void:
+	var v: Dictionary = Game.floor_law_info()
+	var col: Color = DB.FloorLaws.DATA[int(Game.floor_law["floor"])]["color"]
+	var lv: int = int(Game.floor_law["lv"])
+	var l = UI.outlined(UI.label("理『%s』が強まった！ Lv%d" % [v["name"], lv], 34, col, true), 8)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.position = Vector2(0, 300)
+	l.size = Vector2(1280, 60)
+	l.modulate.a = 0.0
+	add_child(l)
+	Sfx.play("link", 1.2, -4)
+	var tw = create_tween()
+	tw.tween_property(l, "modulate:a", 1.0, 0.25)
+	tw.tween_interval(1.4)
+	tw.tween_property(l, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(l.queue_free)
+	await get_tree().create_timer(1.2).timeout
 
 
 # ------------------------------------------------------------ 加護の選択
@@ -1145,6 +1237,12 @@ func _draw_hud(ci: Control) -> void:
 	ci.draw_texture_rect(UI.tex("icons/gald.png"), Rect2(26, 64, 24, 24), false)
 	ci.draw_string_outline(UI.FONT_BOLD, Vector2(56, 82), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 4, Color(0, 0, 0, 0.7))
 	ci.draw_string(UI.FONT_BOLD, Vector2(56, 82), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UI.C_GOLD)
+	var lw: Dictionary = Game.floor_law_info()
+	if not lw.is_empty():
+		var lc: Color = DB.FloorLaws.DATA[int(Game.floor_law["floor"])]["color"]
+		var lt := "理：%s Lv%d" % [lw["name"], int(Game.floor_law["lv"])]
+		ci.draw_string_outline(UI.FONT_BOLD, Vector2(30, 108), lt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 4, Color(0, 0, 0, 0.7))
+		ci.draw_string(UI.FONT_BOLD, Vector2(30, 108), lt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, lc)
 	# パーティ
 	var mem: Array = Game.present_party()
 	var y := 720.0 - 18 - mem.size() * 28
