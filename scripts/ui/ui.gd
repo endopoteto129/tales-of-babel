@@ -234,7 +234,9 @@ static func title_band(text: String, size: int = 30, sub: String = "") -> Contro
 	c.add_child(l)
 	if sub != "":
 		var s := label(sub, 15, C_DIM)
-		s.position = Vector2(34 + l.get_minimum_size().x, 4 + size - 14)
+		# 題字の幅は木に入る前だと 0 になるので、字形から直接測る
+		var w := font_head().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		s.position = Vector2(26 + w + 18, 4 + size - 16)
 		c.add_child(s)
 	return c
 

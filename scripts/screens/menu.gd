@@ -12,6 +12,9 @@ var char_bar: HBoxContainer
 var slot_sel := -1
 
 
+var tree_focus := ""
+
+
 func setup(p: Dictionary) -> void:
 	params = p
 
@@ -94,6 +97,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") or event.is_action_pressed("menu"):
 		get_viewport().set_input_as_handled()
 		_close()
+	elif event.is_action_pressed("ui_cancel"):
+		# 中身を触っているときのキャンセルは、左の項目へ戻る
+		var f := get_viewport().gui_get_focus_owner()
+		if f != null and content.is_ancestor_of(f):
+			get_viewport().set_input_as_handled()
+			Sfx.play("cancel")
+			(tabs_box.get_child(tab) as Control).grab_focus()
 
 
 func _close() -> void:
@@ -351,16 +361,40 @@ func _tree() -> void:
 	var cid = _cid()
 	var m = Game.member(cid)
 	var nodes: Array = DB.tree(cid)
-	content.add_child(UI.heading("%s のスキルツリー　　SP：%d" % [DB.cname(cid), m["sp"]], 24))
-	var desc = UI.rich("ノードを選んで習得（SPはレベルアップと層の踏破で増える）", 17)
-	desc.position = Vector2(620, 60)
-	desc.custom_minimum_size = Vector2(390, 200)
-	content.add_child(desc)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	head.add_child(UI.heading("%s のスキルツリー" % DB.cname(cid), 24))
+	var spl := UI.label("SP", 16, UI.C_DIM, true)
+	spl.size_flags_vertical = Control.SIZE_SHRINK_END
+	head.add_child(spl)
+	var spv := UI.heading(str(m["sp"]), 28, UI.C_GOLD_HI if m["sp"] > 0 else UI.C_DIM)
+	head.add_child(spv)
+	var got := 0
+	for n in nodes:
+		if n["id"] in m["nodes"]:
+			got += 1
+	var prog := UI.label("習得 %d / %d" % [got, nodes.size()], 15, UI.C_DIM)
+	prog.size_flags_vertical = Control.SIZE_SHRINK_END
+	head.add_child(prog)
+	content.add_child(head)
+	# 右：選んでいるノードの説明
+	var dp := PanelContainer.new()
+	dp.add_theme_stylebox_override("panel", UI.box(Color(0.03, 0.03, 0.09, 0.75), Color(UI.C_BORDER, 0.5), 1, 6))
+	dp.position = Vector2(630, 60)
+	dp.custom_minimum_size = Vector2(370, 230)
+	content.add_child(dp)
+	var dv := VBoxContainer.new()
+	dv.add_theme_constant_override("separation", 8)
+	dp.add_child(dv)
+	var hint := UI.label("SPはレベルアップと層の踏破で増えます。", 14, UI.C_DIM)
+	hint.position = Vector2(636, 372)
+	content.add_child(hint)
 	var canvas = TreeCanvas.new()
 	canvas.position = Vector2(0, 50)
 	canvas.size = Vector2(600, 560)
 	canvas.nodes = nodes
 	canvas.learned = m["nodes"]
+	canvas.sp = m["sp"]
 	content.add_child(canvas)
 	for n in nodes:
 		var nd: Dictionary = n
@@ -369,36 +403,81 @@ func _tree() -> void:
 		for r in nd["req"]:
 			if not r in m["nodes"]:
 				avail = false
+		var can: bool = avail and m["sp"] >= nd["cost"]
 		var b = Button.new()
-		b.text = nd["name"] + ("" if learned else "\nSP%d" % nd["cost"])
+		b.text = nd["name"] if learned else "%s\nSP %d" % [nd["name"], nd["cost"]]
 		b.add_theme_font_size_override("font_size", 15)
 		b.position = canvas.pos_of(nd) - Vector2(80, 30) + Vector2(0, 50)
 		b.custom_minimum_size = Vector2(160, 60)
 		if learned:
-			b.add_theme_color_override("font_color", UI.C_GOLD)
 			b.add_theme_stylebox_override("normal", UI._btn_box("btn_pressed.png"))
 			b.add_theme_color_override("font_color", UI.C_GOLD_HI)
+			var star := UI.icon("light", 22)
+			star.position = Vector2(4, 4)
+			b.add_child(star)
+		elif can:
+			b.add_theme_color_override("font_color", Color(0.75, 0.92, 1.0))
 		elif avail:
-			b.add_theme_color_override("font_color", Color(0.7, 0.88, 1.0))
+			b.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85))
 		else:
-			b.modulate = Color(0.6, 0.6, 0.68)
+			b.modulate = Color(0.55, 0.55, 0.65)
+		var state: String = "習得済み" if learned else ("習得できます" if can else ("SPが足りません" if avail else "前のノードを先に習得"))
+		var scol: Color = UI.C_GOLD if learned else (UI.C_GREEN if can else UI.C_RED if avail else UI.C_DIM)
 		b.focus_entered.connect(func() -> void:
 			Sfx.play("select")
-			desc.text = "[b]%s[/b]\n%s\n\n必要SP：%d\n%s" % [nd["name"], nd["desc"], nd["cost"], "習得済み" if learned else ("習得できる" if avail and m["sp"] >= nd["cost"] else "前提の習得かSPが必要")])
+			canvas.focus_id = nd["id"]
+			_tree_detail(dv, nd, state, scol, can))
 		b.mouse_entered.connect(b.grab_focus)
 		b.pressed.connect(func() -> void:
 			if Game.learn_node(cid, nd["id"]):
 				Sfx.play("levelup")
 				Main.inst.toast("%s：%s を習得！" % [DB.cname(cid), nd["name"]], "info")
+				tree_focus = nd["id"]
 				_rebuild()
 			else:
 				Sfx.play("cancel"))
 		content.add_child(b)
+		if nd["id"] == tree_focus:
+			b.grab_focus.call_deferred()
+	if dv.get_child_count() == 0 and nodes.size() > 0:
+		_tree_detail(dv, nodes[0], "", UI.C_DIM, false)
+
+
+func _tree_detail(dv: VBoxContainer, nd: Dictionary, state: String, scol: Color, can: bool) -> void:
+	for c in dv.get_children():
+		dv.remove_child(c)
+		c.queue_free()
+	dv.add_child(UI.heading(nd["name"], 24))
+	dv.add_child(UI.divider(340))
+	var d := UI.label(nd["desc"], 17)
+	d.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	d.custom_minimum_size = Vector2(340, 0)
+	dv.add_child(d)
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dv.add_child(sp)
+	var row := HBoxContainer.new()
+	row.add_child(UI.label("必要SP  %d" % nd["cost"], 17, UI.C_GOLD, true))
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(gap)
+	if state != "":
+		row.add_child(UI.label(state, 17, scol, true))
+	dv.add_child(row)
+	if can:
+		dv.add_child(UI.label("決定で習得", 14, UI.C_DIM))
 
 
 class TreeCanvas extends Control:
 	var nodes: Array = []
 	var learned: Array = []
+	var sp := 0
+	var focus_id := ""
+	var t := 0.0
+
+	func _process(delta: float) -> void:
+		t += delta
+		queue_redraw()
 
 	func pos_of(n: Dictionary) -> Vector2:
 		var p: Vector2 = n["pos"]
@@ -422,120 +501,354 @@ class TreeCanvas extends Control:
 							draw_line(pos_of(o), pos_of(n), Color(1, 0.88, 0.5, 0.95), 3.0)
 						else:
 							draw_dashed_line(pos_of(o), pos_of(n), Color(0.7, 0.75, 1.0, 0.35), 2.0, 8.0)
+		# 今すぐ習得できるノードは、うしろで青い光が脈打つ
+		for n in nodes:
+			if n["id"] in learned or n["cost"] > sp:
+				continue
+			var ok := true
+			for r in n["req"]:
+				if not r in learned:
+					ok = false
+			if not ok:
+				continue
+			var k := 0.5 + 0.5 * sin(t * 3.0)
+			var r2 := Rect2(pos_of(n) - Vector2(88, 38), Vector2(176, 76))
+			draw_rect(r2.grow(2 + k * 4), Color(0.45, 0.75, 1.0, 0.10 + 0.12 * k))
+			draw_rect(r2, Color(0.55, 0.85, 1.0, 0.5 + 0.4 * k), false, 2.0)
+
+
+const STAT_NAMES := {"hp": "HP", "tp": "TP", "atk": "攻撃", "def": "防御", "matk": "魔攻", "mdef": "魔防", "agi": "速さ"}
+var item_sel := ""
+
+
+# 左に一覧、右に説明の窓。どの画面も同じ並び
+func _list_and_detail(title: String, sub: String, list_w: float = 560.0) -> Array:
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	head.add_child(UI.heading(title, 24))
+	var sl := UI.label(sub, 15, UI.C_DIM)
+	sl.size_flags_vertical = Control.SIZE_SHRINK_END
+	head.add_child(sl)
+	content.add_child(head)
+	var sc := ScrollContainer.new()
+	sc.position = Vector2(0, 46)
+	sc.size = Vector2(list_w, 560)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.follow_focus = true
+	content.add_child(sc)
+	var lv := VBoxContainer.new()
+	lv.add_theme_constant_override("separation", 6)
+	lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(lv)
+	var dp := PanelContainer.new()
+	dp.add_theme_stylebox_override("panel", UI.box(Color(0.03, 0.03, 0.09, 0.75), Color(UI.C_BORDER, 0.5), 1, 6))
+	dp.position = Vector2(list_w + 20, 46)
+	dp.custom_minimum_size = Vector2(1000 - list_w - 20, 0)
+	content.add_child(dp)
+	var dv := VBoxContainer.new()
+	dv.add_theme_constant_override("separation", 8)
+	dp.add_child(dv)
+	return [lv, dv]
+
+
+func _clear(c: Node) -> void:
+	for k in c.get_children():
+		c.remove_child(k)
+		k.queue_free()
+
+
+# 中身を自分で並べるボタン（アイコン・名前・右寄せの値）
+func _row_button(icon: String, name: String, right: String, rcol: Color, cb: Callable, h: float = 50.0) -> Button:
+	var b := UI.button("", cb, 18)
+	b.custom_minimum_size = Vector2(0, h)
+	var hb := HBoxContainer.new()
+	hb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hb.offset_left = 12
+	hb.offset_right = -14
+	hb.add_theme_constant_override("separation", 10)
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(hb)
+	if icon != "":
+		hb.add_child(UI.icon(icon, 32))
+	var n := UI.label(name, 18)
+	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	n.name = "Name"
+	hb.add_child(n)
+	if right != "":
+		var r := UI.label(right, 16, rcol, true)
+		r.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		hb.add_child(r)
+	for c in hb.get_children():
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
+
+
+func _bonus_text(td: Dictionary) -> String:
+	var bonus: Array = []
+	for k in td["bonus"]:
+		bonus.append("%s+%d" % [STAT_NAMES.get(k, k), td["bonus"][k]])
+	return "  ".join(bonus)
 
 
 func _titles() -> void:
 	var cid = _cid()
 	var m = Game.member(cid)
-	var v = VBoxContainer.new()
-	v.custom_minimum_size = Vector2(1000, 0)
-	content.add_child(v)
-	v.add_child(UI.heading("称号　所持 %d" % m["titles"].size(), 24))
-	v.add_child(UI.label("セットすると能力が上がります", 15, UI.C_DIM))
-	var sc = ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(1000, 560)
-	v.add_child(sc)
-	var lv = VBoxContainer.new()
-	lv.add_theme_constant_override("separation", 4)
-	sc.add_child(lv)
+	var parts := _list_and_detail("称号", "所持 %d　・　セットすると能力が上がります" % m["titles"].size())
+	var lv: VBoxContainer = parts[0]
+	var dv: VBoxContainer = parts[1]
+	var first: Button = null
 	for tid in m["titles"]:
 		var td: Dictionary = DB.title(tid)
-		var bonus: Array = []
-		var names = {"hp": "HP", "tp": "TP", "atk": "攻", "def": "防", "matk": "魔攻", "mdef": "魔防", "agi": "速"}
-		for k in td["bonus"]:
-			bonus.append("%s+%d" % [names[k], td["bonus"][k]])
 		var id: String = tid
-		var b = UI.button("%s%s　[%s]\n　%s" % ["★ " if m["title"] == tid else "", td["name"], " ".join(bonus), td["desc"]], func() -> void:
-			m["title"] = id
-			_rebuild(), 17)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var on: bool = m["title"] == tid
+		var b := _row_button("light" if on else "", td["name"], _bonus_text(td), UI.C_BLUE, func() -> void:
+			if m["title"] != id:
+				m["title"] = id
+				Sfx.play("levelup", 1.3, -6)
+				Main.inst.toast("%s：称号「%s」をセット" % [DB.cname(cid), td["name"]], "title")
+			_rebuild())
+		if on:
+			b.add_theme_stylebox_override("normal", UI._btn_box("btn_pressed.png"))
+			(b.find_child("Name", true, false) as Label).add_theme_color_override("font_color", UI.C_GOLD_HI)
+			first = b
+		b.focus_entered.connect(func() -> void: _title_detail(dv, td, on))
+		b.mouse_entered.connect(func() -> void: _title_detail(dv, td, on))
 		lv.add_child(b)
+	if str(m.get("title", "")) != "":
+		_title_detail(dv, DB.title(m["title"]), true)
+	if first:
+		first.grab_focus.call_deferred()
+
+
+func _title_detail(dv: VBoxContainer, td: Dictionary, on: bool) -> void:
+	_clear(dv)
+	dv.add_child(UI.label("セット中" if on else "称号", 14, UI.C_GOLD if on else UI.C_DIM))
+	var h := UI.heading(td["name"], 26)
+	h.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	h.custom_minimum_size = Vector2(380, 0)
+	dv.add_child(h)
+	dv.add_child(UI.divider(380))
+	var d := UI.label(td["desc"], 17)
+	d.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	d.custom_minimum_size = Vector2(380, 0)
+	dv.add_child(d)
+	dv.add_child(UI.label("", 8))
+	for k in td["bonus"]:
+		var r := HBoxContainer.new()
+		var kl := UI.label(STAT_NAMES.get(k, k), 17, UI.C_DIM)
+		kl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.add_child(kl)
+		r.add_child(UI.label("+%d" % td["bonus"][k], 20, UI.C_BLUE, true))
+		dv.add_child(r)
+	if not on:
+		dv.add_child(UI.label("決定でセット", 14, UI.C_DIM))
 
 
 func _items() -> void:
-	var v = VBoxContainer.new()
-	v.custom_minimum_size = Vector2(1000, 0)
-	v.add_theme_constant_override("separation", 6)
-	content.add_child(v)
-	v.add_child(UI.heading("アイテム", 24))
-	var any = false
-	for id in DB.Items.DATA.keys():
-		var n = Game.use_item_count(id)
-		if n <= 0:
-			continue
-		any = true
+	var parts := _list_and_detail("アイテム", "選んでから、使う相手を右で選びます", 480.0)
+	var lv: VBoxContainer = parts[0]
+	var dv: VBoxContainer = parts[1]
+	var ids: Array = DB.Items.DATA.keys().filter(func(id) -> bool: return Game.use_item_count(id) > 0)
+	if ids.is_empty():
+		lv.add_child(UI.label("アイテムを持っていない", 18, UI.C_DIM))
+	if not item_sel in ids:
+		item_sel = ids[0] if ids.size() > 0 else ""
+	var sel_btn: Button = null
+	for id in ids:
 		var it: Dictionary = DB.item(id)
 		var iid: String = id
-		var row = HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		row.add_child(UI.icon(UI.item_icon_name(iid), 40))
-		row.add_child(UI.label("%s ×%d" % [it["name"], n], 19, UI.C_TEXT, true))
-		row.add_child(UI.label(it["desc"], 16, UI.C_DIM))
-		for rc in row.get_children():
-			if rc is Label:
-				rc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		v.add_child(row)
-		if it.has("hp") or it.has("tp"):
-			var hb = HBoxContainer.new()
-			for m in Game.party:
-				var mm: Dictionary = m
-				hb.add_child(UI.button("%s(%d/%d)" % [DB.cname(mm["id"]), mm["hp"], Game.max_hp(mm["id"])], func() -> void:
-					if Game.use_item_count(iid) <= 0:
-						return
-					if it.has("hp"):
-						mm["hp"] = min(Game.max_hp(mm["id"]), mm["hp"] + int(Game.max_hp(mm["id"]) * it["hp"]))
-					if it.has("tp"):
-						mm["tp"] = min(Game.max_tp(mm["id"]), mm["tp"] + int(Game.max_tp(mm["id"]) * it["tp"]))
-					Game.remove_item(iid)
-					Sfx.play("heal")
-					_rebuild(), 15))
-			v.add_child(hb)
-	if not any:
-		v.add_child(UI.label("アイテムを持っていない", 18, UI.C_DIM))
-	v.add_child(UI.divider(900))
-	v.add_child(UI.label("覚えたレシピ：" + "、".join(Game.known_recipes.map(func(r) -> String: return DB.Items.RECIPES[r]["name"])), 17))
+		var b := _row_button(UI.item_icon_name(iid), it["name"], "×%d" % Game.use_item_count(iid), UI.C_TEXT, func() -> void:
+			item_sel = iid
+			_item_detail(dv)
+			var first := dv.find_child("Use*", true, false)
+			if first:
+				first.grab_focus())
+		b.focus_entered.connect(func() -> void:
+			item_sel = iid
+			_item_detail(dv))
+		lv.add_child(b)
+		if iid == item_sel:
+			sel_btn = b
+	# 覚えたレシピ（焚火で作れる料理）
+	if Game.known_recipes.size() > 0:
+		lv.add_child(UI.label("", 4))
+		lv.add_child(UI.label("― 覚えたレシピ（焚火で料理） ―", 15, UI.C_DIM))
+		var g := GridContainer.new()
+		g.columns = 2
+		g.add_theme_constant_override("h_separation", 18)
+		g.add_theme_constant_override("v_separation", 4)
+		for r in Game.known_recipes:
+			var rh := HBoxContainer.new()
+			rh.add_theme_constant_override("separation", 6)
+			rh.add_child(UI.icon("food", 26))
+			var rl := UI.label(DB.Items.RECIPES[r]["name"], 16)
+			rl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			rh.add_child(rl)
+			g.add_child(rh)
+		lv.add_child(g)
+	_item_detail(dv)
+	if sel_btn:
+		sel_btn.grab_focus.call_deferred()
+
+
+func _item_detail(dv: VBoxContainer) -> void:
+	_clear(dv)
+	if item_sel == "":
+		return
+	var iid := item_sel
+	var it: Dictionary = DB.item(iid)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	top.add_child(UI.icon(UI.item_icon_name(iid), 56))
+	var tv := VBoxContainer.new()
+	tv.add_child(UI.heading(it["name"], 24))
+	tv.add_child(UI.label("所持 %d 個" % Game.use_item_count(iid), 15, UI.C_DIM))
+	top.add_child(tv)
+	dv.add_child(top)
+	var d := UI.label(it["desc"], 17)
+	d.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	d.custom_minimum_size = Vector2(460, 0)
+	dv.add_child(d)
+	dv.add_child(UI.divider(460))
+	if not (it.has("hp") or it.has("tp")):
+		dv.add_child(UI.label("戦闘中に使う道具です", 15, UI.C_DIM))
+		return
+	dv.add_child(UI.label("使う相手", 15, UI.C_DIM))
+	var k := 0
+	for m in Game.party:
+		var mm: Dictionary = m
+		var cid: String = mm["id"]
+		var b := Button.new()
+		b.name = "Use%d" % k
+		k += 1
+		b.custom_minimum_size = Vector2(460, 52)
+		b.focus_entered.connect(func() -> void: Sfx.play("select"))
+		b.mouse_entered.connect(b.grab_focus)
+		var full: bool = (not it.has("hp") or mm["hp"] >= Game.max_hp(cid)) and (not it.has("tp") or mm["tp"] >= Game.max_tp(cid))
+		b.pressed.connect(func() -> void:
+			if Game.use_item_count(iid) <= 0 or full:
+				Sfx.play("cancel")
+				return
+			if it.has("hp"):
+				mm["hp"] = min(Game.max_hp(cid), mm["hp"] + int(Game.max_hp(cid) * it["hp"]))
+			if it.has("tp"):
+				mm["tp"] = min(Game.max_tp(cid), mm["tp"] + int(Game.max_tp(cid) * it["tp"]))
+			Game.remove_item(iid)
+			Sfx.play("heal")
+			var nm := b.name
+			_rebuild()
+			# 続けて使えるよう、同じ相手にカーソルを戻す
+			await get_tree().process_frame
+			var again := content.find_child(nm, true, false)
+			if again:
+				again.grab_focus())
+		var face := Portrait.new()
+		face.face = true
+		face.setup(cid, "normal")
+		face.position = Vector2(8, 6)
+		face.size = Vector2(40, 40)
+		face.custom_minimum_size = Vector2(40, 40)
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(face)
+		var nl := UI.label(DB.cname(cid), 17, DB.ccolor(cid).lightened(0.45), true)
+		nl.position = Vector2(58, 13)
+		nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(nl)
+		var bars := VBoxContainer.new()
+		bars.position = Vector2(170, 8)
+		bars.add_theme_constant_override("separation", 2)
+		bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bars.add_child(_mini_bar("HP", float(mm["hp"]) / maxf(1.0, Game.max_hp(cid)), Color(0.45, 0.85, 0.45), "%d/%d" % [mm["hp"], Game.max_hp(cid)], 276))
+		bars.add_child(_mini_bar("TP", float(mm["tp"]) / maxf(1.0, Game.max_tp(cid)), Color(0.45, 0.7, 1.0), "%d/%d" % [mm["tp"], Game.max_tp(cid)], 276))
+		b.add_child(bars)
+		if full:
+			b.modulate = Color(0.75, 0.75, 0.8)
+		dv.add_child(b)
 
 
 func _formation() -> void:
-	var v = VBoxContainer.new()
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	head.add_child(UI.heading("隊列", 24))
+	var cnt := Game.party.filter(func(o) -> bool: return o.get("active", true)).size()
+	var sl := UI.label("戦闘に出るのは4人まで（いま %d 人）。レンは固定です" % cnt, 15, UI.C_DIM)
+	sl.size_flags_vertical = Control.SIZE_SHRINK_END
+	head.add_child(sl)
+	content.add_child(head)
+	var v := VBoxContainer.new()
+	v.position = Vector2(0, 50)
 	v.custom_minimum_size = Vector2(1000, 0)
 	v.add_theme_constant_override("separation", 8)
 	content.add_child(v)
-	v.add_child(UI.heading("隊列", 24))
-	v.add_child(UI.label("戦闘に出るのは4人まで。レンは固定です", 15, UI.C_DIM))
 	for i in range(Game.party.size()):
 		var m: Dictionary = Game.party[i]
 		var mm = m
+		var cid: String = m["id"]
 		var active: bool = m.get("active", true)
-		var hb = HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 10)
-		v.add_child(hb)
-		var nl = UI.label("%d. %s" % [i + 1, DB.cname(m["id"])], 22, DB.ccolor(m["id"]).lightened(0.3), true)
-		nl.custom_minimum_size = Vector2(200, 0)
-		hb.add_child(nl)
-		if m["id"] == "ren":
-			hb.add_child(UI.label("リーダー（操作キャラ）", 18, UI.C_DIM))
+		var row := PanelContainer.new()
+		row.add_theme_stylebox_override("panel", UI.box(Color(0.03, 0.03, 0.09, 0.7 if active else 0.4), Color(UI.C_BORDER, 0.55 if active else 0.2), 1, 6))
+		v.add_child(row)
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 14)
+		row.add_child(hb)
+		var num := UI.heading(str(i + 1), 26, UI.C_GOLD if active else UI.C_DIM)
+		num.custom_minimum_size = Vector2(30, 0)
+		num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		hb.add_child(num)
+		var face := Portrait.new()
+		face.face = true
+		face.setup(cid, "normal")
+		face.custom_minimum_size = Vector2(52, 52)
+		face.modulate = Color.WHITE if active else Color(0.55, 0.55, 0.6)
+		hb.add_child(face)
+		var nv := VBoxContainer.new()
+		nv.custom_minimum_size = Vector2(220, 0)
+		nv.alignment = BoxContainer.ALIGNMENT_CENTER
+		nv.add_child(UI.label(DB.cname(cid), 20, DB.ccolor(cid).lightened(0.45) if active else UI.C_DIM, true))
+		nv.add_child(UI.label("Lv%d" % int(m["level"]), 14, UI.C_GOLD_HI if active else UI.C_DIM))
+		hb.add_child(nv)
+		var bars := VBoxContainer.new()
+		bars.alignment = BoxContainer.ALIGNMENT_CENTER
+		bars.add_child(_mini_bar("HP", float(m["hp"]) / maxf(1.0, Game.max_hp(cid)), Color(0.45, 0.85, 0.45), "%d/%d" % [m["hp"], Game.max_hp(cid)], 300))
+		bars.add_child(_mini_bar("TP", float(m["tp"]) / maxf(1.0, Game.max_tp(cid)), Color(0.45, 0.7, 1.0), "%d/%d" % [m["tp"], Game.max_tp(cid)], 300))
+		hb.add_child(bars)
+		var gap := Control.new()
+		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hb.add_child(gap)
+		if cid == "ren":
+			var lead := UI.label("リーダー（操作キャラ）", 16, UI.C_GOLD)
+			lead.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			hb.add_child(lead)
 			continue
-		hb.add_child(UI.button("出撃中" if active else "控え", func() -> void:
+		var tg := UI.button("出撃中" if active else "控え", func() -> void:
 			if active:
 				mm["active"] = false
 			else:
-				var cnt = 0
+				var n := 0
 				for o in Game.party:
 					if o.get("active", true):
-						cnt += 1
-				if cnt >= 4:
+						n += 1
+				if n >= 4:
 					Main.inst.toast("出撃できるのは4人までです", "info")
 					return
 				mm["active"] = true
-			_rebuild(), 18))
+			_rebuild(), 17)
+		tg.custom_minimum_size = Vector2(110, 44)
+		tg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if active:
+			tg.add_theme_color_override("font_color", UI.C_GREEN)
+		hb.add_child(tg)
 		var idx = i
-		if i > 1:
-			hb.add_child(UI.button("↑", func() -> void:
-				var tmp: Dictionary = Game.party[idx - 1]
-				Game.party[idx - 1] = Game.party[idx]
-				Game.party[idx] = tmp
-				_rebuild(), 18))
+		var up := UI.button("▲ 前へ", func() -> void:
+			var tmp: Dictionary = Game.party[idx - 1]
+			Game.party[idx - 1] = Game.party[idx]
+			Game.party[idx] = tmp
+			_rebuild(), 16)
+		up.custom_minimum_size = Vector2(100, 44)
+		up.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		up.disabled = i <= 1
+		hb.add_child(up)
 
 
 var tut_sel := ""

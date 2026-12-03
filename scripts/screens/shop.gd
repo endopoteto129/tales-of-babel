@@ -3,6 +3,8 @@ extends Control
 
 var list: VBoxContainer
 var gald_label: Label
+var detail: VBoxContainer
+var shown_gald := 0.0
 var talk_label: RichTextLabel
 var stock: Array = []
 var t := 0.0
@@ -23,13 +25,27 @@ func _ready() -> void:
 	p.position = Vector2(40, 130)
 	p.custom_minimum_size = Vector2(700, 520)
 	add_child(p)
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 14)
+	p.add_child(cols)
 	var sc = ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(680, 500)
+	sc.custom_minimum_size = Vector2(390, 480)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.follow_focus = true  # コントローラーでカーソルを動かしたとき、見えない行まで自動で送る
-	p.add_child(sc)
+	cols.add_child(sc)
 	list = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 6)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(list)
+	# 右：選んでいる品の詳しい説明
+	var sep := ColorRect.new()
+	sep.color = Color(UI.C_BORDER, 0.35)
+	sep.custom_minimum_size = Vector2(1, 0)
+	cols.add_child(sep)
+	detail = VBoxContainer.new()
+	detail.custom_minimum_size = Vector2(240, 0)
+	detail.add_theme_constant_override("separation", 10)
+	cols.add_child(detail)
 	var tp = UI.panel()
 	tp.position = Vector2(780, 470)
 	tp.custom_minimum_size = Vector2(460, 180)
@@ -37,6 +53,8 @@ func _ready() -> void:
 	talk_label = UI.rich("", 19)
 	talk_label.custom_minimum_size = Vector2(440, 160)
 	tp.add_child(talk_label)
+	shown_gald = Game.gald
+	gald_label.text = "所持金  %d ガルド" % Game.gald
 	_make_stock()
 	_refresh()
 	if Game.should_tutorial("shop"):
@@ -79,7 +97,6 @@ func _price(id: String) -> int:
 
 
 func _refresh() -> void:
-	gald_label.text = "所持金  %d ガルド" % Game.gald
 	# 買い物の後もカーソルを同じ位置に残す（コントローラー操作で迷子にならないように）
 	var keep := -1
 	var f := get_viewport().gui_get_focus_owner()
@@ -92,30 +109,14 @@ func _refresh() -> void:
 	for id in stock:
 		if id.begins_with("buff:") and list.get_child_count() > 0 and not _has_header("― 加護の護符 ―"):
 			list.add_child(UI.label("― 加護の護符（この層だけ有効）―", 18, UI.C_DIM))
-		var name = ""
-		var desc = ""
-		if id.begins_with("buff:"):
-			var b: Dictionary = DB.buff(id.substr(5))
-			name = b["name"] + "の護符"
-			desc = b["desc"]
-		elif id.begins_with("recipe:"):
-			var r: Dictionary = DB.Items.RECIPES[id.substr(7)]
-			name = "レシピ：" + r["name"]
-			desc = r["desc"]
-		else:
-			var it: Dictionary = DB.item(id)
-			name = "%s（所持 %d）" % [it["name"], Game.use_item_count(id)]
-			desc = it["desc"]
 		var iid: String = id
-		var b2 = UI.button("%s　%dG\n　%s" % [name, _price(id), desc], func() -> void: _buy(iid), 17)
-		b2.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var ic := "light" if id.begins_with("buff:") else ("food" if id.begins_with("recipe:") else UI.item_icon_name(id))
-		b2.icon = UI.tex("icons/%s.png" % ic)
-		b2.add_theme_constant_override("icon_max_width", 40)
-		b2.add_theme_constant_override("h_separation", 10)
-		b2.disabled = Game.gald < _price(id)
+		var b2 := _row(iid)
+		b2.focus_entered.connect(func() -> void: _show_detail(iid))
+		b2.mouse_entered.connect(func() -> void: _show_detail(iid))
 		list.add_child(b2)
-	list.add_child(UI.button("店を出る", _leave, 20))
+	var out := UI.button("店を出る", _leave, 20)
+	out.focus_entered.connect(func() -> void: _show_detail(""))
+	list.add_child(out)
 	if keep >= 0:
 		for i in range(mini(keep, list.get_child_count() - 1), -1, -1):
 			var c := list.get_child(i)
@@ -123,6 +124,117 @@ func _refresh() -> void:
 				c.grab_focus.call_deferred()
 				return
 	UI.focus_first(list)
+
+
+func _info(id: String) -> Dictionary:
+	if id.begins_with("buff:"):
+		var b: Dictionary = DB.buff(id.substr(5))
+		return {"name": b["name"] + "の護符", "desc": b["desc"], "icon": "light", "own": -1, "kind": "加護の護符（この層だけ）"}
+	if id.begins_with("recipe:"):
+		var r: Dictionary = DB.Items.RECIPES[id.substr(7)]
+		return {"name": "レシピ：" + r["name"], "desc": r["desc"], "icon": "food", "own": -1, "kind": "レシピ（焚火で料理できる）"}
+	var it: Dictionary = DB.item(id)
+	return {"name": it["name"], "desc": it["desc"], "icon": UI.item_icon_name(id), "own": Game.use_item_count(id), "kind": "道具"}
+
+
+# 1行：アイコン・品名・所持数・値段（右寄せ）
+func _row(id: String) -> Button:
+	var info := _info(id)
+	var b := UI.button("", func() -> void: _buy(id), 18)
+	b.custom_minimum_size = Vector2(0, 52)
+	b.disabled = Game.gald < _price(id)
+	var h := HBoxContainer.new()
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 12
+	h.offset_right = -14
+	h.add_theme_constant_override("separation", 10)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	h.add_child(UI.icon(info["icon"], 36))
+	var dim := 0.45 if b.disabled else 1.0
+	var n := UI.label(info["name"], 18, Color(UI.C_TEXT, dim))
+	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	n.clip_text = true
+	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	h.add_child(n)
+	if info["own"] >= 0:
+		var o := UI.label("×%d" % info["own"], 15, Color(UI.C_DIM, dim))
+		o.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		h.add_child(o)
+	var pr := UI.label("%dG" % _price(id), 18, Color(UI.C_RED if b.disabled else UI.C_GOLD, 0.8 if b.disabled else 1.0), true)
+	pr.custom_minimum_size = Vector2(64, 0)
+	pr.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	pr.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	h.add_child(pr)
+	for c in h.get_children():
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
+
+
+func _show_detail(id: String) -> void:
+	for c in detail.get_children():
+		detail.remove_child(c)
+		c.queue_free()
+	if id == "" or not (id in stock):
+		detail.add_child(UI.label("品を選ぶと、ここに\n説明が出ます。", 16, UI.C_DIM))
+		return
+	var info := _info(id)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	var ib := PanelContainer.new()
+	ib.add_theme_stylebox_override("panel", UI.box(Color(0.02, 0.02, 0.06, 0.6), Color(UI.C_BORDER, 0.6), 1, 6))
+	ib.add_child(UI.icon(info["icon"], 64))
+	top.add_child(ib)
+	var tv := VBoxContainer.new()
+	tv.add_child(UI.label(info["kind"], 13, UI.C_DIM))
+	var nm := UI.heading(info["name"], 22)
+	nm.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	nm.custom_minimum_size = Vector2(150, 0)
+	tv.add_child(nm)
+	top.add_child(tv)
+	detail.add_child(top)
+	detail.add_child(UI.divider(236))
+	var d := UI.label(info["desc"], 17)
+	d.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	d.custom_minimum_size = Vector2(236, 0)
+	detail.add_child(d)
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	detail.add_child(sp)
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 16)
+	g.add_theme_constant_override("v_separation", 4)
+	if info["own"] >= 0:
+		_kv(g, "所持", "%d 個" % info["own"], UI.C_TEXT)
+	_kv(g, "値段", "%d ガルド" % _price(id), UI.C_GOLD)
+	var after := Game.gald - _price(id)
+	_kv(g, "買った後", ("%d ガルド" % after) if after >= 0 else "お金が足りない", UI.C_TEXT if after >= 0 else UI.C_RED)
+	detail.add_child(g)
+
+
+func _kv(g: GridContainer, k: String, v: String, col: Color) -> void:
+	g.add_child(UI.label(k, 15, UI.C_DIM))
+	var l := UI.label(v, 17, col, true)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g.add_child(l)
+
+
+# 支払った額が所持金の横から浮いて消える
+func _pay_fx(price: int) -> void:
+	var l := UI.outlined(UI.label("-%dG" % price, 22, UI.C_RED, true), 4)
+	l.position = gald_label.position + Vector2(gald_label.get_minimum_size().x + 12, 0)
+	add_child(l)
+	var tw := l.create_tween().set_parallel()
+	tw.tween_property(l, "position:y", l.position.y - 26, 0.7).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "modulate:a", 0.0, 0.7).set_delay(0.25)
+	tw.chain().tween_callback(l.queue_free)
+	var gt := gald_label.create_tween()
+	gald_label.pivot_offset = gald_label.size * Vector2(0, 0.5)
+	gt.tween_property(gald_label, "scale", Vector2(1.12, 1.12), 0.06)
+	gt.tween_property(gald_label, "scale", Vector2.ONE, 0.18)
 
 
 func _has_header(_s: String) -> bool:
@@ -139,6 +251,7 @@ func _buy(id: String) -> void:
 		return
 	Game.gald -= price
 	Sfx.play("coin")
+	_pay_fx(price)
 	if id.begins_with("buff:"):
 		Game.add_floor_buff(id.substr(5))
 		stock.erase(id)
@@ -176,6 +289,9 @@ func _leave() -> void:
 
 func _process(delta: float) -> void:
 	t += delta
+	if gald_label and absf(shown_gald - Game.gald) > 0.5:
+		shown_gald = move_toward(shown_gald, Game.gald, maxf(40.0, absf(shown_gald - Game.gald) * 6.0) * delta)
+		gald_label.text = "所持金  %d ガルド" % roundi(shown_gald)
 	queue_redraw()
 
 

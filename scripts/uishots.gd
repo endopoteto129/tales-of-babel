@@ -1,0 +1,49 @@
+# UIの画面だけを手早く撮る：ショップ・焚火・スキルツリー・称号・アイテム
+# 使い方: -- --uishots
+extends Node
+
+
+func _shot(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	DirAccess.make_dir_recursive_absolute("/home/claude/shots")
+	get_viewport().get_texture().get_image().save_png("/home/claude/shots/ui_%s.png" % name)
+	print("[ui] shot ", name)
+
+
+func _go(main: Main, name: String, p: Dictionary = {}) -> void:
+	main.busy = false
+	main.goto(name, p)
+	await get_tree().create_timer(1.2).timeout
+
+
+func _ready() -> void:
+	var main: Main = get_parent()
+	await get_tree().create_timer(0.5).timeout
+	Game.debug_setup(4, false)
+	for k in DB.Tutorials.ORDER:
+		Game.flags["tut_" + k] = true
+	for fl in DB.Story.FLOORS:
+		if DB.Story.FLOORS[fl].has("camp"):
+			Game.flags["story_" + DB.Story.FLOORS[fl]["camp"]] = true
+	Game.gald = 260
+	await _go(main, "shop")
+	await get_tree().create_timer(2.0).timeout
+	await _shot("1_shop")
+	main.screen._buy(main.screen.stock[0])
+	await get_tree().create_timer(0.15).timeout
+	await _shot("2_shop_buy")
+	await _go(main, "camp")
+	await _shot("3_camp")
+	Game.party[0]["sp"] = 4
+	await _go(main, "menu")
+	main.screen.tab = 3
+	main.screen._rebuild()
+	await get_tree().create_timer(0.6).timeout
+	await _shot("4_tree")
+	for tb in [4, 5, 6]:
+		main.screen.tab = tb
+		main.screen._rebuild()
+		await get_tree().create_timer(0.5).timeout
+		await _shot("5_tab%d" % tb)
+	print("[ui] done")
+	get_tree().quit()

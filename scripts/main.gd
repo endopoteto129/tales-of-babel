@@ -84,6 +84,9 @@ func _ready() -> void:
 		return
 	if "--stagetest" in args:
 		add_child(load("res://scripts/stagetest.gd").new())
+	if "--uishots" in args:
+		add_child(load("res://scripts/uishots.gd").new())
+		return
 	if "--uitest" in args:
 		add_child(load("res://scripts/uitest.gd").new())
 		return
