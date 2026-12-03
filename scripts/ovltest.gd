@@ -67,6 +67,15 @@ func _ready() -> void:
 	await get_tree().create_timer(1.0).timeout
 	print("[ovltest] after: ovl_unlocked=", b.ovl_unlocked(), " ovl_t=%.1f" % b.ovl_t, " paused=", b.paused)
 	await _shot("5_ovl_active")
+	b.ovl_t = 0.0
+	b.link = 250.0
+	await get_tree().create_timer(0.3).timeout
+	await _shot("5b_gauge_250")
+	print("[ovltest] stocks=", b.link_stocks())
+	b._press_overlimit()
+	print("[ovltest] ovl after press: ovl_t=%.1f link=%d" % [b.ovl_t, int(b.link)])
+	await get_tree().create_timer(0.3).timeout
+	await _shot("5c_ovl_150")
 	# 長い台詞が会話ウィンドウに収まるか（第三層ボス後のアンジー）
 	main.busy = false
 	main.goto("title")

@@ -665,7 +665,7 @@ func _arrive() -> void:
 			if Game.law_level_up():
 				await _law_up()
 			else:
-				await _buff_choice("強敵を倒した！ 加護をひとつ選ぼう", 3)
+				await _elite_reward()
 			Game.check_skits("after_elite")
 		elif won:
 			Game.check_skits("after_battle")
@@ -702,8 +702,6 @@ func _floor_start() -> void:
 	await get_tree().create_timer(1.6).timeout
 	if DB.FloorLaws.DATA.has(Game.floor_num):
 		await _law_choice()
-	else:
-		await _buff_choice("%s ― 層の加護をひとつ選ぼう" % DB.floor_data(Game.floor_num)["name"], 3)
 	Game.take_floor_snapshot()
 	Game.check_skits("floor_start")
 
@@ -855,70 +853,29 @@ func _law_up() -> void:
 	await get_tree().create_timer(1.2).timeout
 
 
-# ------------------------------------------------------------ 加護の選択
-func _buff_choice(title: String, n: int) -> void:
-	var opts: Array = Game.random_buffs(n)
-	if opts.is_empty():
-		return
-	if Game.should_tutorial("buff"):
-		await Main.inst.show_tutorial("buff")
-	var picked = [""]
-	var layer = Control.new()
-	UI.full(layer)
-	add_child(layer)
-	var dim = ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.65)
-	UI.full(dim)
-	layer.add_child(dim)
-	var head = UI.heading(title, 30)
-	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	head.position = Vector2(0, 110)
-	head.size = Vector2(1280, 50)
-	layer.add_child(head)
-	var sub = UI.label("この層をクリアするまで有効。層ごとに戦い方が変わる！", 18, UI.C_DIM)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.position = Vector2(0, 160)
-	sub.size = Vector2(1280, 30)
-	layer.add_child(sub)
-	var hb = HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 30)
-	hb.position = Vector2(110, 230)
-	layer.add_child(hb)
-	for id in opts:
-		var b: Dictionary = DB.buff(id)
-		var btn = Button.new()
-		btn.custom_minimum_size = Vector2(330, 280)
-		btn.text = ""
-		var v = VBoxContainer.new()
-		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.position = Vector2(20, 20)
-		v.size = Vector2(290, 240)
-		btn.add_child(v)
-		var rare: bool = b["rarity"] >= 2
-		var nl = UI.label(b["name"], 26, Color(1.0, 0.6, 0.9) if rare else UI.C_BLUE, true)
-		nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(nl)
-		if rare:
-			var rl = UI.label("― 希少 ―", 16, Color(1.0, 0.6, 0.9))
-			rl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			v.add_child(rl)
-		var dl = UI.label(b["desc"], 20)
-		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		dl.custom_minimum_size = Vector2(290, 0)
-		dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(dl)
-		var bid: String = id
-		btn.pressed.connect(func() -> void:
-			Sfx.play("confirm")
-			picked[0] = bid)
-		btn.focus_entered.connect(func() -> void: Sfx.play("select"))
-		btn.mouse_entered.connect(btn.grab_focus)
-		hb.add_child(btn)
-	UI.focus_first(hb)
-	while picked[0] == "":
-		await get_tree().process_frame
-	Game.add_floor_buff(picked[0])
-	layer.queue_free()
+# ------------------------------------------------------------ 理を極めた後の強敵
+# ランダムな加護の代わりに、絆ゲージ（解放前は道具）を持ち帰る
+func _elite_reward() -> void:
+	var msg: String
+	if Game.flags.get("link_unlocked", false):
+		Game.flags["bond_gauge"] = minf(300.0, float(Game.flags.get("bond_gauge", 0.0)) + 100.0)
+		msg = "強敵を倒した！ 絆ゲージ +1本"
+	else:
+		Game.add_item("life_bottle", 1)
+		msg = "強敵を倒した！ ライフボトルを手に入れた"
+	var l = UI.outlined(UI.label(msg, 32, Color(1.0, 0.75, 0.9), true), 8)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.position = Vector2(0, 300)
+	l.size = Vector2(1280, 60)
+	l.modulate.a = 0.0
+	add_child(l)
+	Sfx.play("link", 1.4, -4)
+	var tw = create_tween()
+	tw.tween_property(l, "modulate:a", 1.0, 0.25)
+	tw.tween_interval(1.2)
+	tw.tween_property(l, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(l.queue_free)
+	await get_tree().create_timer(1.0).timeout
 
 
 # ------------------------------------------------------------ 画面

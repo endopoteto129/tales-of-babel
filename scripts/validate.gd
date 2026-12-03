@@ -80,7 +80,7 @@ static func _result(where: String, r: Dictionary) -> void:
 			errors.append("%s bad result key %s" % [where, k])
 	if r.has("item") and not DB.Items.DATA.has(r["item"]):
 		errors.append(where + " bad item " + r["item"])
-	if r.has("buff") and r["buff"] != "random" and not DB.Buffs.DATA.has(r["buff"]):
+	if r.has("buff") and not DB.Buffs.DATA.has(r["buff"]):
 		errors.append(where + " bad buff " + r["buff"])
 	if r.has("recipe") and not DB.Items.RECIPES.has(r["recipe"]):
 		errors.append(where + " bad recipe " + r["recipe"])

@@ -110,13 +110,7 @@ func _apply(res: Dictionary) -> void:
 		for m in Game.party:
 			m["tp"] = min(Game.max_tp(m["id"]), m["tp"] + int(Game.max_tp(m["id"]) * res["tp"]))
 	if res.has("buff"):
-		var b: String = res["buff"]
-		if b == "random":
-			var r = Game.random_buffs(1)
-			if r.size() > 0:
-				Game.add_floor_buff(r[0])
-		else:
-			Game.add_floor_buff(b)
+		Game.add_floor_buff(res["buff"])
 	if res.has("exp"):
 		var ups = Game.gain_exp(res["exp"])
 		msgs.append("全員が%dの経験値を得た。" % res["exp"])

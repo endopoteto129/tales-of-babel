@@ -326,7 +326,7 @@ func _add_cheer(v: float) -> void:
 						m.tp = m.max_tp
 						battle.spawn_fx("buff", m.center(), col)
 				if battle.link_unlocked():
-					battle.link = minf(100.0, battle.link + f("cheer_link"))
+					battle.add_link(f("cheer_link"))
 
 
 # 詠唱時間の倍率（唱え始めに呼ぶ）。唱えるたびに次が速くなる

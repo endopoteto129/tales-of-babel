@@ -89,7 +89,7 @@ func _process(delta: float) -> void:
 	elif combo_label.modulate.a > 0.0 and battle.combo_hits == 0:
 		combo_label.modulate.a = max(0.0, combo_label.modulate.a - delta * 1.5)
 		combo_sub.modulate.a = combo_label.modulate.a
-	if battle.link >= 100.0:
+	if battle.link >= battle.LINK_STOCK:
 		link_full_t += delta
 
 
@@ -102,7 +102,6 @@ func _draw() -> void:
 	_draw_party()
 	_draw_enemies()
 	_draw_link()
-	_draw_ovl_gauges()
 	_draw_finish_prompt()
 	_draw_buffs()
 	if battle.law:
@@ -284,20 +283,49 @@ func _gauge_dy() -> float:
 	return -420.0 if Game.touch_mode else 0.0
 
 
+# 絆ゲージ：3本のストック。1本で共鳴秘技、1本でオーバーリミッツ、OVL中は残り全部で秘奥義
 func _draw_link() -> void:
 	if not battle.link_unlocked():
 		return
-	var p = Vector2(1080, 560 + _gauge_dy())
-	var r = 34.0
-	var k: float = battle.link / 100.0
-	draw_circle(p, r + 6, Color(0, 0, 0, 0.6))
-	draw_arc(p, r, -PI / 2, -PI / 2 + TAU * k, 48, Color(1.0, 0.55, 0.75), 8.0)
-	if k >= 1.0:
-		var pulse = 0.6 + sin(t * 8.0) * 0.4
-		draw_circle(p, r - 6, Color(1.0, 0.6, 0.8, 0.35 * pulse))
-		draw_string(UI.FONT_BOLD, p + Vector2(-112, -48), "共鳴秘技 " + Game.btn("link"), HORIZONTAL_ALIGNMENT_CENTER, 160, 18, Color(1, 0.75, 0.9, pulse))
-	draw_string(UI.FONT_BOLD, p + Vector2(-20, 6), "絆", HORIZONTAL_ALIGNMENT_CENTER, 40, 22, Color.WHITE)
-	draw_string(UI.FONT, p + Vector2(-30, 52), "%d%%" % int(battle.link), HORIZONTAL_ALIGNMENT_CENTER, 60, 14, Color(1, 0.85, 0.9))
+	var x = 1000.0
+	var y = 560.0 + _gauge_dy()
+	var w = 264.0
+	var pulse = 0.6 + sin(t * 8.0) * 0.4
+	var stocks: int = battle.link_stocks()
+	var ovl_on: bool = battle.ovl_t > 0.0
+	draw_rect(Rect2(x - 10, y - 30, w + 20, 70), Color(0, 0, 0, 0.55))
+	draw_string(UI.FONT_BOLD, Vector2(x, y + 15), "絆", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE)
+	var bx = x + 32.0
+	var sw = (w - 32.0 - 8.0) / 3.0
+	var seg_cols = [Color(1.0, 0.55, 0.75), Color(1.0, 0.7, 0.5), Color(1.0, 0.92, 0.45)]
+	for i in range(3):
+		var r = Rect2(bx + i * (sw + 4), y, sw, 14)
+		draw_rect(r, Color(0.1, 0.06, 0.1, 0.8))
+		var k: float = clamp((battle.link - i * battle.LINK_STOCK) / battle.LINK_STOCK, 0.0, 1.0)
+		var c: Color = seg_cols[i]
+		if k < 1.0:
+			c = c.darkened(0.35)
+		draw_rect(Rect2(r.position, Vector2(sw * k, 14)), c)
+		if k >= 1.0:
+			draw_rect(r, Color(1, 1, 1, 0.25 * pulse), false, 2.0)
+	# 使えるもの
+	var tips: Array = []
+	if ovl_on:
+		if stocks >= 1:
+			tips.append(["秘奥義%s %s" % ["" if stocks == 1 else ("・%d人" % mini(stocks, 3)), Game.btn("overlimit")], Color(1.0, 0.5, 0.45, pulse)])
+		else:
+			tips.append(["攻撃で絆をためて秘奥義", Color(1.0, 0.75, 0.7)])
+	elif stocks >= 1:
+		tips.append(["共鳴秘技 " + Game.btn("link"), Color(1, 0.75, 0.9, pulse)])
+		if battle.ovl_unlocked():
+			tips.append(["OVL " + Game.btn("overlimit"), Color(1.0, 0.85, 0.4, pulse)])
+	var tx = bx
+	for tp in tips:
+		draw_string(UI.FONT_BOLD, Vector2(tx, y - 8), tp[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, tp[1])
+		tx += UI.FONT_BOLD.get_string_size(tp[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 16.0
+	if ovl_on:
+		draw_string(UI.FONT_BOLD, Vector2(x, y + 34), "OVER LIMIT", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.85, 0.35, pulse))
+		UI.bar(self, Rect2(bx + 60, y + 24, w - 32 - 60, 7), battle.ovl_t / battle.OVL_TIME, Color(1.0, 0.85, 0.35))
 
 
 # オーバーリミッツ中は画面の縁を金色に光らせる
@@ -311,46 +339,6 @@ func _draw_ovl_frame() -> void:
 		draw_rect(Rect2(0, 720 - w, 1280, w), a)
 		draw_rect(Rect2(0, 0, w, 720), a)
 		draw_rect(Rect2(1280 - w, 0, w, 720), a)
-
-
-# 絆ゲージの右にオーバーリミッツと秘奥義のゲージ
-func _draw_ovl_gauges() -> void:
-	if not battle.ovl_unlocked():
-		return
-	var x = 1132.0
-	var w = 136.0
-	var pulse = 0.6 + sin(t * 8.0) * 0.4
-	# オーバーリミッツ
-	var oy = 516.0 + _gauge_dy()
-	draw_rect(Rect2(x - 6, oy - 22, w + 12, 108), Color(0, 0, 0, 0.55))
-	if battle.ovl_t > 0.0:
-		draw_string(UI.FONT_BOLD, Vector2(x, oy - 4), "OVER LIMIT", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.85, 0.35, pulse))
-		UI.bar(self, Rect2(x, oy + 2, w, 9), battle.ovl_t / battle.OVL_TIME, Color(1.0, 0.85, 0.35))
-	else:
-		var full = battle.ovl >= 100.0
-		var lbl = "OVL " + Game.btn("overlimit") if full else "OVL"
-		draw_string(UI.FONT_BOLD, Vector2(x, oy - 4), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.85, 0.4, pulse) if full else Color(0.9, 0.85, 0.7))
-		UI.bar(self, Rect2(x, oy + 2, w, 9), battle.ovl / 100.0, Color(1.0, 0.75, 0.3) if full else Color(0.8, 0.65, 0.35))
-	# 秘奥義（100%ごとに区切った3段のゲージ）
-	var my = 552.0 + _gauge_dy()
-	var g: float = battle.mystic_gauge()
-	var ready = battle.ovl_t > 0.0 and g >= 100.0
-	var lbl2 = "秘奥義 %d%%" % int(g)
-	if ready:
-		lbl2 = "秘奥義 " + Game.btn("overlimit")
-	draw_string(UI.FONT_BOLD, Vector2(x, my - 4), lbl2, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.45, 0.4, pulse) if ready else Color(1.0, 0.75, 0.7))
-	var seg_cols = [Color(1.0, 0.45, 0.35), Color(1.0, 0.65, 0.2), Color(1.0, 0.95, 0.4)]
-	var sw = (w - 8) / 3.0
-	for i in range(3):
-		var r = Rect2(x + i * (sw + 4), my + 2, sw, 10)
-		draw_rect(r, Color(0, 0, 0, 0.6))
-		var k: float = clamp((g - i * 100.0) / 100.0, 0.0, 1.0)
-		draw_rect(Rect2(r.position, Vector2(sw * k, 10)), seg_cols[i])
-	var who = "単独" if g < 200.0 else ("2人" if g < 300.0 else "3人")
-	if g >= 100.0:
-		draw_string(UI.FONT, Vector2(x, my + 30), who + "の秘奥義", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.85, 0.8))
-	if g >= 100.0 and battle.ovl_t <= 0.0:
-		draw_string(UI.FONT, Vector2(x, my + 46), "OVL中に使える", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UI.C_DIM)
 
 
 # ボスがHP1になったら、頭上に △ とどめボタンを出す
@@ -1016,6 +1004,9 @@ class ScreenSlash extends Control:
 		var half := 900.0 * grow
 		var a := c - d * 900.0
 		var b := a + d * half * 2.0
+		var inset: float = minf(60.0, half * 0.5)
+		if half < 4.0:
+			return
 		for layer in [[34.0, Color(col.r, col.g, col.b, 0.55 * fade)], [16.0, Color(1, 1, 1, 0.9 * fade)], [5.0, Color(1, 1, 1, fade)]]:
 			var w: float = layer[0] * (0.6 + 0.4 * fade)
-			draw_colored_polygon(PackedVector2Array([a, a + d * 60.0 + nrm * w, b - d * 60.0 + nrm * w, b, b - d * 60.0 - nrm * w, a + d * 60.0 - nrm * w]), layer[1])
+			draw_colored_polygon(PackedVector2Array([a, a + d * inset + nrm * w, b - d * inset + nrm * w, b, b - d * inset - nrm * w, a + d * inset - nrm * w]), layer[1])

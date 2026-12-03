@@ -62,17 +62,18 @@ var combo_hits := 0
 var combo_dmg := 0
 var combo_t := 0.0
 var max_combo := 0
-var link := 0.0
-var ovl := 0.0           # オーバーリミッツゲージ（0〜100）
+var link := 0.0          # 絆ゲージ（0〜300、100で1本）。戦闘をまたいで持ち越す
+const LINK_MAX := 300.0
+const LINK_STOCK := 100.0
+const OVL_COST := 100.0  # オーバーリミッツは絆1本
 var ovl_t := 0.0         # オーバーリミッツの残り時間
 const OVL_TIME := 10.0
 # ゲージのたまりやすさ（1ヒットあたり）。OVLはボス戦で1回、絆はそれより少し多く満タンになる目安
 const LINK_PER_HIT := 0.36
 const LINK_PER_CHAIN := 0.9
 const LINK_PER_CHEER := 10.0
-const OVL_PER_HIT := 1.2      # レン自身の攻撃と被弾でだけたまる
-const OVL_PER_DAMAGE := 5.0
-const MYSTIC_PER_HIT := 2.5   # オーバーリミッツ中だけたまる
+const LINK_PER_DAMAGE := 2.0  # 操作キャラが被弾したとき
+const LINK_PER_OVL_HIT := 2.5  # オーバーリミッツ中は一撃ごとに大きくたまる
 var finish_target: Fighter     # とどめ待ちのボス
 var finishing := false
 var finish_auto_t := 0.0
@@ -169,7 +170,7 @@ func _ready() -> void:
 	law = LawScript.new()
 	law.setup(self)
 	first_strike_t = Game.bmod("first_strike")
-	link = Game.bmod("link_start")
+	link = clampf(float(Game.flags.get("bond_gauge", 0.0)) + Game.bmod("link_start"), 0.0, LINK_MAX)
 	_apply_advantage(str(params.get("adv", "")))
 	hud.build()
 	_intro()
@@ -294,7 +295,7 @@ func _helped_by(h: Fighter, bond: float) -> void:
 	last_helper = h.cid
 	assist_count += 1
 	if link_unlocked():
-		link = minf(100.0, link + bond * Game.bmod("link_gain_mult"))
+		add_link(bond * Game.bmod("link_gain_mult"))
 	Game.count("assists")
 
 
@@ -324,7 +325,7 @@ func _apply_advantage(adv: String) -> void:
 				var e0: Fighter = enemies[0]
 				e0.hp = maxf(1.0, e0.hp - e0.max_hp * 0.15)
 			if link_unlocked():
-				link = minf(100.0, link + 20.0)
+				add_link(20.0)
 			adv_text = "背後から先制！" if adv == "strike_back" else "先制！"
 		"ambush":
 			ambush_t = 2.0
@@ -381,8 +382,7 @@ func _intro() -> void:
 		popup_text(Vector2(900, 380), "先制！", Color(0.6, 0.9, 1.0), 34)
 	chat("start_boss" if kind == "boss" else "start", {})
 	if Game.flags.get("debug_full_gauges", false):
-		ovl = 100.0
-		Game.flags["mystic_gauge"] = 300.0
+		link = LINK_MAX
 	_check_analysis()
 	_tutorial("battle")
 
@@ -400,11 +400,9 @@ func _tutorial(id: String) -> void:
 func _check_tutorials() -> void:
 	if party.size() >= 2 and player.is_player and time > 2.0 and not Game.flags.get("tut_teamwork", false):
 		_tutorial("teamwork")
-	elif link >= 100.0 and link_unlocked() and not Game.flags.get("tut_link", false):
+	elif link >= LINK_STOCK and link_unlocked() and not Game.flags.get("tut_link", false):
 		_tutorial("link")
-	elif ovl >= 100.0 and not Game.flags.get("tut_ovl", false):
-		_tutorial("ovl")
-	elif ovl_t > 0.0 and mystic_gauge() >= 100.0 and not Game.flags.get("tut_mystic", false):
+	elif ovl_t > 0.0 and link >= LINK_STOCK and not Game.flags.get("tut_mystic", false):
 		_tutorial("mystic")
 
 
@@ -602,7 +600,7 @@ func switch_to(nxt: Fighter) -> void:
 		hitstop = maxf(hitstop, 0.08)
 		shake(0.3)
 		if link_unlocked():
-			link = minf(100.0, link + 7.0 * Game.bmod("link_gain_mult"))
+			add_link(7.0 * Game.bmod("link_gain_mult"))
 
 
 func _cycle_target() -> void:
@@ -828,20 +826,9 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 			if randf() < 0.12:
 				popup_text(tgt.head() + Vector2(0, -40), "連携！", Color(1.0, 0.75, 0.9), 22)
 		last_hitter[tgt] = [att, time]
-		var before = link
-		if link_unlocked():
-			link = min(100.0, link + gain)
-		if before < 100.0 and link >= 100.0:
-			Sfx.play("link", 1.5, -6)
-			chat("link_ready", {})
-			if gauge_probe:
-				link_fills += 1
-				link = 0.0
-		if not spec.get("link", false):
-			if att == player:
-				add_ovl(OVL_PER_HIT)
-			if ovl_t > 0.0:
-				add_mystic(MYSTIC_PER_HIT)
+		if ovl_t > 0.0 and not spec.get("link", false):
+			gain += LINK_PER_OVL_HIT
+		add_link(gain)
 		if spec.get("normal", false):
 			att.tp = min(att.max_tp, att.tp + 1.0 + Game.bmod("tp_on_hit"))
 		if combo_hits == 20:
@@ -853,7 +840,7 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 		law.after_hit(att, tgt, spec, power, magic)
 	else:
 		if tgt == player:
-			add_ovl(OVL_PER_DAMAGE)
+			add_link(LINK_PER_DAMAGE * Game.bmod("link_gain_mult"))
 		if tgt.alive() and tgt.hp_ratio() < 0.3 and not events_fired.has("low_" + tgt.cid):
 			events_fired["low_" + tgt.cid] = true
 			chat("low_hp", {"who": tgt.cid})
@@ -1254,7 +1241,7 @@ func ovl_unlocked() -> bool:
 
 
 func try_link() -> void:
-	if not link_unlocked() or link < 100.0 or frozen or not player.alive() or ended:
+	if not link_unlocked() or link < LINK_STOCK or frozen or not player.alive() or ended:
 		return
 	var partner = link_partner()
 	if partner == "":
@@ -1264,7 +1251,7 @@ func try_link() -> void:
 	if ld.is_empty():
 		return
 	frozen = true
-	link = 0.0
+	link -= LINK_STOCK
 	if is_instance_valid(chat_bubble):
 		chat_bubble.queue_free()
 	chat_t = 0.0
@@ -1291,30 +1278,35 @@ func try_link() -> void:
 
 
 # ------------------------------------------------------------ オーバーリミッツと秘奥義
-func mystic_gauge() -> float:
-	return float(Game.flags.get("mystic_gauge", 0.0))
-
-
-func add_mystic(v: float) -> void:
-	var before = mystic_gauge()
-	var after = min(300.0, before + v)
-	Game.flags["mystic_gauge"] = after
-	if int(before / 100.0) < int(after / 100.0):
-		popup_text(player.head() + Vector2(0, -50), "秘奥義ゲージ %d%%" % (int(after / 100.0) * 100), Color(1.0, 0.5, 0.45), 20, true)
-		Sfx.play("link", 1.8, -8)
-
-
-func add_ovl(v: float) -> void:
-	if ovl_t > 0.0 or ended or not ovl_unlocked():
+# 絆ゲージ。1本で共鳴秘技、1本でオーバーリミッツ、オーバーリミッツ中は残りの本数ぶんの秘奥義
+func add_link(v: float) -> void:
+	if not link_unlocked() or ended or v <= 0.0:
 		return
-	var before = ovl
-	ovl = min(100.0, ovl + v * Game.bmod("link_gain_mult") * law.ovl_gain())
-	if before < 100.0 and ovl >= 100.0:
-		Sfx.play("link", 1.3, -6)
-		chat("ovl_ready", {})
+	var before = link
+	if law and ovl_unlocked():
+		v *= law.ovl_gain()
+	link = minf(LINK_MAX, link + v)
+	if int(before / LINK_STOCK) < int(link / LINK_STOCK):
+		Sfx.play("link", 1.4 + int(link / LINK_STOCK) * 0.15, -6)
+		if player:
+			popup_text(player.head() + Vector2(0, -50), "絆 %d本" % int(link / LINK_STOCK), Color(1.0, 0.6, 0.8), 20, true)
+		if int(before / LINK_STOCK) == 0:
+			chat("link_ready", {})
 		if gauge_probe:
-			ovl_fills += 1
-			ovl = 0.0
+			link_fills += 1
+			if ovl_unlocked() and ovl_t <= 0.0:
+				ovl_fills += 1
+			link = 0.0
+
+
+func link_stocks() -> int:
+	return int(link / LINK_STOCK)
+
+
+# 戦闘の終わりに絆ゲージを持ち越す
+func _save_link() -> void:
+	if not gauge_probe:
+		Game.flags["bond_gauge"] = link
 
 
 func _press_overlimit() -> void:
@@ -1325,18 +1317,18 @@ func _press_overlimit() -> void:
 		popup_text(player.head() + Vector2(0, -30), "OVLはレンだけ（%sで交代）" % Game.btn("switch"), Color(0.8, 0.8, 0.9), 16)
 		return
 	if ovl_t > 0.0:
-		if mystic_gauge() >= 100.0:
+		if link >= LINK_STOCK:
 			fire_mystic()
 		else:
-			popup_text(player.head() + Vector2(0, -30), "秘奥義ゲージが足りない", Color(1.0, 0.6, 0.6), 18)
-	elif ovl >= 100.0:
+			popup_text(player.head() + Vector2(0, -30), "秘奥義には絆が1本いる", Color(1.0, 0.6, 0.6), 18)
+	elif link >= OVL_COST:
+		link -= OVL_COST
 		start_ovl()
 	else:
-		popup_text(player.head() + Vector2(0, -30), "OVLゲージが足りない", Color(0.8, 0.8, 0.9), 16)
+		popup_text(player.head() + Vector2(0, -30), "オーバーリミッツには絆が1本いる", Color(0.8, 0.8, 0.9), 16)
 
 
 func start_ovl() -> void:
-	ovl = 0.0
 	ovl_t = OVL_TIME
 	if player.state == "hit":
 		player.hitstun = 0.0
@@ -1395,7 +1387,7 @@ func _ovl_event() -> void:
 func fire_mystic() -> void:
 	if frozen or ended:
 		return
-	var level: int = min(3, int(mystic_gauge() / 100.0))
+	var level: int = clampi(link_stocks(), 1, 3)
 	var cands: Array = []
 	for p in party:
 		if p != player and p.alive():
@@ -1403,7 +1395,7 @@ func fire_mystic() -> void:
 	cands.shuffle()
 	var allies: Array = cands.slice(0, level - 1)
 	level = 1 + allies.size()
-	Game.flags["mystic_gauge"] = mystic_gauge() - level * 100.0
+	link = maxf(0.0, link - level * LINK_STOCK)
 	ovl_t = 0.0
 	var md: Dictionary = DB.Mystics.pick(level, allies)
 	var total_pct: float = [0.0, 0.16, 0.26, 0.40][level]
@@ -1674,7 +1666,7 @@ func _tick_cheer(dt: float) -> void:
 		cheer_t = randf_range(13.0, 20.0)
 		companions.cheer()
 		if link_unlocked():
-			link = min(100.0, link + LINK_PER_CHEER * Game.bmod("link_gain_mult"))
+			add_link(LINK_PER_CHEER * Game.bmod("link_gain_mult"))
 			popup_text(companions.nine_pos() + Vector2(0, -100), "応援！ 絆+", Color(1.0, 0.7, 0.4), 16)
 		else:
 			popup_text(companions.nine_pos() + Vector2(0, -100), "応援！", Color(1.0, 0.7, 0.4), 16)
@@ -1721,6 +1713,7 @@ func _check_end() -> void:
 
 
 func _victory() -> void:
+	_save_link()
 	ended = true
 	slowmo = 0.25
 	slowmo_t = 0.9
@@ -1786,6 +1779,7 @@ func finish_victory() -> void:
 
 
 func _defeat() -> void:
+	_save_link()
 	ended = true
 	slowmo = 0.3
 	slowmo_t = 1.2
@@ -1796,6 +1790,7 @@ func _defeat() -> void:
 
 
 func escape() -> void:
+	_save_link()
 	ended = true
 	for p in party:
 		var m = Game.member(p.cid)

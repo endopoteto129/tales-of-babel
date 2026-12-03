@@ -105,16 +105,16 @@ func key(action: String) -> String:
 func controls_text(battle_only: bool = false) -> String:
 	var t := ""
 	if pad_mode:
-		t = "[b]バトル（ゲームパッド）[/b]\n移動：左スティック／十字キー（上下で奥・手前）　通常攻撃：X\n術技：R1（RB）を押しながら □・△・○・×（X・Y・B・A）で4種\nジャンプ：A　ガード：LB　回避：LB＋スティックを倒す\nターゲット切替：右スティック　共鳴秘技：LT（絆ゲージ満タン時）\nオーバーリミッツ：L3（左スティック押し込み。OVLゲージ満タン時）\n秘奥義：オーバーリミッツ中に L3（秘奥義ゲージ100%以上）\nメニュー：START"
+		t = "[b]バトル（ゲームパッド）[/b]\n移動：左スティック／十字キー（上下で奥・手前）　通常攻撃：X\n術技：R1（RB）を押しながら □・△・○・×（X・Y・B・A）で4種\nジャンプ：A　ガード：LB　回避：LB＋スティックを倒す\nターゲット切替：右スティック　共鳴秘技：LT（絆ゲージ1本）\nオーバーリミッツ：L3（左スティック押し込み。絆ゲージ1本）\n秘奥義：オーバーリミッツ中に L3（残りの絆ゲージを全部使う）\nメニュー：START"
 		if not battle_only:
 			t += "\n\n[b]マップ[/b]\n移動：左スティック　調べる：A　ダッシュ：LB を押しながら\nスキット：BACK　メニュー：START"
 	else:
-		t = "[b]バトル（キーボード）[/b]\n移動：WASD・矢印キー（上下で奥・手前）　通常攻撃：J\n術技：K・L・I・O（それぞれ別の術技）\nジャンプ：Space　ガード：U（Shift）　ガード＋方向キーで回避\nターゲット切替：Tab　共鳴秘技：E（絆ゲージ満タン時）\nオーバーリミッツ：R（OVLゲージ満タン時）\n秘奥義：オーバーリミッツ中に R（秘奥義ゲージ100%以上）\n仲間に術技を指示：1/2/3　メニュー：Esc\n（デバッグ：F9 で敵のHPを残り10に）"
+		t = "[b]バトル（キーボード）[/b]\n移動：WASD・矢印キー（上下で奥・手前）　通常攻撃：J\n術技：K・L・I・O（それぞれ別の術技）\nジャンプ：Space　ガード：U（Shift）　ガード＋方向キーで回避\nターゲット切替：Tab　共鳴秘技：E（絆ゲージ1本）\nオーバーリミッツ：R（絆ゲージ1本）\n秘奥義：オーバーリミッツ中に R（残りの絆ゲージを全部使う）\n仲間に術技を指示：1/2/3　メニュー：Esc\n（デバッグ：F9 で敵のHPを残り10に）"
 		if not battle_only:
 			t += "\n\n[b]マップ[/b]\n移動：WASD・矢印キー　調べる：Enter（J）　ダッシュ：Shift を押しながら\nスキット：T　メニュー：M"
 	t += "\n\n[b]回避[/b]\nガードしながら方向を入れると、その方向へ一瞬で移動して攻撃をかわす（移動中は無敵）。\nバトルは奥行きのある 2.5D。上下で奥・手前へ移動でき、回避も奥・手前に出せる。"
 	t += "\n\n[b]ボスの大技[/b]\nボスが大技を構えると、仲間が声をかけ、レンの頭上に対処方法のアイコンが出る。\n矢印なら「ジャンプ」、盾なら「ガード」。外側の輪が内側の円に重なる瞬間に攻撃が来る。"
-	t += "\n\n[b]テイルズ流のコツ[/b]\n通常攻撃 → 特技 → 奥義 の順にキャンセルして繋げよう。\n仲間と同じ敵を叩くと「連携」で絆ゲージが一気にたまる。\n秘奥義ゲージは戦闘をまたいで300%までたまる。200%で2人、300%で3人の合体秘奥義になる。"
+	t += "\n\n[b]テイルズ流のコツ[/b]\n通常攻撃 → 特技 → 奥義 の順にキャンセルして繋げよう。\n仲間と同じ敵を叩くと「連携」で絆ゲージが一気にたまる。\n絆ゲージは戦闘をまたいで3本までたまる。秘奥義は2本で2人、3本で3人の合体技になる。"
 	return t
 
 
@@ -449,16 +449,6 @@ func law_level_up() -> bool:
 	return true
 
 
-func random_buffs(n: int, exclude: Array = []) -> Array:
-	var pool: Array = []
-	for id in DB.Buffs.DATA.keys():
-		if id in floor_buffs or id in exclude:
-			continue
-		pool.append(id)
-	pool.shuffle()
-	return pool.slice(0, n)
-
-
 func consume_meal() -> void:
 	if meal.is_empty():
 		return
@@ -652,6 +642,10 @@ func from_dict(d: Dictionary) -> void:
 		flags["link_unlocked"] = true
 	if flags.has("story_f5_boss_post"):
 		flags["ovl_unlocked"] = true
+	# 秘奥義ゲージは絆ゲージにまとめた
+	if flags.has("mystic_gauge"):
+		flags["bond_gauge"] = maxf(float(flags.get("bond_gauge", 0.0)), float(flags["mystic_gauge"]))
+		flags.erase("mystic_gauge")
 	counters = d["counters"]
 	bond = d["bond"]
 	seen_skits = d["seen_skits"]
@@ -740,12 +734,10 @@ func debug_setup(target_floor: int, at_boss: bool) -> void:
 	floor_law = {}
 	if at_boss:
 		flags["floor_started_%d" % target_floor] = true
-		# 道中で手に入れていたはずの理（強敵ひとりぶん育った）と加護
+		# 道中で手に入れていたはずの理（強敵ひとりぶん育った）
 		var vs: Array = DB.FloorLaws.DATA.get(target_floor, {}).get("variants", [])
 		if not vs.is_empty():
 			set_floor_law(debug_law if debug_law != "" else vs[randi() % vs.size()]["id"], 2)
-		for b in random_buffs(1):
-			add_floor_buff(b)
 		_debug_move_before_boss()
 	full_heal_party()
 	quiet = false

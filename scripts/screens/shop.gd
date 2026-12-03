@@ -64,9 +64,6 @@ func _roll_stock() -> void:
 	stock = ["apple_gel", "orange_gel", "lemon_gel", "life_bottle"]
 	if Game.floor_num >= 2:
 		stock.append("mixed_gel")
-	var bs = Game.random_buffs(2)
-	for b in bs:
-		stock.append("buff:" + b)
 	for rid in DB.Items.RECIPES.keys():
 		if not rid in Game.known_recipes:
 			stock.append("recipe:" + rid)

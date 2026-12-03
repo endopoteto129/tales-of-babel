@@ -123,9 +123,8 @@ func _mystic_test(main: Main, floors: Array) -> void:
 				p.atk *= 0.0001  # 仲間の通常攻撃を除外して秘奥義の分だけ測る
 				p.matk *= 0.0001
 			var before: float = boss.hp
-			Game.flags["mystic_gauge"] = level * 100.0
-			b.ovl = 100.0
 			b.start_ovl()
+			b.link = level * 100.0
 			b.fire_mystic()
 			await get_tree().create_timer(12.0).timeout
 			print("[mystic] F%d level=%d boss=%s dealt=%.1f%% of max hp" % [f, level, boss.cid, (before - boss.hp) / boss.max_hp * 100.0])
