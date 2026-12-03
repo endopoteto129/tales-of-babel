@@ -157,7 +157,7 @@ func setup_enemy(b: Node, eid: String, scale: float) -> void:
 	speed = data["speed"]
 	fly_h = data.get("fly", 0.0)
 	h = fly_h
-	armor_max = data.get("armor", 0.0) * scale
+	armor_max = data.get("armor", 0.0) * scale * (1.7 if data.get("boss", false) else 1.0)
 	armor = armor_max
 	weak = data.get("weak", [])
 	resist = data.get("resist", [])
@@ -757,7 +757,8 @@ func take_hit(dmg: int, knock: float, launch: float, from_dir: int, stun: float,
 	if is_player and battle.ovl_t > 0.0:
 		return  # オーバーリミッツ中はのけぞらない
 	if armor_max > 0.0 and break_t <= 0.0:
-		armor -= (dmg * 0.6 + 6) * 0.5   # 割れるまでの時間は以前の倍
+		# ボスは割れにくい（1戦で2〜3回ブレイクする程度。ブレイクを狙って攻める価値を残す）
+		armor -= (dmg * 0.6 + 6) * 0.5 * (0.32 if data.get("boss", false) else 1.0)
 		armor_regen_t = 3.5
 		if resist_t > 0.0:
 			# ブレイク明けの立て直し中は割れない
@@ -805,7 +806,7 @@ func holds_at_one() -> bool:
 
 func _recover_from_break() -> void:
 	armor = armor_max
-	resist_t = 3.0
+	resist_t = 6.0 if data.get("boss", false) else 3.0
 	stun_chain = 0.0
 	hitstun = 0.0
 	if state == "hit" and on_ground_or_flyer():

@@ -21,8 +21,8 @@ func _ready() -> void:
 	await get_tree().create_timer(1.0).timeout
 	var d: Node = main.overlay.get_child(main.overlay.get_child_count() - 1)
 	var n := 0
-	while is_instance_valid(d) and n < 60:
-		if n in [1, 3, 6, 9, 13, 18]:
+	while is_instance_valid(d) and n < 130:
+		if n % 3 == 1:
 			d.typing = false
 			d.text_label.visible_characters = -1
 			await get_tree().create_timer(0.35).timeout

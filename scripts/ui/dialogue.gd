@@ -61,6 +61,7 @@ func _ready() -> void:
 		stage_view = StageView.new()
 		stage_view.bg = bg
 		stage.add_child(stage_view)
+		stage_view.load_direction(str(data.get("id", "")))
 
 	box = PanelContainer.new()
 	var bsb := UI.frame("panel.png", 20, Vector4(34, 30, 30, 18))
@@ -321,6 +322,8 @@ func _next() -> void:
 		if idx >= lines.size():
 			_finish()
 			return
+		if stage_view:
+			stage_view.on_index(idx)
 		var line: Array = lines[idx]
 		var sp = str(line[0])
 		if sp.begins_with("@"):

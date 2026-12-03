@@ -128,7 +128,7 @@ const DATA := {
 	"boss_beast": {
 		"name": "巨獣グランバウロス", "shape": "beast", "color": Color(0.5, 0.42, 0.35), "size": Vector2(190, 150),
 		"stats": {"hp": 2400, "atk": 34, "def": 18, "matk": 20, "mdef": 14, "agi": 8},
-		"ai": "boss", "speed": 80, "armor": 120, "boss": true, "weak": ["fire"], "exp": 200, "gald": 260,
+		"ai": "boss", "speed": 80, "armor": 170, "boss": true, "weak": ["fire"], "exp": 200, "gald": 260,
 		"attacks": [
 			{"name": "爪撃", "range": 170, "windup": 0.7, "active": 0.2, "recovery": 0.8, "power": 1.4, "reach": 170, "height": 110, "knock": 300, "cooldown": 1.8},
 			{"name": "突進", "range": 900, "windup": 1.0, "active": 0.7, "recovery": 1.0, "power": 1.5, "reach": 120, "height": 120, "knock": 380, "dash": 520, "cooldown": 4.5},

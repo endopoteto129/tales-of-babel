@@ -18,8 +18,9 @@ const NO_LOOP := ["victory"]
 # スタッフロールに出す音楽クレジット（assets/bgm/CREDITS.txt と同じ内容）
 const MUSIC_CREDITS := [
 	"Winds Of Stories — HorrorPen (CC-BY 3.0)",
-	"The Field Of Dreams — pauliuw (CC0)",
-	"Mystical Theme / Rise of Spirit — Alexandr Zhelanov (CC-BY 3.0)",
+	"Green Plains — tcarisland (CC-BY 4.0)",
+	"Ireland's Coast / Pleasant Creek / Stepping Stones — Matthew Pablo (CC-BY 3.0)",
+	"Rise of Spirit — Alexandr Zhelanov (CC-BY 3.0)",
 	"Shinrin-Yoku — Varon Kein (CC-BY 4.0)",
 	"Prepare your swords — bojidar-bg (CC0)",
 	"Mirror Lake — Joth (CC0)",
@@ -28,6 +29,10 @@ const MUSIC_CREDITS := [
 	"Battle Theme A / Victory Fanfare Short — cynicmusic (CC0)",
 	"The Old Tower Inn / Lament for a Warrior's Soul — RandomMind (CC0)",
 	"Tense Situations — JSKNYC (CC-BY 3.0)",
+	"Spinning Tavern — Jonathan Shaw (InspectorJ) (CC-BY 3.0)",
+	"Unsolved Investigation — isaiah658 (CC0)",
+	"Bluebonnet / Hot Springs Town — Kistol (CC0)",
+	"Dark Ambience Loop — Iwan Gabovitch (CC-BY 3.0)",
 	"(OpenGameArt.org)",
 ]
 
@@ -121,6 +126,11 @@ func _fade(p: AudioStreamPlayer, to_db: float, t: float, stop_after: bool) -> vo
 
 
 func story_bgm(id: String) -> String:
+	# 演出台本で曲が決まっていて、その曲があるならそれ（ev_* が無ければ下の決まりに落ちる）
+	var sd: Dictionary = DB.StageDirection.DATA.get(id, {})
+	for m in sd.get("bgm", "").split(",", false):
+		if has_track(m):
+			return m
 	if STORY_BGM.has(id):
 		return STORY_BGM[id]
 	if id.ends_with("_camp"):

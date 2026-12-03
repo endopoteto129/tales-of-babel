@@ -3,8 +3,8 @@
 # CC-BY の曲はゲーム内（エンディングのクレジットなど）にも表記すること。
 # id | title | author | licence | source
 title      | Winds Of Stories                       | HorrorPen          | CC-BY 3.0 | https://opengameart.org/content/winds-of-stories
-field1     | The Field Of Dreams                    | pauliuw            | CC0       | https://opengameart.org/content/the-field-of-dreams
-field2     | Mystical Theme                         | Alexandr Zhelanov  | CC-BY 3.0 | https://opengameart.org/content/mystical-theme
+field1     | Green Plains                           | tcarisland         | CC-BY 4.0 | https://opengameart.org/content/green-plains
+field2     | Ireland's Coast (Game Edition)         | Matthew Pablo      | CC-BY 3.0 | https://opengameart.org/content/irelands-coast-game-edition
 field3     | Shinrin-Yoku                           | Varon Kein         | CC-BY 4.0 | https://opengameart.org/content/shinrin-yoku
 field4     | "Prepare your swords"                  | bojidar-bg         | CC0       | https://opengameart.org/content/prepare-your-swords
 field5     | Mirror Lake                            | Joth               | CC0       | https://opengameart.org/content/mirror-lake
@@ -18,3 +18,10 @@ sad        | Fantasy: Lament for a Warrior's Soul   | RandomMind         | CC0  
 tense      | Tense Situations                       | JSKNYC             | CC-BY 3.0 | https://opengameart.org/content/tense-situations
 ending     | Leap into Eternity (Live Orchestra)    | Matthew Pablo      | CC-BY 3.0 | https://opengameart.org/content/leap-into-eternity-live-orchestra
 victory    | Victory Fanfare Short                  | cynicmusic         | CC0       | https://opengameart.org/content/victory-fanfare-short
+ev_comic   | Spinning Tavern                        | Jonathan Shaw (InspectorJ) | CC-BY 3.0 | https://opengameart.org/content/spinning-tavern-rpg-orchestral-essentials-funny-music
+ev_warm    | Pleasant Creek (Loop)                  | Matthew Pablo      | CC-BY 3.0 | https://opengameart.org/content/pleasant-creek
+ev_mystery | Unsolved Investigation                 | isaiah658          | CC0       | https://opengameart.org/content/unsolved-investigation
+ev_hope    | Stepping Stones (Loop)                 | Matthew Pablo      | CC-BY 3.0 | https://opengameart.org/content/stepping-stones
+ev_daily   | Bluebonnet (looped)                    | Kistol             | CC0       | https://opengameart.org/content/bluebonnet
+ev_shock   | Dark Ambience Loop                     | Iwan Gabovitch     | CC-BY 3.0 | https://opengameart.org/content/dark-ambience-loop
+town_inside | Hot Springs Town                       | Kistol             | CC0       | https://opengameart.org/content/hot-springs-town

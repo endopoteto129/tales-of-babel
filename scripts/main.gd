@@ -134,6 +134,7 @@ func play_story(id: String, on_done: Callable = Callable()) -> void:
 	Game.flags["story_" + id] = true
 	var data: Dictionary = DB.Story.DATA[id].duplicate()
 	data["mode"] = "story"
+	data["id"] = id
 	var mood := Bgm.story_bgm(id)
 	if mood != "" and Bgm.has_track(mood):
 		Bgm.push(mood)
