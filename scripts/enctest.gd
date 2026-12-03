@@ -68,6 +68,20 @@ func _ready() -> void:
 	await _press("arte1")
 	await get_tree().create_timer(0.05).timeout
 	print("[enc] arte1 -> state=", p.state, " act=", p.act_name)
+	# パッド：R1 を押しながら ○（3番目）
+	await get_tree().create_timer(1.2).timeout
+	var hold = InputEventAction.new()
+	hold.action = "arte_mod"
+	hold.pressed = true
+	Input.parse_input_event(hold)
+	await get_tree().process_frame
+	await _press("pad_face3")
+	await get_tree().create_timer(0.05).timeout
+	print("[enc] R1+○ -> state=", p.state, " act=", p.act_name)
+	var rel = InputEventAction.new()
+	rel.action = "arte_mod"
+	rel.pressed = false
+	Input.parse_input_event(rel)
 	# 援護：ジャスト回避で仲間が割り込む／ピンチでかばう（F1は仲間がいないので、F2で試す）
 	Game.debug_setup(4, false)
 	for k in DB.Tutorials.ORDER:

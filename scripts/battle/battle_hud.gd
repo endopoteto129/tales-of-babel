@@ -112,9 +112,9 @@ func _draw() -> void:
 		# 絆技・OVLは物語で解放されるまで出さない
 		var hint = "WASD:移動  J:攻撃  K/L/I/O:術技  Space:ジャンプ  U:ガード(+方向で回避)  Tab:ターゲット"
 		if Game.pad_mode:
-			hint = "X:攻撃  Y/B:術技(RT+Y/Bで残り2つ)  A:ジャンプ  LB:ガード(+スティックで回避)  右スティック:ターゲット"
+			hint = "X:攻撃  R1+□△○×:術技  A:ジャンプ  LB:ガード(+スティックで回避)  右スティック:ターゲット"
 		if battle.party.size() > 1:
-			hint += "  RB:交代" if Game.pad_mode else "  Q:交代"
+			hint += "  RT:交代" if Game.pad_mode else "  Q:交代"
 		if battle.link_unlocked():
 			hint += "  LT:共鳴秘技" if Game.pad_mode else "  E:共鳴秘技"
 		if battle.ovl_unlocked():

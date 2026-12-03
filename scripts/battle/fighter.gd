@@ -381,12 +381,13 @@ func _player_control(dt: float) -> void:
 	elif state == "guard":
 		set_state("idle")
 
-	if Input.is_action_just_pressed("jump") and on_ground():
+	var mod: bool = Input.is_action_pressed("arte_mod")
+	if Input.is_action_just_pressed("jump") and on_ground() and not mod:
 		vy = 720.0
 		h = 1.0
 		set_state("jump")
 		Sfx.play("jump")
-	if Input.is_action_just_pressed("attack"):
+	if Input.is_action_just_pressed("attack") and not mod:
 		_auto_face()
 		_depth_assist()
 		start_normal()
@@ -454,8 +455,8 @@ func _ai_escape() -> void:
 func arte_pressed() -> int:
 	for i in range(4):
 		if Input.is_action_just_pressed("arte%d" % (i + 1)):
-			if i < 2 and Input.is_action_pressed("arte_shift"):
-				return i + 2
+			return i
+		if Input.is_action_pressed("arte_mod") and Input.is_action_just_pressed("pad_face%d" % (i + 1)):
 			return i
 	if Input.is_action_just_pressed("arte"):
 		return _dir_slot()
@@ -494,7 +495,7 @@ func handle_buffered_input() -> void:
 	# 行動中に押されたボタンを次の行動へ繋ぐ（先行入力）
 	if not is_player:
 		return
-	if Input.is_action_just_pressed("attack"):
+	if Input.is_action_just_pressed("attack") and not Input.is_action_pressed("arte_mod"):
 		buffered = "attack"
 		buffer_t = 0.3
 	else:
