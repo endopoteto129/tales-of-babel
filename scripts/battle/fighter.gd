@@ -66,6 +66,7 @@ var guard_t := 0.0
 var guard_pressed_at := -10.0
 var dodge_t := 0.0       # 回避（方向＋ガード）中の残り時間
 var dodge_cd := 0.0
+var dodge_at := -10.0     # 回避を出した時刻（ジャスト回避の判定）
 var z := 0.0             # 2.5D の奥行き（0 が手前）
 var vz := 0.0
 var down_t := 0.0
@@ -416,6 +417,7 @@ func _dodge(v: Vector2) -> void:
 		n = Vector2(signf(v.x) if v.x != 0.0 else float(-facing), 0)
 	dodge_t = 0.16
 	dodge_cd = 0.32
+	dodge_at = battle.time
 	invul = max(invul, 0.3)
 	vx = n.x * 1150.0
 	vz = n.y * 800.0
@@ -721,9 +723,12 @@ func _melee_hits() -> void:
 	var hits: int = act.get("hits", 1)
 	var interval: float = act.get("hit_interval", 0.1)
 	for f in battle.opponents(self):
-		if not f.alive() or f.invul > 0.0:
+		if not f.alive():
 			continue
 		if not r.intersects(f.body_rect()) or not battle.depth_ok(z, f.z):
+			continue
+		if f.invul > 0.0:
+			battle.on_evade(f, self)
 			continue
 		var rec: Array = act_hits.get(f, [0, -10.0])
 		if rec[0] >= hits or act_t - rec[1] < interval:

@@ -116,7 +116,7 @@ func _pulse() -> void:
 		Sfx.play("hit", 1.3, -10)
 	var r = Rect2(cx - w / 2.0, position.y - hgt, w, hgt)
 	for f in battle.opponents_of_team(team):
-		if not f.alive() or f.invul > 0.0:
+		if not f.alive():
 			continue
 		if shape == "quake" and f.h > 12.0:
 			continue
@@ -127,6 +127,9 @@ func _pulse() -> void:
 			hit_depth = covers(f.x, f.z, f.body.x) and f.h < hgt
 			if shape == "ring" and hit_depth:
 				r = Rect2(f.body_rect().position, f.body_rect().size)  # 輪は床の判定だけで当てる
+		if r.intersects(f.body_rect()) and hit_depth and f.invul > 0.0:
+			battle.on_evade(f, owner_f)
+			continue
 		if r.intersects(f.body_rect()) and hit_depth:
 			var d = int(sign(f.x - cx))
 			if d == 0:

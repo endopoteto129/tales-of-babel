@@ -49,6 +49,14 @@ var shake_amt := 0.0
 var flash_col := Color(1, 1, 1, 0)
 var first_strike_t := 0.0
 var ambush_t := 0.0      # 奇襲された：味方がしばらく動けない
+# 援護：仲間が操作キャラを助けに割り込む（data/assists.gd）
+var assist_ready: Dictionary = {}   # 仲間 -> 次に援護できる時刻
+var covers_left := 2                # ピンチでかばえる回数（1戦）
+var ambush_covered := false
+var evade_t := -10.0
+var last_helper := ""               # 最後に助けてくれた仲間（共鳴秘技の相手になる）
+var assist_count := 0
+const ASSIST_CD := 5.0
 
 var combo_hits := 0
 var combo_dmg := 0
@@ -167,6 +175,142 @@ func _ready() -> void:
 	_intro()
 
 
+# ------------------------------------------------------------ 援護
+# 操作キャラが敵の攻撃を回避でかわした（無敵中に当たり判定が重なった）
+func on_evade(f: Fighter, att: Fighter) -> void:
+	if f != player or att == null or not is_instance_valid(att) or att.team != 1:
+		return
+	if time - f.dodge_at > 0.3 or time - evade_t < 0.8:
+		return
+	evade_t = time
+	popup_text(f.head() + Vector2(0, -20), "ジャスト回避！", Color(0.6, 1.0, 1.0), 24)
+	slowmo = 0.35
+	slowmo_t = 0.22
+	Sfx.play("guard", 1.6, -4)
+	assist(att, "evade")
+
+
+func _helpers(ready_only: bool) -> Array:
+	var out: Array = []
+	for p in party:
+		if p == player or not p.alive() or not DB.Assists.DATA.has(p.cid):
+			continue
+		if p.state in ["link", "win"] or p.held:
+			continue
+		if ready_only and time < assist_ready.get(p, 0.0):
+			continue
+		out.append(p)
+	return out
+
+
+# 仲間が敵のそばへ飛び込んで（または遠くから撃って）一撃。敵はのけぞる
+func assist(enemy: Fighter, why: String) -> bool:
+	if ended or enemy == null or not enemy.alive():
+		return false
+	var cands := _helpers(true)
+	if cands.is_empty():
+		return false
+	var h: Fighter = cands[randi() % cands.size()]
+	var a: Dictionary = DB.Assists.DATA[h.cid]
+	assist_ready[h] = time + ASSIST_CD
+	var side: int = int(signf(enemy.x - player.x))
+	if side == 0:
+		side = player.facing
+	if not a.get("ranged", false):
+		spawn_fx("dust", Vector2(h.x, h.ground_y()), Color(1, 1, 1, 0.7), 0.8)
+		h.x = clampf(enemy.x + side * (enemy.body.x / 2.0 + 40.0), LEFT + 30, RIGHT - 30)
+		h.z = enemy.z
+		h.h = 0.0
+		h.vx = 0.0
+		h.vy = 0.0
+		spawn_fx("dust", Vector2(h.x, h.ground_y()), a["color"], 1.0)
+	h.facing = 1 if enemy.x > h.x else -1
+	h.cast_id = ""
+	h.act = {"startup": 0.0, "active": 0.0, "recovery": 0.4}
+	h.act_t = 0.0
+	h.act_level = 1
+	h.set_state("act")
+	h.invul = maxf(h.invul, 0.5)
+	var spec := {"power": a["power"], "knock": a["knock"], "launch": a["launch"], "color": a["color"],
+		"stun": 2.2, "assist": true, "magic": a.get("magic", false), "element": a.get("element", "")}
+	var dir: int = 1 if enemy.x > h.x else -1
+	apply_hit(h, enemy, spec, a["power"], a.get("ranged", false), dir)
+	if enemy.alive() and enemy.data.get("boss", false) and enemy.armor_max > 0.0 and enemy.break_t <= 0.0:
+		enemy.armor = maxf(1.0, enemy.armor - enemy.armor_max * 0.12)
+	spawn_hit(enemy.center(), a["color"], dir, "magic" if a.get("ranged", false) else "melee", true, false)
+	popup_text(enemy.head() + Vector2(0, -24), "援護！", a["color"], 26, true)
+	hitstop = maxf(hitstop, 0.1)
+	shake(0.35)
+	_assist_voice(h.cid, "assist")
+	_helped_by(h, 9.0)
+	return true
+
+
+# ピンチ（HP3割未満で大きな一撃）・奇襲のとき、仲間が前に立ってかばう
+func _try_cover(att: Fighter, tgt: Fighter, idmg: int) -> bool:
+	if tgt != player or att.team != 1 or idmg <= 0 or ended:
+		return false
+	var ambush: bool = ambush_t > 0.0 and not ambush_covered
+	var pinch: bool = covers_left > 0 and tgt.hp_ratio() < 0.3 and idmg >= tgt.max_hp * 0.08
+	if not ambush and not pinch:
+		return false
+	var cands := _helpers(false)
+	if cands.is_empty():
+		return false
+	var h: Fighter = cands[0]
+	for c in cands:
+		if c.cid == "john":
+			h = c
+	if ambush:
+		ambush_covered = true
+	else:
+		covers_left -= 1
+	var side: int = int(signf(att.x - tgt.x))
+	if side == 0:
+		side = tgt.facing
+	spawn_fx("dust", Vector2(h.x, h.ground_y()), Color(1, 1, 1, 0.7), 0.8)
+	h.x = clampf(tgt.x + side * 46.0, LEFT + 30, RIGHT - 30)
+	h.z = tgt.z
+	h.h = 0.0
+	h.facing = side
+	h.act = {}
+	h.cast_id = ""
+	h.set_state("guard")
+	h.state_t = 0.0
+	h.hp = maxf(1.0, h.hp - idmg * 0.3)
+	h.invul = maxf(h.invul, 0.6)
+	tgt.invul = maxf(tgt.invul, 0.6)
+	spawn_fx("guard", h.center() + Vector2(side * 20, 0), Color(0.7, 0.9, 1.0), 1.4)
+	popup_text(h.head() + Vector2(0, -34), "かばう！", Color(0.7, 0.9, 1.0), 24, true)
+	_dmg_number(h, int(idmg * 0.3), false, "", true)
+	Sfx.play("guard", 0.9)
+	hitstop = maxf(hitstop, 0.1)
+	_assist_voice(h.cid, "cover")
+	_helped_by(h, 6.0)
+	return true
+
+
+func _helped_by(h: Fighter, bond: float) -> void:
+	last_helper = h.cid
+	assist_count += 1
+	if link_unlocked():
+		link = minf(100.0, link + bond * Game.bmod("link_gain_mult"))
+	Game.count("assists")
+
+
+func _assist_voice(cid: String, key: String) -> void:
+	var lines: Dictionary = DB.Assists.LINES.get(key, {})
+	if not lines.has(cid) or not _speaker_present(cid):
+		return
+	if is_instance_valid(callout_bubble):
+		callout_bubble.queue_free()
+	callout_speaker = cid
+	var opts: Array = lines[cid]
+	callout_bubble = hud.make_bubble(cid, opts[randi() % opts.size()], false)
+	callout_t = 1.0
+	Sfx.play("chat", 1.2, -4)
+
+
 # 能動エンカウントの結果：先制（マップで先に斬った）／奇襲（背中を取られた）
 var adv_text := ""
 
@@ -220,6 +364,10 @@ func _intro() -> void:
 		popup_text(Vector2(640, 380), adv_text, Color(1.0, 0.5, 0.45) if ambush_t > 0.0 else Color(0.6, 0.9, 1.0), 30, true)
 		if ambush_t > 0.0:
 			Sfx.play("warn", 0.9)
+			for p in party:
+				if p != player and p.alive() and DB.Assists.LINES["ambush"].has(p.cid):
+					_assist_voice(p.cid, "ambush")
+					break
 			for e in enemies:
 				e.ai_t = 0.0
 	elif first_strike_t > 0.0:
@@ -521,6 +669,8 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 		if just:
 			idmg = 0
 			law.on_just_guard(tgt)
+			if tgt == player and att.team == 1:
+				assist(att, "guard")
 			tgt.tp = min(tgt.max_tp, tgt.tp + 6)
 			popup_text(tgt.head(), "JUST GUARD!", Color(0.6, 1.0, 1.0), 24)
 			if tgt == player and randf() < 0.35:
@@ -538,6 +688,8 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 			popup_text(tgt.head(), "GUARD", Color(0.6, 0.85, 1.0), 18)
 		spawn_fx("guard", tgt.center() + Vector2(-dir * 20, 0), Color(0.6, 0.85, 1.0))
 		tgt.vx = dir * 120.0
+		if idmg > 0 and _try_cover(att, tgt, idmg):
+			return
 		if idmg > 0:
 			if tgt.holds_at_one() and tgt.hp - idmg < 1.0:
 				tgt.hp = 1.0
@@ -557,6 +709,8 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 	if tgt.team == 1 and tgt.data.get("boss", false):
 		launch *= 0.4
 		knock *= 0.5
+	if att.team == 1 and _try_cover(att, tgt, idmg):
+		return
 	if tgt.team == 0 and law.try_hero(tgt, idmg):
 		idmg = 0
 	tgt.take_hit(idmg, knock, launch, dir, spec.get("stun", 1.0), heavy)
@@ -987,6 +1141,10 @@ func _end_combo() -> void:
 # ------------------------------------------------------------ 共鳴秘技
 # 共鳴秘技の相手は、戦える仲間からランダムに選ぶ
 func link_partner() -> String:
+	# 最後に助けてくれた仲間と、そのまま大技へ
+	for p in party:
+		if p.cid == last_helper and p != player and p.alive():
+			return last_helper
 	var cands: Array = []
 	for p in party:
 		if p != player and p.alive():

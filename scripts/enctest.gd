@@ -68,7 +68,34 @@ func _ready() -> void:
 	await _press("arte1")
 	await get_tree().create_timer(0.05).timeout
 	print("[enc] arte1 -> state=", p.state, " act=", p.act_name)
+	# 援護：ジャスト回避で仲間が割り込む／ピンチでかばう（F1は仲間がいないので、F2で試す）
+	Game.debug_setup(4, false)
+	for k in DB.Tutorials.ORDER:
+		Game.flags["tut_" + k] = true
+	main.busy = false
+	main.goto("battle", {"enemies": ["soldier", "soldier"], "kind": "battle"})
+	await get_tree().create_timer(2.2).timeout
+	b = main.screen
+	p = b.player
+	var e: Fighter = b.enemies[0]
+	p.dodge_at = b.time
+	p.invul = 0.3
+	b.on_evade(p, e)
+	await get_tree().create_timer(0.15).timeout
+	await _shot("4_assist")
+	print("[enc] assist after evade: count=", b.assist_count, " helper=", b.last_helper, " e hp=%.2f state=%s" % [e.hp_ratio(), e.state])
+	await get_tree().create_timer(1.0).timeout
+	p.invul = 0.0
+	p.hp = p.max_hp * 0.2
+	b.apply_hit(e, p, {"power": 4.0, "knock": 100.0}, 4.0, false)
+	await get_tree().create_timer(0.1).timeout
+	await _shot("5_cover")
+	print("[enc] cover: count=", b.assist_count, " covers_left=", b.covers_left, " ren hp=%.2f" % p.hp_ratio())
 	# 2) 奇襲：マップに戻して、追ってきた敵に背中から触れられる
+	Game.debug_setup(1, false)
+	Game.flags["floor_started_1"] = true
+	for k in DB.Tutorials.ORDER:
+		Game.flags["tut_" + k] = true
 	Game.map["engage"] = ""
 	main.busy = false
 	main.goto("map", {"after": "door"})

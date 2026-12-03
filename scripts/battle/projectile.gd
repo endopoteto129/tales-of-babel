@@ -81,9 +81,12 @@ func tick(dt: float) -> void:
 		return
 	var r = Rect2(position - size / 2.0, size)
 	for f in battle.opponents_of_team(team):
-		if not f.alive() or f.invul > 0.0:
+		if not f.alive():
 			continue
 		if not r.intersects(f.body_rect()) or not battle.depth_ok(z, f.z):
+			continue
+		if f.invul > 0.0:
+			battle.on_evade(f, owner_f)
 			continue
 		var rec: Array = hits.get(f, [0, -10.0])
 		if rec[0] >= multi or t - rec[1] < 0.09:
