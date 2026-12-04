@@ -67,5 +67,19 @@ func _ready() -> void:
 			await get_tree().create_timer(0.12).timeout
 			await _shot("just_b")
 			print("[charge] shake after just=%.2f" % b.shake_amt)
+	# 術技セット画面（一層＝2枠、七層＝8枠）
+	for fl in [1, 7]:
+		Game.debug_setup(fl, false)
+		for k in DB.Tutorials.ORDER:
+			Game.flags["tut_" + k] = true
+		for k in DB.Tutorials.DATA:
+			Game.flags["tut_" + k] = true
+		main.busy = false
+		main.goto("menu", {"back": "map"})
+		await get_tree().create_timer(0.8).timeout
+		main.screen.tab = 2
+		main.screen._rebuild()
+		await get_tree().create_timer(0.5).timeout
+		await _shot("menu_f%d" % fl)
 	print("[charge] done")
 	get_tree().quit()

@@ -467,28 +467,34 @@ func _artes() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 14)
 	head.add_child(UI.heading("術技セット", 24))
-	var hint := "上の枠を選んでから、下の術技を選ぶ　・　5段目からは1番目に戻って続く" if slot_sel < 0 else "セットする術技を選んでください"
+	var hint := "上の枠を選んでから、下の術技を選ぶ　・　枠は層を上るごとに増える" if slot_sel < 0 else "セットする術技を選んでください"
 	if cid != "ren":
 		hint += "　・　仲間はセットした順に優先して使う"
 	var hl := UI.label(hint, 15, UI.C_GOLD if slot_sel >= 0 else UI.C_DIM)
 	hl.size_flags_vertical = Control.SIZE_SHRINK_END
 	head.add_child(hl)
 	content.add_child(head)
-	# 4つの枠：順番・術技名・種類
-	var hb = HBoxContainer.new()
+	# 術技の枠（層で数が増える）：順番・術技名・種類
+	var ns: int = Game.arte_slot_count()
+	var hb = GridContainer.new()
+	hb.columns = 4
 	hb.position = Vector2(0, 46)
-	hb.add_theme_constant_override("separation", 10)
+	hb.add_theme_constant_override("h_separation", 10)
+	hb.add_theme_constant_override("v_separation", 8)
 	content.add_child(hb)
-	var keys := ["1番目（ため1段）", "2番目（ため2段）", "3番目（ため3段）", "4番目（ため4段）"]
+	var keys: Array = []
+	for i in range(Game.ARTE_SLOT_MAX):
+		keys.append("ため%d段目" % (i + 1))
 	var focus_slot: Button = null
-	for i in range(4):
+	var list_y: float = 134.0 if ns <= 4 else 134.0 + 70.0
+	for i in range(ns):
 		var aid: String = m["slots"][i]
 		var idx = i
 		var b := UI.button("", func() -> void:
 			slot_sel = -1 if slot_sel == idx else idx
 			_rebuild(), 17)
 		b.name = "Slot%d" % i
-		b.custom_minimum_size = Vector2(242, 74)
+		b.custom_minimum_size = Vector2(242, 74 if ns <= 4 else 62)
 		if slot_sel == i:
 			b.add_theme_stylebox_override("normal", UI._btn_box("btn_pressed.png"))
 			focus_slot = b
@@ -496,7 +502,7 @@ func _artes() -> void:
 		kl.position = Vector2(14, 8)
 		b.add_child(kl)
 		var an := UI.label(DB.arte(aid)["name"] if aid != "" else "（なし）", 19, UI.C_TEXT if aid != "" else UI.C_DIM, true)
-		an.position = Vector2(14, 34)
+		an.position = Vector2(14, 34 if ns <= 4 else 28)
 		b.add_child(an)
 		if aid != "":
 			var tl := UI.label(DB.Artes.KIND_NAME[DB.arte(aid)["kind"]], 14, UI.C_BLUE)
@@ -507,8 +513,8 @@ func _artes() -> void:
 		hb.add_child(b)
 	# 習得済みの一覧と説明
 	var sc := ScrollContainer.new()
-	sc.position = Vector2(0, 134)
-	sc.size = Vector2(560, 476)
+	sc.position = Vector2(0, list_y)
+	sc.size = Vector2(560, 610 - list_y)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.follow_focus = true
 	content.add_child(sc)
@@ -518,7 +524,7 @@ func _artes() -> void:
 	sc.add_child(lv)
 	var dp := PanelContainer.new()
 	dp.add_theme_stylebox_override("panel", UI.box(Color(0.03, 0.03, 0.09, 0.75), Color(UI.C_BORDER, 0.5), 1, 6))
-	dp.position = Vector2(580, 134)
+	dp.position = Vector2(580, list_y)
 	dp.custom_minimum_size = Vector2(420, 220)
 	content.add_child(dp)
 	var dv := VBoxContainer.new()
@@ -529,12 +535,14 @@ func _artes() -> void:
 		var a: Dictionary = DB.arte(aid)
 		var id: String = aid
 		var at: int = m["slots"].find(id)
+		if at >= ns:
+			at = -1  # まだ使えない枠（上の層で開く）
 		var b2 := _row_button("", "【%s】%s" % [DB.Artes.KIND_NAME[a["kind"]], a["name"]], "", UI.C_BLUE, func() -> void:
 			if slot_sel < 0:
 				Sfx.play("cancel")
 				Main.inst.toast("先に上の枠を選んでください", "info")
 				return
-			for j in range(4):
+			for j in range(m["slots"].size()):
 				if m["slots"][j] == id:
 					m["slots"][j] = ""
 			m["slots"][slot_sel] = id
@@ -558,7 +566,8 @@ func _artes() -> void:
 		if first_list == null:
 			first_list = b2
 	if m["artes"].size() > 0:
-		_arte_detail(dv, DB.arte(m["artes"][0]), m["slots"].find(m["artes"][0]), keys)
+		var at0: int = m["slots"].find(m["artes"][0])
+		_arte_detail(dv, DB.arte(m["artes"][0]), at0 if at0 < ns else -1, keys)
 	if focus_slot and first_list:
 		first_list.grab_focus.call_deferred()
 

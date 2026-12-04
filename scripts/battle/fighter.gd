@@ -511,7 +511,7 @@ func _auto_face() -> void:
 
 
 func charge_max() -> int:
-	return clampi(Game.floor_num + 1, 2, CHARGE_STEPS.size())
+	return Game.arte_slot_count()
 
 
 func charge_speed() -> float:
@@ -544,16 +544,13 @@ func in_just_window() -> bool:
 # ため撃ち：スロット1〜n を続けて放つ。撃てたら true
 func fire_charge(n: int) -> bool:
 	n = mini(CHARGE_STEPS.size(), battle.law.charge_bonus(self, n))
-	# セットした術技を 1→2→3→4→1… の順に、n 個つなげる
-	var have: Array = []
-	for i in range(arte_slots.size()):
-		if arte_slots[i] != "":
-			have.append(i)
-	if have.is_empty():
-		return false
+	# 1番目から n 番目の枠の術技を、順につなげる（空の枠は飛ばす）
 	var slots: Array = []
-	for i in range(n):
-		slots.append(have[i % have.size()])
+	for i in range(mini(n, arte_slots.size())):
+		if arte_slots[i] != "":
+			slots.append(i)
+	if slots.is_empty():
+		return false
 	charge_t = 0.0
 	charge_keep_t = 0.0
 	if state == "guard":

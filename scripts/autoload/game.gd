@@ -225,7 +225,7 @@ func _new_member(cid: String) -> Dictionary:
 		"id": cid, "level": 1, "exp": 0, "sp": 1,
 		"nodes": [], "titles": [], "title": "",
 		"artes": c["artes"].duplicate(),
-		"slots": ["", "", "", ""],
+		"slots": ["", "", "", "", "", "", "", ""],
 		"hp": 0, "tp": 0,
 	}
 	for i in range(min(4, m["artes"].size())):
@@ -441,6 +441,14 @@ func gain_exp(amount: int) -> Array:
 	return ups
 
 
+# 術技の枠：ガードためでつなぐ数と同じ。一層2・二層3…七層8
+const ARTE_SLOT_MAX := 8
+
+
+func arte_slot_count() -> int:
+	return clampi(floor_num + 1, 2, ARTE_SLOT_MAX)
+
+
 func learn_node(cid: String, nid: String) -> bool:
 	var m = member(cid)
 	var n = DB.tree_node(cid, nid)
@@ -454,7 +462,7 @@ func learn_node(cid: String, nid: String) -> bool:
 	var eff: Dictionary = n["effect"]
 	if eff.has("arte"):
 		m["artes"].append(eff["arte"])
-		for i in range(4):
+		for i in range(arte_slot_count()):
 			if m["slots"][i] == "":
 				m["slots"][i] = eff["arte"]
 				break
@@ -712,12 +720,15 @@ func from_dict(d: Dictionary) -> void:
 		m["sp"] = int(m["sp"])
 		m["hp"] = int(m["hp"])
 		m["tp"] = int(m["tp"])
+		# 術技の枠は8つ（使える数は層で決まる）。古いセーブの4枠を広げる
+		while m["slots"].size() < ARTE_SLOT_MAX:
+			m["slots"].append("")
 		# 12-04 に増えた初期の術技を、古いセーブにも足す（空いている枠にはセットする）
 		for aid in DB.chara(m["id"])["artes"]:
 			if not aid in m["artes"]:
 				m["artes"].append(aid)
 				var si: int = m["slots"].find("")
-				if si >= 0:
+				if si >= 0 and si < arte_slot_count():
 					m["slots"][si] = aid
 	gald = int(d["gald"])
 	items = {}
