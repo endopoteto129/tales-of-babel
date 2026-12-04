@@ -1229,4 +1229,10 @@ func _system() -> void:
 			c.queue_free()
 		var sv := Settings.build_panel(content, _rebuild)
 		Settings.focus(sv), 20))
+	var swim: bool = Game.flags.get("costume_swim", false)
+	v.add_child(UI.button("衣装：%s" % ("水着" if swim else "いつもの服"), func() -> void:
+		Game.flags["costume_swim"] = not Game.flags.get("costume_swim", false)
+		Sfx.play("confirm")
+		Main.inst.toast("衣装を「%s」にした" % ("水着" if Game.flags["costume_swim"] else "いつもの服"), "info")
+		_rebuild(), 20))
 	v.add_child(UI.button("タイトルへ戻る", func() -> void: Main.inst.goto("title"), 20))

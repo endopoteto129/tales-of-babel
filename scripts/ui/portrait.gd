@@ -84,10 +84,14 @@ func _draw() -> void:
 
 # assets/portraits/<キャラID>/<表情>.png。表情の画像が無ければ normal を使う
 func _image() -> Texture2D:
-	var key := cid + "/" + expr
+	var swim: bool = Game.flags.get("costume_swim", false)
+	var key := cid + "/" + expr + ("/swim" if swim else "")
 	if not _tex_cache.has(key):
 		var tex: Texture2D = null
-		for e in [expr if expr != "" else "normal", "normal"]:
+		# 水着の衣装：水着の絵（表情は1枚）があればそれを使う
+		var exprs: Array = ["swim"] if swim else []
+		exprs.append_array([expr if expr != "" else "normal", "normal"])
+		for e in exprs:
 			# <表情>.png と portrait.<キャラ>.<表情>.png のどちらの名前でも読む
 			for path in ["res://assets/portraits/%s/%s.png" % [cid, e], "res://assets/portraits/%s/portrait.%s.%s.png" % [cid, cid, e]]:
 				if tex == null and ResourceLoader.exists(path):

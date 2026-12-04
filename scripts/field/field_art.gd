@@ -409,7 +409,9 @@ static var walker_outline := false
 # dir: 0 下 1 左 2 右 3 上
 static func draw_walker(ci: CanvasItem, sheet_name: String, cid: String, feet: Vector2, dir: int, walk: float, moving: bool, mod: Color = Color.WHITE) -> void:
 	var sheet: Texture2D = null
-	if cid == "ren" and Game.flags.get("red_cape", false):
+	if Game.flags.get("costume_swim", false) and sheet_name.begins_with("chara_"):
+		sheet = PixelArt.tex("field/%s_swim.png" % sheet_name)
+	if sheet == null and cid == "ren" and Game.flags.get("red_cape", false):
 		sheet = PixelArt.tex("field/%s_cape.png" % sheet_name)
 	if sheet == null:
 		sheet = PixelArt.tex("field/%s.png" % sheet_name)
