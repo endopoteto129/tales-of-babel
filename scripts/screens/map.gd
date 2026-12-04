@@ -8,6 +8,8 @@ const DASH_MULT := 1.55
 const SOLID_TILES := "#To~ WHKZ"
 const OBJ_SOLID := "CMNF?BS"
 const VIEW := Vector2(1280, 720)
+# 開いた門の切り抜き（assets/field_paint/f<n>_gate_open.png）を置く位置。元の絵のピクセル座標
+const GATE_PATCH := {2: Vector2(672, 352), 3: Vector2(704, 416), 4: Vector2(800, 448), 5: Vector2(864, 224), 6: Vector2(256, 224)}
 const DETAIL_CELL := 32
 const FIELD_DETAIL_ATLAS := Vector2(8, 15) * DETAIL_CELL
 # 敵シンボルの動き
@@ -1456,12 +1458,18 @@ func _draw_world(ci: CanvasItem) -> void:
 	var y1: int = min(H - 1, int((cam.y + VIEW.y) / TS) + 2)
 	if field_paint != null:
 		ci.draw_texture_rect(field_paint, Rect2(Vector2.ZERO, Vector2(W, H) * TS), false)
-		if gate_open():
-			# 絵の門は閉じて描かれているので、開いた後は門の中を暗い通路として描く
-			for gy in range(H):
-				for gx in range(W):
-					if ch(gx, gy) == "+":
-						ci.draw_rect(Rect2(gx * TS, gy * TS, TS, TS), Color(0.08, 0.06, 0.05, 0.82))
+		if gate_open() and room == "":
+			# 開いた門：PCで描いた「開いた門」の切り抜きを重ねる。無い層だけ、門の中を暗い通路として描く
+			var gp_path := "res://assets/field_paint/f%d_gate_open.png" % Game.floor_num
+			if GATE_PATCH.has(Game.floor_num) and ResourceLoader.exists(gp_path):
+				var gp := load(gp_path) as Texture2D
+				var org: Vector2 = GATE_PATCH[Game.floor_num] * (TS / DETAIL_CELL)
+				ci.draw_texture_rect(gp, Rect2(org, gp.get_size() * (TS / DETAIL_CELL)), false)
+			else:
+				for gy in range(H):
+					for gx in range(W):
+						if ch(gx, gy) == "+":
+							ci.draw_rect(Rect2(gx * TS, gy * TS, TS, TS), Color(0.08, 0.06, 0.05, 0.82))
 	elif field_backdrop != null:
 		for y in range(y0, y1 + 1):
 			for x in range(x0, x1 + 1):

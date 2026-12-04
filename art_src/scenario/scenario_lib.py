@@ -16,6 +16,7 @@ SOURCES = [
     ("焚火の会話", "data/skits.gd", ["CAMP"], "camp"),
     ("戦闘チャット", "data/chats.gd", ["DATA"], "chat"),
     ("イベント", "data/events.gd", ["DATA"], "event"),
+    ("町", "data/towns.gd", ["CONCERTS", "HANGOUTS", "LORE", "PRESENTS"], "town"),
 ]
 
 EXPRS = [("", "通常"), ("smile", "笑顔"), ("laugh", "大笑い"), ("angry", "怒り"), ("sad", "悲しみ"),
