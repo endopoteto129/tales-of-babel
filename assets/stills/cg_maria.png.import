@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/cg_maria.png-b99ba145b1dca6a5f5d8c8d03637b526
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.75
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

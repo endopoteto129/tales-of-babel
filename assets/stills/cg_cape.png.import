@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/cg_cape.png-264f1d9ab303b6d35af0e7a8fc43cc0f.
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.75
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

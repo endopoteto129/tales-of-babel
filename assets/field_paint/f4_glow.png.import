@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/f4_glow.png-663db3ed7b02e4608edd25d59dcb0c32.
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

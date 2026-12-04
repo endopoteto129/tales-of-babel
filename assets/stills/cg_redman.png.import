@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/cg_redman.png-b409272a96c8ca18263d707c45c74d3
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.75
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

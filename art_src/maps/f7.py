@@ -10,6 +10,10 @@ def build():
         for x, c in enumerate(r):
             m.g[y][x] = c
     m.put(15, 45, "P")
+    # 中盤の話（外壁を駆け上がる）：玉座へ向かう細い通路（19行目）を通ると始まる
+    for x in range(m.w):
+        if m.g[19][x] == ".":
+            m.g[19][x] = "G"
     m.put(4, 32, "C", item="mixed_gel", n=2)                  # 左下の羅針盤の足場
     m.put(6, 32, "E", g=["lion", "book", "gear"], move="guard")
     m.put(22, 30, "E", g=["oni", "mage_soldier", "gunner"], move="guard")

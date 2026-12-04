@@ -24,7 +24,9 @@ static func draw_fighter(f: Fighter) -> void:
 			var py = -fmod(f.anim_t * 120.0 + i * 37.0, B0 * 1.2)
 			f.draw_circle(Vector2(px, py), 3.0, Color(1.0, 0.9, 0.5, 0.8 * a))
 	var sheet: Texture2D = null
-	if f.cid == "ren" and Game.flags.get("red_cape", false):
+	if f.team == 0 and Game.flags.get("costume_swim", false):
+		sheet = PixelArt.tex("battle/%s_swim.png" % f.cid)
+	if sheet == null and f.cid == "ren" and Game.flags.get("red_cape", false):
 		sheet = PixelArt.tex("battle/ren_cape.png")
 	if sheet == null:
 		# 分身や工兵のように、別の敵の絵を借りるものは data の sprite で指す

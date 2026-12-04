@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/cg_blank.png-1ea0b5ee4d33040bc11cde2f18df65a5
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.75
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

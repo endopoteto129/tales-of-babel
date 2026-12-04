@@ -20,19 +20,21 @@ const MUSIC_CREDITS := [
 	"Winds Of Stories — HorrorPen (CC-BY 3.0)",
 	"Green Plains — tcarisland (CC-BY 4.0)",
 	"Ireland's Coast / Pleasant Creek / Stepping Stones — Matthew Pablo (CC-BY 3.0)",
-	"Rise of Spirit — Alexandr Zhelanov (CC-BY 3.0)",
+	"Rise of Spirit / Heroes Theme — Alexandr Zhelanov (CC-BY 3.0)",
 	"Shinrin-Yoku — Varon Kein (CC-BY 4.0)",
 	"Prepare your swords — bojidar-bg (CC0)",
 	"Mirror Lake — Joth (CC0)",
 	"Strange Factory — MintoDog (CC0)",
 	"Soliloquy / The Fall of Arcana / Leap into Eternity — Matthew Pablo (CC-BY 3.0)",
-	"Battle Theme A / Victory Fanfare Short — cynicmusic (CC0)",
-	"The Old Tower Inn / Lament for a Warrior's Soul — RandomMind (CC0)",
+	"Battle Theme A / Victory Fanfare Short / Town Theme RPG — cynicmusic (CC0)",
+	"The Old Tower Inn / Lament for a Warrior's Soul / The Bard's Tale — RandomMind (CC0)",
 	"Tense Situations — JSKNYC (CC-BY 3.0)",
 	"Spinning Tavern — Jonathan Shaw (InspectorJ) (CC-BY 3.0)",
-	"Unsolved Investigation — isaiah658 (CC0)",
+	"Unsolved Investigation / Village Ruins — isaiah658 (CC0)",
 	"Bluebonnet / Hot Springs Town — Kistol (CC0)",
 	"Dark Ambience Loop — Iwan Gabovitch (CC-BY 3.0)",
+	"Memories of Am Town — Bobjt (CC-BY 3.0)",
+	"Fantasy Music - Night Town — Amacnaughton (CC-BY 4.0)",
 	"SE: Juhani Junkala, rubberduck, JaggedStone, StarNinjas, Kenney (CC0)",
 	"(OpenGameArt.org)",
 ]
@@ -156,6 +158,9 @@ func for_screen(name: String, params: Dictionary) -> String:
 		"title":
 			return "title"
 		"map", "shop", "event":
+			# 第二層は南が魔物のいない街。中盤の話で北の門が開くまでは街の曲
+			if Game.floor_num == 2 and str(Game.map.get("room", "")) == "" and not Game.flags.get("story_f2_mid", false) and has_track("town2"):
+				return "town2"
 			if str(Game.map.get("room", "")) == "town" and has_track("town%d" % Game.floor_num):
 				return "town%d" % Game.floor_num
 			if str(Game.map.get("room", "")) != "" and has_track("town_inside"):

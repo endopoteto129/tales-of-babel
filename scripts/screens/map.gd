@@ -74,6 +74,59 @@ class Hud extends Control:
 		s._draw_hud(self)
 
 
+# 贈り物を受け取る場面：受け取った仲間のドット絵が、驚く→受け取る→抱えて喜ぶ。そばに贈り物の小物
+class GiftScene extends Control:
+	const HOLD := [0.45, 0.3, 0.3, 0.4, 0.6]
+	var sheet: Texture2D
+	var prop: Texture2D
+	var title := ""
+	var who := ""
+	var t := 0.0
+
+	func _process(delta: float) -> void:
+		t += delta
+		queue_redraw()
+
+	func _frame() -> int:
+		var acc := 0.0
+		for i in range(HOLD.size()):
+			acc += HOLD[i]
+			if t < acc:
+				return i
+		return 4 if int((t - acc) / 0.28) % 2 == 0 else 5
+
+	func _draw() -> void:
+		var a: float = clampf(t / 0.25, 0.0, 1.0)
+		draw_rect(Rect2(0, 0, 1280, 720), Color(0.02, 0.02, 0.06, 0.72 * a))
+		var c := Vector2(640, 380)
+		draw_circle(c + Vector2(0, 4), 150.0, Color(1.0, 0.85, 0.5, 0.08 * a))
+		for i in range(10):
+			var ang := t * 0.6 + i * TAU / 10.0
+			draw_circle(c + Vector2(cos(ang) * 170.0, sin(ang) * 60.0 - 90.0), 3.0, Color(1.0, 0.9, 0.6, 0.5 * a))
+		var k := 4.0
+		var fr := _frame()
+		var feet := c + Vector2(-40, 120)
+		draw_ellipse_shadow(feet, k)
+		draw_texture_rect_region(sheet, Rect2(feet - Vector2(16, 48) * k, Vector2(32, 48) * k), Rect2(fr * 32, 0, 32, 48), Color(1, 1, 1, a))
+		if prop and t > 1.2:
+			var pa: float = clampf((t - 1.2) / 0.3, 0.0, 1.0)
+			var bob := sin(t * 3.0) * 4.0
+			var pk := 3.0
+			var pp := c + Vector2(110, 120 - 20 * pa + bob)
+			draw_texture_rect(prop, Rect2(pp - Vector2(24, 46) * pk, Vector2(48, 48) * pk), false, Color(1, 1, 1, pa))
+		var f := UI.font_head()
+		var w := f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+		draw_string_outline(f, Vector2(640 - w / 2.0, 170), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, 7, Color(0, 0, 0, 0.85 * a))
+		draw_string(f, Vector2(640 - w / 2.0, 170), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(1.0, 0.9, 0.65, a))
+
+	func draw_ellipse_shadow(feet: Vector2, k: float) -> void:
+		var pts := PackedVector2Array()
+		for i in range(24):
+			var ang := TAU * i / 24.0
+			pts.append(feet + Vector2(cos(ang) * 12.0 * k, sin(ang) * 3.5 * k))
+		draw_colored_polygon(pts, Color(0, 0, 0, 0.35))
+
+
 func setup(p: Dictionary) -> void:
 	params = p
 
@@ -742,6 +795,26 @@ func _spot(o: Dictionary) -> void:
 	locked = false
 
 
+func _gift_scene(to: String, gid: String, gname: String) -> void:
+	var sheet: Texture2D = PixelArt.tex("field/chara_%s_gift.png" % to)
+	if sheet == null:
+		return
+	var gs := GiftScene.new()
+	gs.sheet = sheet
+	gs.prop = PixelArt.tex("props/gift_%s.png" % gid)
+	gs.title = "%s に「%s」" % [DB.cname(to), gname]
+	gs.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	UI.full(gs)
+	gs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(gs)
+	Sfx.play("levelup", 1.4, -8)
+	await get_tree().create_timer(2.9).timeout
+	var tw := gs.create_tween()
+	tw.tween_property(gs, "modulate:a", 0.0, 0.25)
+	await tw.finished
+	gs.queue_free()
+
+
 func _present(o: Dictionary, gid: String) -> void:
 	var g: Dictionary = DB.Towns.PRESENTS.get(gid, {})
 	locked = true
@@ -751,6 +824,7 @@ func _present(o: Dictionary, gid: String) -> void:
 	await get_tree().create_timer(0.4).timeout
 	var to := str(g.get("to", ""))
 	if to == "ren" or Game.is_joined(to):
+		await _gift_scene(to, gid, str(g.get("name", "")))
 		await _say(g.get("lines", []))
 		Game.flags["gift_" + gid] = true
 		var other := "nine" if to == "ren" else "ren"

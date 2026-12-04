@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/cg_angie.png-6b335941af387dacc21eee723270a3d4
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.75
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

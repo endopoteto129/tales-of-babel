@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/mystic_ren.png-2800141f95c88f6190924bb9b03ace
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.75
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -2,8 +2,8 @@
 # tier は並び始める段階（第二層=1 … 第六層=5）。stats は Game.stat に足される。
 extends RefCounted
 
-const WEAPON_PRICE := [0, 240, 520, 900, 1400, 2000]
-const ARMOR_PRICE := [0, 180, 400, 700, 1100, 1600]
+const WEAPON_PRICE := [0, 240, 480, 680, 900, 1150]   # 層の稼ぎで、新しい段階を7割ほど揃えられる値段
+const ARMOR_PRICE := [0, 180, 340, 480, 640, 820]
 
 const WEAPON_NAMES := {
 	"ren": ["ロングソード", "バスタードソード", "ミスリルブレード", "蒼天の剣", "バベルブレイド"],
