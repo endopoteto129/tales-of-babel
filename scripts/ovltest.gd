@@ -73,7 +73,10 @@ func _ready() -> void:
 	await _shot("5b_gauge_250")
 	print("[ovltest] stocks=", b.link_stocks())
 	b._press_overlimit()
-	print("[ovltest] ovl after press: ovl_t=%.1f link=%d" % [b.ovl_t, int(b.link)])
+	print("[ovltest] gauge empty -> ovl_t=%.1f (expect 0)" % b.ovl_t)
+	b.ovl_gauge = b.OVL_MAX
+	b._press_overlimit()
+	print("[ovltest] ovl after press: ovl_t=%.1f link=%d gauge=%d bgm=%s" % [b.ovl_t, int(b.link), int(b.ovl_gauge), Bgm.current])
 	await get_tree().create_timer(0.3).timeout
 	await _shot("5c_ovl_150")
 	# 長い台詞が会話ウィンドウに収まるか（第三層ボス後のアンジー）

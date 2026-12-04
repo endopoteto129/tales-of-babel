@@ -63,7 +63,7 @@ func _ready() -> void:
 		var f = 988.0 if t < 0.07 else 1319.0
 		return _sq(t * f) * 0.13 * _env(t, 0.25, 0.002))
 	# 素材の効果音（CC0、assets/se/CREDITS.txt）で置き換える
-	for id in _streams.keys() + ["crit", "item", "door", "step", "page"]:
+	for id in _streams.keys() + ["crit", "item", "door", "step", "page", "charge", "cutin", "just", "shatter"]:
 		var path := "res://assets/se/%s.ogg" % id
 		if ResourceLoader.exists(path):
 			_streams[id] = load(path)

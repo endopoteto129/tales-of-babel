@@ -198,7 +198,7 @@ func on_evade(f: Fighter, att: Fighter) -> void:
 # ガードため：段階が上がった
 func on_charge_stage(f: Fighter, n: int) -> void:
 	spawn_fx("ring", f.center(), Color(0.55, 0.9, 1.0) if n < f.charge_max() else Color(1.0, 0.85, 0.35), 0.6 + n * 0.15)
-	Sfx.play("cast", 1.2 + n * 0.15, -6)
+	Sfx.play("charge", 0.9 + n * 0.15, -4)
 
 
 # ため撃ち：術技を続けて放つ。続けた数だけ絆ゲージが伸びる
@@ -213,6 +213,7 @@ func on_charge_fire(f: Fighter, n: int) -> void:
 # ジャストガード・ジャスト回避が決まった瞬間の手応え：止め・白い光・輪・軽い揺れ
 func just_feedback(f: Fighter) -> void:
 	add_ovl_charge(9.0)
+	Sfx.play("just")
 	law.on_big_play("just")
 	just_t = time
 	hitstop = maxf(hitstop, 0.16)
@@ -469,6 +470,7 @@ func _process(delta: float) -> void:
 		if ovl_t <= 0.0:
 			ovl_t = 0.0
 			popup_text(player.head() + Vector2(0, -30), "オーバーリミッツ終了", Color(1.0, 0.85, 0.5), 18)
+			_ovl_bgm_end()
 	if started and not ended:
 		law.tick(dt)
 	for f in fighters.duplicate():
@@ -661,7 +663,7 @@ func _focus_on(f: Fighter) -> void:
 	hitstop = maxf(hitstop, 0.15)
 	f.flash_t = 0.1
 	spawn_fx("ring", Vector2(f.x, f.ground_y()), DB.ccolor(f.cid).lightened(0.4), 1.2)
-	Sfx.play("link", 1.4, -6)
+	Sfx.play("cutin", 1.0, -4)
 
 
 func _tick_focus(delta: float) -> void:
@@ -1668,6 +1670,12 @@ func _press_overlimit() -> void:
 		popup_text(player.head() + Vector2(0, -30), "OVLゲージがたまっていない", Color(0.8, 0.8, 0.9), 16)
 
 
+# OVLの曲から、戦闘の曲へ戻す
+func _ovl_bgm_end() -> void:
+	if Bgm.current == "ovl" and not ended:
+		Bgm.play(Bgm.for_screen("battle", params))
+
+
 func start_ovl() -> void:
 	ovl_t = OVL_TIME
 	if player.state == "hit":
@@ -1678,6 +1686,9 @@ func start_ovl() -> void:
 	flash(Color(1.0, 0.85, 0.4, 0.7))
 	shake(0.5)
 	Sfx.play("link", 0.8)
+	Sfx.play("shatter")
+	if Bgm.has_track("ovl"):
+		Bgm.play("ovl", 0.2)
 	spawn_fx("break", player.center(), Color(1.0, 0.85, 0.4), 1.4)
 	hud.show_banner("OVER LIMIT!", Color(1.0, 0.85, 0.35))
 	chat("ovl", {})
@@ -1738,6 +1749,7 @@ func fire_mystic() -> void:
 	level = 1 + allies.size()
 	link = maxf(0.0, link - level * LINK_STOCK)
 	ovl_t = 0.0
+	_ovl_bgm_end()
 	var md: Dictionary = DB.Mystics.pick(level, allies)
 	var total_pct: float = [0.0, 0.16, 0.26, 0.40][level]
 	frozen = true
