@@ -1,7 +1,7 @@
 # キャンプメニュー（ステータス・術技・スキルツリー・称号・アイテム・隊列・システム）
 extends Control
 
-const TABS := ["パーティ", "ステータス", "術技", "スキルツリー", "称号", "アイテム", "隊列", "チュートリアル", "システム"]
+const TABS := ["パーティ", "ステータス", "術技", "スキルツリー", "称号", "装備", "アイテム", "隊列", "チュートリアル", "システム"]
 
 var params: Dictionary
 var tab := 0
@@ -75,10 +75,13 @@ func _ready() -> void:
 	add_child(tabs_box)
 	for i in range(TABS.size()):
 		var idx = i
-		tabs_box.add_child(UI.button(TABS[i], func() -> void:
+		var tb := UI.button(TABS[i], func() -> void:
 			tab = idx
-			_rebuild(), 18))
-	var close_btn = UI.button("", _close, 18)
+			_rebuild(), 17)
+		tb.custom_minimum_size = Vector2(186, 37)
+		tabs_box.add_child(tb)
+	var close_btn = UI.button("", _close, 17)
+	close_btn.custom_minimum_size = Vector2(186, 37)
 	UI.live_text(close_btn, func() -> String: return "閉じる " + Game.btn("pause"))
 	tabs_box.add_child(close_btn)
 	char_bar = HBoxContainer.new()
@@ -172,7 +175,7 @@ func _rebuild() -> void:
 		c.queue_free()
 	for c in char_bar.get_children():
 		c.queue_free()
-	if tab in [1, 2, 3, 4]:
+	if tab in [1, 2, 3, 4, 5]:
 		for i in range(Game.party.size()):
 			var m: Dictionary = Game.party[i]
 			var idx = i
@@ -206,12 +209,14 @@ func _rebuild() -> void:
 		4:
 			_titles()
 		5:
-			_items()
+			_equip()
 		6:
-			_formation()
+			_items()
 		7:
-			_tutorials()
+			_formation()
 		8:
+			_tutorials()
+		9:
 			_system()
 
 
@@ -830,6 +835,94 @@ func _titles() -> void:
 		_title_detail(dv, DB.title(m["title"]), true)
 	if first:
 		first.grab_focus.call_deferred()
+
+
+# 装備：武器と防具の2枠。枠を選ぶと、袋の中の付け替えられる品が並ぶ
+var equip_slot := ""
+
+
+func _equip() -> void:
+	var cid = _cid()
+	var m = Game.member(cid)
+	var parts := _list_and_detail("装備", "武器・防具は町の武器屋で買えます。決定で付け替え", 520.0)
+	var lv: VBoxContainer = parts[0]
+	var dv: VBoxContainer = parts[1]
+	var first: Button = null
+	for sl in ["weapon", "armor"]:
+		var slot: String = sl
+		var eid: String = m.get(slot, "")
+		var it: Dictionary = DB.Equipment.get_item(eid) if eid != "" else {}
+		var label: String = ("武器" if slot == "weapon" else "防具") + "：" + (it["name"] if eid != "" else "（なし）")
+		var b := _row_button("sword" if slot == "weapon" else "gear", label, DB.Equipment._stat_text(it["stats"]) if eid != "" else "", UI.C_BLUE, func() -> void:
+			equip_slot = "" if equip_slot == slot else slot
+			_rebuild(), 56)
+		if equip_slot == slot:
+			b.add_theme_stylebox_override("normal", UI._btn_box("btn_pressed.png"))
+			first = b
+		b.focus_entered.connect(func() -> void: _equip_detail(dv, cid, slot, it))
+		b.mouse_entered.connect(func() -> void: _equip_detail(dv, cid, slot, it))
+		lv.add_child(b)
+		if first == null and slot == "weapon":
+			first = b
+	if equip_slot != "":
+		lv.add_child(UI.label("― 付け替える品 ―", 16, UI.C_DIM))
+		var any := false
+		var first_cand: Button = null
+		for k in Game.equip_bag:
+			var cand: String = k
+			var ci: Dictionary = DB.Equipment.get_item(cand)
+			if ci.is_empty() or ci["slot"] != equip_slot or not Game.can_equip(cid, cand):
+				continue
+			any = true
+			var b2 := _row_button("", "%s　×%d" % [ci["name"], Game.equip_bag[cand]], DB.Equipment._stat_text(ci["stats"]), UI.C_GREEN, func() -> void:
+				Game.equip(cid, equip_slot, cand)
+				Sfx.play("confirm")
+				Main.inst.toast("%s：%sを装備" % [DB.cname(cid), ci["name"]], "info")
+				_rebuild(), 48)
+			b2.focus_entered.connect(func() -> void: _equip_detail(dv, cid, equip_slot, ci))
+			b2.mouse_entered.connect(func() -> void: _equip_detail(dv, cid, equip_slot, ci))
+			lv.add_child(b2)
+			if first_cand == null:
+				first_cand = b2
+		if str(m.get(equip_slot, "")) != "":
+			var b3 := _row_button("", "外す", "", UI.C_DIM, func() -> void:
+				Game.equip(cid, equip_slot, "")
+				Sfx.play("cancel")
+				_rebuild(), 44)
+			lv.add_child(b3)
+		elif not any:
+			lv.add_child(UI.label("付け替えられる品を持っていません。", 15, UI.C_DIM))
+		if first_cand:
+			first = first_cand
+	if first:
+		first.grab_focus.call_deferred()
+
+
+func _equip_detail(dv: VBoxContainer, cid: String, slot: String, it: Dictionary) -> void:
+	_clear(dv)
+	dv.add_child(UI.label(("武器" if slot == "weapon" else "防具") + ("（%s専用）" % DB.cname(cid) if slot == "weapon" else "（誰でも）"), 14, UI.C_DIM))
+	var h := UI.heading(it.get("name", "（なし）"), 26)
+	h.custom_minimum_size = Vector2(380, 0)
+	dv.add_child(h)
+	dv.add_child(UI.divider(380))
+	# いまの装備と比べた差
+	var cur: String = Game.member(cid).get(slot, "")
+	var cur_st: Dictionary = DB.Equipment.get_item(cur)["stats"] if cur != "" else {}
+	var st: Dictionary = it.get("stats", {})
+	for k in ["atk", "matk", "def", "mdef", "hp", "tp", "agi"]:
+		var a: int = int(cur_st.get(k, 0))
+		var b: int = int(st.get(k, 0))
+		if a == 0 and b == 0:
+			continue
+		var r := HBoxContainer.new()
+		var kl := UI.label(STAT_NAMES.get(k, k), 17, UI.C_DIM)
+		kl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.add_child(kl)
+		r.add_child(UI.label("+%d" % b, 20, UI.C_BLUE, true))
+		if it.get("id", "") != cur:
+			var dlt := b - a
+			r.add_child(UI.label(("  (%+d)" % dlt) if dlt != 0 else "", 16, UI.C_GREEN if dlt > 0 else UI.C_RED))
+		dv.add_child(r)
 
 
 func _title_detail(dv: VBoxContainer, td: Dictionary, on: bool) -> void:

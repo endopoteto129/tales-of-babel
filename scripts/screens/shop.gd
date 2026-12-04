@@ -72,6 +72,8 @@ func _make_stock() -> void:
 	# 同じ層の行商人は品ぞろえを覚えておく（何度訪ねても加護の護符が変わらない）
 	if Game.map.has("shop_stock") and int(Game.map.get("shop_floor", -1)) == Game.floor_num:
 		stock = Game.map["shop_stock"]
+		if not stock.any(func(x) -> bool: return str(x).begins_with("equip:")):
+			_add_equip_stock()
 		return
 	_roll_stock()
 	Game.map["shop_stock"] = stock
@@ -86,6 +88,15 @@ func _roll_stock() -> void:
 		if not rid in Game.known_recipes:
 			stock.append("recipe:" + rid)
 			break
+	_add_equip_stock()
+
+
+# 武器・防具：出撃できる仲間の武器と、防具
+func _add_equip_stock() -> void:
+	for eid in DB.Equipment.stock_for(Game.floor_num):
+		var it: Dictionary = DB.Equipment.get_item(eid)
+		if it["char"] == "" or Game.is_joined(it["char"]):
+			stock.append("equip:" + eid)
 
 
 func _price(id: String) -> int:
@@ -93,6 +104,8 @@ func _price(id: String) -> int:
 		return 260 + Game.floor_num * 40
 	if id.begins_with("recipe:"):
 		return 150
+	if id.begins_with("equip:"):
+		return DB.Equipment.get_item(id.substr(6))["price"]
 	return DB.item(id)["price"]
 
 
@@ -107,8 +120,10 @@ func _refresh() -> void:
 		c.queue_free()
 	list.add_child(UI.label("― 道具 ―", 18, UI.C_DIM))
 	for id in stock:
-		if id.begins_with("buff:") and list.get_child_count() > 0 and not _has_header("― 加護の護符 ―"):
+		if id.begins_with("buff:") and list.get_child_count() > 0 and not _has_header("― 加護"):
 			list.add_child(UI.label("― 加護の護符（この層だけ有効）―", 18, UI.C_DIM))
+		if id.begins_with("equip:") and not _has_header("― 武器"):
+			list.add_child(UI.label("― 武器・防具 ―", 18, UI.C_DIM))
 		var iid: String = id
 		var b2 := _row(iid)
 		b2.focus_entered.connect(func() -> void: _show_detail(iid))
@@ -133,8 +148,22 @@ func _info(id: String) -> Dictionary:
 	if id.begins_with("recipe:"):
 		var r: Dictionary = DB.Items.RECIPES[id.substr(7)]
 		return {"name": "レシピ：" + r["name"], "desc": r["desc"], "icon": "food", "own": -1, "kind": "レシピ（焚火で料理できる）"}
+	if id.begins_with("equip:"):
+		var eq: Dictionary = DB.Equipment.get_item(id.substr(6))
+		var kind: String = ("武器（%s専用）" % DB.cname(eq["char"])) if eq["slot"] == "weapon" else "防具（誰でも）"
+		return {"name": eq["name"], "desc": eq["desc"], "icon": {"angie": "staff", "sona": "gun", "jin": "katana"}.get(eq["char"], "sword") if eq["slot"] == "weapon" else "gear",
+			"own": _equip_owned(eq["id"]), "kind": kind, "equip": eq}
 	var it: Dictionary = DB.item(id)
 	return {"name": it["name"], "desc": it["desc"], "icon": UI.item_icon_name(id), "own": Game.use_item_count(id), "kind": "道具"}
+
+
+# 持っている数（装備中も含む）
+func _equip_owned(eid: String) -> int:
+	var n: int = int(Game.equip_bag.get(eid, 0))
+	for pm in Game.party:
+		if pm.get("weapon", "") == eid or pm.get("armor", "") == eid:
+			n += 1
+	return n
 
 
 # 1行：アイコン・品名・所持数・値段（右寄せ）
@@ -199,6 +228,8 @@ func _show_detail(id: String) -> void:
 	d.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	d.custom_minimum_size = Vector2(236, 0)
 	detail.add_child(d)
+	if info.has("equip"):
+		_equip_compare(info["equip"])
 	var sp := Control.new()
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	detail.add_child(sp)
@@ -211,6 +242,30 @@ func _show_detail(id: String) -> void:
 	_kv(g, "値段", "%d ガルド" % _price(id), UI.C_GOLD)
 	var after := Game.gald - _price(id)
 	_kv(g, "買った後", ("%d ガルド" % after) if after >= 0 else "お金が足りない", UI.C_TEXT if after >= 0 else UI.C_RED)
+	detail.add_child(g)
+
+
+# 装備できる仲間ごとに、いまの装備と比べて上がる数値
+func _equip_compare(eq: Dictionary) -> void:
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 12)
+	for pm in Game.party:
+		var cid: String = pm["id"]
+		if not Game.can_equip(cid, eq["id"]):
+			continue
+		var cur: String = pm.get(eq["slot"], "")
+		var cur_st: Dictionary = DB.Equipment.get_item(cur)["stats"] if cur != "" else {}
+		var parts: Array = []
+		var better := false
+		for k in ["atk", "matk", "def", "mdef", "hp"]:
+			var dv: int = int(eq["stats"].get(k, 0)) - int(cur_st.get(k, 0))
+			if dv != 0:
+				parts.append("%s%s%d" % [DB.Equipment.STAT_NAMES[k], "+" if dv > 0 else "", dv])
+				better = better or dv > 0
+		g.add_child(UI.label(DB.cname(cid), 15, DB.ccolor(cid).lightened(0.3), true))
+		var txt: String = "装備中" if cur == eq["id"] else (" ".join(parts) if not parts.is_empty() else "変わらない")
+		g.add_child(UI.label(txt, 15, UI.C_GREEN if better and cur != eq["id"] else UI.C_DIM))
 	detail.add_child(g)
 
 
@@ -237,9 +292,9 @@ func _pay_fx(price: int) -> void:
 	gt.tween_property(gald_label, "scale", Vector2.ONE, 0.18)
 
 
-func _has_header(_s: String) -> bool:
+func _has_header(s: String) -> bool:
 	for c in list.get_children():
-		if c is Label and c.text.begins_with("― 加護"):
+		if c is Label and c.text.begins_with(s):
 			return true
 	return false
 
@@ -260,6 +315,15 @@ func _buy(id: String) -> void:
 		Game.known_recipes.append(rid)
 		Main.inst.toast("レシピ『%s』を覚えた！" % DB.Items.RECIPES[rid]["name"], "info")
 		stock.erase(id)
+	elif id.begins_with("equip:"):
+		var eid: String = id.substr(6)
+		Game.equip_bag[eid] = int(Game.equip_bag.get(eid, 0)) + 1
+		var who := Game.auto_equip(eid)
+		var nm: String = DB.Equipment.get_item(eid)["name"]
+		if who != "":
+			Main.inst.toast("%sが%sを装備した！" % [DB.cname(who), nm], "info")
+		else:
+			Main.inst.toast("%sを手に入れた（メニューの装備で付け替え）" % nm, "info")
 	else:
 		Game.add_item(id)
 	Game.count("shop_buys")

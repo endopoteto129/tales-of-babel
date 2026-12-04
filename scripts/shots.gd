@@ -204,7 +204,7 @@ func _run() -> void:
 	Game.flags["tut_boss_jump"] = true
 	main.goto("menu", {"back": "map"})
 	await get_tree().create_timer(0.5).timeout
-	main.screen.tab = 7
+	main.screen.tab = 8
 	main.screen._rebuild()
 	await get_tree().create_timer(0.5).timeout
 	await shot("32_menu_tutorial")

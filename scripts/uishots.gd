@@ -32,6 +32,21 @@ func _ready() -> void:
 	main.screen._buy(main.screen.stock[0])
 	await get_tree().create_timer(0.15).timeout
 	await _shot("2_shop_buy")
+	# 武器を買うと、いちばん得をする仲間がその場で装備する
+	Game.gald = 5000
+	var wid := ""
+	for sid in main.screen.stock:
+		if str(sid).begins_with("equip:w_ren"):
+			wid = sid
+			break
+	var before := Game.stat("ren", "atk")
+	main.screen._refresh()
+	main.screen._show_detail(wid)
+	await get_tree().create_timer(0.2).timeout
+	await _shot("2b_shop_equip")
+	main.screen._buy(wid)
+	print("[ui] bought ", wid, " ren weapon=", Game.member("ren").get("weapon"), " atk ", before, " -> ", Game.stat("ren", "atk"), " bag=", Game.equip_bag)
+	await get_tree().create_timer(0.2).timeout
 	await _go(main, "camp")
 	await _shot("3_camp")
 	main.screen._cook_menu()
@@ -43,7 +58,7 @@ func _ready() -> void:
 	main.screen._rebuild()
 	await get_tree().create_timer(0.6).timeout
 	await _shot("4_tree")
-	for tb in [1, 2, 4, 5, 6]:
+	for tb in [1, 2, 4, 5, 6, 7]:
 		main.screen.tab = tb
 		main.screen._rebuild()
 		await get_tree().create_timer(0.5).timeout

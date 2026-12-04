@@ -24,6 +24,7 @@ var seen_skits: Dictionary = {}
 var pending_skits: Array = []
 var pending_floor: Dictionary = {}   # スキットがたまった層（層をまたいだら流さない）
 var known_recipes: Array = ["onigiri", "curry"]
+var equip_bag: Dictionary = {}    # 持っているが誰も装備していない装備 id -> 個数
 var floor_snapshot: Dictionary = {}
 var play_time := 0.0
 
@@ -211,6 +212,7 @@ func new_game() -> void:
 	pending_skits = []
 	pending_floor = {}
 	known_recipes = ["onigiri", "curry"]
+	equip_bag = {}
 	play_time = 0.0
 	gen_map()
 	award_title("climber", "")
@@ -253,6 +255,12 @@ func join(cid: String) -> void:
 	for tid in party[0]["titles"]:
 		if DB.title(tid)["char"] == "" and not tid in m["titles"]:
 			m["titles"].append(tid)
+	# 途中で加わる仲間は、その層に見合った装備を持ってくる
+	var et: int = clampi(floor_num - 2, 0, 5)
+	if et > 0:
+		if DB.Equipment.WEAPON_NAMES.has(cid):
+			m["weapon"] = "w_%s_%d" % [cid, et]
+		m["armor"] = "a_%d" % et
 	party.append(m)
 	m["hp"] = max_hp(cid)
 	m["tp"] = max_tp(cid)
@@ -334,7 +342,59 @@ func stat(cid: String, key: String) -> float:
 			v += n["effect"]["stat"].get(key, 0)
 	if m["title"] != "":
 		v += DB.title(m["title"])["bonus"].get(key, 0)
+	for sl in ["weapon", "armor"]:
+		var eid: String = m.get(sl, "")
+		if eid != "":
+			v += DB.Equipment.get_item(eid)["stats"].get(key, 0)
 	return v
+
+
+# ------------------------------------------------------------ 装備
+func can_equip(cid: String, eid: String) -> bool:
+	var it: Dictionary = DB.Equipment.get_item(eid)
+	return not it.is_empty() and (it["char"] == "" or it["char"] == cid)
+
+
+# 装備する。外した品は袋へ戻す。eid が "" なら外すだけ
+func equip(cid: String, slot: String, eid: String) -> void:
+	var m := member(cid)
+	if m.is_empty():
+		return
+	var hp_r: float = float(m["hp"]) / maxf(1.0, max_hp(cid))
+	var old: String = m.get(slot, "")
+	if old != "":
+		equip_bag[old] = int(equip_bag.get(old, 0)) + 1
+	if eid != "":
+		equip_bag[eid] = int(equip_bag.get(eid, 0)) - 1
+		if equip_bag[eid] <= 0:
+			equip_bag.erase(eid)
+	m[slot] = eid
+	m["hp"] = int(round(max_hp(cid) * hp_r))
+	m["tp"] = mini(int(m["tp"]), max_tp(cid))
+
+
+# 装備の強さ（比べる用）。段階が高いほど強い
+func equip_tier(cid: String, slot: String) -> int:
+	var eid: String = member(cid).get(slot, "")
+	return 0 if eid == "" else int(DB.Equipment.get_item(eid)["tier"])
+
+
+# 買った品を、いちばん得をする仲間に装備させる。装備した仲間の id（誰も得しないなら ""）
+func auto_equip(eid: String) -> String:
+	var it: Dictionary = DB.Equipment.get_item(eid)
+	var best := ""
+	var best_t := 999
+	for pm in party:
+		var cid: String = pm["id"]
+		if not can_equip(cid, eid) or captured(cid):
+			continue
+		var t := equip_tier(cid, it["slot"])
+		if t < it["tier"] and t < best_t:
+			best = cid
+			best_t = t
+	if best != "":
+		equip(best, it["slot"], eid)
+	return best
 
 
 func max_hp(cid: String) -> int:
@@ -631,7 +691,7 @@ func to_dict() -> Dictionary:
 		"party": party, "gald": gald, "items": items, "floor": floor_num, "map": _map_to_json(),
 		"floor_buffs": floor_buffs, "floor_law": floor_law, "meal": meal, "flags": flags, "counters": counters,
 		"bond": bond, "seen_skits": seen_skits, "pending_skits": pending_skits, "pending_floor": pending_floor,
-		"known_recipes": known_recipes, "play_time": play_time,
+		"known_recipes": known_recipes, "play_time": play_time, "equip_bag": equip_bag,
 	}.duplicate(true)
 
 
@@ -684,6 +744,10 @@ func from_dict(d: Dictionary) -> void:
 	pending_floor = d.get("pending_floor", {})
 	known_recipes = d["known_recipes"]
 	play_time = float(d.get("play_time", 0.0))
+	equip_bag = {}
+	var eb: Dictionary = d.get("equip_bag", {})
+	for k in eb:
+		equip_bag[k] = int(eb[k])
 
 
 func save_game() -> void:
@@ -754,6 +818,14 @@ func debug_setup(target_floor: int, at_boss: bool) -> void:
 		items["lemon_gel"] = target_floor - 1
 	if target_floor >= 3:
 		items["mixed_gel"] = target_floor - 2
+	# 前の層までの店で買えたはずの装備
+	equip_bag = {}
+	var et: int = clampi(target_floor - 2, 0, 5)
+	if et > 0:
+		for pm in party:
+			if DB.Equipment.WEAPON_NAMES.has(pm["id"]):
+				pm["weapon"] = "w_%s_%d" % [pm["id"], et]
+			pm["armor"] = "a_%d" % et
 	var recipe_order := ["onigiri", "curry", "herb_soup", "star_parfait", "azuma_soba"]
 	known_recipes = recipe_order.slice(0, min(recipe_order.size(), 1 + target_floor))
 	for m in party:

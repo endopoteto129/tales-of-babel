@@ -156,6 +156,8 @@ func _ready() -> void:
 	var scale: float = DB.floor_data(Game.floor_num)["scale"]
 	if kind == "elite":
 		scale *= 1.15
+	# 町で武器・防具を買い替えていく前提で、第三層から少しずつ敵を強くする
+	scale *= 1.0 + 0.05 * maxi(0, Game.floor_num - 2)
 	scale *= params.get("scale", 1.0)
 	for i in range(ids.size()):
 		var e = Fighter.new()
