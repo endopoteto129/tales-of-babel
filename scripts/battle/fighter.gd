@@ -537,6 +537,7 @@ func in_just_window() -> bool:
 
 # ため撃ち：スロット1〜n を続けて放つ。撃てたら true
 func fire_charge(n: int) -> bool:
+	n = mini(4, battle.law.charge_bonus(self, n))
 	var slots: Array = []
 	for i in range(mini(n, arte_slots.size())):
 		if arte_slots[i] != "":

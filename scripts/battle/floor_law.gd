@@ -293,8 +293,26 @@ func on_arte(fi: Node, aid: String) -> void:
 		if aid in recent and fi == battle.player and randf() < 0.3:
 			battle.popup_text(fi.head() + Vector2(0, -40), "観客「またそれ？」", Color(0.8, 0.75, 0.6), 16)
 		recent.append(aid)
-		if recent.size() > 4:
+		if recent.size() > 2:
 			recent.pop_front()
+
+
+# 見せ場：見切り・ジャスト・仲間スキル・ため撃ち。観客が沸く
+func on_big_play(kind: String, n: int = 1) -> void:
+	if not active or rule != "cheer" or ovation_t > 0.0:
+		return
+	var v: float = {"counter": 30.0, "just": 14.0, "skill": 10.0, "chain": 6.0 * n}.get(kind, 0.0)
+	if v > 0.0:
+		_add_cheer(v)
+
+
+# 律動：拍ぴったりで放ったため撃ちは1段多くなる
+func charge_bonus(fi: Node, n: int) -> int:
+	if not active or rule != "beat" or not on_beat():
+		return n
+	battle.popup_text(fi.head() + Vector2(0, -70), "♪ ため+1", col, 22, true)
+	pulse = 1.0
+	return n + 1
 
 
 func _add_cheer(v: float) -> void:
@@ -438,7 +456,7 @@ func draw_hud(ci: CanvasItem, pos: Vector2, t: float) -> void:
 				"hero":
 					info = "踏みとどまり 残り%d" % hero_left
 				"justice":
-					info = "見切り：構えあり" if just_ready.has(battle.player) else "ジャストガードで力を溜める"
+					info = "次の一撃が強い！" if just_ready.has(battle.player) else "ジャストで次の一撃を強く"
 				"chant":
 					var st: Array = chant.get(battle.player, [0, 0.0])
 					info = "連詠 ×%d" % st[0]

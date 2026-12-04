@@ -188,13 +188,13 @@ func on_evade(f: Fighter, att: Fighter) -> void:
 	evade_t = time
 	popup_text(f.head() + Vector2(0, -20), "ジャスト回避！", Color(0.6, 1.0, 1.0), 24)
 	just_feedback(f)
+	law.on_just_guard(f)
 	slowmo = 0.35
 	slowmo_t = 0.3
 	Sfx.play("guard", 1.6, -4)
 	assist(att, "evade")
 
 
-# ジャストガード・ジャスト回避が決まった瞬間の手応え：止め・白い光・輪・軽い揺れ
 # ガードため：段階が上がった
 func on_charge_stage(f: Fighter, n: int) -> void:
 	spawn_fx("ring", f.center(), Color(0.55, 0.9, 1.0) if n < f.charge_max() else Color(1.0, 0.85, 0.35), 0.6 + n * 0.15)
@@ -205,12 +205,15 @@ func on_charge_stage(f: Fighter, n: int) -> void:
 func on_charge_fire(f: Fighter, n: int) -> void:
 	popup_text(f.head() + Vector2(0, -48), "%d連術技！" % n, Color(0.7, 0.95, 1.0), 22, true)
 	Game.count("charge_chains")
+	law.on_big_play("chain", n)
 	if link_unlocked():
 		add_link(2.0 * n * Game.bmod("link_gain_mult"))
 
 
+# ジャストガード・ジャスト回避が決まった瞬間の手応え：止め・白い光・輪・軽い揺れ
 func just_feedback(f: Fighter) -> void:
 	add_ovl_charge(9.0)
+	law.on_big_play("just")
 	just_t = time
 	hitstop = maxf(hitstop, 0.16)
 	f.flash_t = 0.12
@@ -642,6 +645,7 @@ func use_skill_slot(d: String) -> void:
 	skill_cd[f.cid] = time + DB.AllySkills.CD * Game.bmod("skill_cd_mult")
 	skill_uses += 1
 	Game.count("ally_skills")
+	law.on_big_play("skill")
 	_focus_on(f)
 	if f != player:
 		switch_to(f, false)
@@ -751,6 +755,7 @@ func _counter_break(e: Fighter, f: Fighter, kind: String) -> void:
 		on_break(e)
 	e._stagger(2.2, dir, 240)
 	popup_text(e.head() + Vector2(0, -50), "見切り！", Color(1.0, 0.9, 0.5), 34, true)
+	law.on_big_play("counter")
 	spawn_fx("break", e.center(), DB.AllySkills.DATA[f.cid]["color"], 1.3)
 	hitstop = maxf(hitstop, 0.22)
 	shake(0.6)
