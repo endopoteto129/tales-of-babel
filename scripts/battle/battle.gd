@@ -185,10 +185,21 @@ func on_evade(f: Fighter, att: Fighter) -> void:
 		return
 	evade_t = time
 	popup_text(f.head() + Vector2(0, -20), "ジャスト回避！", Color(0.6, 1.0, 1.0), 24)
+	just_feedback(f)
 	slowmo = 0.35
-	slowmo_t = 0.22
+	slowmo_t = 0.3
 	Sfx.play("guard", 1.6, -4)
 	assist(att, "evade")
+
+
+# ジャストガード・ジャスト回避が決まった瞬間の手応え：止め・白い光・輪・軽い揺れ
+func just_feedback(f: Fighter) -> void:
+	hitstop = maxf(hitstop, 0.16)
+	f.flash_t = 0.12
+	spawn_fx("ring", f.center(), Color(0.7, 1.0, 1.0))
+	spawn_fx("crit", f.center(), Color(0.8, 1.0, 1.0))
+	shake(5.0)
+	Sfx.play("hit_heavy", 1.5, -8)
 
 
 func _helpers(ready_only: bool) -> Array:
@@ -859,7 +870,7 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 			if tgt == player and randf() < 0.35:
 				callout("parry", att)
 			Sfx.play("guard", 1.4)
-			hitstop = 0.08
+			just_feedback(tgt)
 		else:
 			var gm = 0.2 * Game.bmod("guard_mult") if tgt.team == 0 else 0.3
 			if spec.get("guardable", false) and tgt.team == 0:

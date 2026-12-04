@@ -31,7 +31,7 @@ def build():
     m.put(9, 11, "C", item="life_bottle", n=1)
     # ---------------- 門の奥 → 闘技場（ボス）
     m.put(30, 13, "E", g=["lion", "soldier"], move="guard")
-    m.put(38, 6, "C", gald=300)
+    m.put(14, 19, "C", gald=300)   # ボスの真横から焚火のそばへ
     m.put(42, 9, "C", item="lemon_gel", n=2)
     m.put(35, 7, "B")
     return m

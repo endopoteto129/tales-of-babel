@@ -35,7 +35,7 @@ def build():
     m.put(28, 20, "C", item="lemon_gel", n=2)
     # ---------------- 星の門の奥 → 星図の広場（ボス）
     m.put(34, 9, "E", g=["mage_soldier", "soldier"], move="guard")
-    m.put(43, 6, "C", item="mixed_gel", n=2)
+    m.put(34, 11, "C", item="mixed_gel", n=2)
     m.put(38, 5, "B")
     m.put(32, 6, "E", g=["book", "book", "mage_soldier"], move="wander")
     return m

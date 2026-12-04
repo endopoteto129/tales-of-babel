@@ -97,12 +97,54 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") or event.is_action_pressed("menu"):
 		get_viewport().set_input_as_handled()
 		_close()
+	elif event.is_action_pressed("tab_prev") or event.is_action_pressed("tab_next"):
+		# L1 / R1 で項目を切り替える
+		get_viewport().set_input_as_handled()
+		var n: int = TABS.size()
+		tab = (tab + (n - 1 if event.is_action_pressed("tab_prev") else 1)) % n
+		slot_sel = -1
+		Sfx.play("select")
+		_rebuild()
+		_focus_content.call_deferred()
 	elif event.is_action_pressed("ui_cancel"):
-		# 中身を触っているときのキャンセルは、左の項目へ戻る
-		var f := get_viewport().gui_get_focus_owner()
-		if f != null and content.is_ancestor_of(f):
-			get_viewport().set_input_as_handled()
+		get_viewport().set_input_as_handled()
+		# 術技の枠を選んでいる途中なら、その選択だけ取り消す。それ以外はメニューを閉じる
+		if tab == 2 and slot_sel >= 0:
+			slot_sel = -1
 			Sfx.play("cancel")
+			_rebuild()
+			return
+		_close()
+
+
+# 開いた項目の中身に、カーソルを置く（中身に押せるものがなければ左の項目）
+func _focus_content() -> void:
+	await get_tree().process_frame
+	var f := get_viewport().gui_get_focus_owner()
+	if f != null and is_instance_valid(f) and content.is_ancestor_of(f):
+		return
+	var first := _first_focusable(content)
+	if first:
+		first.grab_focus()
+	else:
+		(tabs_box.get_child(tab) as Control).grab_focus()
+
+
+func _first_focusable(n: Node) -> Control:
+	for c in n.get_children():
+		if c is Control and (c as Control).focus_mode != Control.FOCUS_NONE and (c as Control).is_visible_in_tree() and not (c is BaseButton and (c as BaseButton).disabled):
+			return c
+		var r := _first_focusable(c)
+		if r:
+			return r
+	return null
+
+
+# 画面の作り直しでカーソルが消えたら、今の項目のボタンに戻す（コントローラーで迷子にならないように）
+func _process(_dt: float) -> void:
+	var f := get_viewport().gui_get_focus_owner()
+	if f == null or not is_instance_valid(f) or f.is_queued_for_deletion() or not f.is_visible_in_tree():
+		if tabs_box and tab < tabs_box.get_child_count():
 			(tabs_box.get_child(tab) as Control).grab_focus()
 
 

@@ -117,10 +117,19 @@ func set_volume(db: float) -> void:
 		p.volume_db = db
 
 
+var _tweens: Dictionary = {}
+
+
+# 曲を素早く切り替えると、前の「消して止める」予約が、新しく鳴らした同じプレイヤーを止めてしまう。
+# プレイヤーごとに進行中のフェードを1つだけにして、新しいフェードが来たら前のは取り消す
 func _fade(p: AudioStreamPlayer, to_db: float, t: float, stop_after: bool) -> void:
+	var old_tw: Tween = _tweens.get(p)
+	if old_tw and old_tw.is_valid():
+		old_tw.kill()
 	if not p.playing:
 		return
 	var tw := create_tween()
+	_tweens[p] = tw
 	tw.tween_property(p, "volume_db", to_db, max(t, 0.01))
 	if stop_after:
 		tw.tween_callback(p.stop)

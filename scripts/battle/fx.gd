@@ -165,7 +165,7 @@ func _draw_hit(k: float) -> void:
 				var a := lerpf(a_from, a_to, float(i) / segs)
 				var w := maxf(0.1, sin(PI * float(i) / segs))   # 両端は細く、まん中が太い三日月
 				var v := Vector2(cos(a), sin(a))
-				v.x *= -dir
+				v.x *= dir   # 振った向きへふくらむ三日月（以前は逆向きだった）
 				outer.append(v * (r1 + thick * w * 0.5))
 				inner.insert(0, v * (r1 - thick * w * 0.5))
 			var poly := outer + inner
@@ -176,7 +176,7 @@ func _draw_hit(k: float) -> void:
 				for i in range(segs + 1):
 					var a2 := lerpf(a_from, a_to, float(i) / segs)
 					var v2 := Vector2(cos(a2), sin(a2))
-					v2.x *= -dir
+					v2.x *= dir
 					core.append(_q(v2 * r1))
 				draw_polyline(core, Color(1, 1, 1, fade), max(2.0, 5.0 * s * fade))
 	# 3) 衝撃の星（とがった十字）。強い当たりほど大きく、長く残る

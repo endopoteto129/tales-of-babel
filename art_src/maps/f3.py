@@ -35,8 +35,9 @@ def build():
     m.put(30, 28, "L", g=["oni", "oni", "oni"])
     m.put(32, 29, "C", item="life_bottle", n=1)
     m.put(41, 15, "?")
-    m.put(45, 6, "C", item="lemon_gel", n=2)
+    m.put(36, 10, "C", item="lemon_gel", n=2)
     # ---------------- ボスの祠
-    m.put(44, 5, "F")
+    m.put(32, 14, "F")   # 焚火と宝箱はボスから離し、間に敵を置く
+    m.put(39, 9, "E", g=["oni", "oni"], move="guard")
     m.put(40, 4, "B")
     return m

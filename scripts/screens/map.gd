@@ -77,6 +77,7 @@ func setup(p: Dictionary) -> void:
 
 func _ready() -> void:
 	UI.full(self)
+	Game.prune_skits()
 	_load_floor()
 	if room == "":
 		_load_field_backdrop()

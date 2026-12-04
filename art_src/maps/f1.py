@@ -35,7 +35,7 @@ def build():
     m.put(5, 16, "E", g=["bat", "bat"], move="wander")
     m.put(7, 13, "E", g=["wolf", "bat"], move="guard")   # 北への小道の番
     m.put(6, 10, "E", g=["wolf"], move="wander")
-    m.put(4, 6, "F")
+    m.put(10, 16, "F")   # 焚火はボスから離す（ボスの手前に敵を2組はさむ）
     m.put(3, 5, "?")
     m.put(6, 3, "B")
     return m

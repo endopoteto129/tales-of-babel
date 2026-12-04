@@ -930,6 +930,19 @@ func _ally_ai(dt: float) -> void:
 					if use_arte(aid):
 						ai_t = 0.6
 						return
+	# 跳んでよける大技は、当たる直前に仲間もいっしょに跳ぶ（ひとりずつ少しずらす）
+	var w: Array = battle.warning_state()
+	if w.size() > 0 and w[0] == "jump":
+		if on_ground() and state in ["idle", "move", "guard"] and w[1] < 0.22 + _role_slot() * 0.04 and w[1] > 0.0:
+			vy = 720.0
+			h = 1.0
+			set_state("jump")
+			return
+		if on_ground():
+			vx = 0.0
+			if state == "move":
+				set_state("idle")
+			return
 	# 敵の大技にはガードで備える
 	if enemy.state == "act" and enemy.act.get("guardable", false) and on_ground():
 		if state != "guard":

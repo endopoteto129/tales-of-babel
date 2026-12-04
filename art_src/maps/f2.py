@@ -44,6 +44,6 @@ def build():
     m.put(14, 10, "C", item="lemon_gel", n=2)
     m.put(29, 3, "C", gald=200)
     m.put(12, 11, "?")
-    m.put(41, 7, "F")
+    m.put(25, 10, "F")   # 焚火はボスから離す
     m.put(37, 6, "B")
     return m

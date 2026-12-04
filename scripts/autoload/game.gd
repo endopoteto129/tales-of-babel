@@ -22,6 +22,7 @@ var counters: Dictionary = {}
 var bond: Dictionary = {}      # pair_key -> int
 var seen_skits: Dictionary = {}
 var pending_skits: Array = []
+var pending_floor: Dictionary = {}   # スキットがたまった層（層をまたいだら流さない）
 var known_recipes: Array = ["onigiri", "curry"]
 var floor_snapshot: Dictionary = {}
 var play_time := 0.0
@@ -157,6 +158,9 @@ func _setup_input() -> void:
 	_bind("target", [KEY_TAB], [], [[JOY_AXIS_RIGHT_X, -1.0], [JOY_AXIS_RIGHT_X, 1.0]])
 	_bind("pause", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START])
 	_bind("skit", [KEY_T], [JOY_BUTTON_BACK])
+	# メニューのタブ切り替え（L1 / R1）
+	_bind("tab_prev", [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER])
+	_bind("tab_next", [KEY_E], [JOY_BUTTON_RIGHT_SHOULDER])
 	_bind("menu", [KEY_M], [])
 	_bind("ally1", [KEY_1], [])
 	_bind("ally2", [KEY_2], [])
@@ -210,6 +214,7 @@ func new_game() -> void:
 	bond = {}
 	seen_skits = {}
 	pending_skits = []
+	pending_floor = {}
 	known_recipes = ["onigiri", "curry"]
 	play_time = 0.0
 	gen_map()
@@ -519,7 +524,36 @@ func get_bond(a: String, b: String) -> int:
 
 
 # ------------------------------------------------------------ スキット
+# たまっているスキットのうち、今流すと話が合わないものを捨てる。
+# 層の指定から外れた・条件のフラグが変わった・別の層でたまって複数の層向けでないもの
+func prune_skits() -> void:
+	var keep: Array = []
+	for sid in pending_skits:
+		if not DB.Skits.DATA.has(sid) or seen_skits.has(sid):
+			continue
+		var s: Dictionary = DB.Skits.DATA[sid]
+		var ok := true
+		if s.has("floor") and s["floor"] != floor_num:
+			ok = false
+		if s.has("min_floor") and floor_num < s["min_floor"]:
+			ok = false
+		if s.has("max_floor") and floor_num > s["max_floor"]:
+			ok = false
+		for f in s.get("not_flags", []):
+			if flags.get(f, false):
+				ok = false
+		var qf: int = int(pending_floor.get(sid, floor_num))
+		if qf != floor_num and not s.has("max_floor"):
+			ok = false
+		if ok and lines_available(s["lines"]):
+			keep.append(sid)
+		else:
+			pending_floor.erase(sid)
+	pending_skits = keep
+
+
 func check_skits(trigger: String) -> void:
+	prune_skits()
 	for sid in DB.Skits.DATA.keys():
 		if seen_skits.has(sid) or sid in pending_skits:
 			continue
@@ -545,6 +579,7 @@ func check_skits(trigger: String) -> void:
 		if not ok or not lines_available(s["lines"]):
 			continue
 		pending_skits.append(sid)
+		pending_floor[sid] = floor_num
 		skit_available.emit(sid)
 		# 一度に発生するスキットは一つまで（会話の間隔をあける）
 		return
@@ -553,6 +588,7 @@ func check_skits(trigger: String) -> void:
 func mark_skit_seen(sid: String) -> void:
 	seen_skits[sid] = true
 	pending_skits.erase(sid)
+	pending_floor.erase(sid)
 	var s: Dictionary = DB.Skits.DATA[sid]
 	var speakers: Array = []
 	for line in s["lines"]:
@@ -599,7 +635,7 @@ func to_dict() -> Dictionary:
 	return {
 		"party": party, "gald": gald, "items": items, "floor": floor_num, "map": _map_to_json(),
 		"floor_buffs": floor_buffs, "floor_law": floor_law, "meal": meal, "flags": flags, "counters": counters,
-		"bond": bond, "seen_skits": seen_skits, "pending_skits": pending_skits,
+		"bond": bond, "seen_skits": seen_skits, "pending_skits": pending_skits, "pending_floor": pending_floor,
 		"known_recipes": known_recipes, "play_time": play_time,
 	}.duplicate(true)
 
@@ -650,6 +686,7 @@ func from_dict(d: Dictionary) -> void:
 	bond = d["bond"]
 	seen_skits = d["seen_skits"]
 	pending_skits = d["pending_skits"]
+	pending_floor = d.get("pending_floor", {})
 	known_recipes = d["known_recipes"]
 	play_time = float(d.get("play_time", 0.0))
 

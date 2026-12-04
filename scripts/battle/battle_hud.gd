@@ -17,6 +17,7 @@ var link_full_t := 0.0
 # カットインは攻撃・ジャンプ・決定で飛ばせる。同じものの2回目以降は短縮版
 var cut_active := false
 var cut_skip := false
+var skip_hint: Label
 var cut_t := 0.0
 var seen_cuts: Dictionary = {}
 
@@ -70,15 +71,26 @@ func build() -> void:
 	combo_sub.size = Vector2(260, 30)
 	combo_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(combo_sub)
+	skip_hint = UI.outlined(UI.label("", 16, Color(1, 1, 1, 0.8)), 4)
+	skip_hint.position = Vector2(1100, 680)
+	skip_hint.size = Vector2(160, 24)
+	skip_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	skip_hint.z_index = 100
+	skip_hint.visible = false
+	add_child(skip_hint)
 
 
 func _process(delta: float) -> void:
 	t += delta
 	cut_t += delta
-	if cut_active and not cut_skip and cut_t > 0.2:
-		for a in ["attack", "jump", "ui_accept"]:
-			if Input.is_action_just_pressed(a):
-				cut_skip = true
+	# 演出を飛ばせるのはメニューボタンだけ。攻撃ボタンを連打していても飛ばない
+	if cut_active and not cut_skip and cut_t > 0.3:
+		if Input.is_action_just_pressed("pause"):
+			cut_skip = true
+	if skip_hint:
+		skip_hint.visible = cut_active and not cut_skip and cut_t > 0.3
+		if skip_hint.visible:
+			skip_hint.text = Game.btn("pause") + " スキップ"
 	if warn_layer:
 		warn_layer.queue_redraw()
 	if arte_t > 0.0:
