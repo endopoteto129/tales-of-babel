@@ -27,3 +27,7 @@ item       | 80 CC0 RPG SFX / item_gem_01.ogg                               | ru
 door       | 50 RPG sound effects / doorOpen_1.ogg                          | Kenney                         | CC0       | https://opengameart.org/content/50-rpg-sound-effects
 step       | 50 RPG sound effects / footstep00.ogg                          | Kenney                         | CC0       | https://opengameart.org/content/50-rpg-sound-effects
 page       | 80 CC0 RPG SFX / book_01.ogg                                   | rubberduck                     | CC0       | https://opengameart.org/content/80-cc0-rpg-sfx
+shatter    | Glass Break / glass_breaking.wav + Ice breaking/shattering + 512 SFX sfx_exp_short_hard1 (mixed, synth sub thump) | TinyWorlds, IgnasD, Juhani Junkala | CC0 | https://opengameart.org/content/glass-break , https://opengameart.org/content/ice-breakingshattering
+charge     | synthesized riser (no source sample)                           | (made for this game)           | CC0       | -
+just       | 20 Sword Sound Effects / sword_clash.1.ogg + synthesized bell  | StarNinjas                     | CC0       | https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
+cutin      | synthesized whoosh + ping (no source sample)                   | (made for this game)           | CC0       | -

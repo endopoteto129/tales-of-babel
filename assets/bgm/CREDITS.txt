@@ -25,3 +25,9 @@ ev_hope    | Stepping Stones (Loop)                 | Matthew Pablo      | CC-BY
 ev_daily   | Bluebonnet (looped)                    | Kistol             | CC0       | https://opengameart.org/content/bluebonnet
 ev_shock   | Dark Ambience Loop                     | Iwan Gabovitch     | CC-BY 3.0 | https://opengameart.org/content/dark-ambience-loop
 town_inside | Hot Springs Town                       | Kistol             | CC0       | https://opengameart.org/content/hot-springs-town
+ovl        | Heroes Theme                           | Alexandr Zhelanov  | CC-BY 3.0 | https://opengameart.org/content/heroes-theme
+town2      | Town Theme RPG                         | cynicmusic         | CC0       | https://opengameart.org/content/town-theme-rpg
+town3      | Medieval: The Bard's Tale (loop)       | RandomMind         | CC0       | https://opengameart.org/content/medieval-the-bards-tale
+town4      | Memories of Am Town                    | Bobjt              | CC-BY 3.0 | https://opengameart.org/content/memories-of-am-town
+town5      | Fantasy Music - Night Town             | Amacnaughton       | CC-BY 4.0 | https://opengameart.org/content/fantasy-music-night-town
+town6      | Village Ruins                          | isaiah658          | CC0       | https://opengameart.org/content/village-ruins
