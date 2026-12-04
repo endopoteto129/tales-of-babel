@@ -1,0 +1,23 @@
+add 712 805 812 1024        # arrival stairs
+add 712 560 812 830         # main avenue (south half)
+add 560 762 980 805         # crossing band in front of the stairs
+add 712 190 812 430         # main avenue (north half, up to the gate)
+add 700 130 830 200         # gate threshold
+ell 767 493 214 122         # plaza ring (outer)
+esub 767 493 145 70         # pond
+sub 660 410 692 450         # lanterns around the pond
+sub 848 410 880 450
+sub 676 582 700 604
+sub 842 582 866 604
+sub 596 548 640 575         # benches
+sub 902 548 946 575
+padd 315,215 525,215 525,300 315,300       # stage yard (concert benches)
+line 50 300,258 260,300                    # stage yard <-> left lane
+line 48 812,262 960,250                    # avenue -> bridge
+add 950 215 1095 270                       # red bridge
+line 48 1093,268 1250,255 1395,300         # bridge -> right lane
+add 1205 185 1265 250                      # shrine stairs
+add 1215 130 1305 190                      # shrine yard
+add 973 498 1080 540                       # item shop door
+line 46 1173,725 1335,735                  # weapon shop door
+start 760 1000
