@@ -12,3 +12,9 @@ g_nine_book, g_sona_driver, g_john_warmer, g_nine_musicbox
 
 raw_sheet.png is the Codex painting (4x3 on magenta, prompt p_sheet.txt, ref = chara_ren at 4x).
 Rebuild: python cut.py raw_sheet.png <outdir> sheet.png 32
+
+## Floor 2 additions (sheet2.png)
+g_nine_hairpin (star hairpin), g_angie_quill (blue quill in an ink pot), g_sona_compass (open brass compass).
+Same format; raw_sheet2.png (prompt p_sheet2.txt, refs: chara_ren at 4x + sheet.png).
+Rebuild: IDS="g_nine_hairpin g_angie_quill g_sona_compass" GRID="3 1" PPD=15 python cut.py raw_sheet2.png <outdir> sheet2.png
+(PPD = source pixels per dot; 15 keeps them at the same size as the first 12.)
