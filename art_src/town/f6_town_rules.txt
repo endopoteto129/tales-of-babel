@@ -1,0 +1,27 @@
+smax 0                      # hand-laid only (paving colours vary too much here)
+add 687 813 833 1024        # arrival stairs
+add 707 207 827 813         # main avenue
+add 693 187 840 213         # gate threshold
+add 253 727 1320 797        # lower ring road
+add 427 693 1320 730        # shop fronts (inn / weapon & armor / item)
+sub 387 720 413 773         # lamp posts / planters on the ring road
+sub 547 767 580 800
+sub 933 767 987 800
+sub 1107 733 1147 787
+padd 150,600 200,590 260,630 260,800 150,760        # left bend down to the ring road
+padd 150,600 210,520 290,470 330,520 260,630        # stall lane (west of the stall)
+padd 220,360 560,360 560,520 220,520                # stage yard
+sub 300 330 475 445                                  # stage
+ell 273 227 75 40                                    # nook top-left
+line 50 290,250 250,300 245,380
+ell 1133 387 222 100                                 # gear plaza
+sub 1027 253 1240 413                                # gear monument
+line 50 827,380 930,385                              # avenue -> gear plaza
+line 50 1000,480 1020,520 1120,540                   # steps down from the plaza
+ell 1347 560 72 42                                   # nook right
+ell 1393 313 75 36                                   # nook top-right
+line 50 1320,600 1300,735                            # right nook -> ring road
+line 50 1120,540 1300,560
+sub 187 567 380 727                                  # stall
+sub 0 500 135 1024                                   # outer wall (left)
+start 760 1000

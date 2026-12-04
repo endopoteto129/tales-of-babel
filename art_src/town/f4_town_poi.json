@@ -1,0 +1,7 @@
+{"size": [1536, 1024], "note": "points in painting pixels; doors = where the player stands to enter",
+ "arrive": [765, 990], "gate": [770, 300],
+ "inn": [1255, 585], "weapon_armor": [548, 460], "item": [993, 455],
+ "stage": [262, 425], "stage_audience": [300, 515],
+ "plaza": [767, 640], "benches": [[690, 535], [855, 535]], "well": [360, 630],
+ "stall": [1153, 770],
+ "nooks": [[233, 270], [1320, 265], [1365, 720]]}

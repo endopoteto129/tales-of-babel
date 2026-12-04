@@ -1,0 +1,17 @@
+seed 720 700 820 800
+seed 300 640 400 680
+seed 1100 640 1200 680
+seed 560 300 620 360
+seed 1280 260 1330 300
+thr 1.4
+add 720 262 820 320         # gate threshold
+sub 710 520 825 605         # statue plinth
+sub 207 398 322 462         # stage platform (audience stands in front)
+sub 662 440 694 484         # braziers
+sub 845 440 877 484
+sub 664 594 696 636
+sub 845 594 877 636
+sub 110 228 150 380         # wall top (left)
+sub 1353 253 1413 333       # wall top (right)
+sub 727 400 813 520         # statue figure
+start 765 1000

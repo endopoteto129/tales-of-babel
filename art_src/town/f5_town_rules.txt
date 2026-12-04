@@ -1,0 +1,28 @@
+seed 700 700 840 760
+seed 560 340 640 380
+seed 1000 600 1100 660
+seed 380 630 440 680
+seed 760 230 800 300
+thr 1.5
+psub 0,765 300,778 640,778 653,1024 0,1024          # lower-left balustrade + outer wall
+psub 880,775 1150,780 1480,700 1536,700 1536,1024 880,1024
+add 680 815 855 1024                                 # arrival stairs
+sub 650 27 707 200                                   # gate pillars
+sub 853 27 880 200
+ell 769 460 247 127                                  # star-map plaza
+esub 769 470 93 60                                   # armillary fountain
+sub 593 353 673 400                                  # benches / planters in the plaza
+sub 873 353 953 400
+sub 580 527 667 573
+sub 880 527 960 573
+ell 130 213 70 40                                    # nook top-left
+line 44 150,230 250,300
+ell 1373 227 80 40                                   # nook top-right
+line 44 1340,250 1300,330
+padd 933,653 1480,660 1480,727 1147,747 933,753     # weapon shop porch + reading corner (shadowed paving)
+add 870 690 940 750                                  # gap from the lower avenue
+sub 960 667 1067 733                                 # reading table
+sub 1053 667 1107 720                                # globe
+sub 1193 620 1233 700                                # armor stand
+sub 1387 653 1467 707                                # weapon rack
+start 765 1000
