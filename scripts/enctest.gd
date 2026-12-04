@@ -10,6 +10,13 @@ func _shot(name: String) -> void:
 	print("[enc] shot ", name)
 
 
+func _act(a: String, on: bool) -> void:
+	var e = InputEventAction.new()
+	e.action = a
+	e.pressed = on
+	Input.parse_input_event(e)
+
+
 func _press(action: String) -> void:
 	var e = InputEventAction.new()
 	e.action = action
@@ -57,31 +64,47 @@ func _ready() -> void:
 	var b = main.screen
 	print("[enc] strike: screen=", b.name, " adv=", b.params.get("adv", ""), " first_strike_t=%.1f" % b.first_strike_t, " e0 hp=%.2f" % b.enemies[0].hp_ratio())
 	await _shot("2_strike_battle")
-	# 術技ボタン：K / L で別の術技
+	# ガードため：ガードを押し続けて段階をため、攻撃でスロット1〜段階数を続けて放つ
 	await get_tree().create_timer(2.0).timeout
 	var p = b.player
+	for e in b.enemies:
+		e.ai_t = 99.0
 	p.tp = p.max_tp
-	await _press("arte2")
+	_act("guard", true)
+	await get_tree().create_timer(0.7).timeout
+	print("[enc] charge after 0.7s: stage=", p.charge_stage(), " max=", p.charge_max(), " state=", p.state)
+	await _shot("2b_charge1")
+	await _press("attack")
+	_act("guard", false)
 	await get_tree().create_timer(0.05).timeout
-	print("[enc] arte2 -> state=", p.state, " act=", p.act_name, " slots=", p.arte_slots)
-	await get_tree().create_timer(1.2).timeout
-	await _press("arte1")
-	await get_tree().create_timer(0.05).timeout
-	print("[enc] arte1 -> state=", p.state, " act=", p.act_name)
-	# パッド：R1 を押しながら ○（3番目）
-	await get_tree().create_timer(1.2).timeout
-	var hold = InputEventAction.new()
-	hold.action = "arte_mod"
-	hold.pressed = true
-	Input.parse_input_event(hold)
+	print("[enc] stage1 fire -> state=", p.state, " act=", p.act_name, " queue=", p.arte_queue)
+	await get_tree().create_timer(1.4).timeout
+	p.tp = p.max_tp
+	_act("guard", true)
+	await get_tree().create_timer(1.4).timeout
+	await _shot("2c_charge2")
+	print("[enc] charge after 1.4s: stage=", p.charge_stage())
+	await _press("attack")
+	_act("guard", false)
+	var names: Array = []
+	for i in range(40):
+		await get_tree().create_timer(0.05).timeout
+		if p.act_name != "" and (names.is_empty() or names[-1] != p.act_name):
+			names.append(p.act_name)
+	print("[enc] stage2 chain -> ", names, " slots=", p.arte_slots)
+	# ジャストの直後の攻撃は最大段階
+	await get_tree().create_timer(0.8).timeout
+	p.tp = p.max_tp
+	b.just_t = b.time
 	await get_tree().process_frame
-	await _press("pad_face3")
-	await get_tree().create_timer(0.05).timeout
-	print("[enc] R1+○ -> state=", p.state, " act=", p.act_name)
-	var rel = InputEventAction.new()
-	rel.action = "arte_mod"
-	rel.pressed = false
-	Input.parse_input_event(rel)
+	await _shot("2d_just_max")
+	await _press("attack")
+	names = []
+	for i in range(40):
+		await get_tree().create_timer(0.05).timeout
+		if p.act_name != "" and (names.is_empty() or names[-1] != p.act_name):
+			names.append(p.act_name)
+	print("[enc] just -> ", names)
 	# 援護：ジャスト回避で仲間が割り込む／ピンチでかばう（F1は仲間がいないので、F2で試す）
 	Game.debug_setup(4, false)
 	for k in DB.Tutorials.ORDER:
@@ -112,7 +135,7 @@ func _ready() -> void:
 	b.player_target = e
 	p.x = e.x - 80
 	p.facing = 1
-	await _press("arte1")
+	await _press("attack")
 	await get_tree().create_timer(0.25).timeout
 	print("[enc] before switch: ren state=", p.state, " hit_any=", p.act_hit_any)
 	await _press("skill_left")
@@ -123,8 +146,10 @@ func _ready() -> void:
 	p2.tp = p2.max_tp
 	await get_tree().create_timer(0.6).timeout
 	await _shot("6b_switch_later")
-	print("[enc] p2 before arte: state=", p2.state, " act_t=", p2.act_t, " act=", p2.act, " hitstop=", b.hitstop, " t=", b.time)
-	await _press("arte1")
+	_act("guard", true)
+	await get_tree().create_timer(0.7).timeout
+	await _press("attack")
+	_act("guard", false)
 	await get_tree().create_timer(0.05).timeout
 	print("[enc] new player arte1 -> state=", p2.state, " act=", p2.act_name, " cast=", p2.cast_id)
 	# 2) 奇襲：マップに戻して、追ってきた敵に背中から触れられる

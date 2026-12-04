@@ -195,6 +195,20 @@ func on_evade(f: Fighter, att: Fighter) -> void:
 
 
 # ジャストガード・ジャスト回避が決まった瞬間の手応え：止め・白い光・輪・軽い揺れ
+# ガードため：段階が上がった
+func on_charge_stage(f: Fighter, n: int) -> void:
+	spawn_fx("ring", f.center(), Color(0.55, 0.9, 1.0) if n < f.charge_max() else Color(1.0, 0.85, 0.35), 0.6 + n * 0.15)
+	Sfx.play("cast", 1.2 + n * 0.15, -6)
+
+
+# ため撃ち：術技を続けて放つ。続けた数だけ絆ゲージが伸びる
+func on_charge_fire(f: Fighter, n: int) -> void:
+	popup_text(f.head() + Vector2(0, -48), "%d連術技！" % n, Color(0.7, 0.95, 1.0), 22, true)
+	Game.count("charge_chains")
+	if link_unlocked():
+		add_link(2.0 * n * Game.bmod("link_gain_mult"))
+
+
 func just_feedback(f: Fighter) -> void:
 	add_ovl_charge(9.0)
 	just_t = time

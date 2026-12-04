@@ -131,9 +131,9 @@ func _draw() -> void:
 		battle.law.draw_hud(self, Vector2(1034, ly), t)
 	if battle.started and not battle.ended and not Game.touch_mode:
 		# 絆技・OVLは物語で解放されるまで出さない
-		var hint = "WASD:移動  J:攻撃  K/L/I/O:術技  Space:ジャンプ  U:ガード(+方向で回避)  Tab:ターゲット"
+		var hint = "WASD:移動  J:攻撃  U長押し→J:術技  Space:ジャンプ  U:ガード(+方向で回避)  Tab:ターゲット"
 		if Game.pad_mode:
-			hint = "X:攻撃  R1+□△○×:術技  A:ジャンプ  LB:ガード(+スティックで回避)  右スティック:ターゲット"
+			hint = "□:攻撃  L1長押し→□:術技  ×:ジャンプ  L1:ガード(+スティックで回避)  右スティック:ターゲット"
 		if battle.party.size() > 1:
 			hint += "  十字キー:仲間スキル(上でレン)" if Game.pad_mode else "  1〜4:仲間スキル(1でレン)"
 		if battle.link_unlocked():

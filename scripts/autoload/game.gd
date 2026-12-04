@@ -77,11 +77,10 @@ func _input(event: InputEvent) -> void:
 
 # 操作ボタンの表示名。今の入力方法（キーボード／ゲームパッド）に合わせて返す
 const KEY_NAMES := {
-	"attack": ["J", "X"], "arte": ["K/L/I/O", "R1+□△○×"], "arte1": ["K", "R1+□"], "arte2": ["L", "R1+△"],
-	"arte3": ["I", "R1+○"], "arte4": ["O", "R1+×"], "jump": ["Space", "A"], "guard": ["U", "LB"],
-	"dodge": ["U+方向", "LB+スティック"],
-	"target": ["Tab", "右スティック"], "link": ["E", "LT"], "overlimit": ["R", "L3"], "pause": ["Esc", "START"],
-	"skit": ["T", "BACK"], "menu": ["M", "START"], "accept": ["Enter", "A"], "cancel": ["Esc", "B"],
+	"attack": ["J", "□"], "arte": ["U長押し→J", "L1長押し→□"], "jump": ["Space", "×"], "guard": ["U", "L1"],
+	"dodge": ["U+方向", "R2 / L1+スティック"],
+	"target": ["Tab", "右スティック"], "link": ["E", "L2"], "overlimit": ["R", "L3"], "pause": ["Esc", "START"],
+	"skit": ["T", "SELECT"], "menu": ["M", "START"], "accept": ["Enter", "×"], "cancel": ["Esc", "○"],
 	"allies": ["1/2/3", "メニュー"], "move": ["←→", "左スティック"], "dir": ["↑↓←→", "十字キー"],
 	"skill_up": ["1", "十字キー↑"], "skill_left": ["2", "十字キー←"], "skill_right": ["3", "十字キー→"], "skill_down": ["4", "十字キー↓"],
 	"skill": ["2/3/4", "十字キー←→↓"],
@@ -90,7 +89,7 @@ const KEY_NAMES := {
 
 # タッチ操作のときの表示名（画面のボタンの文字に合わせる）
 const TOUCH_NAMES := {
-	"attack": "［攻撃］", "arte": "［術技］", "jump": "［跳ぶ］", "guard": "［ガード］", "dodge": "［回避］",
+	"attack": "［攻撃］", "arte": "［術技］長押し→離す", "jump": "［跳ぶ］", "guard": "［ガード］", "dodge": "［回避］",
 	"target": "［狙う］", "link": "［秘技］", "overlimit": "［OVL］", "pause": "［Ⅱ］",
 	"skit": "［スキット］", "menu": "［メニュー］", "accept": "［調べる］", "cancel": "［戻る］",
 	"allies": "ポーズメニュー", "move": "スティック", "dir": "スティック",
@@ -109,16 +108,16 @@ func key(action: String) -> String:
 func controls_text(battle_only: bool = false) -> String:
 	var t := ""
 	if pad_mode:
-		t = "[b]バトル（ゲームパッド）[/b]\n移動：左スティック（上下で奥・手前）　通常攻撃：X\n術技：R1（RB）を押しながら □・△・○・×（X・Y・B・A）で4種\nジャンプ：A　ガード：LB　回避：LB＋スティックを倒す\n仲間スキル：十字キー（上でレンへ戻る、左・右・下で仲間）\nターゲット切替：右スティック　共鳴秘技：LT（絆ゲージ1本）\nオーバーリミッツ：L3（OVLゲージが満タンのとき。被弾・ジャスト・見切りでたまる）\n秘奥義：オーバーリミッツ中に L3（絆ゲージ3本）\nメニュー：START"
+		t = "[b]バトル（ゲームパッド）[/b]\n移動：左スティック（上下で奥・手前）　通常攻撃：□（X）\n術技：L1（LB）を押し続けてため、□で放つ（1段で術技1、2段で術技1→2）\nジャストガード・ジャスト回避の直後の□は最大段階\nジャンプ：×（A）　ガード：L1（LB）　回避：R2 か L1＋スティックを倒す\n仲間スキル：十字キー（上でレンへ戻る、左・右・下で仲間）\nターゲット切替：右スティック　共鳴秘技：L2（絆ゲージ1本）\nオーバーリミッツ：L3（OVLゲージが満タンのとき。被弾・ジャスト・見切りでたまる）\n秘奥義：オーバーリミッツ中に L3（絆ゲージ3本）\nメニュー：START"
 		if not battle_only:
-			t += "\n\n[b]マップ[/b]\n移動：左スティック　調べる：A　ダッシュ：LB を押しながら\nスキット：BACK　メニュー：START"
+			t += "\n\n[b]マップ[/b]\n移動：左スティック　調べる：×　ダッシュ：L1 を押しながら\nスキット：SELECT　メニュー：START"
 	else:
-		t = "[b]バトル（キーボード）[/b]\n移動：WASD・矢印キー（上下で奥・手前）　通常攻撃：J\n術技：K・L・I・O（それぞれ別の術技）\nジャンプ：Space　ガード：U（Shift）　ガード＋方向キーで回避\n仲間スキル：1（レンへ戻る）・2・3・4（仲間）\nターゲット切替：Tab　共鳴秘技：E（絆ゲージ1本）\nオーバーリミッツ：R（OVLゲージが満タンのとき）\n秘奥義：オーバーリミッツ中に R（絆ゲージ3本）\nメニュー：Esc\n（デバッグ：F9 で敵のHPを残り10に）"
+		t = "[b]バトル（キーボード）[/b]\n移動：WASD・矢印キー（上下で奥・手前）　通常攻撃：J\n術技：U を押し続けてため、J で放つ（1段で術技1、2段で術技1→2）\nジャストガード・ジャスト回避の直後の J は最大段階\nジャンプ：Space　ガード：U（Shift）　ガード＋方向キーで回避\n仲間スキル：1（レンへ戻る）・2・3・4（仲間）\nターゲット切替：Tab　共鳴秘技：E（絆ゲージ1本）\nオーバーリミッツ：R（OVLゲージが満タンのとき）\n秘奥義：オーバーリミッツ中に R（絆ゲージ3本）\nメニュー：Esc\n（デバッグ：F9 で敵のHPを残り10に）"
 		if not battle_only:
 			t += "\n\n[b]マップ[/b]\n移動：WASD・矢印キー　調べる：Enter（J）　ダッシュ：Shift を押しながら\nスキット：T　メニュー：M"
 	t += "\n\n[b]回避[/b]\nガードしながら方向を入れると、その方向へ一瞬で移動して攻撃をかわす（移動中は無敵）。\nバトルは奥行きのある 2.5D。上下で奥・手前へ移動でき、回避も奥・手前に出せる。"
 	t += "\n\n[b]ボスの大技[/b]\nボスが大技を構えると、仲間が声をかけ、レンの頭上に対処方法のアイコンが出る。\n矢印なら「ジャンプ」、盾なら「ガード」。外側の輪が内側の円に重なる瞬間に攻撃が来る。"
-	t += "\n\n[b]テイルズ流のコツ[/b]\n通常攻撃 → 特技 → 奥義 の順にキャンセルして繋げよう。\n仲間と同じ敵を叩くと「連携」で絆ゲージが一気にたまる。\n絆ゲージは戦闘をまたいで3本までたまる。秘奥義は2本で2人、3本で3人の合体技になる。"
+	t += "\n\n[b]テイルズ流のコツ[/b]\n敵の技はガードで受けながら術技をため、ジャストで返して一気に放とう。\n仲間と同じ敵を叩くと「連携」で絆ゲージがたまる。絆ゲージは戦闘をまたいで3本までたまる。\n敵の構えに仲間の矢印が出たら、十字キーでその仲間のスキル（見切り）。"
 	return t
 
 
@@ -134,27 +133,18 @@ func _process(delta: float) -> void:
 # ------------------------------------------------------------ 入力設定
 func _setup_input() -> void:
 	# キーボードとゲームパッド（Xbox配置。PlayStation等は同じ位置のボタン）
-	# 移動: 左スティック/十字キー  攻撃: X(□)  術技: B(○)  ジャンプ: A(×)  ガード: LB(L1)  回避: RT(R2)
-	# ターゲット: RB(R1)  共鳴秘技: LT(L2)  オーバーリミッツ／秘奥義: Y(△)  ポーズ: START  スキット: BACK  仲間への指示: 右スティック ←↑→
+	# 移動: 左スティック  攻撃: X(□)  術技: LB(L1)長押し→X(□)  ジャンプ: A(×)  ガード: LB(L1)  回避: RT(R2) か LB＋スティック
+	# ターゲット: 右スティック  共鳴秘技: LT(L2)  オーバーリミッツ／秘奥義: L3  仲間スキル: 十字キー  ポーズ: START  スキット: BACK
 	_bind("move_left", [KEY_A, KEY_LEFT], [JOY_BUTTON_DPAD_LEFT], [[JOY_AXIS_LEFT_X, -1.0]])
 	_bind("move_right", [KEY_D, KEY_RIGHT], [JOY_BUTTON_DPAD_RIGHT], [[JOY_AXIS_LEFT_X, 1.0]])
 	_bind("move_up", [KEY_W, KEY_UP], [JOY_BUTTON_DPAD_UP], [[JOY_AXIS_LEFT_Y, -1.0]])
 	_bind("move_down", [KEY_S, KEY_DOWN], [JOY_BUTTON_DPAD_DOWN], [[JOY_AXIS_LEFT_Y, 1.0]])
 	_bind("attack", [KEY_J, KEY_Z], [JOY_BUTTON_X])
-	# 術技は1つずつ専用のボタン。キーボードは K/L/I/O、パッドは R1 を押しながらフェイスボタン4つ
-	_bind("arte1", [KEY_K, KEY_X], [])
-	_bind("arte2", [KEY_L], [])
-	_bind("arte3", [KEY_I], [])
-	_bind("arte4", [KEY_O], [])
-	_bind("arte_mod", [], [JOY_BUTTON_RIGHT_SHOULDER])
-	_bind("pad_face1", [], [JOY_BUTTON_X])
-	_bind("pad_face2", [], [JOY_BUTTON_Y])
-	_bind("pad_face3", [], [JOY_BUTTON_B])
-	_bind("pad_face4", [], [JOY_BUTTON_A])
-	_bind("arte", [], [])        # タッチ操作の［術技］ボタン（方向と組み合わせる）
+	# 術技はガードため：ガードを押し続けて段階をため、攻撃ボタンでスロット1〜段階数を続けて放つ
+	_bind("arte", [], [])        # タッチ操作の［術技］：押し続けてため、離すと放つ
 	_bind("jump", [KEY_SPACE, KEY_C], [JOY_BUTTON_A])
 	_bind("guard", [KEY_U, KEY_SHIFT], [JOY_BUTTON_LEFT_SHOULDER])
-	_bind("dodge", [], [])       # タッチ操作の［回避］ボタン。ほかはガード＋方向
+	_bind("dodge", [], [], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]])   # パッドは R2（RT）。タッチは［回避］ボタン。ほかはガード＋方向
 	_bind("link", [KEY_E, KEY_V], [], [[JOY_AXIS_TRIGGER_LEFT, 1.0]])
 	_bind("overlimit", [KEY_R, KEY_B], [JOY_BUTTON_LEFT_STICK])
 	_bind("target", [KEY_TAB], [], [[JOY_AXIS_RIGHT_X, -1.0], [JOY_AXIS_RIGHT_X, 1.0]])

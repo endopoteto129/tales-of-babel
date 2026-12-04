@@ -469,7 +469,7 @@ func _artes() -> void:
 	hb.position = Vector2(0, 46)
 	hb.add_theme_constant_override("separation", 10)
 	content.add_child(hb)
-	var keys := [Game.key("arte1"), Game.key("arte2"), Game.key("arte3"), Game.key("arte4")]
+	var keys := ["ため1段目", "ため2段目", "ため3段目（スキル）", "ため4段目（スキル）"]
 	var focus_slot: Button = null
 	for i in range(4):
 		var aid: String = m["slots"][i]
@@ -591,18 +591,18 @@ func _tree() -> void:
 	# 右：選んでいるノードの説明
 	var dp := PanelContainer.new()
 	dp.add_theme_stylebox_override("panel", UI.box(Color(0.03, 0.03, 0.09, 0.75), Color(UI.C_BORDER, 0.5), 1, 6))
-	dp.position = Vector2(630, 60)
-	dp.custom_minimum_size = Vector2(370, 230)
+	dp.position = Vector2(684, 60)
+	dp.custom_minimum_size = Vector2(290, 230)
 	content.add_child(dp)
 	var dv := VBoxContainer.new()
 	dv.add_theme_constant_override("separation", 8)
 	dp.add_child(dv)
 	var hint := UI.label("SPはレベルアップと層の踏破で増えます。", 14, UI.C_DIM)
-	hint.position = Vector2(636, 372)
+	hint.position = Vector2(690, 372)
 	content.add_child(hint)
 	var canvas = TreeCanvas.new()
 	canvas.position = Vector2(0, 50)
-	canvas.size = Vector2(600, 560)
+	canvas.size = Vector2(700, 560)
 	canvas.nodes = nodes
 	canvas.learned = m["nodes"]
 	canvas.sp = m["sp"]
@@ -618,8 +618,8 @@ func _tree() -> void:
 		var b = Button.new()
 		b.text = nd["name"] if learned else "%s\nSP %d" % [nd["name"], nd["cost"]]
 		b.add_theme_font_size_override("font_size", 15)
-		b.position = canvas.pos_of(nd) - Vector2(80, 30) + Vector2(0, 50)
-		b.custom_minimum_size = Vector2(160, 60)
+		b.position = canvas.pos_of(nd) - Vector2(76, 30) + Vector2(0, 50)
+		b.custom_minimum_size = Vector2(152, 60)
 		if learned:
 			b.add_theme_stylebox_override("normal", UI._btn_box("btn_pressed.png"))
 			b.add_theme_color_override("font_color", UI.C_GOLD_HI)
@@ -659,10 +659,10 @@ func _tree_detail(dv: VBoxContainer, nd: Dictionary, state: String, scol: Color,
 		dv.remove_child(c)
 		c.queue_free()
 	dv.add_child(UI.heading(nd["name"], 24))
-	dv.add_child(UI.divider(340))
+	dv.add_child(UI.divider(266))
 	var d := UI.label(nd["desc"], 17)
 	d.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-	d.custom_minimum_size = Vector2(340, 0)
+	d.custom_minimum_size = Vector2(266, 0)
 	dv.add_child(d)
 	var sp := Control.new()
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -692,7 +692,7 @@ class TreeCanvas extends Control:
 
 	func pos_of(n: Dictionary) -> Vector2:
 		var p: Vector2 = n["pos"]
-		return Vector2(110 + p.x * 190, 40 + p.y * 110)
+		return Vector2(86 + p.x * 168, 40 + p.y * 110)
 
 	# 星図のように：うしろに小さな星を散らし、習得した道は金の光の線でつなぐ
 	func _draw() -> void:

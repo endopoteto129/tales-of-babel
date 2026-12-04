@@ -64,6 +64,12 @@ const BREAK_TIME := 3.5
 var flash_t := 0.0
 var guard_t := 0.0
 var guard_pressed_at := -10.0
+# ガードため：ガードを押し続けると段階がたまり、攻撃ボタンで術技スロット1〜段階数を続けて放つ
+const CHARGE_STEPS := [0.5, 1.1, 1.7, 2.3]
+var charge_t := 0.0
+var charge_keep_t := 0.0      # ガードを離した直後も少しだけ段階を残す
+var charge_shown := 0
+var arte_queue: Array = []    # ため撃ちで続けて出す残りのスロット
 var dodge_t := 0.0       # 回避（方向＋ガード）中の残り時間
 var dodge_cd := 0.0
 var dodge_at := -10.0     # 回避を出した時刻（ジャスト回避の判定）
@@ -364,7 +370,11 @@ func _player_control(dt: float) -> void:
 	if Input.is_action_just_pressed("dodge") and on_ground() and dodge_cd <= 0.0 and state in ["idle", "move", "guard"]:
 		_dodge(Vector2(dir, dz) if Vector2(dir, dz).length() > 0.35 else Vector2(-facing, 0))
 		return
-	var guarding = Input.is_action_pressed("guard") and on_ground()
+	# タッチの［術技］は、押し続けてため、離して放つ
+	if Input.is_action_just_released("arte") and on_ground():
+		if fire_charge(charge_max() if in_just_window() else maxi(1, charge_stage())):
+			return
+	var guarding = (Input.is_action_pressed("guard") or Input.is_action_pressed("arte")) and on_ground()
 	if Input.is_action_just_pressed("guard"):
 		guard_pressed_at = battle.time
 		# キーボードでは、方向を入れながらガードでも回避できる（パッドは RT）
@@ -377,32 +387,41 @@ func _player_control(dt: float) -> void:
 			guard_t = 0.0
 		vx = 0.0
 		vz = 0.0
+		charge_t += dt
+		charge_keep_t = 0.25
+		var cs := charge_stage()
+		if cs > charge_shown:
+			charge_shown = cs
+			battle.on_charge_stage(self, cs)
 		# ガード中に方向を入れても回避
 		if dodge_cd <= 0.0 and not dpad and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right") or (battle.depth and (Input.is_action_just_pressed("move_up") or Input.is_action_just_pressed("move_down")))):
 			_dodge(Vector2(dir, dz) if Vector2(dir, dz).length() > 0.35 else Vector2(-1 if Input.is_action_just_pressed("move_left") else 1, 0))
 			return
-		if Input.is_action_just_pressed("attack") or arte_pressed() >= 0:
-			pass
-		else:
+		if not Input.is_action_just_pressed("attack"):
 			return
 	elif state == "guard":
 		set_state("idle")
+	if not guarding:
+		charge_keep_t -= dt
+		if charge_keep_t <= 0.0:
+			charge_t = 0.0
+			charge_shown = 0
 
-	var mod: bool = Input.is_action_pressed("arte_mod")
-	if Input.is_action_just_pressed("jump") and on_ground() and not mod:
+	if Input.is_action_just_pressed("jump") and on_ground():
 		vy = 720.0
 		h = 1.0
 		set_state("jump")
 		Sfx.play("jump")
-	if Input.is_action_just_pressed("attack") and not mod:
+	if Input.is_action_just_pressed("attack"):
+		# ジャストの直後は最大段階、ガードでためていればその段階の術技を続けて放つ
+		var n: int = charge_max() if in_just_window() else charge_stage()
+		if n >= 1 and fire_charge(n):
+			if in_just_window():
+				battle.just_t = -10.0
+			return
 		_auto_face()
 		_depth_assist()
 		start_normal()
-		return
-	var aslot := arte_pressed()
-	if aslot >= 0:
-		_auto_face()
-		use_slot(aslot)
 		return
 	vz = dz * speed * 0.65
 	if abs(dir) > 0.2 or abs(dz) > 0.2:
@@ -457,19 +476,6 @@ func _ai_escape() -> void:
 		set_state("move")
 
 
-# 押された術技ボタンのスロット（押されていなければ -1）。
-# キーボードは K/L/I/O、パッドは Y/B と RT＋Y/B。タッチの［術技］だけ方向と組み合わせる
-func arte_pressed() -> int:
-	for i in range(4):
-		if Input.is_action_just_pressed("arte%d" % (i + 1)):
-			return i
-		if Input.is_action_pressed("arte_mod") and Input.is_action_just_pressed("pad_face%d" % (i + 1)):
-			return i
-	if Input.is_action_just_pressed("arte"):
-		return _dir_slot()
-	return -1
-
-
 static func _dpad_down() -> bool:
 	for dev in Input.get_connected_joypads():
 		for b in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
@@ -484,16 +490,6 @@ static func _stick() -> Vector2:
 		if v.length() > 0.4:
 			return v
 	return Vector2.ZERO
-
-
-func _dir_slot() -> int:
-	if Input.is_action_pressed("move_up"):
-		return 1
-	if Input.is_action_pressed("move_down"):
-		return 2
-	if abs(Input.get_axis("move_left", "move_right")) > 0.3:
-		return 3
-	return 0
 
 
 # 2.5D：攻撃を出すとき、近くの狙っている敵の奥行きへ少し寄せる（空振りしにくく）
@@ -514,18 +510,78 @@ func _auto_face() -> void:
 			facing = 1 if d > 0 else -1
 
 
+func charge_max() -> int:
+	if skills.has("charge_4"):
+		return 4
+	if skills.has("charge_3"):
+		return 3
+	return 2
+
+
+func charge_speed() -> float:
+	return (1.35 if skills.has("charge_fast") else 1.0) * Game.bmod("charge_speed_mult")
+
+
+func charge_stage() -> int:
+	var n := 0
+	for i in range(charge_max()):
+		if charge_t * charge_speed() >= CHARGE_STEPS[i]:
+			n = i + 1
+	return n
+
+
+# ジャストガード／ジャスト回避の直後か（このときの攻撃は最大段階のため撃ち）
+func in_just_window() -> bool:
+	return battle.time - battle.just_t < 0.6 and battle.just_t > 0.0
+
+
+# ため撃ち：スロット1〜n を続けて放つ。撃てたら true
+func fire_charge(n: int) -> bool:
+	var slots: Array = []
+	for i in range(mini(n, arte_slots.size())):
+		if arte_slots[i] != "":
+			slots.append(i)
+	if slots.is_empty():
+		return false
+	charge_t = 0.0
+	charge_keep_t = 0.0
+	if state == "guard":
+		set_state("idle")
+	_auto_face()
+	_depth_assist()
+	arte_queue = slots.slice(1)
+	if not use_slot_forced(slots[0]):
+		arte_queue = []
+		return false
+	if slots.size() > 1:
+		battle.on_charge_fire(self, slots.size())
+	return true
+
+
+func use_slot_forced(slot: int) -> bool:
+	var aid: String = arte_slots[slot] if slot < arte_slots.size() else ""
+	if aid == "":
+		return false
+	return use_arte(aid, true)
+
+
+# 硬直に入ったら、ため撃ちの残りを出す
+func _next_queued() -> bool:
+	while not arte_queue.is_empty():
+		var sl: int = arte_queue.pop_front()
+		if use_slot_forced(sl):
+			return true
+	return false
+
+
 func handle_buffered_input() -> void:
 	# 行動中に押されたボタンを次の行動へ繋ぐ（先行入力）
 	if not is_player:
 		return
-	if Input.is_action_just_pressed("attack") and not Input.is_action_pressed("arte_mod"):
-		buffered = "attack"
+	if Input.is_action_just_pressed("attack"):
+		# ジャストの直後に押した攻撃は、硬直が明けたら最大段階のため撃ちになる
+		buffered = "charge" if in_just_window() else "attack"
 		buffer_t = 0.3
-	else:
-		var s := arte_pressed()
-		if s >= 0:
-			buffered = "arte%d" % s
-			buffer_t = 0.3
 
 
 # ------------------------------------------------------------ 行動
@@ -587,7 +643,7 @@ func can_chain_to(level: int) -> bool:
 	return false
 
 
-func use_arte(aid: String) -> bool:
+func use_arte(aid: String, forced := false) -> bool:
 	var a: Dictionary = DB.arte(aid)
 	var cost = arte_cost(aid)
 	if tp < cost:
@@ -598,7 +654,7 @@ func use_arte(aid: String) -> bool:
 	if kind in ["spell", "heal", "support"]:
 		if not on_ground():
 			return false
-		if state == "act" and not can_chain_to(1):
+		if state == "act" and not forced and not can_chain_to(1):
 			return false
 		var tgt = _pick_cast_target(a)
 		if tgt == null:
@@ -617,7 +673,7 @@ func use_arte(aid: String) -> bool:
 		Sfx.play("cast")
 		return true
 	var lvl = arte_level(a)
-	if state == "act" and not can_chain_to(lvl):
+	if state == "act" and not forced and not can_chain_to(lvl):
 		return false
 	if state == "act" and lvl <= act_level:
 		chain_count += 1
@@ -699,12 +755,18 @@ func _tick_act(dt: float) -> void:
 	else:
 		act["dash_now"] = false
 	if act_t >= su + ac:
+		if team == 0 and not arte_queue.is_empty() and _next_queued():
+			return
 		# 硬直中はキャンセル受付
 		if team == 0 and buffered != "":
 			var b = buffered
 			buffered = ""
 			if b == "attack" and act_level == 0:
 				if start_normal():
+					return
+			elif b == "charge":
+				battle.just_t = -10.0
+				if fire_charge(charge_max()):
 					return
 			elif b.begins_with("arte"):
 				if use_slot(int(b.substr(4))):

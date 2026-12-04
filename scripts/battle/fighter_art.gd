@@ -42,6 +42,9 @@ static func draw_fighter(f: Fighter) -> void:
 	if f.state == "guard":
 		var gc = Color(0.5, 0.8, 1.0, 0.45 + sin(f.anim_t * 20.0) * 0.1)
 		f.draw_arc(Vector2(f.facing * 10, -f.body.y / 2.0), f.body.y * 0.62, -PI / 2.6 if f.facing > 0 else PI - PI / 2.6, (PI / 2.6) if f.facing > 0 else PI + PI / 2.6, 16, gc, 5.0)
+	# ガードため：頭上に段階の玉。ジャストの直後は全部が金色に光る（攻撃で最大段階）
+	if f.is_player and not f.dead and (f.state == "guard" or f.charge_keep_t > 0.0 or f.in_just_window()) and (f.charge_t > 0.05 or f.in_just_window()):
+		_draw_charge(f, a)
 	# 予備動作（敵の攻撃予告）
 	if f.team == 1 and f.state == "act" and f.act_t < f.act.get("startup", 0.0):
 		var k: float = f.act_t / max(0.01, f.act.get("startup", 0.3))
@@ -51,6 +54,31 @@ static func draw_fighter(f: Fighter) -> void:
 		_draw_counter_hint(f, top)
 	elif f.team == 1 and f.state == "act" and f.act.has("chain"):
 		_draw_counter_hint(f, -f.body.y - 28)
+
+
+static func _draw_charge(f: Fighter, a: float) -> void:
+	var mx: int = f.charge_max()
+	var just: bool = f.in_just_window()
+	var st: int = mx if just else f.charge_stage()
+	var gap := 22.0
+	var y0: float = -f.body.y - 78.0
+	var x0: float = -gap * (mx - 1) / 2.0
+	var tt: float = f.charge_t * f.charge_speed()
+	for i in range(mx):
+		var c := Vector2(x0 + gap * i, y0)
+		var on: bool = i < st
+		var col: Color = Color(1.0, 0.85, 0.35) if just else Color(0.55, 0.9, 1.0)
+		f.draw_circle(c, 9.0, Color(0, 0, 0, 0.55 * a))
+		if on:
+			var pulse: float = 1.0 + (sin(f.anim_t * 18.0) * 0.12 if just else 0.0)
+			f.draw_circle(c, 7.0 * pulse, Color(col.r, col.g, col.b, a))
+			f.draw_circle(c, 11.0 * pulse, Color(col.r, col.g, col.b, 0.25 * a))
+		elif i == st and not just:
+			# ためている途中の玉は、輪が満ちていく
+			var lo: float = 0.0 if i == 0 else Fighter.CHARGE_STEPS[i - 1]
+			var k: float = clampf((tt - lo) / (Fighter.CHARGE_STEPS[i] - lo), 0.0, 1.0)
+			f.draw_arc(c, 7.0, -PI / 2, -PI / 2 + TAU * k, 20, Color(col.r, col.g, col.b, 0.9 * a), 3.0)
+		f.draw_string(UI.FONT_BOLD, c + Vector2(-4, 5), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.1, 0.1, 0.15, a) if on else Color(1, 1, 1, 0.6 * a))
 
 
 # 仲間スキルで返せる技の溜め中：頭上に、その仲間の色の丸と十字キーの向き
