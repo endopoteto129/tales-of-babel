@@ -10,8 +10,15 @@ func _shot(name: String) -> void:
 	print("[con] shot ", name)
 
 
-func _battle(main: Main, f: int, ids: Array, kind: String) -> Node:
+func _battle(main: Main, f: int, ids: Array, kind: String, need := "") -> Node:
 	Game.debug_setup(f, kind == "boss")
+	if need != "":
+		# その仲間を必ず連れていく（並びの最後の仲間と入れ替え）
+		Game.join(need)
+		var act: Array = Game.active_party()
+		if not act.any(func(m) -> bool: return m["id"] == need):
+			act[-1]["active"] = false
+			Game.member(need)["active"] = true
 	for k in DB.Tutorials.ORDER:
 		Game.flags["tut_" + k] = true
 	main.busy = false
@@ -87,24 +94,39 @@ func _ready() -> void:
 	await get_tree().create_timer(2.0).timeout
 	print("[con] zone armor %.0f -> %.0f (max %.0f)" % [before, z.armor, z.armor_max])
 	await _shot("5_repair")
-	# 相棒ボタン：交代ボタンの長押し
-	b = await _battle(main, 3, ["oni", "oni"], "battle")
-	var p0: Fighter = b.player
-	print("[con] dbg started=", b.started, " paused=", b.paused, " frozen=", b.frozen, " party=", b.party.size())
-	_act("switch", true)
-	await get_tree().process_frame
-	print("[con] dbg held=", b.switch_held)
-	await get_tree().create_timer(0.45).timeout
-	await _shot("6_partner")
-	_act("switch", false)
+	# 仲間スキル：十字キー。居合（光る斬撃）の溜め中にジンのスキル → 見切り
+	b = await _battle(main, 3, ["oni", "oni"], "battle", "jin")
+	print("[con] slots=", b.skill_slots().keys().map(func(k) -> String: return k + ":" + b.skill_slots()[k].cid))
+	var oni2: Fighter = b.enemies[0]
+	_force(oni2, "居合")
 	await get_tree().create_timer(0.2).timeout
-	print("[con] partner count=", b.partner_count, " player kept=", b.player == p0)
-	_act("switch", true)
+	await _shot("6_counter_hint")
+	var jd: String = b.skill_dir_of("jin")
+	_act("skill_" + jd, true)
 	await get_tree().process_frame
+	_act("skill_" + jd, false)
+	await get_tree().create_timer(0.08).timeout
+	await _shot("6b_skill_focus")
+	print("[con] counter=", b.counter_count, " player=", b.player.cid, " oni state=", oni2.state, " break=", oni2.break_t)
+	await get_tree().create_timer(0.6).timeout
+	await _shot("6c_after")
+	_act("skill_" + jd, true)
 	await get_tree().process_frame
-	_act("switch", false)
+	_act("skill_" + jd, false)
 	await get_tree().create_timer(0.2).timeout
-	print("[con] tap switched=", b.player != p0)
+	print("[con] cooldown left=%.1f" % b.skill_ready_in("jin"))
+	_act("skill_up", true)
+	await get_tree().process_frame
+	_act("skill_up", false)
+	await get_tree().create_timer(0.3).timeout
+	print("[con] back to ren=", b.player.cid == "ren")
+	# 詠唱（呪詛）はアンジーの封魔陣で止まる
+	b = await _battle(main, 2, ["ikei"], "battle", "angie")
+	_force(b.enemies[0], "呪詛")
+	await get_tree().create_timer(0.3).timeout
+	b.use_skill_slot(b.skill_dir_of("angie"))
+	await get_tree().create_timer(0.2).timeout
+	print("[con] angie counter=", b.counter_count, " ikei state=", b.enemies[0].state)
 	# リザルト：助けてくれた仲間とEXPの伸び
 	b = await _battle(main, 5, ["book", "book"], "battle")
 	b.helps = {}

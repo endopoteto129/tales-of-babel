@@ -352,6 +352,12 @@ func _physics(dt: float) -> void:
 func _player_control(dt: float) -> void:
 	var dir = Input.get_axis("move_left", "move_right")
 	var dz: float = Input.get_axis("move_down", "move_up") if battle.depth else 0.0
+	# 戦闘中の十字キーは仲間スキル。移動はスティック（とキーボード）だけ
+	var dpad := _dpad_down()
+	if dpad:
+		var st := _stick()
+		dir = st.x
+		dz = -st.y if battle.depth else 0.0
 	if dodge_t > 0.0:
 		return
 	# 回避ボタン（パッドは RT）：倒している方向へ。倒していなければ後ろへ
@@ -372,7 +378,7 @@ func _player_control(dt: float) -> void:
 		vx = 0.0
 		vz = 0.0
 		# ガード中に方向を入れても回避
-		if dodge_cd <= 0.0 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right") or (battle.depth and (Input.is_action_just_pressed("move_up") or Input.is_action_just_pressed("move_down")))):
+		if dodge_cd <= 0.0 and not dpad and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right") or (battle.depth and (Input.is_action_just_pressed("move_up") or Input.is_action_just_pressed("move_down")))):
 			_dodge(Vector2(dir, dz) if Vector2(dir, dz).length() > 0.35 else Vector2(-1 if Input.is_action_just_pressed("move_left") else 1, 0))
 			return
 		if Input.is_action_just_pressed("attack") or arte_pressed() >= 0:
@@ -462,6 +468,22 @@ func arte_pressed() -> int:
 	if Input.is_action_just_pressed("arte"):
 		return _dir_slot()
 	return -1
+
+
+static func _dpad_down() -> bool:
+	for dev in Input.get_connected_joypads():
+		for b in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+			if Input.is_joy_button_pressed(dev, b):
+				return true
+	return false
+
+
+static func _stick() -> Vector2:
+	for dev in Input.get_connected_joypads():
+		var v := Vector2(Input.get_joy_axis(dev, JOY_AXIS_LEFT_X), Input.get_joy_axis(dev, JOY_AXIS_LEFT_Y))
+		if v.length() > 0.4:
+			return v
+	return Vector2.ZERO
 
 
 func _dir_slot() -> int:

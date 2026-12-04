@@ -48,6 +48,32 @@ static func draw_fighter(f: Fighter) -> void:
 		var top = -f.body.y - 28
 		f.draw_string(UI.FONT_BOLD, Vector2(-8, top), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(1.0, 0.3 + k * 0.5, 0.2, a))
 		f.draw_circle(Vector2(0, -f.body.y / 2.0), f.body.x * (0.4 + k * 0.5), Color(1, 0.2, 0.1, 0.12 * k))
+		_draw_counter_hint(f, top)
+	elif f.team == 1 and f.state == "act" and f.act.has("chain"):
+		_draw_counter_hint(f, -f.body.y - 28)
+
+
+# 仲間スキルで返せる技の溜め中：頭上に、その仲間の色の丸と十字キーの向き
+static func _draw_counter_hint(f: Fighter, top: float) -> void:
+	var kind: String = DB.AllySkills.counter_of(f.act)
+	if kind == "":
+		return
+	var cid: String = DB.AllySkills.owner_of(kind)
+	var d: String = f.battle.skill_dir_of(cid)
+	if d == "" or d == "up":
+		return
+	var ally: Fighter = f.battle.skill_slots().get(d)
+	if ally == null or not ally.alive():
+		return
+	var ready: bool = f.battle.skill_ready_in(cid) <= 0.0
+	var c := Vector2(30, top - 10)
+	var pulse: float = 0.7 + sin(f.anim_t * 14.0) * 0.3
+	var col: Color = DB.ccolor(cid).lightened(0.35)
+	f.draw_circle(c, 17, Color(0, 0, 0, 0.7))
+	f.draw_circle(c, 15, Color(col.r, col.g, col.b, (0.95 * pulse) if ready else 0.35))
+	f.draw_string(UI.FONT_BOLD, c + Vector2(-9, 8), {"left": "←", "right": "→", "down": "↓"}[d], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.08, 0.05, 0.1))
+	f.draw_string_outline(UI.FONT_BOLD, c + Vector2(20, 6), DB.cname(cid), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color(0, 0, 0, 0.8))
+	f.draw_string(UI.FONT_BOLD, c + Vector2(20, 6), DB.cname(cid), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col)
 
 
 # ------------------------------------------------------------ ドット絵のシート（8列。行は下の表）

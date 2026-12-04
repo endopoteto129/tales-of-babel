@@ -54,6 +54,7 @@ var assist_ready: Dictionary = {}   # 仲間 -> 次に援護できる時刻
 var covers_left := 2                # ピンチでかばえる回数（1戦）
 var ambush_covered := false
 var evade_t := -10.0
+var just_t := -10.0   # 最後にジャストガード／ジャスト回避が決まった時刻
 var last_helper := ""               # 最後に助けてくれた仲間（共鳴秘技の相手になる）
 var assist_count := 0
 const ASSIST_CD := 5.0
@@ -171,6 +172,7 @@ func _ready() -> void:
 	law.setup(self)
 	first_strike_t = Game.bmod("first_strike")
 	link = clampf(float(Game.flags.get("bond_gauge", 0.0)) + Game.bmod("link_start"), 0.0, LINK_MAX)
+	ovl_gauge = clampf(float(Game.flags.get("ovl_gauge", 0.0)), 0.0, OVL_MAX)
 	_apply_advantage(str(params.get("adv", "")))
 	hud.build()
 	_intro()
@@ -194,6 +196,8 @@ func on_evade(f: Fighter, att: Fighter) -> void:
 
 # ジャストガード・ジャスト回避が決まった瞬間の手応え：止め・白い光・輪・軽い揺れ
 func just_feedback(f: Fighter) -> void:
+	add_ovl_charge(9.0)
+	just_t = time
 	hitstop = maxf(hitstop, 0.16)
 	f.flash_t = 0.12
 	spawn_fx("ring", f.center(), Color(0.7, 1.0, 1.0))
@@ -420,7 +424,7 @@ func _check_tutorials() -> void:
 		_tutorial("teamwork")
 	elif link >= LINK_STOCK and link_unlocked() and not Game.flags.get("tut_link", false):
 		_tutorial("link")
-	elif ovl_t > 0.0 and link >= LINK_STOCK and not Game.flags.get("tut_mystic", false):
+	elif ovl_t > 0.0 and link >= LINK_MAX - 0.5 and not Game.flags.get("tut_mystic", false):
 		_tutorial("mystic")
 
 
@@ -442,6 +446,7 @@ func _process(delta: float) -> void:
 	first_strike_t = max(0.0, first_strike_t - dt)
 	if started:
 		ambush_t = maxf(0.0, ambush_t - dt)
+	guard_up_t = maxf(0.0, guard_up_t - dt)
 	if ovl_t > 0.0:
 		ovl_t -= dt
 		if ovl_t <= 0.0:
@@ -478,7 +483,9 @@ func _process(delta: float) -> void:
 		if combo_t <= 0.0:
 			_end_combo()
 	shake_amt = max(0.0, shake_amt - delta * 3.0)
-	world.position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake_amt * 10.0
+	_tick_focus(delta)
+	world.scale = Vector2(cam_zoom, cam_zoom)
+	world.position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake_amt * 10.0 + cam_focus * (1.0 - cam_zoom)
 	flash_col.a = max(0.0, flash_col.a - delta * 2.0)
 	if player_target == null or not player_target.alive():
 		player_target = nearest_enemy(player) if player else null
@@ -528,7 +535,7 @@ func _poll_commands() -> void:
 		fire_finisher()
 	elif Input.is_action_just_pressed("target"):
 		_cycle_target()
-	elif _poll_switch_hold():
+	elif _poll_ally_skill():
 		pass
 	elif Input.is_action_just_pressed("link"):
 		try_link()
@@ -537,10 +544,215 @@ func _poll_commands() -> void:
 			fire_finisher()
 		else:
 			_press_overlimit()
-	else:
-		for i in range(3):
-			if Input.is_action_just_pressed("ally%d" % (i + 1)):
-				_shortcut(i + 1)
+
+
+# ------------------------------------------------------------ 仲間スキル（十字キー）
+# 上でレンへ戻り、左・右・下で出撃中の仲間のスキル。押した仲間がすぐ技を出し、操作がその仲間へ移る。
+# 敵の「その仲間でしか返せない技」の溜め中に当てると見切りになり、敵が大きく崩れる。
+const SKILL_DIRS := ["up", "left", "right", "down"]
+var skill_cd: Dictionary = {}      # cid → 使えるようになる時刻
+var skill_uses := 0
+var counter_count := 0
+var focus_f: Fighter = null       # 操作が移った瞬間に目立たせる仲間
+var focus_t := 0.0
+var cam_zoom := 1.0
+var cam_focus := Vector2.ZERO
+
+
+func skill_slots() -> Dictionary:
+	var out := {}
+	var others: Array = []
+	for p in party:
+		if p.cid == "ren":
+			out["up"] = p
+		else:
+			others.append(p)
+	for i in range(mini(3, others.size())):
+		out[SKILL_DIRS[i + 1]] = others[i]
+	return out
+
+
+func skill_dir_of(cid: String) -> String:
+	var sl := skill_slots()
+	for d in sl:
+		if sl[d].cid == cid:
+			return d
+	return ""
+
+
+func skill_ready_in(cid: String) -> float:
+	return maxf(0.0, float(skill_cd.get(cid, 0.0)) - time)
+
+
+func _poll_ally_skill() -> bool:
+	for d in SKILL_DIRS:
+		if Input.is_action_just_pressed("skill_" + d):
+			use_skill_slot(d)
+			return true
+	if Input.is_action_just_pressed("skill_cycle"):
+		# タッチ操作：まだ使える仲間を順に
+		for d in ["left", "right", "down"]:
+			var f: Fighter = skill_slots().get(d)
+			if f and f.alive() and skill_ready_in(f.cid) <= 0.0:
+				use_skill_slot(d)
+				return true
+		use_skill_slot("up")
+		return true
+	return false
+
+
+func use_skill_slot(d: String) -> void:
+	if player == null or frozen or ended:
+		return
+	var f: Fighter = skill_slots().get(d)
+	if f == null:
+		return
+	if not f.alive():
+		popup_text(f.head() + Vector2(0, -30), "戦闘不能", Color(1, 0.5, 0.5), 16)
+		Sfx.play("cancel")
+		return
+	if d == "up":
+		# レンへ戻る（戻りざまに一太刀）
+		if f == player:
+			return
+		_focus_on(f)
+		switch_to(f, true)
+		return
+	if skill_ready_in(f.cid) > 0.0:
+		popup_text(f.head() + Vector2(0, -30), "準備中 %d" % ceili(skill_ready_in(f.cid)), Color(0.8, 0.8, 0.9), 16)
+		Sfx.play("cancel")
+		return
+	if f.held or f.state == "dead":
+		popup_text(f.head() + Vector2(0, -30), "手が離せない", Color(0.8, 0.8, 0.9), 16)
+		return
+	skill_cd[f.cid] = time + DB.AllySkills.CD * Game.bmod("skill_cd_mult")
+	skill_uses += 1
+	Game.count("ally_skills")
+	_focus_on(f)
+	if f != player:
+		switch_to(f, false)
+	_ally_skill(f)
+
+
+# 操作が移った仲間を見失わないように：一瞬止めて、その仲間に寄り、ほかを暗くする
+func _focus_on(f: Fighter) -> void:
+	focus_f = f
+	focus_t = 0.45
+	cam_focus = f.position + Vector2(0, -f.body.y * 0.5)
+	cam_zoom = 1.12
+	hitstop = maxf(hitstop, 0.15)
+	f.flash_t = 0.1
+	spawn_fx("ring", Vector2(f.x, f.ground_y()), DB.ccolor(f.cid).lightened(0.4), 1.2)
+	Sfx.play("link", 1.4, -6)
+
+
+func _tick_focus(delta: float) -> void:
+	if focus_t > 0.0:
+		focus_t -= delta
+	var dim: float = clampf(focus_t / 0.2, 0.0, 1.0) * 0.55
+	world.modulate = Color(1.0 - dim, 1.0 - dim, 1.0 - dim * 0.8)
+	# 技名や「見切り！」は暗くしない
+	layer_fx.modulate = Color(1.0 / (1.0 - dim), 1.0 / (1.0 - dim), 1.0 / (1.0 - dim * 0.8))
+	for p in party + enemies:
+		if not is_instance_valid(p):
+			continue
+		if p == focus_f and dim > 0.0:
+			p.modulate = Color(1.0 / (1.0 - dim), 1.0 / (1.0 - dim), 1.0 / (1.0 - dim * 0.8))
+		elif p.modulate != Color.WHITE and (p != focus_f or dim <= 0.0):
+			p.modulate = Color.WHITE
+	cam_zoom = lerpf(cam_zoom, 1.0, clampf(delta * 6.0, 0.0, 1.0)) if focus_t < 0.25 else cam_zoom
+
+
+func _counter_target(kind: String) -> Fighter:
+	if kind == "":
+		return null
+	var best: Fighter = null
+	for e in enemies:
+		if not e.alive() or e.state != "act":
+			continue
+		if DB.AllySkills.counter_of(e.act) != kind:
+			continue
+		# 溜め中か、連打の途中
+		if e.act_t < e.act.get("startup", 0.0) or (kind == "heavy" and e.act.has("chain")):
+			if best == null or absf(e.x - player.x) < absf(best.x - player.x):
+				best = e
+	return best
+
+
+func _ally_skill(f: Fighter) -> void:
+	var sk: Dictionary = DB.AllySkills.DATA.get(f.cid, {})
+	if sk.is_empty():
+		return
+	popup_text(f.head() + Vector2(0, -40), sk["name"], sk["color"].lightened(0.3), 24, true)
+	if sk.has("heal"):
+		for p in party:
+			if p.alive():
+				p.hp = minf(p.max_hp, p.hp + p.max_hp * float(sk["heal"]))
+				spawn_fx("heal", p.center(), sk["color"])
+		Sfx.play("heal")
+		return
+	var kind: String = sk["counter"]
+	var ce: Fighter = _counter_target(kind)
+	var tgt: Fighter = ce if ce else (player_target if player_target and player_target.alive() else nearest_enemy(f))
+	if tgt == null:
+		return
+	f.target = tgt
+	if not sk.get("ranged", false) and not sk.get("magic", false):
+		# 前衛は敵の前へ踏み込む
+		var side: float = -1.0 if f.x < tgt.x else 1.0
+		spawn_fx("dust", Vector2(f.x, f.ground_y()), Color(1, 1, 1, 0.7), 0.8)
+		f.x = clampf(tgt.x + side * (tgt.body.x / 2.0 + 40.0), LEFT + 30, RIGHT - 30)
+		f.z = tgt.z
+		f.h = 0.0
+		f.vy = 0.0
+	f.facing = 1 if tgt.x > f.x else -1
+	f.cast_id = ""
+	f.act = {"startup": 0.0, "active": 0.0, "recovery": 0.3}
+	f.act_t = 0.0
+	f.act_level = 1
+	f.set_state("act")
+	f.invul = maxf(f.invul, 0.5)
+	if f.cid == "john":
+		guard_up_t = 3.0   # しばらく全員の被ダメージを減らす
+	if f.cid == "angie":
+		_clear_enemy_shots(tgt)
+	var spec := {"power": sk["power"], "knock": 160.0, "launch": 0.0, "color": sk["color"], "stun": 1.6,
+		"magic": sk.get("magic", false), "element": sk.get("element", "")}
+	apply_hit(f, tgt, spec, sk["power"], sk.get("ranged", false) or sk.get("magic", false), f.facing)
+	spawn_hit(tgt.center(), sk["color"], f.facing, "magic" if sk.get("magic", false) else "melee", true, ce != null)
+	if ce:
+		_counter_break(ce, f, kind)
+
+
+# 見切り：その仲間でしか返せない技を返した。技は止まり、大きく崩れる
+func _counter_break(e: Fighter, f: Fighter, kind: String) -> void:
+	counter_count += 1
+	Game.count("counters")
+	if warn_f == e:
+		warn_f = null
+	var dir: int = 1 if e.x > f.x else -1
+	if e.armor_max > 0.0 and e.break_t <= 0.0:
+		e.armor = 0.0
+		e.break_t = e.BREAK_TIME
+		on_break(e)
+	e._stagger(2.2, dir, 240)
+	popup_text(e.head() + Vector2(0, -50), "見切り！", Color(1.0, 0.9, 0.5), 34, true)
+	spawn_fx("break", e.center(), DB.AllySkills.DATA[f.cid]["color"], 1.3)
+	hitstop = maxf(hitstop, 0.22)
+	shake(0.6)
+	Sfx.play("crit", 0.9)
+	_helped_by(f, 12.0)
+	if link_unlocked():
+		add_link(15.0 * Game.bmod("link_gain_mult"))
+	add_ovl_charge(12.0)
+
+
+func _clear_enemy_shots(_t: Fighter) -> void:
+	for pr in projectiles.duplicate():
+		if is_instance_valid(pr) and pr.get("team") == 1:
+			spawn_fx("spark", pr.position, Color(0.85, 0.6, 1.0))
+			pr.queue_free()
+			projectiles.erase(pr)
 
 
 # ------------------------------------------------------------ 交代
@@ -552,111 +764,11 @@ var chain_switch_count := 0
 const SWITCH_CD := 0.9
 
 
-# 交代ボタン：短く押すと交代、長押しで相棒が術技を撃つ（イースX風の同時操作の試作）
-var switch_held := false
-var switch_hold_t := 0.0
-var partner_fired := false
-var partner_cid := ""
-var partner_count := 0
-const PARTNER_HOLD := 0.28
-const PARTNER_CD := 2.5
-var partner_cd := 0.0
-
-
-func _poll_switch_hold() -> bool:
-	if Input.is_action_just_pressed("switch"):
-		switch_held = true
-		switch_hold_t = 0.0
-		partner_fired = false
-		return true
-	if not switch_held:
-		return false
-	if Input.is_action_pressed("switch"):
-		switch_hold_t += get_process_delta_time()
-		if switch_hold_t >= PARTNER_HOLD and not partner_fired:
-			partner_fired = true
-			partner_arte()
-		return false
-	switch_held = false
-	if not partner_fired:
-		switch_next()
-	return true
-
-
-func partner() -> Fighter:
-	var best: Fighter = null
-	for p in party:
-		if p == player or not p.alive():
-			continue
-		if p.cid == partner_cid:
-			return p
-		if best == null or p.cid == last_helper:
-			best = p
-	return best
-
-
-func partner_arte() -> void:
-	var f: Fighter = partner()
-	if f == null or frozen or ended or not player.is_player:
-		return
-	if time < partner_cd:
-		popup_text(f.head() + Vector2(0, -30), "相棒 準備中", Color(0.8, 0.8, 0.9), 16)
-		return
-	if f.state in ["hit", "dead"] or f.held:
-		popup_text(f.head() + Vector2(0, -30), "手が離せない", Color(0.8, 0.8, 0.9), 16)
-		return
-	var aid: String = ""
-	for a in f.arte_slots:
-		if a != "" and DB.arte(a)["kind"] != "heal":
-			aid = a
-			break
-	if aid == "":
-		return
-	var tgt: Fighter = player_target if player_target and player_target.alive() else nearest_enemy(f)
-	if tgt == null:
-		return
-	var a: Dictionary = DB.arte(aid)
-	f.act = {}
-	f.cast_id = ""
-	f.set_state("idle")
-	f.target = tgt
-	if not a["kind"] in ["spell", "support"] and absf(tgt.x - f.x) > 200.0:
-		# 前衛の相棒は敵の横へ駆けつける
-		var side: float = -1.0 if player.x < tgt.x else 1.0
-		f.x = clampf(tgt.x + side * (tgt.body.x / 2.0 + 40.0), LEFT + 30, RIGHT - 30)
-		f.z = tgt.z
-		spawn_fx("hit", f.center(), DB.ccolor(f.cid), 0.8)
-	f.facing = 1 if tgt.x > f.x else -1
-	if f.tp < f.arte_cost(aid):
-		f.tp = f.arte_cost(aid)  # 相棒への指示はTPが足りなくても一度は応える（試作）
-	if f.use_arte(aid):
-		if f.state == "cast":
-			f.cast_time *= 0.5
-		partner_count += 1
-		partner_cd = time + PARTNER_CD
-		popup_text(f.head() + Vector2(0, -36), "相棒！ " + DB.cname(f.cid), DB.ccolor(f.cid).lightened(0.4), 20, true)
-		Sfx.play("confirm", 1.3, -6)
-		add_link(3.0 * Game.bmod("link_gain_mult"))
-		Game.count("partner_artes")
-
-
-func switch_next() -> void:
-	if player == null or not player.is_player or frozen or ended or time < switch_cd:
-		return
-	var alive: Array = party.filter(func(p) -> bool: return p.alive())
-	if alive.size() < 2:
-		return
-	var idx: int = alive.find(player)
-	var nxt: Fighter = alive[(idx + 1) % alive.size()]
-	switch_to(nxt)
-
-
-func switch_to(nxt: Fighter) -> void:
+func switch_to(nxt: Fighter, entry_attack: bool = true) -> void:
 	var old: Fighter = player
 	if nxt == old or not nxt.alive():
 		return
 	switch_cd = time + SWITCH_CD
-	partner_cid = old.cid
 	old.is_player = false
 	old.ai_t = 0.4
 	old.tp = minf(old.max_tp, old.tp + old.max_tp * 0.06)
@@ -672,7 +784,7 @@ func switch_to(nxt: Fighter) -> void:
 	Sfx.play("link", 1.6, -8)
 	switch_count += 1
 	var tgt: Fighter = player_target if player_target and player_target.alive() else nearest_enemy(nxt)
-	if tgt == null:
+	if tgt == null or not entry_attack:
 		hud.on_switch(nxt)
 		return
 	# 前のキャラの攻撃がこの敵に当たったばかりなら、交代連携
@@ -909,6 +1021,11 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 		idmg = 0
 	if att.team == 0 and tgt.team == 1:
 		dealt[att.cid] = int(dealt.get(att.cid, 0)) + idmg
+	if tgt.team == 0 and guard_up_t > 0.0:
+		idmg = int(maxf(1.0, idmg * 0.6))   # ジョンの剛体受けの間は全員の被ダメージが減る
+	if tgt.team == 0 and idmg > 0:
+		# OVL は守りでたまる：痛手を負うほど
+		add_ovl_charge(60.0 * idmg / maxf(1.0, tgt.max_hp) * (1.0 if tgt == player else 0.5))
 	tgt.take_hit(idmg, knock, launch, dir, spec.get("stun", 1.0), heavy)
 	_dmg_number(tgt, idmg, crit, label_extra, tgt.team == 0)
 	var sc = Color(1, 0.95, 0.7) if att.team == 0 else Color(1, 0.5, 0.4)
@@ -935,8 +1052,6 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 			if randf() < 0.12:
 				popup_text(tgt.head() + Vector2(0, -40), "連携！", Color(1.0, 0.75, 0.9), 22)
 		last_hitter[tgt] = [att, time]
-		if ovl_t > 0.0 and not spec.get("link", false):
-			gain += LINK_PER_OVL_HIT
 		add_link(gain)
 		if spec.get("normal", false):
 			att.tp = min(att.max_tp, att.tp + 1.0 + Game.bmod("tp_on_hit"))
@@ -1470,8 +1585,6 @@ func add_link(v: float) -> void:
 	if not link_unlocked() or ended or v <= 0.0:
 		return
 	var before = link
-	if law and ovl_unlocked():
-		v *= law.ovl_gain()
 	link = minf(LINK_MAX, link + v)
 	if int(before / LINK_STOCK) < int(link / LINK_STOCK):
 		Sfx.play("link", 1.4 + int(link / LINK_STOCK) * 0.15, -6)
@@ -1494,6 +1607,26 @@ func link_stocks() -> int:
 func _save_link() -> void:
 	if not gauge_probe:
 		Game.flags["bond_gauge"] = link
+		Game.flags["ovl_gauge"] = ovl_gauge
+
+
+# ------------------------------------------------------------ OVLゲージ（守りでたまる。絆とは別）
+const OVL_MAX := 100.0
+var ovl_gauge := 0.0
+var guard_up_t := 0.0
+
+
+func add_ovl_charge(v: float) -> void:
+	if not ovl_unlocked() or ended or ovl_t > 0.0 or v <= 0.0:
+		return
+	if law:
+		v *= law.ovl_gain()
+	var before := ovl_gauge
+	ovl_gauge = minf(OVL_MAX, ovl_gauge + v)
+	if before < OVL_MAX and ovl_gauge >= OVL_MAX:
+		Sfx.play("link", 0.9, -4)
+		if player:
+			popup_text(player.head() + Vector2(0, -50), "OVL 発動可能", Color(1.0, 0.85, 0.4), 22, true)
 
 
 func _press_overlimit() -> void:
@@ -1501,18 +1634,19 @@ func _press_overlimit() -> void:
 		return
 	if player.cid != "ren":
 		# OVLはポッツがレンに積んだ兵装
-		popup_text(player.head() + Vector2(0, -30), "OVLはレンだけ（%sで交代）" % Game.btn("switch"), Color(0.8, 0.8, 0.9), 16)
+		popup_text(player.head() + Vector2(0, -30), "OVLはレンだけ（%sでレンへ）" % Game.btn("skill_up"), Color(0.8, 0.8, 0.9), 16)
 		return
 	if ovl_t > 0.0:
-		if link >= LINK_STOCK:
+		# 秘奥義：OVLが入口、絆3本が燃料
+		if link >= LINK_MAX - 0.5:
 			fire_mystic()
 		else:
-			popup_text(player.head() + Vector2(0, -30), "秘奥義には絆が1本いる", Color(1.0, 0.6, 0.6), 18)
-	elif link >= OVL_COST:
-		link -= OVL_COST
+			popup_text(player.head() + Vector2(0, -30), "秘奥義には絆が3本いる", Color(1.0, 0.6, 0.6), 18)
+	elif ovl_gauge >= OVL_MAX:
+		ovl_gauge = 0.0
 		start_ovl()
 	else:
-		popup_text(player.head() + Vector2(0, -30), "オーバーリミッツには絆が1本いる", Color(0.8, 0.8, 0.9), 16)
+		popup_text(player.head() + Vector2(0, -30), "OVLゲージがたまっていない", Color(0.8, 0.8, 0.9), 16)
 
 
 func start_ovl() -> void:
@@ -1568,6 +1702,7 @@ func _ovl_event() -> void:
 	await _tutorial("ovl")
 	if not is_inside_tree() or ended:
 		return
+	link = LINK_MAX   # 解放の場面では、そのまま秘奥義まで撃てるように絆を満たす
 	start_ovl()
 
 

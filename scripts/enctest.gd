@@ -105,7 +105,7 @@ func _ready() -> void:
 	await get_tree().create_timer(0.1).timeout
 	await _shot("5_cover")
 	print("[enc] cover: count=", b.assist_count, " covers_left=", b.covers_left, " ren hp=%.2f" % p.hp_ratio())
-	# 交代：術技が当たっている最中に交代すると交代連携
+	# 仲間スキル：十字キーで仲間が即座に動き、操作もその仲間へ
 	await get_tree().create_timer(1.0).timeout
 	p.hp = p.max_hp
 	p.tp = p.max_tp
@@ -115,14 +115,15 @@ func _ready() -> void:
 	await _press("arte1")
 	await get_tree().create_timer(0.25).timeout
 	print("[enc] before switch: ren state=", p.state, " hit_any=", p.act_hit_any)
-	await _press("switch")
+	await _press("skill_left")
 	await get_tree().create_timer(0.1).timeout
 	await _shot("6_switch")
-	print("[enc] after switch: player=", b.player.cid, " is_player=", b.player.is_player, " ren is_player=", p.is_player, " chains=", b.chain_switch_count)
+	print("[enc] after switch: player=", b.player.cid, " is_player=", b.player.is_player, " ren is_player=", p.is_player, " skills=", b.skill_uses)
 	var p2 = b.player
 	p2.tp = p2.max_tp
 	await get_tree().create_timer(0.6).timeout
 	await _shot("6b_switch_later")
+	print("[enc] p2 before arte: state=", p2.state, " act_t=", p2.act_t, " act=", p2.act, " hitstop=", b.hitstop, " t=", b.time)
 	await _press("arte1")
 	await get_tree().create_timer(0.05).timeout
 	print("[enc] new player arte1 -> state=", p2.state, " act=", p2.act_name, " cast=", p2.cast_id)

@@ -84,7 +84,7 @@ func _layout(m: String) -> void:
 			buttons.append(_btn("jump", "跳ぶ", Vector2(R - 110, B - 260), 50))
 			buttons.append(_btn("guard", "ガード", Vector2(R - 250, B - 210), 50))
 			buttons.append(_btn("dodge", "回避", Vector2(R - 375, B - 70), 42))
-			buttons.append(_btn("switch", "交代", Vector2(R - 380, B - 190), 40))
+			buttons.append(_btn("skill_cycle", "仲間", Vector2(R - 380, B - 190), 40))
 			buttons.append(_btn("target", "狙う", Vector2(R - 60, B - 380), 36))
 			if Game.flags.get("link_unlocked", false):
 				buttons.append(_btn("link", "秘技", Vector2(R - 150, B - 400), 36))

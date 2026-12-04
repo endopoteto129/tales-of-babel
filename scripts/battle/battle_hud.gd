@@ -135,7 +135,7 @@ func _draw() -> void:
 		if Game.pad_mode:
 			hint = "X:攻撃  R1+□△○×:術技  A:ジャンプ  LB:ガード(+スティックで回避)  右スティック:ターゲット"
 		if battle.party.size() > 1:
-			hint += "  RT:交代(長押しで相棒)" if Game.pad_mode else "  Q:交代(長押しで相棒)"
+			hint += "  十字キー:仲間スキル(上でレン)" if Game.pad_mode else "  1〜4:仲間スキル(1でレン)"
 		if battle.link_unlocked():
 			hint += "  LT:共鳴秘技" if Game.pad_mode else "  E:共鳴秘技"
 		if battle.ovl_unlocked():
@@ -209,9 +209,23 @@ func _gauge(r: Rect2, ratio: float, col: Color) -> void:
 		draw_rect(Rect2(inner.position, Vector2(w, max(1.0, inner.size.y * 0.4))), col.lightened(0.25))
 
 
+var skill_layer: Control
+
+
 func _draw_party() -> void:
 	_styles()
 	_sync_faces()
+	# 十字キーの印と準備中の扇は、顔（子ノード）より上に描く
+	if skill_layer == null:
+		skill_layer = Control.new()
+		skill_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		skill_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		skill_layer.z_index = 5
+		skill_layer.draw.connect(func() -> void:
+			for i in range(battle.party.size()):
+				_draw_skill_badge(battle.party[i], _party_rect(i)))
+		add_child(skill_layer)
+	skill_layer.queue_redraw()
 	var n: int = battle.party.size()
 	for i in range(n):
 		var f: Fighter = battle.party[i]
@@ -249,6 +263,39 @@ func _draw_party() -> void:
 			draw_string(UI.FONT_BOLD, Vector2(r.end.x - 160, r.position.y + 29), st, HORIZONTAL_ALIGNMENT_RIGHT, 80, 14, sc)
 		if f.buffs.size() > 0:
 			draw_string(UI.FONT_BOLD, Vector2(r.end.x - 76, r.position.y + 29), "▲", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.6, 0.9, 1.0))
+
+
+const DIR_GLYPH := {"up": "↑", "left": "←", "right": "→", "down": "↓"}
+
+
+# 顔の左上：十字キーのどこで呼べるか。スキルの準備中は顔に暗い扇、使えるときは光る
+func _draw_skill_badge(f: Fighter, r: Rect2) -> void:
+	if battle.party.size() < 2:
+		return
+	var d: String = battle.skill_dir_of(f.cid)
+	if d == "":
+		return
+	var c := r.position + Vector2(18, 18)
+	var wait: float = battle.skill_ready_in(f.cid) if d != "up" else 0.0
+	var face := Rect2(r.position + Vector2(8, 8), Vector2(82, 82))
+	if wait > 0.0 and f.alive():
+		var k: float = wait / DB.AllySkills.CD
+		var pts := PackedVector2Array([face.get_center()])
+		for i in range(25):
+			var a: float = -PI / 2.0 + TAU * k * i / 24.0
+			pts.append(face.get_center() + Vector2(cos(a), sin(a)) * 60.0)
+		var clip := PackedVector2Array()
+		for p in pts:
+			clip.append(Vector2(clampf(p.x, face.position.x, face.end.x), clampf(p.y, face.position.y, face.end.y)))
+		if clip.size() >= 3:
+			skill_layer.draw_colored_polygon(clip, Color(0, 0, 0, 0.55))
+		skill_layer.draw_string_outline(UI.FONT_BOLD, face.get_center() + Vector2(-8, 8), str(ceili(wait)), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 4, Color(0, 0, 0, 0.8))
+		skill_layer.draw_string(UI.FONT_BOLD, face.get_center() + Vector2(-8, 8), str(ceili(wait)), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE)
+	var ready: bool = wait <= 0.0 and f.alive() and not f.is_player
+	var bg := Color(0.95, 0.8, 0.35) if ready else Color(0.15, 0.15, 0.22, 0.9)
+	skill_layer.draw_circle(c, 13, Color(0, 0, 0, 0.6))
+	skill_layer.draw_circle(c, 11, bg)
+	skill_layer.draw_string(UI.FONT_BOLD, c + Vector2(-8, 7), DIR_GLYPH[d], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.1, 0.08, 0.05) if ready else Color(0.85, 0.85, 0.9))
 
 
 func _draw_enemies() -> void:
@@ -339,16 +386,24 @@ func _draw_link() -> void:
 		draw_rect(Rect2(r.position, Vector2(sw * k, 14)), c)
 		if k >= 1.0:
 			draw_rect(r, Color(1, 1, 1, 0.25 * pulse), false, 2.0)
+	# OVLゲージ（守りでたまる）。絆の帯のすぐ下に細く
+	if battle.ovl_unlocked() and not ovl_on:
+		var ok: float = battle.ovl_gauge / battle.OVL_MAX
+		var orr := Rect2(bx, y + 17, w - 40, 5)
+		draw_rect(orr, Color(0.1, 0.08, 0.02, 0.85))
+		draw_rect(Rect2(orr.position, Vector2(orr.size.x * ok, 5)), Color(1.0, 0.85, 0.35) if ok >= 1.0 else Color(0.85, 0.65, 0.3))
+		draw_string(UI.FONT_BOLD, Vector2(x - 2, y + 24), "OVL", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.85, 0.4))
 	# 使えるもの
 	var tips: Array = []
 	if ovl_on:
-		if stocks >= 1:
-			tips.append(["秘奥義%s %s" % ["" if stocks == 1 else ("・%d人" % mini(stocks, 3)), Game.btn("overlimit")], Color(1.0, 0.5, 0.45, pulse)])
+		if stocks >= 3:
+			tips.append(["秘奥義 " + Game.btn("overlimit"), Color(1.0, 0.5, 0.45, pulse)])
 		else:
-			tips.append(["攻撃で絆をためて秘奥義", Color(1.0, 0.75, 0.7)])
-	elif stocks >= 1:
-		tips.append(["共鳴秘技 " + Game.btn("link"), Color(1, 0.75, 0.9, pulse)])
-		if battle.ovl_unlocked():
+			tips.append(["秘奥義には絆3本", Color(1.0, 0.75, 0.7)])
+	else:
+		if stocks >= 1:
+			tips.append(["共鳴秘技 " + Game.btn("link"), Color(1, 0.75, 0.9, pulse)])
+		if battle.ovl_unlocked() and battle.ovl_gauge >= battle.OVL_MAX:
 			tips.append(["OVL " + Game.btn("overlimit"), Color(1.0, 0.85, 0.4, pulse)])
 	var tx = bx
 	for tp in tips:
