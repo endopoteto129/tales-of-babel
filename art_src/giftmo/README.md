@@ -12,7 +12,7 @@ same scale and outfit as chara_<id>.png. Feet sit on the same line as the walk s
 | 2 | both hands held out to receive | ~0.3 s |
 | 3 | holding a small wrapped present (red ribbon) at the chest | ~0.4 s |
 | 4 | looking down at the present, happy smile | ~0.6 s |
-| 5 | hugging the present, eyes closed, small hop (feet ~2 px off the ground) | ~0.4 s, can alternate 4/5 |
+| 5 | hugging the present, eyes closed, small hop (feet 4-5 px off the ground) | ~0.4 s, can alternate 4/5 |
 
 The present in the hands is a generic wrapped box; the actual gift prop (assets/pixel/props/gift_*.png)
 is meant to be shown next to the character. Pots has no field walk sheet, so no gift sheet.
