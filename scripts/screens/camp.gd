@@ -242,6 +242,8 @@ func _draw_camp_party() -> void:
 		var walker := PixelArt.tex("field/chara_%s.png" % members[i])
 		if campsite and walker:
 			PixelArt.draw_cell(self, walker, 3, 4, 1, 2 if i < left_n else 1, p2, false, Color(0.95, 0.83, 0.70), 3.0)
+			# もらった贈り物を、足もとの焚火側に置いておく
+			DB.Towns.draw_gifts(self, members[i], p2 + Vector2(0, 6), 1.0 if i < left_n else -1.0, 2.0, Color(0.95, 0.83, 0.70))
 		else:
 			draw_rect(Rect2(p2 + Vector2(-16, -hgt), Vector2(32, hgt)), c)
 			draw_circle(p2 + Vector2(0, -hgt - 14), 15, c.lightened(0.1))
@@ -254,6 +256,7 @@ func _draw_camp_party() -> void:
 		var pt: Texture2D = PixelArt.tex("battle/pots.png")
 		if pt:
 			PixelArt.draw_strip(self, pt, int(t * 6.0), pp, Color(0.95, 0.85, 0.75), 3.0)
+			DB.Towns.draw_gifts(self, "pots", pp + Vector2(0, 150 - sin(t * 2.0) * 6), 1.0, 2.0, Color(0.95, 0.83, 0.70))
 		else:
 			draw_circle(pp, 12, Color(0.5, 0.7, 0.8))
 			draw_rect(Rect2(pp + Vector2(-8, -3), Vector2(16, 6)), Color(0.1, 0.1, 0.15))

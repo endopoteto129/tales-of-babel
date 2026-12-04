@@ -40,6 +40,9 @@ func _ready() -> void:
 			Game.flags["tut_" + k] = true
 		Game.flags["floor_started_%d" % fl] = true
 		Game.init_field()
+		if fl == 6:
+			for gid in DB.Towns.PRESENTS:
+				Game.flags["gift_" + gid] = true
 		main.busy = false
 		main.goto("map", {})
 		await get_tree().create_timer(1.2).timeout
@@ -151,6 +154,9 @@ func _ready() -> void:
 			errs += 1
 			print("[town] ERROR return to town")
 		await _shot("%d_back" % fl)
+	main.goto("camp", {})
+	await get_tree().create_timer(2.5).timeout
+	await _shot("camp_gifts")
 	print("[town] done errors=", errs)
 	get_tree().quit()
 

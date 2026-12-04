@@ -13,6 +13,8 @@ var combo_sub: Label
 var results: Control
 var pause_menu: Control
 var t := 0.0
+var shatter_t := 0.0   # OVLに入った瞬間の、ガラスが割れる演出
+var _shards: Array = []
 var link_full_t := 0.0
 # カットインは攻撃・ジャンプ・決定で飛ばせる。同じものの2回目以降は短縮版
 var cut_active := false
@@ -83,6 +85,7 @@ func build() -> void:
 func _process(delta: float) -> void:
 	t += delta
 	cut_t += delta
+	shatter_t = maxf(0.0, shatter_t - delta)
 	# 演出を飛ばせるのはメニューボタンだけ。攻撃ボタンを連打していても飛ばない
 	if cut_active and not cut_skip and cut_t > 0.3:
 		if Input.is_action_just_pressed("pause"):
@@ -121,6 +124,8 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), battle.flash_col)
 	if battle.ovl_t > 0.0:
 		_draw_ovl_frame()
+	if shatter_t > 0.0:
+		_draw_shatter()
 	_draw_party()
 	_draw_enemies()
 	_draw_link()
@@ -415,7 +420,54 @@ func _draw_link() -> void:
 
 
 # オーバーリミッツ中は画面の縁を金色に光らせる
+func start_shatter() -> void:
+	shatter_t = 0.8
+	_shards.clear()
+	var c := Vector2(640, 360)
+	for i in range(28):
+		var a0 := TAU * i / 28.0 + randf_range(-0.08, 0.08)
+		var a1 := a0 + TAU / 28.0 * randf_range(0.8, 1.2)
+		var r0 := randf_range(40.0, 220.0)
+		var r1 := r0 + randf_range(160.0, 520.0)
+		var pts := PackedVector2Array([c + Vector2.from_angle(a0) * r0, c + Vector2.from_angle(a1) * r0, c + Vector2.from_angle((a0 + a1) / 2.0) * r1])
+		_shards.append({"pts": pts, "v": Vector2.from_angle((a0 + a1) / 2.0) * randf_range(500.0, 1100.0), "rot": randf_range(-3.0, 3.0)})
+
+
+# ガラスが砕けて飛び散る：画面いっぱいの破片が外へ。一瞬だけ白く光る
+func _draw_shatter() -> void:
+	var k: float = 1.0 - shatter_t / 0.8
+	if k < 0.15:
+		draw_rect(Rect2(0, 0, 1280, 720), Color(1, 1, 0.9, 0.5 * (1.0 - k / 0.15)))
+	for sh in _shards:
+		var off: Vector2 = sh["v"] * k * k * 0.9
+		var pts: PackedVector2Array = sh["pts"]
+		var cen: Vector2 = (pts[0] + pts[1] + pts[2]) / 3.0
+		var out := PackedVector2Array()
+		for q in pts:
+			out.append(cen + (q - cen).rotated(sh["rot"] * k) + off)
+		var a := 1.0 - k
+		draw_colored_polygon(out, Color(1.0, 0.92, 0.65, 0.28 * a))
+		draw_polyline(PackedVector2Array([out[0], out[1], out[2], out[0]]), Color(1, 1, 0.95, 0.85 * a), 2.0)
+
+
 func _draw_ovl_frame() -> void:
+	# 特殊な領域：地面に金の光の帯と紋、立ちのぼる光の粒
+	var gy: float = battle.GROUND_Y + battle.world.position.y
+	for i in range(5):
+		draw_rect(Rect2(0, gy - 6 - i * 10, 1280, 10), Color(1.0, 0.8, 0.35, 0.05 * (5 - i)))
+	var pc := Vector2(640, gy)
+	if is_instance_valid(battle.player):
+		pc = Vector2(battle.player.x + battle.world.position.x, gy)
+	for r in [180.0, 260.0]:
+		var pts := PackedVector2Array()
+		for j in range(49):
+			var ang: float = TAU * j / 48.0 + t * (0.6 if r < 200.0 else -0.4)
+			pts.append(pc + Vector2(cos(ang) * r, sin(ang) * r * 0.18))
+		draw_polyline(pts, Color(1.0, 0.85, 0.4, 0.45), 2.0)
+	for j in range(36):
+		var x: float = fmod(j * 137.0 + sin(j * 1.3) * 40.0, 1280.0)
+		var y: float = gy - fmod(t * (60.0 + (j % 5) * 25.0) + j * 53.0, 420.0)
+		draw_circle(Vector2(x, y), 1.5 + (j % 3), Color(1.0, 0.9, 0.55, 0.5 * (1.0 - (gy - y) / 420.0)))
 	var pulse = 0.5 + sin(t * 7.0) * 0.2
 	var c = Color(1.0, 0.8, 0.3, 0.35 * pulse)
 	for i in range(6):

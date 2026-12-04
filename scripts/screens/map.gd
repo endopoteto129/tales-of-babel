@@ -55,6 +55,7 @@ var bot_mode := false
 var hint_cd := 0.0
 var bot_log: Array = []
 var room_p := Vector2i(-1, -1)
+var room_people: Dictionary = {}   # 宿の中でくつろぐ仲間 {マス: キャラID}
 var room_d := Vector2i(-1, -1)
 # 建物の中にいるときの部屋 id（街の扉 D から入る）。空なら層のマップ
 var room := ""
@@ -165,6 +166,9 @@ func _load_floor() -> void:
 		elif room_d.x >= 0:
 			ppos = _free_near(room_d)
 		Game.map.erase("room_spawn")
+	room_people.clear()
+	if room == "inn":
+		_place_inn_people()
 	var pos: Array = Game.map.get("room_pos" if room != "" else "pos", [])
 	if pos.size() == 2:
 		ppos = Vector2(float(pos[0]), float(pos[1]))
@@ -201,6 +205,38 @@ func _spot_here(props: Dictionary) -> bool:
 	return true
 
 
+# 宿屋：仲間が部屋の真ん中あたりでくつろいでいる（そばに、もらった贈り物）
+func _place_inn_people() -> void:
+	var who: Array = []
+	for m in Game.present_party():
+		if m["id"] != Game.leader_id():
+			who.append(m["id"])
+	if not Game.flags.get("nine_absent", false):
+		who.append("nine")
+	var start := Vector2i(W / 2, H / 2)
+	var seen := {start: true}
+	var q: Array = [start]
+	var used: Array = []
+	while not q.is_empty() and used.size() < who.size():
+		var c: Vector2i = q.pop_front()
+		var ok := ch(c.x, c.y) == "." and room_d.y - c.y >= 3
+		for u in used:
+			if absi(u.x - c.x) + absi(u.y - c.y) < 2:
+				ok = false
+		if ok:
+			for d in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+				if ch(c.x + d.x, c.y + d.y) != ".":
+					ok = false
+		if ok:
+			used.append(c)
+			room_people[c] = who[used.size() - 1]
+		for d in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+			var n2: Vector2i = c + d
+			if not seen.has(n2) and n2.x >= 0 and n2.y >= 0 and n2.x < W and n2.y < H and ch(n2.x, n2.y) != "#":
+				seen[n2] = true
+				q.append(n2)
+
+
 func _tile_center(x: int, y: int) -> Vector2:
 	return Vector2(x * TS + TS / 2.0, y * TS + TS / 2.0)
 
@@ -222,6 +258,8 @@ func gate_open() -> bool:
 
 func solid(x: int, y: int, for_enemy: bool = false) -> bool:
 	var c := ch(x, y)
+	if room_people.has(Vector2i(x, y)):
+		return true
 	if c in SOLID_TILES:
 		return true
 	if c == "+":
@@ -623,18 +661,32 @@ func _talk(o: Dictionary) -> void:
 	if lines.is_empty():
 		return
 	locked = true
+	moving = false
 	Sfx.play("select")
-	var inn: bool = o["props"].get("inn", false)
-	Main.inst.play_dialogue({"lines": lines, "mode": "talk", "bg": "none"}, func() -> void:
-		if inn:
-			# 宿屋：泊まって全員回復
-			Game.full_heal_party()
-			Sfx.play("heal")
-			flash = 0.6
-			Main.inst.toast("ひと休みした。全員の HP と TP が回復した！", "info")
-			_save_pos()
-			Game.save_game()
-		locked = false)
+	await _say(lines)
+	if o["props"].get("inn", false):
+		# 宿屋：泊まって全員回復
+		Game.full_heal_party()
+		Sfx.play("heal")
+		flash = 0.6
+		Main.inst.toast("ひと休みした。全員の HP と TP が回復した！", "info")
+		_save_pos()
+		Game.save_game()
+		await _inn_gift_talk()
+	locked = false
+
+
+# 宿で休んだあと：贈り物をもらった仲間の、ひとこと
+func _inn_gift_talk() -> void:
+	var cands: Array = []
+	for gid in DB.Towns.GIFT_TALK:
+		var to := str(DB.Towns.PRESENTS[gid]["to"])
+		if Game.flags.get("gift_" + gid, false) and (to == "ren" or to == "pots" or Game.is_joined(to) or to == "nine"):
+			cands.append(gid)
+	if cands.is_empty():
+		return
+	await get_tree().create_timer(0.6).timeout
+	await _say(DB.Towns.GIFT_TALK[cands[randi() % cands.size()]])
 
 
 # ------------------------------------------------------------ 町の見どころ
@@ -847,7 +899,15 @@ func _arrive() -> void:
 	locked = true
 	var after: String = params.get("after_battle", "")
 	var won: bool = params.get("won", false)
-	if after != "":
+	if after == "story":
+		# 物語の戦闘のあと：続きの話、それから層の始まり
+		var nxt := str(Game.map.get("story_next", ""))
+		Game.map.erase("story_next")
+		if nxt != "":
+			await _story(nxt)
+		Game.full_heal_party()
+		await _floor_rest()
+	elif after != "":
 		if after == "prologue":
 			await _prologue_after_battle()
 			return
@@ -882,7 +942,8 @@ func _arrive() -> void:
 		door_cd = 0.6
 		Game.check_skits("after_" + params["after"])
 	elif params.get("new_floor", false) or not Game.flags.get("floor_started_%d" % Game.floor_num, false):
-		await _floor_start()
+		if await _floor_start():
+			return
 	_save_pos()
 	Game.save_game()
 	_refresh()
@@ -901,11 +962,24 @@ func _map_tutorials() -> void:
 		await Main.inst.show_tutorial("skit")
 
 
-func _floor_start() -> void:
+func _floor_start() -> bool:
 	Game.flags["floor_started_%d" % Game.floor_num] = true
 	var fs: Dictionary = DB.Story.FLOORS.get(Game.floor_num, {})
 	if fs.has("intro") and not Game.flags.get("story_" + fs["intro"], false):
 		await _story(fs["intro"])
+	# 話の途中で戦う層（第四層のジョン）
+	if fs.has("duel") and not Game.flags.get("duel_%d" % Game.floor_num, false):
+		Game.flags["duel_%d" % Game.floor_num] = true
+		Game.map["story_next"] = fs["duel"]["next"]
+		_save_pos()
+		Game.save_game()
+		Main.inst.goto("battle", {"enemies": fs["duel"]["enemies"], "kind": "story", "no_escape": true, "stop_hp": 0.45})
+		return true
+	await _floor_rest()
+	return false
+
+
+func _floor_rest() -> void:
 	_show_floor_title()
 	await get_tree().create_timer(1.6).timeout
 	if DB.FloorLaws.DATA.has(Game.floor_num):
@@ -1353,6 +1427,8 @@ func _draw_world(ci: CanvasItem) -> void:
 		if o["ch"] == "?" and o["done"]:
 			continue
 		items.append([p.y, 1, o])
+	for tp in room_people:
+		items.append([_tile_center(tp.x, tp.y).y + 20, 3, room_people[tp], tp])
 	items.append([ppos.y, 2])
 	items.sort_custom(func(a, b) -> bool: return a[0] < b[0])
 	for it in items:
@@ -1369,6 +1445,14 @@ func _draw_world(ci: CanvasItem) -> void:
 					FieldArt.draw_tall(ci, ftheme, it[3], pos.x, pos.y, t)
 			1:
 				_draw_obj(ci, it[2])
+			3:
+				var tp3: Vector2i = it[3]
+				var feet := _tile_center(tp3.x, tp3.y) + Vector2(0, 20)
+				var face := 0 if feet.y > ppos.y + 40 else (3 if feet.y < ppos.y - 40 else (1 if feet.x > ppos.x else 2))
+				FieldArt.walker_outline = true
+				FieldArt.draw_walker(ci, "chara_" + it[2], it[2], feet, face, t, false)
+				FieldArt.walker_outline = false
+				DB.Towns.draw_gifts(ci, it[2], feet + Vector2(0, 8), 1.0 if tp3.x < W / 2 else -1.0, 1.4)
 			2:
 				var blink: bool = invul > 0.0 and fmod(t, 0.2) < 0.1
 				FieldArt.walker_outline = field_paint != null

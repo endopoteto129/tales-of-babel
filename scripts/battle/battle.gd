@@ -398,7 +398,7 @@ func _add_fighter(f: Fighter) -> void:
 
 
 func _intro() -> void:
-	var title = "BOSS BATTLE" if kind == "boss" else ("STRONG ENEMY" if kind == "elite" else "ENCOUNTER")
+	var title = "BOSS BATTLE" if kind == "boss" else ("STRONG ENEMY" if kind == "elite" else ("DUEL" if kind == "story" else "ENCOUNTER"))
 	var tcol := Color(1, 0.4, 0.3) if kind != "battle" else Color(1, 0.9, 0.6)
 	if adv_text != "":
 		title = "AMBUSH" if ambush_t > 0.0 else "FIRST STRIKE"
@@ -1689,6 +1689,7 @@ func start_ovl() -> void:
 	shake(0.5)
 	Sfx.play("link", 0.8)
 	Sfx.play("shatter")
+	hud.start_shatter()
 	if Bgm.has_track("ovl"):
 		Bgm.play("ovl", 0.2)
 	spawn_fx("break", player.center(), Color(1.0, 0.85, 0.4), 1.4)
@@ -1713,11 +1714,42 @@ func _check_ovl_event() -> void:
 
 func _ovl_event() -> void:
 	ovl_event_done = true
-	paused = true
 	if is_instance_valid(chat_bubble):
 		chat_bubble.queue_free()
 	chat_queue.clear()
 	chat_t = 0.0
+	# ボスが大技をため、一行をまとめて叩き伏せる（ここから逆転が始まる）
+	var boss: Fighter = null
+	for e in enemies:
+		if e.data.get("boss", false) and e.alive():
+			boss = e
+	if boss != null and not Game.is_test_run():
+		frozen = true
+		for p in party:
+			p.invul = max(p.invul, 4.0)
+		hud.show_banner("ヴァルが魔力をためている……！", Color(1.0, 0.4, 0.5))
+		Sfx.play("warn")
+		for i in range(8):
+			spawn_fx("break", boss.center(), Color(0.7, 0.4, 1.0), 0.6 + i * 0.15)
+			shake(0.15 + i * 0.04)
+			await get_tree().create_timer(0.25).timeout
+			if not is_inside_tree():
+				return
+		flash(Color(1.0, 0.25, 0.3, 0.85))
+		shake(1.2)
+		Sfx.play("explode", 0.6)
+		for p in party:
+			if p.alive():
+				p.hp = maxf(1.0, p.max_hp * 0.12)
+				p.down_t = 1.6
+				p.set_state("down")
+				spawn_fx("hit", p.center(), Color(1.0, 0.5, 0.5), 1.2)
+		hud.show_banner("大義の裁き", Color(1.0, 0.3, 0.35))
+		await get_tree().create_timer(1.6).timeout
+		if not is_inside_tree():
+			return
+		frozen = false
+	paused = true
 	if not Game.is_test_run() and DB.Story.DATA.has("f5_ovl"):
 		var data: Dictionary = DB.Story.DATA["f5_ovl"].duplicate()
 		data["mode"] = "story"
@@ -2067,6 +2099,12 @@ func _check_end() -> void:
 				e.die(1)
 	var foes_alive = enemies.filter(func(e) -> bool: return e.alive()).size()
 	var allies_alive = party.filter(func(p) -> bool: return p.alive()).size()
+	# 物語の戦闘：相手のHPが決まった所まで減るか、こちらが倒れたら、そこで話に戻る
+	if kind == "story" and not ended:
+		var stop: float = params.get("stop_hp", 0.45)
+		if allies_alive == 0 or enemies.any(func(e) -> bool: return e.alive() and e.hp <= e.max_hp * stop) or foes_alive == 0:
+			_story_stop()
+			return
 	if foes_alive == 0:
 		_victory()
 	elif allies_alive == 0:
@@ -2138,6 +2176,23 @@ func _victory() -> void:
 	chat("victory_boss" if kind == "boss" else "victory", {})
 	if ups.size() > 0:
 		Sfx.play("levelup")
+
+
+func _story_stop() -> void:
+	_save_link()
+	ended = true
+	slowmo = 0.25
+	slowmo_t = 0.8
+	Sfx.play("hit_heavy" if Sfx.has("hit_heavy") else "explode", 0.8)
+	hud.show_banner("――！", Color(1.0, 0.85, 0.5))
+	for p in party:
+		var m = Game.member(p.cid)
+		m["hp"] = max(1, int(p.hp))
+		m["tp"] = int(p.tp)
+	Game.count("battles")
+	await get_tree().create_timer(1.4).timeout
+	if is_inside_tree():
+		Main.inst.goto("map", {"after_battle": "story", "won": true})
 
 
 func finish_victory() -> void:

@@ -796,6 +796,9 @@ func debug_setup(target_floor: int, at_boss: bool) -> void:
 			keys = ["intro", "mid", "camp"] if at_boss else []
 		for k in keys:
 			_debug_apply_story(fs[k])
+			if k == "intro" and fs.has("duel"):
+				_debug_apply_story(fs["duel"]["next"])
+				flags["duel_%d" % f] = true
 		if f < target_floor:
 			flags["floor_started_%d" % f] = true
 			if DB.Titles.DATA.has("floor%d" % f):

@@ -286,3 +286,37 @@ const PRESENTS := {
 		["nine", "……うん。……うん……！", "cry"],
 	]},
 }
+
+# 贈り物のその後：宿で休んだときに、もらった仲間がひとこと（焚火と宿では、そばに贈り物が置いてある）
+const GIFT_TALK := {
+	"g_nine_bird": [["nine", "リオ、おやすみ。……あしたも、いっしょだよ。", "smile"]],
+	"g_jin_pipe": [["jin", "……吸わへんけどな。持っとると、なんや落ち着くんよ。", "smile"]],
+	"g_angie_bookmark": [["angie", "このしおり、ずっと同じページに挟んだままなの。……読み終わるのが、もったいなくて。", "smile"]],
+	"g_john_wrap": [["john", "……この拳帯、手に馴染んできやがった。", "smile"]],
+	"g_sona_cloth": [["sona", "寝る前に一度、磨いておくの。……道具の手入れは、心の手入れでもあるから。", "smile"]],
+	"g_ren_lion": [["nine", "レン、獅子さん、まくらもとに置いてる！", "laugh"], ["ren", "……見張りだ。", "sweat"]],
+	"g_angie_starmap": [["angie", "写本の星の並び、少しずつ読めてきたわ。……塔の外の空も、こうだったのかしら。", "think"]],
+	"g_pots_cloth": [["pots", "就寝前の外装清掃、完了。……ナインが、また拭いてくれました。", ""]],
+	"g_nine_book": [["nine", "アンジー、きょうも『ちいさなほし』読んで！", "smile"], ["angie", "はいはい。……もう三回目よ？", "smile"]],
+	"g_sona_driver": [["sona", "……ポッツ。ネジ、一本ゆるんでたわよ。締めておいたから。", "smile"], ["pots", "……感謝します。", ""]],
+	"g_john_warmer": [["john", "……あったけえ。……言っとくが、湯たんぽの話じゃねえからな。", "blush"]],
+	"g_nine_musicbox": [["", "枕元で、小さなオルゴールが鳴っている。"], ["nine", "……♪ おひさま　のぼる…… ♪", "smile"]],
+}
+
+
+static func gifts_of(cid: String) -> Array:
+	var out: Array = []
+	for gid in PRESENTS:
+		if PRESENTS[gid]["to"] == cid and Game.flags.get("gift_" + gid, false):
+			out.append(gid)
+	return out
+
+
+static func draw_gifts(ci: CanvasItem, cid: String, feet: Vector2, side: float, k: float, mod: Color = Color.WHITE) -> void:
+	var gs := gifts_of(cid)
+	for i in range(gs.size()):
+		var tex: Texture2D = PixelArt.tex("props/gift_%s.png" % gs[i])
+		if tex == null:
+			continue
+		var at := feet + Vector2(side * (14.0 + i * 13.0) * k, (i % 2) * 4.0 * k)
+		ci.draw_texture_rect(tex, Rect2(at - Vector2(24.0 * k, 46.0 * k), Vector2(48, 48) * k), false, mod)

@@ -212,6 +212,19 @@ const DATA := {
 				"aoe": {"art": "boss_nene_curse", "w": 1400, "h": 400, "delay": 0.0, "hits": 1, "interval": 0.1, "shape": "wave", "at_self": true}, "cooldown": 12.0, "phase": 1, "warn": "ガードで耐えろ！", "guardable": true},
 		],
 	},
+	# 第四層の始まり：襲ってくるジョン（物語の戦闘。HPが半分を切ると止めに入る）
+	"john_rival": {
+		"name": "剣闘士ジョン", "shape": "humanoid", "weapon": "fist", "sprite": "john", "color": Color(0.55, 0.4, 0.3), "size": Vector2(60, 112),
+		"stats": {"hp": 2600, "atk": 30, "def": 22, "matk": 10, "mdef": 18, "agi": 18},
+		"ai": "boss", "speed": 150, "armor": 120, "boss": true, "weak": [], "exp": 300, "gald": 0,
+		"attacks": [
+			{"name": "ジャブ", "range": 100, "windup": 0.35, "active": 0.12, "recovery": 0.35, "power": 0.6, "reach": 90, "height": 70, "knock": 50, "cooldown": 1.2, "chain": 2, "chain_windup": 0.22},
+			{"name": "剛拳", "range": 120, "windup": 0.8, "active": 0.18, "recovery": 0.7, "power": 1.5, "reach": 110, "height": 90, "knock": 340, "cooldown": 3.0},
+			{"name": "闘士の踏み込み", "range": 420, "windup": 0.6, "active": 0.3, "recovery": 0.7, "power": 1.2, "reach": 80, "height": 90, "knock": 260, "dash": 560, "cooldown": 3.6},
+			{"name": "大地砕き", "range": 900, "windup": 1.3, "active": 0.2, "recovery": 1.0, "power": 1.2,
+				"aoe": {"w": 1400, "h": 50, "delay": 0.0, "hits": 1, "interval": 0.1, "shape": "quake", "at_self": true}, "cooldown": 8.0, "warn": "跳んで避けろ！"},
+		],
+	},
 	"boss_val": {
 		"name": "幹部ヴァル", "shape": "humanoid", "weapon": "rod", "color": Color(0.3, 0.25, 0.45), "size": Vector2(54, 104),
 		"stats": {"hp": 7200, "atk": 30, "def": 22, "matk": 34, "mdef": 36, "agi": 18},
