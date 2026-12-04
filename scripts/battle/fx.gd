@@ -15,6 +15,7 @@ var heavy := false
 var crit := false
 var ang0 := 0.0
 var parts: Array = []  # 飛び散る破片 [位置, 速度, 大きさ]
+var realtime := false  # ヒットストップ中も止めずに動かす（ジャストの光）
 
 
 func setup(k: String, pos: Vector2, c: Color, s: float = 1.0) -> void:
@@ -41,6 +42,10 @@ func setup(k: String, pos: Vector2, c: Color, s: float = 1.0) -> void:
 			life = 0.9
 		"hit":
 			life = 0.42
+		"just":
+			life = 0.45
+			realtime = true
+			z_index = 30
 	for i in range(16):
 		rnd.append(Vector2(randf(), randf()))
 
@@ -83,6 +88,9 @@ func _draw() -> void:
 	if kind == "hit":
 		_draw_hit(k)
 		return
+	if kind == "just":
+		_draw_just(k)
+		return
 	var pix: Texture2D = PixelArt.tex("fx/%s.png" % kind)
 	if pix:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -123,6 +131,30 @@ func _draw() -> void:
 		"dust":
 			for i in range(6):
 				draw_circle(Vector2((rnd[i].x - 0.5) * 60 * (0.5 + k), -k * 20 * rnd[i].y), 6 * a, Color(0.8, 0.75, 0.7, a * 0.5))
+
+
+# ジャストガード／回避の光：白い閃光、放射する光の筋、広がるひし形の枠
+func _draw_just(k: float) -> void:
+	var a: float = 1.0 - k
+	var e: float = 1.0 - pow(1.0 - k, 3.0)
+	# 閃光（最初の一瞬だけ強く）
+	var fl: float = clampf(1.0 - k * 3.5, 0.0, 1.0)
+	if fl > 0.0:
+		draw_circle(Vector2.ZERO, 70.0 * scale_k * (0.6 + e), Color(1, 1, 1, 0.55 * fl))
+		draw_circle(Vector2.ZERO, 34.0 * scale_k, Color(1, 1, 1, 0.9 * fl))
+	# 光の筋
+	for i in range(12):
+		var ang: float = TAU * i / 12.0 + rnd[i].x * 0.2
+		var l0: float = (30.0 + e * 60.0) * scale_k
+		var l1: float = l0 + (60.0 + rnd[i].y * 80.0) * scale_k * (1.0 - k * 0.6)
+		var w: float = (5.0 if i % 3 == 0 else 2.5) * a * scale_k
+		var d := Vector2(cos(ang), sin(ang))
+		draw_line(d * l0, d * l1, Color(color.r, color.g, color.b, a), w)
+	# ひし形の枠（二重）
+	for j in range(2):
+		var r: float = (40.0 + e * (110.0 + j * 50.0)) * scale_k
+		var pts := PackedVector2Array([Vector2(0, -r), Vector2(r * 0.8, 0), Vector2(0, r), Vector2(-r * 0.8, 0), Vector2(0, -r)])
+		draw_polyline(pts, Color(1, 1, 1, a * (0.9 - j * 0.35)), (6.0 - j * 2.0) * a + 1.0)
 
 
 func _q(v: Vector2) -> Vector2:

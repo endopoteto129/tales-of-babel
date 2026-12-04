@@ -11,7 +11,7 @@ const DATA := {
 		"role": "melee", "weapon": "sword",
 		"base": {"hp": 460, "tp": 80, "atk": 36, "def": 22, "matk": 14, "mdef": 15, "agi": 20},
 		"growth": {"hp": 44, "tp": 4, "atk": 3.8, "def": 2.3, "matk": 1.2, "mdef": 1.6, "agi": 1.1},
-		"artes": ["majinken", "kogahazan", "sougazan"],
+		"artes": ["majinken", "kogahazan", "sougazan", "sanzasame"],
 		"combo": [
 			{"startup": 0.06, "active": 0.10, "recovery": 0.14, "power": 1.0, "reach": 74, "knock": 60},
 			{"startup": 0.06, "active": 0.10, "recovery": 0.14, "power": 1.0, "reach": 76, "knock": 60},
@@ -25,7 +25,7 @@ const DATA := {
 		"role": "caster", "weapon": "rod",
 		"base": {"hp": 320, "tp": 130, "atk": 18, "def": 12, "matk": 40, "mdef": 24, "agi": 14},
 		"growth": {"hp": 29, "tp": 7, "atk": 1.4, "def": 1.2, "matk": 4.1, "mdef": 2.4, "agi": 0.9},
-		"artes": ["fireball", "icicle", "firstaid"],
+		"artes": ["fireball", "icicle", "firstaid", "aquaedge"],
 		"combo": [
 			{"startup": 0.08, "active": 0.10, "recovery": 0.2, "power": 0.8, "reach": 62, "knock": 50},
 			{"startup": 0.08, "active": 0.10, "recovery": 0.3, "power": 0.9, "reach": 66, "knock": 120},
@@ -38,7 +38,7 @@ const DATA := {
 		"role": "gunner", "weapon": "gun",
 		"base": {"hp": 360, "tp": 110, "atk": 30, "def": 16, "matk": 30, "mdef": 22, "agi": 18},
 		"growth": {"hp": 33, "tp": 6, "atk": 3.0, "def": 1.6, "matk": 3.0, "mdef": 2.2, "agi": 1.1},
-		"artes": ["rapidshot", "healbullet", "grenade"],
+		"artes": ["rapidshot", "healbullet", "grenade", "twinbullet"],
 		"combo": [
 			{"startup": 0.10, "active": 0.04, "recovery": 0.16, "power": 0.7,
 				"projectile": {"speed": 900, "w": 18, "h": 10, "life": 0.7, "shape": "bullet"}},
@@ -55,7 +55,7 @@ const DATA := {
 		"role": "melee", "weapon": "katana",
 		"base": {"hp": 400, "tp": 95, "atk": 34, "def": 18, "matk": 22, "mdef": 18, "agi": 24},
 		"growth": {"hp": 38, "tp": 5, "atk": 3.5, "def": 1.9, "matk": 2.0, "mdef": 1.8, "agi": 1.3},
-		"artes": ["oborozuki", "tsubame", "hinezumi"],
+		"artes": ["oborozuki", "tsubame", "hinezumi", "mikazuki"],
 		"combo": [
 			{"startup": 0.05, "active": 0.08, "recovery": 0.12, "power": 0.9, "reach": 80, "knock": 50},
 			{"startup": 0.05, "active": 0.08, "recovery": 0.12, "power": 0.9, "reach": 80, "knock": 50},
@@ -69,7 +69,7 @@ const DATA := {
 		"role": "melee", "weapon": "fists",
 		"base": {"hp": 540, "tp": 70, "atk": 34, "def": 28, "matk": 10, "mdef": 14, "agi": 18},
 		"growth": {"hp": 52, "tp": 3, "atk": 3.6, "def": 3.0, "matk": 0.8, "mdef": 1.4, "agi": 1.0},
-		"artes": ["renga", "shouhaken", "kuuhazan"],
+		"artes": ["renga", "shouhaken", "kuuhazan", "shoutei"],
 		"combo": [
 			{"startup": 0.04, "active": 0.08, "recovery": 0.10, "power": 0.7, "reach": 60, "knock": 40},
 			{"startup": 0.04, "active": 0.08, "recovery": 0.10, "power": 0.7, "reach": 60, "knock": 40},

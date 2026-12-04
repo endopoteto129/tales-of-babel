@@ -286,7 +286,6 @@ func _party() -> void:
 		var tt: String = DB.title(m["title"])["name"] if str(m.get("title", "")) != "" else "称号なし"
 		v.add_child(UI.label(tt, 14, UI.C_GOLD))
 		for bar in [["HP", float(m["hp"]) / maxf(1.0, Game.max_hp(cid)), Color(0.45, 0.85, 0.45), "%d/%d" % [m["hp"], Game.max_hp(cid)]],
-				["TP", float(m["tp"]) / maxf(1.0, Game.max_tp(cid)), Color(0.45, 0.7, 1.0), "%d/%d" % [m["tp"], Game.max_tp(cid)]],
 				["EXP", float(m["exp"]) / maxf(1.0, Game.exp_to_next(int(m["level"]))), Color(0.95, 0.8, 0.4), ""]]:
 			v.add_child(_mini_bar(bar[0], bar[1], bar[2], bar[3], cw - 32))
 		var tags: Array = []
@@ -387,7 +386,6 @@ func _status() -> void:
 	v.add_child(th)
 	v.add_child(UI.label("", 2))
 	for bar in [["HP", float(m["hp"]) / maxf(1.0, Game.max_hp(cid)), Color(0.45, 0.85, 0.45), "%d/%d" % [m["hp"], Game.max_hp(cid)]],
-			["TP", float(m["tp"]) / maxf(1.0, Game.max_tp(cid)), Color(0.45, 0.7, 1.0), "%d/%d" % [m["tp"], Game.max_tp(cid)]],
 			["EXP", float(m["exp"]) / maxf(1.0, Game.exp_to_next(int(m["level"]))), Color(0.95, 0.8, 0.4), "次まで %d" % (Game.exp_to_next(int(m["level"])) - int(m["exp"]))]]:
 		var mb := _mini_bar(bar[0], bar[1], bar[2], "", 630)
 		var tl := UI.label(bar[3], 14, UI.C_TEXT)
@@ -469,19 +467,19 @@ func _artes() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 14)
 	head.add_child(UI.heading("術技セット", 24))
-	var hint := "上の枠を選んでから、下の術技を選ぶ" if slot_sel < 0 else "セットする術技を選んでください"
+	var hint := "上の枠を選んでから、下の術技を選ぶ　・　5段目からは1番目に戻って続く" if slot_sel < 0 else "セットする術技を選んでください"
 	if cid != "ren":
 		hint += "　・　仲間はセットした順に優先して使う"
 	var hl := UI.label(hint, 15, UI.C_GOLD if slot_sel >= 0 else UI.C_DIM)
 	hl.size_flags_vertical = Control.SIZE_SHRINK_END
 	head.add_child(hl)
 	content.add_child(head)
-	# 4つの枠：ボタン名・術技名・TP
+	# 4つの枠：順番・術技名・種類
 	var hb = HBoxContainer.new()
 	hb.position = Vector2(0, 46)
 	hb.add_theme_constant_override("separation", 10)
 	content.add_child(hb)
-	var keys := ["ため1段目", "ため2段目", "ため3段目（スキル）", "ため4段目（スキル）"]
+	var keys := ["1番目（ため1段）", "2番目（ため2段）", "3番目（ため3段）", "4番目（ため4段）"]
 	var focus_slot: Button = null
 	for i in range(4):
 		var aid: String = m["slots"][i]
@@ -501,7 +499,7 @@ func _artes() -> void:
 		an.position = Vector2(14, 34)
 		b.add_child(an)
 		if aid != "":
-			var tl := UI.label("TP %d" % DB.arte(aid)["tp"], 14, UI.C_BLUE)
+			var tl := UI.label(DB.Artes.KIND_NAME[DB.arte(aid)["kind"]], 14, UI.C_BLUE)
 			tl.position = Vector2(170, 8)
 			b.add_child(tl)
 		for ch in b.get_children():
@@ -531,7 +529,7 @@ func _artes() -> void:
 		var a: Dictionary = DB.arte(aid)
 		var id: String = aid
 		var at: int = m["slots"].find(id)
-		var b2 := _row_button("", "【%s】%s" % [DB.Artes.KIND_NAME[a["kind"]], a["name"]], "TP %d" % a["tp"], UI.C_BLUE, func() -> void:
+		var b2 := _row_button("", "【%s】%s" % [DB.Artes.KIND_NAME[a["kind"]], a["name"]], "", UI.C_BLUE, func() -> void:
 			if slot_sel < 0:
 				Sfx.play("cancel")
 				Main.inst.toast("先に上の枠を選んでください", "info")
@@ -577,7 +575,6 @@ func _arte_detail(dv: VBoxContainer, a: Dictionary, at: int, keys: Array) -> voi
 	var sp := Control.new()
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	dv.add_child(sp)
-	dv.add_child(UI.label("消費TP  %d" % a["tp"], 18, UI.C_BLUE, true))
 
 
 func _tree() -> void:
@@ -916,7 +913,7 @@ func _equip_detail(dv: VBoxContainer, cid: String, slot: String, it: Dictionary)
 	var cur: String = Game.member(cid).get(slot, "")
 	var cur_st: Dictionary = DB.Equipment.get_item(cur)["stats"] if cur != "" else {}
 	var st: Dictionary = it.get("stats", {})
-	for k in ["atk", "matk", "def", "mdef", "hp", "tp", "agi"]:
+	for k in ["atk", "matk", "def", "mdef", "hp", "agi"]:
 		var a: int = int(cur_st.get(k, 0))
 		var b: int = int(st.get(k, 0))
 		if a == 0 and b == 0:
@@ -1022,7 +1019,7 @@ func _item_detail(dv: VBoxContainer) -> void:
 	d.custom_minimum_size = Vector2(460, 0)
 	dv.add_child(d)
 	dv.add_child(UI.divider(460))
-	if not (it.has("hp") or it.has("tp")):
+	if not it.has("hp"):
 		dv.add_child(UI.label("戦闘中に使う道具です", 15, UI.C_DIM))
 		return
 	dv.add_child(UI.label("使う相手", 15, UI.C_DIM))
@@ -1036,15 +1033,13 @@ func _item_detail(dv: VBoxContainer) -> void:
 		b.custom_minimum_size = Vector2(460, 52)
 		b.focus_entered.connect(func() -> void: Sfx.play("select"))
 		b.mouse_entered.connect(b.grab_focus)
-		var full: bool = (not it.has("hp") or mm["hp"] >= Game.max_hp(cid)) and (not it.has("tp") or mm["tp"] >= Game.max_tp(cid))
+		var full: bool = (not it.has("hp") or mm["hp"] >= Game.max_hp(cid))
 		b.pressed.connect(func() -> void:
 			if Game.use_item_count(iid) <= 0 or full:
 				Sfx.play("cancel")
 				return
 			if it.has("hp"):
 				mm["hp"] = min(Game.max_hp(cid), mm["hp"] + int(Game.max_hp(cid) * it["hp"]))
-			if it.has("tp"):
-				mm["tp"] = min(Game.max_tp(cid), mm["tp"] + int(Game.max_tp(cid) * it["tp"]))
 			Game.remove_item(iid)
 			Sfx.play("heal")
 			var nm := b.name
@@ -1071,7 +1066,6 @@ func _item_detail(dv: VBoxContainer) -> void:
 		bars.add_theme_constant_override("separation", 2)
 		bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bars.add_child(_mini_bar("HP", float(mm["hp"]) / maxf(1.0, Game.max_hp(cid)), Color(0.45, 0.85, 0.45), "%d/%d" % [mm["hp"], Game.max_hp(cid)], 276))
-		bars.add_child(_mini_bar("TP", float(mm["tp"]) / maxf(1.0, Game.max_tp(cid)), Color(0.45, 0.7, 1.0), "%d/%d" % [mm["tp"], Game.max_tp(cid)], 276))
 		b.add_child(bars)
 		if full:
 			b.modulate = Color(0.75, 0.75, 0.8)
@@ -1122,7 +1116,6 @@ func _formation() -> void:
 		var bars := VBoxContainer.new()
 		bars.alignment = BoxContainer.ALIGNMENT_CENTER
 		bars.add_child(_mini_bar("HP", float(m["hp"]) / maxf(1.0, Game.max_hp(cid)), Color(0.45, 0.85, 0.45), "%d/%d" % [m["hp"], Game.max_hp(cid)], 300))
-		bars.add_child(_mini_bar("TP", float(m["tp"]) / maxf(1.0, Game.max_tp(cid)), Color(0.45, 0.7, 1.0), "%d/%d" % [m["tp"], Game.max_tp(cid)], 300))
 		hb.add_child(bars)
 		var gap := Control.new()
 		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL

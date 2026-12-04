@@ -135,8 +135,9 @@ func _moon_turn() -> void:
 				m.heal(m.max_hp * f("full_heal"))
 				battle.spawn_fx("heal", m.center(), Color(0.85, 0.9, 1.0))
 			else:
-				m.tp = minf(m.max_tp, m.tp + f("new_tp"))
 				battle.spawn_fx("buff", m.center(), Color(0.6, 0.7, 1.0))
+		if not moon_full and battle.link_unlocked():
+			battle.add_link(f("new_link"))
 
 
 func _cool_down() -> void:
@@ -256,7 +257,8 @@ func _beat_hit(att: Node, tgt: Node) -> void:
 		"chorus":
 			if beat_paid != bi:
 				beat_paid = bi
-				att.tp = minf(att.max_tp, att.tp + f("beat_tp"))
+				if battle.link_unlocked():
+					battle.add_link(f("beat_link"))
 				for m in battle.party:
 					if m.alive():
 						m.heal(m.max_hp * f("beat_heal"))
@@ -341,8 +343,8 @@ func _add_cheer(v: float) -> void:
 			"encore":
 				for m in battle.party:
 					if m.alive():
-						m.tp = m.max_tp
-						battle.spawn_fx("buff", m.center(), col)
+						m.heal(m.max_hp * 0.12)
+						battle.spawn_fx("heal", m.center(), col)
 				if battle.link_unlocked():
 					battle.add_link(f("cheer_link"))
 
@@ -359,13 +361,14 @@ func cast_mult(fi: Node) -> float:
 	return m
 
 
-func tp_cost_mult(fi: Node) -> float:
+# ガードためが速くなる倍率（魔力循環・オーバードライブ中）
+func charge_mult(fi: Node) -> float:
 	if not active or fi.team != 0:
 		return 1.0
 	if rule == "heat" and od_t > 0.0:
-		return 0.0
+		return 3.0
 	if id == "flow":
-		return f("tp_cost", 1.0)
+		return f("charge", 1.0)
 	return 1.0
 
 
@@ -373,8 +376,9 @@ func on_kill(tgt: Node, killer: Node) -> void:
 	if not active or killer == null:
 		return
 	if id == "flow" and last_magic.get(tgt, false) and is_instance_valid(killer):
-		killer.tp = minf(killer.max_tp, killer.tp + f("kill_tp"))
-		battle.popup_text(killer.head() + Vector2(0, -30), "TP+%d" % int(f("kill_tp")), Color(0.6, 0.8, 1.0), 18)
+		if battle.link_unlocked():
+			battle.add_link(f("kill_link"))
+			battle.popup_text(killer.head() + Vector2(0, -30), "絆+", Color(1.0, 0.8, 0.9), 18)
 
 
 # ------------------------------------------------------------ 守り

@@ -250,9 +250,20 @@ func _draw_party() -> void:
 		draw_string_outline(UI.FONT_BOLD, Vector2(x0 + 26, r.position.y + 54), "%d / %d" % [int(f.hp), int(f.max_hp)], HORIZONTAL_ALIGNMENT_RIGHT, r.end.x - x0 - 42, 17, 3, Color(0, 0, 0, 0.6))
 		draw_string(UI.FONT_BOLD, Vector2(x0 + 26, r.position.y + 54), "%d / %d" % [int(f.hp), int(f.max_hp)], HORIZONTAL_ALIGNMENT_RIGHT, r.end.x - x0 - 42, 17, tc)
 		_gauge(Rect2(x0 - 2, r.position.y + 58, r.end.x - x0 - 12, 14), hp_r, hpc)
-		draw_string(UI.FONT_BOLD, Vector2(x0, r.position.y + 86), "TP", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.85, 0.82, 0.7))
-		_gauge(Rect2(x0 + 24, r.position.y + 76, r.end.x - x0 - 112, 12), f.tp / max(1.0, f.max_tp), Color(0.35, 0.7, 1.0))
-		draw_string(UI.FONT, Vector2(r.end.x - 86, r.position.y + 87), "%d/%d" % [int(f.tp), int(f.max_tp)], HORIZONTAL_ALIGNMENT_RIGHT, 72, 13, Color(0.65, 0.85, 1.0))
+		# TPは廃止。操作中のキャラだけ、ガードためで何連まで術技をつなげられるかを玉で見せる
+		if f.is_player and f.alive():
+			draw_string(UI.FONT_BOLD, Vector2(x0, r.position.y + 87), "ため", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.85, 0.82, 0.7))
+			var cm: int = f.charge_max()
+			var cs: int = f.charge_stage() if (f.state == "guard" or f.charge_keep_t > 0.0) else 0
+			if f.in_just_window():
+				cs = cm
+			for ci in range(cm):
+				var cc := Vector2(x0 + 44 + ci * 15, r.position.y + 82)
+				draw_circle(cc, 6.0, Color(0, 0, 0, 0.55))
+				if ci < cs:
+					draw_circle(cc, 4.5, Color(1.0, 0.85, 0.35) if f.in_just_window() else Color(0.55, 0.9, 1.0))
+				else:
+					draw_arc(cc, 4.5, 0, TAU, 12, Color(0.55, 0.9, 1.0, 0.35), 1.5)
 		# 状態（顔の上に重ねる）
 		var st := ""
 		var sc := Color.WHITE

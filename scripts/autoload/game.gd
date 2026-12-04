@@ -712,6 +712,13 @@ func from_dict(d: Dictionary) -> void:
 		m["sp"] = int(m["sp"])
 		m["hp"] = int(m["hp"])
 		m["tp"] = int(m["tp"])
+		# 12-04 に増えた初期の術技を、古いセーブにも足す（空いている枠にはセットする）
+		for aid in DB.chara(m["id"])["artes"]:
+			if not aid in m["artes"]:
+				m["artes"].append(aid)
+				var si: int = m["slots"].find("")
+				if si >= 0:
+					m["slots"][si] = aid
 	gald = int(d["gald"])
 	items = {}
 	for k in d["items"]:

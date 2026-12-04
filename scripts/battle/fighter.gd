@@ -65,7 +65,8 @@ var flash_t := 0.0
 var guard_t := 0.0
 var guard_pressed_at := -10.0
 # ガードため：ガードを押し続けると段階がたまり、攻撃ボタンで術技スロット1〜段階数を続けて放つ
-const CHARGE_STEPS := [0.5, 1.1, 1.7, 2.3]
+# ため段階のしきい値（秒）。何段までためられるかは層で決まる（一層2・二層3…七層8）
+const CHARGE_STEPS := [0.45, 0.9, 1.3, 1.7, 2.1, 2.5, 2.9, 3.3]
 var charge_t := 0.0
 var charge_keep_t := 0.0      # ガードを離した直後も少しだけ段階を残す
 var charge_shown := 0
@@ -87,6 +88,7 @@ var cast_dmg := 0.0          # 詠唱（interrupt つきの技）の溜め中に
 var phase := 0
 var warned := false
 var arte_slots: Array = []
+var arte_cd: Dictionary = {}  # 味方AI：術技ごとの次に使える時刻
 var combo: Array = []
 var skills: Dictionary = {}
 var weak: Array = []
@@ -256,11 +258,9 @@ func tick(dt: float) -> void:
 			stun_free_t += dt
 			if stun_free_t > 1.2:
 				stun_chain = 0.0
-	if team == 0 and not dead:
-		var regen = 0.6
-		if skills.has("tp_regen"):
-			regen += 2.0
-		tp = min(max_tp, tp + regen * dt)
+	# 「循環」系のスキル（旧TP回復）：戦闘中、HPが少しずつ回復する
+	if team == 0 and not dead and skills.has("tp_regen") and hp < max_hp:
+		hp = minf(max_hp, hp + max_hp * 0.004 * dt)
 
 	if dead:
 		if team == 1:
@@ -511,15 +511,21 @@ func _auto_face() -> void:
 
 
 func charge_max() -> int:
-	if skills.has("charge_4"):
-		return 4
-	if skills.has("charge_3"):
-		return 3
-	return 2
+	return clampi(Game.floor_num + 1, 2, CHARGE_STEPS.size())
 
 
 func charge_speed() -> float:
-	return (1.35 if skills.has("charge_fast") else 1.0) * Game.bmod("charge_speed_mult")
+	var sp: float = 1.0
+	if skills.has("charge_fast"):
+		sp *= 1.3
+	if skills.has("charge_3"):
+		sp *= 1.15
+	if skills.has("charge_4"):
+		sp *= 1.15
+	# オーバーリミッツ中は、ためが超高速
+	if is_player and battle.ovl_t > 0.0:
+		sp *= 5.0
+	return sp * Game.bmod("charge_speed_mult") * battle.law.charge_mult(self)
 
 
 func charge_stage() -> int:
@@ -537,13 +543,17 @@ func in_just_window() -> bool:
 
 # ため撃ち：スロット1〜n を続けて放つ。撃てたら true
 func fire_charge(n: int) -> bool:
-	n = mini(4, battle.law.charge_bonus(self, n))
-	var slots: Array = []
-	for i in range(mini(n, arte_slots.size())):
+	n = mini(CHARGE_STEPS.size(), battle.law.charge_bonus(self, n))
+	# セットした術技を 1→2→3→4→1… の順に、n 個つなげる
+	var have: Array = []
+	for i in range(arte_slots.size()):
 		if arte_slots[i] != "":
-			slots.append(i)
-	if slots.is_empty():
+			have.append(i)
+	if have.is_empty():
 		return false
+	var slots: Array = []
+	for i in range(n):
+		slots.append(have[i % have.size()])
 	charge_t = 0.0
 	charge_keep_t = 0.0
 	if state == "guard":
@@ -613,11 +623,15 @@ func use_slot(slot: int) -> bool:
 	return use_arte(aid)
 
 
-func arte_cost(aid: String) -> float:
-	if is_player and battle.ovl_t > 0.0:
-		return 0.0  # オーバーリミッツ中はTPを消費しない
-	var a: Dictionary = DB.arte(aid)
-	return ceil(a["tp"] * Game.bmod("tp_cost_mult") * battle.law.tp_cost_mult(self))
+# TPは廃止（2026-12-04）。術技はガードためで出す。味方AIだけ、術技ごとの待ち時間で連発を抑える
+func ai_ready(aid: String) -> bool:
+	return battle.time >= float(arte_cd.get(aid, -1.0))
+
+
+func _set_ai_cd(aid: String, a: Dictionary) -> void:
+	if is_player:
+		return
+	arte_cd[aid] = battle.time + clampf(float(a.get("tp", 10)) * 0.22, 1.2, 7.0)
 
 
 func arte_level(a: Dictionary) -> int:
@@ -646,11 +660,6 @@ func can_chain_to(level: int) -> bool:
 
 func use_arte(aid: String, forced := false) -> bool:
 	var a: Dictionary = DB.arte(aid)
-	var cost = arte_cost(aid)
-	if tp < cost:
-		if is_player:
-			battle.popup_text(head() + Vector2(0, -20), "TPが足りない", Color(0.7, 0.8, 1.0), 18)
-		return false
 	var kind: String = a["kind"]
 	if kind in ["spell", "heal", "support"]:
 		if not on_ground():
@@ -660,7 +669,7 @@ func use_arte(aid: String, forced := false) -> bool:
 		var tgt = _pick_cast_target(a)
 		if tgt == null:
 			return false
-		tp -= cost
+		_set_ai_cd(aid, a)
 		cast_id = aid
 		cast_t = 0.0
 		var ct: float = a["cast"] * Game.bmod("cast_mult") * battle.law.cast_mult(self)
@@ -678,7 +687,7 @@ func use_arte(aid: String, forced := false) -> bool:
 		return false
 	if state == "act" and lvl <= act_level:
 		chain_count += 1
-	tp -= cost
+	_set_ai_cd(aid, a)
 	var spec: Dictionary = a.duplicate()
 	spec["arte_id"] = aid
 	if not on_ground():
@@ -1009,7 +1018,7 @@ func _ally_ai(dt: float) -> void:
 			if aid == "":
 				continue
 			var a: Dictionary = DB.arte(aid)
-			if a["kind"] == "heal" and tp >= arte_cost(aid):
+			if a["kind"] == "heal" and ai_ready(aid):
 				var w = battle.weakest_ally(self, a.get("revive", false))
 				if w and (a.get("revive", false) or w.hp_ratio() < heal_th or (a.get("all", false) and battle.party_avg_hp() < 0.6)):
 					if use_arte(aid):
@@ -1076,9 +1085,9 @@ func _ally_ai(dt: float) -> void:
 						if aid == "":
 							continue
 						var a: Dictionary = DB.arte(aid)
-						if a["kind"] in ["spell", "tech", "arcane"] and tp >= arte_cost(aid):
+						if a["kind"] in ["spell", "tech", "arcane"] and ai_ready(aid):
 							cands.append(aid)
-						elif a["kind"] == "support" and tp >= arte_cost(aid) and not buffs.has(a["buff"]["stat"]) and randf() < 0.3:
+						elif a["kind"] == "support" and ai_ready(aid) and not buffs.has(a["buff"]["stat"]) and randf() < 0.3:
 							cands.append(aid)
 					if role == "gunner" and (cands.is_empty() or randf() < 0.45):
 						start_normal()
@@ -1113,7 +1122,7 @@ func _ai_follow_up() -> bool:
 		if aid == "":
 			continue
 		var a: Dictionary = DB.arte(aid)
-		if a["kind"] in ["tech", "arcane"] and arte_level(a) == want and tp >= arte_cost(aid):
+		if a["kind"] in ["tech", "arcane"] and arte_level(a) == want and ai_ready(aid):
 			opts.append(aid)
 	if opts.is_empty():
 		return false

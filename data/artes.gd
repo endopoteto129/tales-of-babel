@@ -189,6 +189,139 @@ const DATA := {
 		"reach": 200, "height": 120, "offset": -100, "knock": 200, "launch": 300, "fx": "quake",
 		"color": Color(1.0, 0.8, 0.3), "desc": "地面を砕き、周囲の敵をまとめて吹き飛ばす。",
 	},
+	# ================= 2026-12-04 追加の術技 =================
+	# ---------- レン ----------
+	"sanzasame": {
+		"name": "散沙雨", "kind": "tech", "tp": 6,
+		"startup": 0.05, "active": 0.32, "recovery": 0.24, "power": 0.5, "hits": 4, "hit_interval": 0.07,
+		"reach": 86, "height": 60, "knock": 6, "dash": 40, "fx": "thrust",
+		"color": Color(1.0, 0.95, 0.75), "desc": "その場で素早く四度突く。",
+	},
+	"shunjinken": {
+		"name": "瞬迅剣", "kind": "tech", "tp": 7,
+		"startup": 0.10, "active": 0.14, "recovery": 0.26, "power": 1.4,
+		"reach": 90, "height": 60, "knock": 180, "dash": 820, "fx": "thrust",
+		"color": Color(0.85, 0.95, 1.0), "desc": "一瞬で踏み込み、鋭く突き抜ける。",
+	},
+	"senkuu": {
+		"name": "閃空裂破", "kind": "arcane", "tp": 16,
+		"startup": 0.08, "active": 0.42, "recovery": 0.34, "power": 0.6, "hits": 5, "hit_interval": 0.08,
+		"reach": 90, "height": 140, "knock": 10, "launch": 560, "jump": 460, "fx": "rise",
+		"color": Color(0.7, 0.9, 1.0), "desc": "回転しながら舞い上がり、敵を巻き込んで斬り上げる。",
+	},
+	"rekkuuzan": {
+		"name": "裂空斬", "kind": "arcane", "tp": 15,
+		"startup": 0.08, "active": 0.5, "recovery": 0.32, "power": 0.55, "hits": 6, "hit_interval": 0.08,
+		"reach": 100, "height": 90, "knock": 20, "dash": 260, "fx": "slash",
+		"color": Color(0.9, 0.95, 1.0), "desc": "回転斬りで前へ突き進む。",
+	},
+	"houou": {
+		"name": "鳳凰天駆", "kind": "arcane", "tp": 20, "element": "fire",
+		"startup": 0.18, "active": 0.3, "recovery": 0.38, "power": 1.0, "hits": 3, "hit_interval": 0.1,
+		"reach": 120, "height": 110, "knock": 320, "launch": 220, "dash": 560, "fx": "burst",
+		"color": Color(1.0, 0.5, 0.2), "desc": "炎の鳳凰をまとって突撃し、まとめて焼き払う。",
+	},
+	# ---------- アンジー ----------
+	"aquaedge": {
+		"name": "アクアエッジ", "kind": "spell", "tp": 7, "cast": 0.5, "power": 0.6, "element": "water",
+		"projectile": {"speed": 700, "w": 34, "h": 20, "life": 1.2, "pierce": true, "shape": "lance", "count": 3, "interval": 0.1},
+		"color": Color(0.4, 0.7, 1.0), "desc": "水の刃を三つ、すばやく撃ち出す。詠唱が短い。",
+	},
+	"stoneblast": {
+		"name": "ストーンブラスト", "kind": "spell", "tp": 12, "cast": 1.0, "power": 0.65, "element": "earth",
+		"aoe": {"w": 150, "h": 100, "delay": 0.2, "hits": 4, "interval": 0.14, "shape": "spikes"},
+		"color": Color(0.8, 0.65, 0.4), "desc": "地面から岩を突き上げ、敵を打ち据える。",
+	},
+	"lightning": {
+		"name": "ライトニング", "kind": "spell", "tp": 9, "cast": 0.6, "power": 1.1, "element": "thunder",
+		"aoe": {"w": 90, "h": 220, "delay": 0.1, "hits": 1, "interval": 0.1, "shape": "pillar"},
+		"color": Color(1.0, 1.0, 0.5), "desc": "敵の頭上に雷を一閃落とす。詠唱が短い。",
+	},
+	"freezelancer": {
+		"name": "フリーズランサー", "kind": "spell", "tp": 16, "cast": 1.4, "power": 0.75, "element": "ice",
+		"projectile": {"speed": 900, "w": 60, "h": 18, "life": 1.0, "pierce": true, "multi": 2, "shape": "lance", "count": 4, "interval": 0.09},
+		"color": Color(0.7, 0.95, 1.0), "desc": "氷の槍を次々と撃ち出し、敵を貫く。",
+	},
+	"sharpness": {
+		"name": "シャープネス", "kind": "support", "tp": 12, "cast": 1.0,
+		"buff": {"stat": "atk", "mult": 1.3, "time": 25.0, "all": true},
+		"color": Color(1.0, 0.6, 0.5), "desc": "味方全員の攻撃力を上げる。",
+	},
+	# ---------- ソナ ----------
+	"twinbullet": {
+		"name": "ツインバレット", "kind": "tech", "tp": 6,
+		"startup": 0.08, "active": 0.05, "recovery": 0.22, "power": 0.95,
+		"projectile": {"speed": 1100, "w": 20, "h": 10, "life": 0.8, "shape": "bullet", "count": 2, "interval": 0.05},
+		"color": Color(1.0, 0.95, 0.7), "desc": "二丁で同時に撃ち抜く。",
+	},
+	"flashbomb": {
+		"name": "フラッシュボム", "kind": "tech", "tp": 9, "element": "light", "stun": 1.2,
+		"startup": 0.16, "active": 0.05, "recovery": 0.3, "power": 0.7,
+		"aoe": {"w": 160, "h": 120, "delay": 0.4, "hits": 1, "interval": 0.1, "shape": "burst", "range": 260},
+		"color": Color(1.0, 1.0, 0.85), "desc": "閃光弾を投げ、周りの敵の目をくらませて怯ませる。",
+	},
+	"gatling": {
+		"name": "ガトリングレイン", "kind": "arcane", "tp": 18,
+		"startup": 0.2, "active": 0.05, "recovery": 0.36, "power": 0.35,
+		"aoe": {"w": 200, "h": 200, "delay": 0.3, "hits": 10, "interval": 0.07, "shape": "storm", "range": 280},
+		"color": Color(1.0, 0.85, 0.5), "desc": "空へ弾をばらまき、雨のように降らせる。",
+	},
+	"chargeshot": {
+		"name": "チャージショット", "kind": "arcane", "tp": 16, "element": "light",
+		"startup": 0.35, "active": 0.05, "recovery": 0.34, "power": 1.0,
+		"projectile": {"speed": 1100, "w": 70, "h": 40, "life": 1.0, "pierce": true, "multi": 3, "shape": "orb"},
+		"color": Color(0.6, 1.0, 1.0), "desc": "魔学の力をためた大きな光弾。敵を貫いて何度も当たる。",
+	},
+	# ---------- ジン ----------
+	"mikazuki": {
+		"name": "三日月", "kind": "tech", "tp": 7,
+		"startup": 0.1, "active": 0.06, "recovery": 0.26, "power": 1.0,
+		"projectile": {"speed": 680, "w": 50, "h": 80, "life": 0.7, "pierce": true, "shape": "wave"},
+		"color": Color(0.85, 0.9, 1.0), "desc": "三日月の形の斬撃を飛ばす。",
+	},
+	"tsukikage": {
+		"name": "月影返し", "kind": "tech", "tp": 7,
+		"startup": 0.04, "active": 0.2, "recovery": 0.26, "power": 0.7, "hits": 2, "hit_interval": 0.1,
+		"reach": 90, "height": 90, "knock": 220, "dash": -200, "fx": "slash",
+		"color": Color(0.75, 0.8, 1.0), "desc": "身を引きながら斬り返し、敵を突き放す。",
+	},
+	"hotoke": {
+		"name": "仏の御石の鉢", "kind": "arcane", "tp": 18, "element": "earth",
+		"startup": 0.22, "active": 0.3, "recovery": 0.4, "power": 1.0, "hits": 3, "hit_interval": 0.1,
+		"reach": 160, "height": 110, "offset": -60, "knock": 260, "launch": 280, "fx": "quake",
+		"color": Color(0.9, 0.85, 0.7), "desc": "石の鉢のごとく重い一刀を叩きつけ、大地ごと砕く。",
+	},
+	"hagoromo": {
+		"name": "天の羽衣", "kind": "arcane", "tp": 22, "element": "light",
+		"startup": 0.12, "active": 0.7, "recovery": 0.4, "power": 0.5, "hits": 8, "hit_interval": 0.08,
+		"reach": 120, "height": 110, "knock": 8, "dash": 420, "fx": "iai",
+		"color": Color(1.0, 0.95, 0.85), "desc": "羽衣のように舞いながら、敵の間を斬り抜ける。",
+	},
+	# ---------- ジョン ----------
+	"shoutei": {
+		"name": "掌底破", "kind": "tech", "tp": 7,
+		"startup": 0.08, "active": 0.12, "recovery": 0.28, "power": 1.5,
+		"reach": 70, "height": 80, "knock": 360, "fx": "punch",
+		"color": Color(1.0, 0.85, 0.6), "desc": "重い掌底で敵を大きく突き飛ばす。",
+	},
+	"hienrenkyaku": {
+		"name": "飛燕連脚", "kind": "tech", "tp": 7,
+		"startup": 0.05, "active": 0.3, "recovery": 0.26, "power": 0.6, "hits": 3, "hit_interval": 0.09,
+		"reach": 76, "height": 110, "knock": 12, "launch": 300, "jump": 300, "fx": "rise",
+		"color": Color(0.8, 1.0, 0.8), "desc": "跳びながら三連続で蹴り上げる。",
+	},
+	"goumajin": {
+		"name": "剛・魔神拳", "kind": "arcane", "tp": 15,
+		"startup": 0.14, "active": 0.06, "recovery": 0.32, "power": 1.6,
+		"projectile": {"speed": 560, "w": 70, "h": 70, "life": 0.8, "pierce": true, "shape": "wave"},
+		"color": Color(1.0, 0.65, 0.3), "desc": "拳から大きな衝撃波を撃ち出す。",
+	},
+	"ressenkou": {
+		"name": "烈震天衝", "kind": "arcane", "tp": 20, "element": "earth",
+		"startup": 0.18, "active": 0.36, "recovery": 0.42, "power": 0.7, "hits": 5, "hit_interval": 0.08,
+		"reach": 140, "height": 150, "knock": 40, "launch": 620, "jump": 380, "fx": "rise",
+		"color": Color(1.0, 0.75, 0.4), "desc": "大地を蹴って天へ突き上げ、敵を高く打ち上げる。",
+	},
 }
 
 const KIND_NAME := {"tech": "特技", "arcane": "奥義", "spell": "攻撃術", "heal": "回復術", "support": "補助術", "mystic": "秘奥義"}

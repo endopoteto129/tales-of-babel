@@ -728,7 +728,7 @@ func _talk(o: Dictionary) -> void:
 		Game.full_heal_party()
 		Sfx.play("heal")
 		flash = 0.6
-		Main.inst.toast("ひと休みした。全員の HP と TP が回復した！", "info")
+		Main.inst.toast("ひと休みした。全員の HP が回復した！", "info")
 		_save_pos()
 		Game.save_game()
 		await _inn_gift_talk()

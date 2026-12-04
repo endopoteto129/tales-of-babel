@@ -51,11 +51,11 @@ func _build_menu() -> void:
 	in_cook = false
 	menu.add_child(UI.heading("どうする？", 24))
 	menu.add_child(UI.label("ひとつだけ選べます", 14, UI.C_DIM))
-	menu.add_child(_opt("bottle", "休む", "HPとTPが全回復", _rest))
+	menu.add_child(_opt("bottle", "休む", "HPが全回復", _rest))
 	var meal := ""
 	if not Game.meal.is_empty():
 		meal = "（いまの料理：%s あと%d戦）" % [DB.Items.RECIPES[Game.meal["id"]]["name"], Game.meal["left"]]
-	menu.add_child(_opt("food", "料理する", "HPとTPを30%回復＋3戦の間効果" + meal, _cook_menu))
+	menu.add_child(_opt("food", "料理する", "HPを30%回復＋3戦の間効果" + meal, _cook_menu))
 	var tid := _pick_talk()
 	var talk: Button
 	if tid == "":
@@ -63,7 +63,7 @@ func _build_menu() -> void:
 		talk.disabled = true
 	else:
 		var who := _talk_members(tid)
-		talk = _opt("fire", "語らう", "HPとTPを30%回復　・　話したそうにしている", _talk, who)
+		talk = _opt("fire", "語らう", "HPを30%回復　・　話したそうにしている", _talk, who)
 	menu.add_child(talk)
 	_party_strip()
 	UI.focus_first(menu)
@@ -111,7 +111,7 @@ func _talk_members(id: String) -> Array:
 	return who.slice(0, 4)
 
 
-# 選択肢の下に、みんなのHPとTP
+# 選択肢の下に、みんなのHP
 func _party_strip() -> void:
 	if has_node("Strip"):
 		get_node("Strip").queue_free()
@@ -136,11 +136,11 @@ func _party_strip() -> void:
 		h.add_child(f)
 		var bars := Control.new()
 		bars.custom_minimum_size = Vector2(170, 30)
-		for k in range(2):
-			var ratio: float = float(m["hp"]) / maxf(1.0, Game.max_hp(cid)) if k == 0 else float(m["tp"]) / maxf(1.0, Game.max_tp(cid))
+		for k in range(1):
+			var ratio: float = float(m["hp"]) / maxf(1.0, Game.max_hp(cid))
 			var bg := ColorRect.new()
 			bg.color = Color(0, 0, 0, 0.6)
-			bg.position = Vector2(0, 7 + k * 11)
+			bg.position = Vector2(0, 12 + k * 11)
 			bg.size = Vector2(170, 6)
 			bars.add_child(bg)
 			var fg := ColorRect.new()
@@ -277,7 +277,7 @@ func _rest() -> void:
 	locked = true
 	Game.full_heal_party()
 	Sfx.play("heal")
-	Main.inst.toast("ぐっすり眠った。HPとTPが全回復！", "info")
+	Main.inst.toast("ぐっすり眠った。HPが全回復！", "info")
 	_finish_with_line()
 
 

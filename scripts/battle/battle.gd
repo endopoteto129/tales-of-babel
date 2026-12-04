@@ -46,6 +46,7 @@ var hitstop := 0.0
 var slowmo := 1.0
 var slowmo_t := 0.0
 var shake_amt := 0.0
+var shake_off := Vector2.ZERO  # 揺れの分。吹き出しはこれを引いて、揺らさない
 var flash_col := Color(1, 1, 1, 0)
 var first_strike_t := 0.0
 var ambush_t := 0.0      # 奇襲された：味方がしばらく動けない
@@ -212,17 +213,18 @@ func on_charge_fire(f: Fighter, n: int) -> void:
 		add_link(2.0 * n * Game.bmod("link_gain_mult"))
 
 
-# ジャストガード・ジャスト回避が決まった瞬間の手応え：止め・白い光・輪・軽い揺れ
+# ジャストガード・ジャスト回避が決まった瞬間の手応え：止め（ヒットストップ）と光。画面は揺らさない
+# （揺らすとショートチャットまで揺れて読みにくい）
 func just_feedback(f: Fighter) -> void:
 	add_ovl_charge(9.0)
 	Sfx.play("just")
 	law.on_big_play("just")
 	just_t = time
-	hitstop = maxf(hitstop, 0.16)
-	f.flash_t = 0.12
-	spawn_fx("ring", f.center(), Color(0.7, 1.0, 1.0))
-	spawn_fx("crit", f.center(), Color(0.8, 1.0, 1.0))
-	shake(5.0)
+	hitstop = maxf(hitstop, 0.22)
+	f.flash_t = 0.2
+	spawn_fx("just", f.center(), Color(0.75, 1.0, 1.0), 1.0)
+	spawn_fx("ring", f.center(), Color(0.7, 1.0, 1.0), 1.3)
+	spawn_fx("crit", f.center(), Color(0.85, 1.0, 1.0), 1.2)
 	Sfx.play("hit_heavy", 1.5, -8)
 
 
@@ -489,7 +491,7 @@ func _process(delta: float) -> void:
 	aoes = aoes.filter(func(a) -> bool: return is_instance_valid(a) and not a.done)
 	for fx in fxs.duplicate():
 		if is_instance_valid(fx):
-			fx.tick(dt)
+			fx.tick(delta if fx.realtime else dt)
 	fxs = fxs.filter(func(fx) -> bool: return is_instance_valid(fx))
 	for i in range(pending.size() - 1, -1, -1):
 		var pd: Array = pending[i]
@@ -506,7 +508,8 @@ func _process(delta: float) -> void:
 	shake_amt = max(0.0, shake_amt - delta * 3.0)
 	_tick_focus(delta)
 	world.scale = Vector2(cam_zoom, cam_zoom)
-	world.position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake_amt * 10.0 + cam_focus * (1.0 - cam_zoom)
+	shake_off = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake_amt * 10.0
+	world.position = shake_off + cam_focus * (1.0 - cam_zoom)
 	flash_col.a = max(0.0, flash_col.a - delta * 2.0)
 	if player_target == null or not player_target.alive():
 		player_target = nearest_enemy(player) if player else null
@@ -2003,7 +2006,7 @@ func _tick_chat(delta: float) -> void:
 		chat_t -= delta
 		if is_instance_valid(chat_bubble):
 			var anchor = speaker_pos(chat_speaker)
-			chat_bubble.position = anchor - Vector2(chat_bubble.size.x / 2.0, chat_bubble.size.y + 8) + world.position
+			chat_bubble.position = anchor - Vector2(chat_bubble.size.x / 2.0, chat_bubble.size.y + 8) + world.position - shake_off
 			chat_bubble.position.x = clamp(chat_bubble.position.x, 8, 1272 - chat_bubble.size.x)
 			# 吹き出しの下端は、キャラの頭より上（y=320）に収めて、姿を隠さない
 			chat_bubble.position.y = clamp(chat_bubble.position.y, 110, 320 - chat_bubble.size.y)
@@ -2285,7 +2288,7 @@ func _tick_callout(delta: float) -> void:
 	callout_t -= delta
 	if is_instance_valid(callout_bubble):
 		var anchor = speaker_pos(callout_speaker)
-		callout_bubble.position = anchor - Vector2(callout_bubble.size.x / 2.0, callout_bubble.size.y + 8) + world.position
+		callout_bubble.position = anchor - Vector2(callout_bubble.size.x / 2.0, callout_bubble.size.y + 8) + world.position - shake_off
 		callout_bubble.position.x = clamp(callout_bubble.position.x, 8, 1272 - callout_bubble.size.x)
 		callout_bubble.position.y = max(callout_bubble.position.y, 110)
 		if callout_t <= 0.0:
