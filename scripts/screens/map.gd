@@ -6,7 +6,7 @@ const TS := 64.0
 const SPEED := 270.0
 const DASH_MULT := 1.55
 const SOLID_TILES := "#To~ WHKZ"
-const OBJ_SOLID := "CMNF?B"
+const OBJ_SOLID := "CMNF?BS"
 const VIEW := Vector2(1280, 720)
 const DETAIL_CELL := 32
 const FIELD_DETAIL_ATLAS := Vector2(8, 15) * DETAIL_CELL
@@ -54,6 +54,8 @@ var bot_input := Vector2.ZERO  # 自動テストプレイ用の入力（0 なら
 var bot_mode := false
 var hint_cd := 0.0
 var bot_log: Array = []
+var room_p := Vector2i(-1, -1)
+var room_d := Vector2i(-1, -1)
 # 建物の中にいるときの部屋 id（街の扉 D から入る）。空なら層のマップ
 var room := ""
 var door_cd := 0.0
@@ -139,10 +141,11 @@ func _load_floor() -> void:
 			var c := r[x]
 			if c == "P" and (Game.map.get("pos", []) as Array).is_empty():
 				ppos = _tile_center(x, y) + Vector2(0, 20)
+			if c == "P" and room != "":
+				room_p = Vector2i(x, y)
 			if c == "D" and room != "":
-				# 部屋の入口（扉の一つ上のマス）から始める
-				ppos = _tile_center(x, y - 1) + Vector2(0, 12)
-			if c in "ELCMNF?B":
+				room_d = Vector2i(x, y)
+			if c in "ELCMNF?BS":
 				var id := ("%s:%d,%d" % [room, x, y]) if room != "" else "%d,%d" % [x, y]
 				var props: Dictionary = fm["objects"].get("%d,%d" % [x, y], {})
 				var o := {"id": id, "ch": c, "tile": Vector2i(x, y), "pos": _tile_center(x, y) + Vector2(0, 20), "props": props,
@@ -150,9 +153,18 @@ func _load_floor() -> void:
 					"target": Vector2.ZERO, "face": 1.0, "alert": 0.0, "stun": 0.0, "walk": randf() * 3.0}
 				if c in "EL" and done.has(id):
 					continue
+				if c == "S" and not _spot_here(props):
+					continue
 				objs.append(o)
 				if c == "B":
 					boss_obj = o
+	if room != "":
+		# 層に着いたときは町の階段（P）、外から入ったときは門の内側から始める
+		if room_p.x >= 0 and Game.map.get("room_spawn", "") == "P":
+			ppos = _tile_center(room_p.x, room_p.y) + Vector2(0, 20)
+		elif room_d.x >= 0:
+			ppos = _free_near(room_d)
+		Game.map.erase("room_spawn")
 	var pos: Array = Game.map.get("room_pos" if room != "" else "pos", [])
 	if pos.size() == 2:
 		ppos = Vector2(float(pos[0]), float(pos[1]))
@@ -167,6 +179,26 @@ func _load_floor() -> void:
 		for i in range(W * H):
 			fog[i] = 1 if f[i] == "1" else 0
 	_reveal()
+
+
+# 扉のそばの歩けるマス（下・左右・上の順）。扉の上に立つとすぐ出入りしてしまうので避ける
+func _free_near(tp: Vector2i) -> Vector2:
+	for d in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1)]:
+		var q: Vector2i = tp + d
+		var c := ch(q.x, q.y)
+		if c in ".P,:\"" and not blocked(_tile_center(q.x, q.y) + Vector2(0, 8)):
+			return _tile_center(q.x, q.y) + Vector2(0, 8)
+	return _tile_center(tp.x, tp.y + 1) + Vector2(0, 8)
+
+
+# 見どころ（S）を今出すか：たまり場は、そろっている仲間がいるときだけ
+func _spot_here(props: Dictionary) -> bool:
+	if props.get("spot", "") == "hangout":
+		var h: Dictionary = DB.Towns.HANGOUTS.get(props.get("id", ""), {})
+		for c in h.get("need", []):
+			if not Game.is_joined(c):
+				return false
+	return true
 
 
 func _tile_center(x: int, y: int) -> Vector2:
@@ -497,7 +529,7 @@ func _update_near() -> void:
 	var best := 9999.0
 	var face_v: Vector2 = [Vector2(0, 1), Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1)][pdir]
 	for o in objs:
-		if not o["ch"] in "CMNF?":
+		if not o["ch"] in "CMNF?S":
 			continue
 		if o["done"] and o["ch"] in "C?":
 			continue
@@ -516,7 +548,7 @@ func interact() -> void:
 	if near.is_empty() or locked:
 		return
 	var o := near
-	if bot_mode and o["ch"] in "MF?N":
+	if bot_mode and o["ch"] in "MF?NS":
 		o["done"] = true
 		Game.map["done"][o["id"]] = true
 		bot_log.append(["visit", o["id"], o["ch"]])
@@ -528,7 +560,7 @@ func interact() -> void:
 			locked = true
 			_save_pos()
 			Sfx.play("confirm")
-			Main.inst.goto("shop", {})
+			Main.inst.goto("shop", {"mode": str(o["props"].get("shop", ""))})
 		"F":
 			if o["done"]:
 				Main.inst.toast("焚火のあとが残っている。（焚火は1つの層で1回だけ）", "info")
@@ -548,14 +580,24 @@ func interact() -> void:
 			Sfx.play("confirm")
 			Main.inst.goto("event", {})
 		"N":
-			_talk(o)
+			if o["props"].has("quiz"):
+				_quiz(o)
+			else:
+				_talk(o)
+		"S":
+			_spot(o)
 
 
 func _open_chest(o: Dictionary) -> void:
+	if o["done"]:
+		return
 	o["done"] = true
 	Game.map["done"][o["id"]] = true
 	var p: Dictionary = o["props"]
 	var text := ""
+	if p.has("present"):
+		_present(o, str(p["present"]))
+		return
 	if p.has("gald"):
 		Game.add_gald(int(p["gald"]))
 		text = "%d ガルドを手に入れた！" % int(p["gald"])
@@ -595,6 +637,120 @@ func _talk(o: Dictionary) -> void:
 		locked = false)
 
 
+# ------------------------------------------------------------ 町の見どころ
+func _say(lines: Array) -> void:
+	var ok: Array = lines.filter(func(l) -> bool: return not (DB.Characters.DATA.has(l[0]) and DB.Characters.DATA[l[0]].get("playable", true) and not Game.is_joined(l[0])))
+	if ok.is_empty():
+		return
+	var fin := [false]
+	Main.inst.play_dialogue({"lines": ok, "mode": "talk", "bg": "none"}, func() -> void: fin[0] = true)
+	while not fin[0]:
+		await get_tree().process_frame
+
+
+func _spot(o: Dictionary) -> void:
+	var p: Dictionary = o["props"]
+	locked = true
+	moving = false
+	Sfx.play("select")
+	var fl: int = Game.floor_num
+	match str(p.get("spot", "")):
+		"concert":
+			var key := "concert_%d" % fl
+			if not Game.flags.get(key, false) and DB.Towns.CONCERTS.has(fl):
+				Main.inst.toast(DB.Towns.CONCERTS[fl]["title"], "skit")
+				await _say(DB.Towns.CONCERTS[fl]["lines"])
+				Game.flags[key] = true
+				if Game.is_joined("nine"):
+					Game.add_bond("ren", "nine", 2)
+				Main.inst.toast("ナインとの絆が深まった", "info")
+			else:
+				await _say(DB.Towns.CONCERT_AGAIN.get(fl, DB.Towns.HANGOUT_AGAIN))
+		"hangout":
+			var hid := str(p.get("id", ""))
+			var h: Dictionary = DB.Towns.HANGOUTS.get(hid, {})
+			if not h.is_empty() and not Game.flags.get("hang_" + hid, false):
+				Main.inst.toast(h["title"], "skit")
+				await _say(h["lines"])
+				Game.flags["hang_" + hid] = true
+				for b in h.get("bond", []):
+					if Game.is_joined(b[0]) and Game.is_joined(b[1]):
+						Game.add_bond(b[0], b[1], int(b[2]))
+				Main.inst.toast("仲間との絆が深まった", "info")
+			else:
+				await _say(DB.Towns.HANGOUT_AGAIN)
+		"lore":
+			var l: Dictionary = DB.Towns.LORE.get(str(p.get("id", "")), {})
+			if not l.is_empty():
+				await _say(l["lines"])
+				Game.flags["lore_" + str(p["id"])] = true
+	o["done"] = true
+	_save_pos()
+	Game.save_game()
+	locked = false
+
+
+func _present(o: Dictionary, gid: String) -> void:
+	var g: Dictionary = DB.Towns.PRESENTS.get(gid, {})
+	locked = true
+	moving = false
+	Sfx.play("heal", 1.1, -2)
+	Main.inst.toast("「%s」を見つけた！" % g.get("name", "贈り物"), "info")
+	await get_tree().create_timer(0.4).timeout
+	var to := str(g.get("to", ""))
+	if to == "ren" or Game.is_joined(to):
+		await _say(g.get("lines", []))
+		Game.flags["gift_" + gid] = true
+		var other := "nine" if to == "ren" else "ren"
+		if Game.is_joined(other):
+			Game.add_bond(to, other, 3)
+		Main.inst.toast("%sに「%s」を贈った" % [DB.Characters.DATA[to]["name"], g.get("name", "")], "info")
+	Game.count("chests")
+	_save_pos()
+	Game.save_game()
+	locked = false
+
+
+func _quiz(o: Dictionary) -> void:
+	var fl: int = int(o["props"]["quiz"])
+	var qz: Dictionary = DB.Towns.QUIZ.get(fl, {})
+	locked = true
+	moving = false
+	Sfx.play("select")
+	var key := "quiz_%d" % fl
+	if qz.is_empty() or Game.flags.get(key, false):
+		await _say([[DB.Towns.T, "モウ、教エルコトハナイ。上デ、答エヲ見ツケテクレ。", ""]])
+		locked = false
+		return
+	await _say([[DB.Towns.T, "物知リノ問題ダ。三問、答エテミナ。当タルゴトニ、100ガルドヤロウ。", ""]])
+	var right := 0
+	var qs: Array = qz["qs"]
+	for i in range(qs.size()):
+		var q: Array = qs[i]
+		var order: Array = range(q[1].size())
+		order.shuffle()
+		var shown: Array = order.map(func(k) -> String: return str(q[1][k]))
+		var pick: int = await Main.inst.ask("物知りの問題　%d / %d" % [i + 1, qs.size()], q[0], shown)
+		if int(order[pick]) == int(q[2]):
+			right += 1
+			Game.add_gald(100)
+			Sfx.play("levelup", 1.3, -6)
+			Main.inst.toast("正解！　100 ガルド", "info")
+		else:
+			Sfx.play("cancel")
+			Main.inst.toast("ざんねん……正解は「%s」" % q[1][q[2]], "info")
+	if right == qs.size():
+		Game.flags[key] = true
+		Game.add_item(qz["reward"], 1)
+		await _say([[DB.Towns.T, "全問正解。……オ前タチ、ヨク知ッテイルナ。コレヲヤロウ。", ""]])
+		Main.inst.toast("%s を手に入れた！" % DB.item(qz["reward"])["name"], "info")
+	else:
+		await _say([[DB.Towns.T, "%d問正解。全部当タッタラ、ゴホウビヲヤロウ。マタ来イ。" % right, ""]])
+	_save_pos()
+	Game.save_game()
+	locked = false
+
+
 # 扉：街から建物へ、建物から街へ
 func _use_door(tp: Vector2i) -> void:
 	locked = true
@@ -605,16 +761,35 @@ func _use_door(tp: Vector2i) -> void:
 		if rid == "" or not fm.get("rooms", {}).has(rid):
 			locked = false
 			return
-		# 戻ったときは扉の一つ下に立つ
-		ppos = _tile_center(tp.x, tp.y + 1) + Vector2(0, 8)
+		# 戻ったときは扉のそばに立つ
+		ppos = _free_near(tp)
 		pdir = 0
 		_save_pos()
 		Game.map["room"] = rid
 		Game.map["room_pos"] = []
+		Game.map.erase("room_spawn")
 	else:
-		Game.map.erase("room")
-		Game.map.erase("room_pos")
-		Game.map["dir"] = 0
+		var props2: Dictionary = fm["objects"].get("%d,%d" % [tp.x, tp.y], {})
+		var rid2 := str(props2.get("door", ""))
+		var all_rooms: Dictionary = DB.FieldMaps.MAPS.get(Game.floor_num, {}).get("rooms", {})
+		if rid2 != "" and all_rooms.has(rid2):
+			# 町の中の建物へ（出たら町の同じ扉の前に戻る）
+			ppos = _free_near(tp)
+			pdir = 0
+			_save_pos()
+			Game.map["room_back"] = {"room": room, "pos": Game.map["room_pos"]}
+			Game.map["room"] = rid2
+			Game.map["room_pos"] = []
+		elif Game.map.has("room_back"):
+			var back: Dictionary = Game.map["room_back"]
+			Game.map["room"] = back["room"]
+			Game.map["room_pos"] = back["pos"]
+			Game.map.erase("room_back")
+			Game.map["dir"] = 0
+		else:
+			Game.map.erase("room")
+			Game.map.erase("room_pos")
+			Game.map["dir"] = 0
 	Main.inst.goto("map", {"after": "door"})
 
 
@@ -1225,6 +1400,8 @@ func _draw_swing(ci: CanvasItem) -> void:
 
 
 func _near_label(o: Dictionary) -> String:
+	if o["props"].has("label") and not (o["ch"] == "C"):
+		return str(o["props"]["label"])
 	match o["ch"]:
 		"C":
 			return "開ける"
@@ -1273,6 +1450,45 @@ func _draw_obj(ci: CanvasItem, o: Dictionary) -> void:
 			FieldArt.draw_walker(ci, "npc_" + o["props"].get("sprite", cid), cid, p, 0, t, false)
 		"B":
 			FieldArt.draw_boss(ci, DB.floor_data(Game.floor_num)["boss"][0], p, t)
+		"S":
+			_draw_spot(ci, o)
+
+
+# 見どころの印：まだ見ていない所は色つきで揺れる。見たあとは小さく残す
+func _draw_spot(ci: CanvasItem, o: Dictionary) -> void:
+	var p: Vector2 = o["pos"]
+	var kind := str(o["props"].get("spot", ""))
+	var seen := _spot_seen(o)
+	var col := Color(1.0, 0.6, 0.85)
+	var glyph := "♪"
+	if kind == "hangout":
+		col = Color(1.0, 0.82, 0.45)
+		glyph = "…"
+	elif kind == "lore":
+		col = Color(0.6, 0.85, 1.0)
+		glyph = "？"
+	var a := 0.45 if seen else 1.0
+	var bob := sin(t * 3.0 + p.x * 0.01) * 4.0
+	ci.draw_circle(p + Vector2(0, -4), 24.0 + sin(t * 3.0) * 3.0, Color(col, 0.18 * a))
+	ci.draw_arc(p + Vector2(0, -4), 26.0 + sin(t * 3.0) * 3.0, 0, TAU, 24, Color(col, 0.5 * a), 2.0)
+	var top := p + Vector2(0, -46 + bob)
+	ci.draw_circle(top, 17.0, Color(0.06, 0.05, 0.12, 0.85 * a))
+	ci.draw_arc(top, 17.0, 0, TAU, 24, Color(col, a), 2.5)
+	var fs := 22
+	var gw: float = UI.font_head().get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	ci.draw_string(UI.font_head(), top + Vector2(-gw / 2.0, 8), glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col, a))
+
+
+func _spot_seen(o: Dictionary) -> bool:
+	var p: Dictionary = o["props"]
+	match str(p.get("spot", "")):
+		"concert":
+			return Game.flags.get("concert_%d" % Game.floor_num, false)
+		"hangout":
+			return Game.flags.get("hang_" + str(p.get("id", "")), false)
+		"lore":
+			return Game.flags.get("lore_" + str(p.get("id", "")), false)
+	return false
 
 
 # ------------------------------------------------------------ 描画（情報表示）
@@ -1355,6 +1571,8 @@ func _draw_hud(ci: Control) -> void:
 				oc = Color(0.7, 0.8, 1.0) if not o["done"] else Color.TRANSPARENT
 			"N":
 				oc = Color(0.6, 1.0, 0.6)
+			"S":
+				oc = Color(1.0, 0.6, 0.85) if not _spot_seen(o) else Color(0.7, 0.6, 0.7, 0.6)
 		if oc.a > 0.0:
 			ci.draw_rect(Rect2(mo + Vector2(tp.x, tp.y) * mk - Vector2(1, 1), Vector2(mk + 2, mk + 2)), oc)
 	var pp := mo + ppos / TS * mk
@@ -1607,7 +1825,7 @@ func _draw_furniture(ci: CanvasItem, c: String, x: int, y: int) -> void:
 func _draw_door_mark(ci: CanvasItem, x: int, y: int) -> void:
 	var c := _tile_center(x, y)
 	var d := ppos.distance_to(c)
-	if room == "":
+	if room == "" or room == "town":
 		# 街：扉の上に、入れる印（縁取りした金の菱形）。近づくと「入る」と出る
 		var a: float = clamp(1.0 - (d - 160.0) / 360.0, 0.35, 1.0)
 		var bob := sin(t * 3.0) * 4.0
@@ -1620,6 +1838,10 @@ func _draw_door_mark(ci: CanvasItem, x: int, y: int) -> void:
 		ci.draw_colored_polygon(dia.call(6.0), Color(1, 1, 0.92, a))
 		if d < 150.0:
 			var lb := "入る"
+			if room == "town":
+				lb = "入る" if fm["objects"].get("%d,%d" % [x, y], {}).has("door") else "外へ"
+			elif str(fm["objects"].get("%d,%d" % [x, y], {}).get("door", "")) == "town":
+				lb = "町へ"
 			ci.draw_string_outline(UI.font_head(), top + Vector2(-20, -24), lb, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 5, Color(0, 0, 0, 0.8))
 			ci.draw_string(UI.font_head(), top + Vector2(-20, -24), lb, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, UI.C_GOLD_HI)
 	else:

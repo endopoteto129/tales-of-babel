@@ -1,0 +1,19 @@
+add 65 290 1465 825         # floor
+add 670 815 852 990         # doorway
+padd 65,740 150,825 65,825  # bottom-left corner bevel
+psub 60,745 140,830 60,830
+psub 1470,745 1390,830 1470,830
+sub 240 270 500 300         # hearth
+sub 500 270 672 372         # bed back 1
+sub 700 270 845 292         # shelf
+sub 868 270 1045 372        # bed back 2
+sub 1055 270 1125 295       # side table
+sub 1200 270 1480 540       # counter right
+sub 60 270 285 440          # bed left 1
+sub 60 440 290 612          # bed left 2
+sub 800 440 1060 632        # tea table + cushions
+sub 55 620 335 800          # table left
+sub 1200 620 1470 800       # table right
+sub 1445 510 1490 700       # valve right wall
+sub 600 800 670 990         # lantern pillar left
+sub 852 800 915 990         # lantern pillar right

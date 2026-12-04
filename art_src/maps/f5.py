@@ -2,7 +2,8 @@
 # 地形は f5_paint_grid.txt（塗り分け f5_a_mask から grid_from_mask.py で作成）。
 import os
 from gen import *
-EXTRA = {"gate": True}
+import towns
+EXTRA = {"gate": True, "rooms": towns.rooms(5)}
 HERE = os.path.dirname(os.path.abspath(__file__))
 def build():
     rows = open(os.path.join(HERE, "f5_paint_grid.txt"), encoding="utf-8").read().split("\n")
@@ -38,4 +39,5 @@ def build():
     m.put(34, 11, "C", item="mixed_gel", n=2)
     m.put(38, 5, "B")
     m.put(32, 6, "E", g=["book", "book", "mage_soldier"], move="wander")
+    towns.add_return_door(m)   # 開始位置のそばの、町へ戻る扉
     return m

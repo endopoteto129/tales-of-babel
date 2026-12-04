@@ -664,6 +664,11 @@ func gen_map() -> void:
 
 func init_field() -> void:
 	map = {"floor": floor_num, "pos": [], "dir": 3, "done": {}, "fog": "", "engage": ""}
+	# 町のある層は、まず町（階段を上がった所）に立つ
+	if DB.FieldMaps.MAPS.get(floor_num, {}).get("rooms", {}).has("town"):
+		map["room"] = "town"
+		map["room_spawn"] = "P"
+		map["room_pos"] = []
 
 
 func next_floor() -> void:
@@ -834,6 +839,11 @@ func debug_setup(target_floor: int, at_boss: bool) -> void:
 	counters["battles"] = 5 * (target_floor - 1)
 	# マップ
 	gen_map()
+	# テスト・デバッグはフィールドから始める
+	map.erase("room")
+	map.erase("room_spawn")
+	map.erase("room_pos")
+	map.erase("room_back")
 	floor_buffs.clear()
 	floor_law = {}
 	if at_boss:

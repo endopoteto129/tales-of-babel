@@ -2,7 +2,8 @@
 # 地形は f3_paint_grid.txt（塗り分け f3_b_mask から grid_from_mask.py で作り、離れた小道は竹林を抜けてつないだ）。
 import os
 from gen import *
-EXTRA = {"gate": True}
+import towns
+EXTRA = {"gate": True, "rooms": towns.rooms(3)}
 HERE = os.path.dirname(os.path.abspath(__file__))
 def build():
     rows = open(os.path.join(HERE, "f3_paint_grid.txt"), encoding="utf-8").read().split("\n")
@@ -40,4 +41,5 @@ def build():
     m.put(32, 14, "F")   # 焚火と宝箱はボスから離し、間に敵を置く
     m.put(39, 9, "E", g=["oni", "oni"], move="guard")
     m.put(40, 4, "B")
+    towns.add_return_door(m)   # 開始位置のそばの、町へ戻る扉
     return m

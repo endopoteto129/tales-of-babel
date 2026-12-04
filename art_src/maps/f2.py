@@ -22,6 +22,8 @@ def build():
     m.put(33, 22, "N", cid=T, lines=[["towner", "歌姫ノ歌ヲ、聞イタコトアルカ？", ""], ["towner", "キレイナ声ダ。デモ、聞イタ者ハ、目ヲ覚マサナイ。", ""], ["ren", "……用心しておこう。", "serious"]])
     m.put(10, 22, "?")                                   # 大道芸人など
     m.put(40, 22, "C", gald=120)
+    m.put(15, 25, "S", spot="concert", label="ナインの歌")             # 広場の舞台
+    m.put(30, 24, "S", spot="hangout", id="h2_market", label="ひと休み")  # 市場のベンチ
     m.put(7, 17, "C", item="orange_gel", n=2)
     m.put(30, 18, "N", cid=T, lines=[["towner", "外カラ来タ人間ハ、久シブリ。少シ前ニモ、一人来タ。", ""], ["towner", "変ナ機械ヲ持ッタ、女ノ人。広場デ、空ヲ測ッテイル。", ""], ["angie", "機械……？　魔学の道具かしら。", "think"]])
     gate = [(x, y) for y in range(m.h) for x in range(m.w) if m.g[y][x] == "+"]

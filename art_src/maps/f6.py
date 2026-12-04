@@ -2,7 +2,8 @@
 # 地形は f6_paint_grid.txt（塗り分け f6_b_mask から作成）。
 import os
 from gen import *
-EXTRA = {"gate": True, "gate_hint": "重い隔壁が閉じている。……中央の制御室で開けられそうだ。"}
+import towns
+EXTRA = {"gate": True, "rooms": towns.rooms(6), "gate_hint": "重い隔壁が閉じている。……中央の制御室で開けられそうだ。"}
 HERE = os.path.dirname(os.path.abspath(__file__))
 def build():
     rows = open(os.path.join(HERE, "f6_paint_grid.txt"), encoding="utf-8").read().split("\n")
@@ -36,4 +37,5 @@ def build():
     m.put(7, 5, "E", g=["gear", "engineer", "gunner"], move="wander")
     m.put(15, 4, "?")
     m.put(10, 4, "B")
+    towns.add_return_door(m)   # 開始位置のそばの、町へ戻る扉
     return m

@@ -1,0 +1,18 @@
+add 75 310 1475 875         # floor
+add 656 860 852 990         # doorway
+sub 230 280 285 320         # stool back left
+sub 320 280 480 385         # bed back 1
+sub 508 280 665 385         # bed back 2
+sub 690 280 825 325         # shelf back
+sub 855 280 1085 335        # hearth
+sub 1070 280 1135 310       # helmet stand
+sub 1200 280 1480 545       # counter
+sub 60 300 280 475          # bed left 1
+sub 60 470 280 650          # bed left 2
+sub 905 435 1160 630        # tea table + cushions
+sub 60 665 320 840          # table left
+sub 1220 660 1480 830       # table right
+sub 555 830 656 990         # plant left of door
+sub 852 830 960 990         # plant right of door
+sub 40 790 165 940          # plant bottom left
+sub 1375 795 1480 940       # plant bottom right

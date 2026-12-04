@@ -82,6 +82,9 @@ func _ready() -> void:
 	if "--roomtest" in args:
 		add_child(load("res://scripts/roomtest.gd").new())
 		return
+	if "--towntest" in args:
+		add_child(load("res://scripts/towntest.gd").new())
+		return
 	if "--touchtest" in args:
 		add_child(load("res://scripts/touchtest.gd").new())
 		return
@@ -213,6 +216,45 @@ func show_tutorial(id: String) -> void:
 	Sfx.play("cancel")
 	layer.queue_free()
 	tutorial_open = false
+
+
+# 選択肢つきの小窓（物知りの問題など）。選んだ番号を返す
+func ask(title: String, question: String, choices: Array) -> int:
+	tutorial_open = true
+	var layer = Control.new()
+	UI.full(layer)
+	overlay.add_child(layer)
+	var dim = ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.5)
+	UI.full(dim)
+	layer.add_child(dim)
+	var p = UI.panel()
+	p.custom_minimum_size = Vector2(720, 0)
+	p.position = Vector2(280, 150)
+	layer.add_child(p)
+	var v = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	p.add_child(v)
+	v.add_child(UI.label(title, 16, UI.C_DIM, true))
+	var q = UI.rich(question, 22)
+	q.custom_minimum_size = Vector2(680, 0)
+	v.add_child(q)
+	v.add_child(UI.divider(680))
+	var picked := [-1]
+	for i in range(choices.size()):
+		var k: int = i
+		var b := UI.button(str(choices[i]), func() -> void: picked[0] = k, 21)
+		b.custom_minimum_size = Vector2(680, 50)
+		v.add_child(b)
+	Sfx.play("select")
+	get_viewport().gui_release_focus()
+	await get_tree().create_timer(0.2).timeout
+	UI.focus_first(v)
+	while picked[0] < 0:
+		await get_tree().process_frame
+	layer.queue_free()
+	tutorial_open = false
+	return picked[0]
 
 
 func toast(text: String, kind: String = "info") -> void:

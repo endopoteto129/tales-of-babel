@@ -8,11 +8,16 @@ var shown_gald := 0.0
 var talk_label: RichTextLabel
 var stock: Array = []
 var t := 0.0
+var mode := ""   # 町の店："equip"（武器・防具）／"item"（道具）。空なら行商人（全部）
+
+
+func setup(p: Dictionary) -> void:
+	mode = str(p.get("mode", ""))
 
 
 func _ready() -> void:
 	UI.full(self)
-	var head = UI.title_band("異形の行商人", 34)
+	var head = UI.title_band({"equip": "武器・防具屋", "item": "道具屋"}.get(mode, "異形の行商人"), 34)
 	head.position = Vector2(14, 18)
 	add_child(head)
 	gald_label = UI.label("", 22, UI.C_GOLD, true)
@@ -56,6 +61,10 @@ func _ready() -> void:
 	shown_gald = Game.gald
 	gald_label.text = "所持金  %d ガルド" % Game.gald
 	_make_stock()
+	if mode == "equip":
+		stock = stock.filter(func(x) -> bool: return str(x).begins_with("equip:"))
+	elif mode == "item":
+		stock = stock.filter(func(x) -> bool: return not str(x).begins_with("equip:"))
 	_refresh()
 	if Game.should_tutorial("shop"):
 		await Main.inst.show_tutorial("shop")
@@ -121,7 +130,8 @@ func _refresh() -> void:
 	for c in list.get_children():
 		list.remove_child(c)
 		c.queue_free()
-	list.add_child(UI.label("― 道具 ―", 18, UI.C_DIM))
+	if mode != "equip":
+		list.add_child(UI.label("― 道具 ―", 18, UI.C_DIM))
 	for id in stock:
 		if id.begins_with("buff:") and list.get_child_count() > 0 and not _has_header("― 加護"):
 			list.add_child(UI.label("― 加護の護符（この層だけ有効）―", 18, UI.C_DIM))
@@ -313,11 +323,13 @@ func _buy(id: String) -> void:
 	if id.begins_with("buff:"):
 		Game.add_floor_buff(id.substr(5))
 		stock.erase(id)
+		(Game.map.get("shop_stock", []) as Array).erase(id)
 	elif id.begins_with("recipe:"):
 		var rid = id.substr(7)
 		Game.known_recipes.append(rid)
 		Main.inst.toast("レシピ『%s』を覚えた！" % DB.Items.RECIPES[rid]["name"], "info")
 		stock.erase(id)
+		(Game.map.get("shop_stock", []) as Array).erase(id)
 	elif id.begins_with("equip:"):
 		var eid: String = id.substr(6)
 		Game.equip_bag[eid] = int(Game.equip_bag.get(eid, 0)) + 1

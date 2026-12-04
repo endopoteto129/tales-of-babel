@@ -1,0 +1,15 @@
+add 65 300 1475 820         # floor
+add 656 810 884 990         # doorway
+psub 60,740 135,825 60,825  # bottom-left corner bevel
+psub 1480,740 1405,825 1480,825
+sub 205 280 445 385         # forge + anvil
+sub 570 280 970 392         # counter
+sub 60 280 215 512          # armour stand left 1 + shelf
+sub 55 410 172 632          # armour stand left 2
+sub 1320 280 1480 512       # armour stand right 1 + shelf
+sub 1365 405 1480 632       # armour stand right 2
+sub 600 435 935 622         # display island
+sub 55 605 272 812          # crate + swords left
+sub 1268 605 1480 805       # crate + helmets right
+sub 595 790 656 990         # lantern pillar left
+sub 884 790 945 990         # lantern pillar right

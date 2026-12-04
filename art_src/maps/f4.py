@@ -2,7 +2,8 @@
 # 地形は f4_paint_grid.txt（塗り分け f4_a_mask から作り、石畳の蛇行と闘技場の砂地は手で直した）。
 import os
 from gen import *
-EXTRA = {"gate": True, "gate_hint": "大きな鉄の門は、固く閉ざされている。……どこかに仕掛けがありそうだ。"}
+import towns
+EXTRA = {"gate": True, "rooms": towns.rooms(4), "gate_hint": "大きな鉄の門は、固く閉ざされている。……どこかに仕掛けがありそうだ。"}
 HERE = os.path.dirname(os.path.abspath(__file__))
 def build():
     rows = open(os.path.join(HERE, "f4_paint_grid.txt"), encoding="utf-8").read().split("\n")
@@ -34,4 +35,5 @@ def build():
     m.put(14, 19, "C", gald=300)   # ボスの真横から焚火のそばへ
     m.put(42, 9, "C", item="lemon_gel", n=2)
     m.put(35, 7, "B")
+    towns.add_return_door(m)   # 開始位置のそばの、町へ戻る扉
     return m

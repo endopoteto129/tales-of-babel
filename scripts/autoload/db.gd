@@ -25,6 +25,7 @@ const Equipment := preload("res://data/equipment.gd")
 const Tutorials := preload("res://data/tutorials.gd")
 const DepthAttacks := preload("res://data/depth_attacks.gd")
 const FieldMaps := preload("res://data/fieldmaps.gd")
+const Towns := preload("res://data/towns.gd")
 
 const ELEMENT_NAME := {"fire": "火", "ice": "氷", "wind": "風", "thunder": "雷", "light": "光", "earth": "地"}
 

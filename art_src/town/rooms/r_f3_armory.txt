@@ -1,0 +1,16 @@
+add 100 290 1475 860        # floor
+add 672 850 864 990         # doorway
+sub 220 250 445 345         # forge + anvil + buckets
+sub 590 250 905 355         # counter
+sub 100 250 240 445         # armour stand left 1
+sub 90 385 200 595          # armour stand left 2
+sub 1295 250 1480 445       # armour stand right 1
+sub 1300 385 1480 600       # armour stand right 2
+sub 385 380 705 545         # sword rack island
+sub 835 335 1170 540        # spear/bow island
+sub 80 645 320 820          # table left
+sub 1205 645 1480 820       # table right
+sub 575 820 672 990         # plant left of door
+sub 864 820 965 990         # plant right of door
+sub 1365 770 1480 910       # plant bottom right
+sub 60 760 160 910          # plant bottom left
