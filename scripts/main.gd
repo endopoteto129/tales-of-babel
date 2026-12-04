@@ -50,6 +50,9 @@ func _ready() -> void:
 	Game.notified.connect(_on_notified)
 	add_child(load("res://scripts/ui/touch_controls.gd").new())
 	var args = OS.get_cmdline_user_args()
+	if "--tutshots" in args:
+		add_child(load("res://scripts/tutshots.gd").new())
+		return
 	if "--shots" in args:
 		add_child(load("res://scripts/shots.gd").new())
 		return
@@ -169,7 +172,11 @@ func _on_notified(text: String, kind: String) -> void:
 
 
 # チュートリアルを表示し、閉じられるまで待つ
+var tutorial_open := false
+
+
 func show_tutorial(id: String) -> void:
+	tutorial_open = true
 	var layer = Control.new()
 	UI.full(layer)
 	overlay.add_child(layer)
@@ -178,30 +185,34 @@ func show_tutorial(id: String) -> void:
 	UI.full(dim)
 	layer.add_child(dim)
 	var p = UI.panel()
-	p.position = Vector2(220, 96)
-	p.custom_minimum_size = Vector2(840, 0)
+	p.custom_minimum_size = Vector2(700, 0)
 	layer.add_child(p)
 	var v = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
+	v.add_theme_constant_override("separation", 8)
 	p.add_child(v)
-	v.add_child(UI.label("TUTORIAL", 14, UI.C_DIM, true))
-	v.add_child(UI.heading(DB.Tutorials.DATA[id]["title"], 30))
-	v.add_child(UI.divider(780))
-	var body = UI.rich(DB.Tutorials.text_of(id), 20)
-	body.custom_minimum_size = Vector2(760, 0)
-	v.add_child(body)
-	v.add_child(UI.label("あとからメニューの「チュートリアル」で読み返せます。", 15, UI.C_DIM))
-	var ok = UI.button("わかった", func() -> void: pass, 22)
-	v.add_child(ok)
+	var hd := HBoxContainer.new()
+	hd.add_theme_constant_override("separation", 14)
+	hd.add_child(UI.heading(DB.Tutorials.DATA[id]["title"], 28))
+	var tl := UI.label("TUTORIAL　・　メニューの「チュートリアル」で読み返せます", 14, UI.C_DIM)
+	tl.size_flags_vertical = Control.SIZE_SHRINK_END
+	hd.add_child(tl)
+	v.add_child(hd)
+	var view := TutorialView.make(id, 640.0, true)
+	v.add_child(view)
+	# 画面の真ん中に置く（中身の高さが決まってから）
+	p.position = Vector2(640 - 370, 40)
+	p.ready.connect(func() -> void: p.position = Vector2(640.0 - p.size.x / 2.0, maxf(16.0, 360.0 - p.size.y / 2.0)))
 	Sfx.play("confirm", 1.2)
 	layer.modulate.a = 0.0
 	layer.create_tween().tween_property(layer, "modulate:a", 1.0, 0.15)
 	get_viewport().gui_release_focus()
 	await get_tree().create_timer(0.35).timeout
-	ok.grab_focus()
-	await ok.pressed
+	p.position = Vector2(640.0 - p.size.x / 2.0, maxf(16.0, 360.0 - p.size.y / 2.0))
+	view.focus_next()
+	await view.finished
 	Sfx.play("cancel")
 	layer.queue_free()
+	tutorial_open = false
 
 
 func toast(text: String, kind: String = "info") -> void:

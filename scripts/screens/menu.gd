@@ -97,6 +97,8 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if Main.inst.tutorial_open:
+		return
 	if event.is_action_pressed("pause") or event.is_action_pressed("menu"):
 		get_viewport().set_input_as_handled()
 		_close()
@@ -145,6 +147,8 @@ func _first_focusable(n: Node) -> Control:
 
 # 画面の作り直しでカーソルが消えたら、今の項目のボタンに戻す（コントローラーで迷子にならないように）
 func _process(_dt: float) -> void:
+	if Main.inst.tutorial_open:
+		return
 	var f := get_viewport().gui_get_focus_owner()
 	if f == null or not is_instance_valid(f) or f.is_queued_for_deletion() or not f.is_visible_in_tree():
 		if tabs_box and tab < tabs_box.get_child_count():
@@ -206,10 +210,13 @@ func _rebuild() -> void:
 			_artes()
 		3:
 			_tree()
+			_tab_tutorial("skilltree")
 		4:
 			_titles()
+			_tab_tutorial("titles")
 		5:
 			_equip()
+			_tab_tutorial("equip")
 		6:
 			_items()
 		7:
@@ -1158,15 +1165,28 @@ func _formation() -> void:
 var tut_sel := ""
 
 
+# その画面を初めて開いたときだけ、図つきの説明を出す
+func _tab_tutorial(id: String) -> void:
+	if Game.should_tutorial(id):
+		await get_tree().process_frame
+		await Main.inst.show_tutorial(id)
+		_rebuild()
+
+
 # 一度見たチュートリアルを読み返す
 func _tutorials() -> void:
 	var hb = HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 16)
 	content.add_child(hb)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(300, 610)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.follow_focus = true
+	hb.add_child(sc)
 	var list = VBoxContainer.new()
-	list.custom_minimum_size = Vector2(300, 0)
-	list.add_theme_constant_override("separation", 6)
-	hb.add_child(list)
+	list.custom_minimum_size = Vector2(286, 0)
+	list.add_theme_constant_override("separation", 4)
+	sc.add_child(list)
 	var seen: Array = Game.seen_tutorials()
 	if seen.is_empty():
 		list.add_child(UI.label("まだ見たチュートリアルはありません", 18, UI.C_DIM))
@@ -1177,20 +1197,20 @@ func _tutorials() -> void:
 		var tid: String = id
 		var b = UI.button(DB.Tutorials.DATA[tid]["title"], func() -> void:
 			tut_sel = tid
-			_rebuild(), 18)
+			_rebuild(), 16)
+		b.custom_minimum_size = Vector2(0, 36)
 		if tid == tut_sel:
 			b.add_theme_color_override("font_color", UI.C_GOLD)
+			b.grab_focus.call_deferred()
 		list.add_child(b)
 	var p = UI.panel()
-	p.custom_minimum_size = Vector2(680, 0)
+	p.custom_minimum_size = Vector2(660, 0)
 	hb.add_child(p)
 	var v = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 6)
 	p.add_child(v)
 	v.add_child(UI.heading(DB.Tutorials.DATA[tut_sel]["title"], 24))
-	var body = UI.rich(DB.Tutorials.text_of(tut_sel), 18)
-	body.custom_minimum_size = Vector2(650, 0)
-	v.add_child(body)
+	v.add_child(TutorialView.make(tut_sel, 620.0, false, 480.0))
 
 
 func _system() -> void:

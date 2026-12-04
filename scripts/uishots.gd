@@ -47,6 +47,22 @@ func _ready() -> void:
 	main.screen._buy(wid)
 	print("[ui] bought ", wid, " ren weapon=", Game.member("ren").get("weapon"), " atk ", before, " -> ", Game.stat("ren", "atk"), " bag=", Game.equip_bag)
 	await get_tree().create_timer(0.2).timeout
+	# 図つきチュートリアル（ページをめくる）
+	main.show_tutorial("battle")
+	await get_tree().create_timer(0.8).timeout
+	await _shot("t1_battle_p1")
+	var tv: TutorialView = main.overlay.find_children("*", "TutorialView", true, false)[0]
+	tv._go(1)
+	await get_tree().create_timer(1.0).timeout
+	await _shot("t2_battle_p2")
+	tv._go(1)
+	tv._go(1)
+	await get_tree().create_timer(0.3).timeout
+	main.show_tutorial("teamwork")
+	await get_tree().create_timer(0.8).timeout
+	await _shot("t3_teamwork")
+	main.overlay.find_children("*", "TutorialView", true, false)[0].finished.emit()
+	await get_tree().create_timer(0.3).timeout
 	await _go(main, "camp")
 	await _shot("3_camp")
 	main.screen._cook_menu()
@@ -58,7 +74,7 @@ func _ready() -> void:
 	main.screen._rebuild()
 	await get_tree().create_timer(0.6).timeout
 	await _shot("4_tree")
-	for tb in [1, 2, 4, 5, 6, 7]:
+	for tb in [1, 2, 4, 5, 6, 7, 8]:
 		main.screen.tab = tb
 		main.screen._rebuild()
 		await get_tree().create_timer(0.5).timeout
