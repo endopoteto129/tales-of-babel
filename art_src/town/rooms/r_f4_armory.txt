@@ -1,0 +1,15 @@
+add 70 300 1480 868         # floor
+add 650 855 878 990         # doorway
+sub 195 280 415 350         # forge + anvil
+sub 530 280 985 390         # counter
+sub 55 280 265 590          # armour stands + shelves left
+sub 55 580 120 665          # chest left
+sub 70 635 330 825          # trophy table left
+sub 1240 280 1480 490       # armour stand + shields right
+sub 1330 280 1480 645       # shelves right wall
+sub 1195 560 1445 790       # training dummy + rack
+sub 540 815 650 990         # plant left of door
+sub 878 815 985 990         # plant right of door
+sub 30 760 145 930          # plant bottom left
+sub 1395 775 1495 930       # plant bottom right
+sub 1435 635 1495 795       # pocket by right wall

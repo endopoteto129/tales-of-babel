@@ -1,0 +1,20 @@
+add 65 305 1465 875         # floor
+add 662 860 872 990         # doorway
+sub 60 280 300 365          # bed left 1
+sub 60 365 300 520          # bed left 2
+sub 485 280 665 365         # bed back 1
+sub 895 280 1075 365        # bed back 2 + nightstand
+sub 1115 280 1405 325       # vase + hearth + vase
+sub 60 520 345 712          # reception counter
+sub 40 700 292 858          # table left
+sub 1255 700 1480 852       # table right
+sub 1062 355 1218 485       # star table
+sub 868 380 1032 498        # cushions NW
+sub 1248 395 1392 485       # cushions NE
+sub 868 568 992 658         # cushion SW
+sub 1268 568 1398 672       # cushions SE
+sub 1420 350 1490 485       # plant right wall
+sub 555 820 662 990         # plant left of door
+sub 872 820 978 990         # plant right of door
+sub 50 815 140 940          # plant bottom left
+sub 1400 820 1480 940       # plant bottom right

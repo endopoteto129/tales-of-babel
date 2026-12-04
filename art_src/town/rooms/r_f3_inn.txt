@@ -1,0 +1,15 @@
+add 110 275 1465 830        # floor
+add 672 820 864 990         # doorway
+sub 100 250 285 405         # bed left 1
+sub 100 415 285 580         # bed left 2
+sub 470 250 645 355         # bed back 1
+sub 795 250 965 355         # bed back 2
+sub 690 250 800 290         # side table
+sub 1050 250 1250 300       # hearth
+sub 1240 250 1475 500       # counter + shelves
+sub 100 515 140 690         # plant left
+sub 40 640 305 810          # table left
+sub 1385 515 1475 730       # plant right
+sub 750 515 1090 640        # tea table + cushions
+sub 495 790 672 990         # flower pot + pillar left
+sub 864 790 1045 990        # flower pot + pillar right

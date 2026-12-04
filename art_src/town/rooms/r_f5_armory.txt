@@ -1,0 +1,14 @@
+add 65 340 1470 862         # floor
+add 655 850 866 990         # doorway
+sub 205 320 485 392         # forge + anvil + barrels
+sub 850 320 1118 345        # shield rack
+sub 1180 320 1480 512       # counter right
+sub 60 320 220 432          # armour stand left 1
+sub 60 420 205 612          # armour stand left 2
+sub 1365 440 1480 705       # armour stand right + plant
+sub 60 650 335 832          # table left
+sub 1195 645 1455 832       # table right
+sub 535 810 655 990         # plant left of door
+sub 866 810 972 990         # plant right of door
+sub 30 775 150 940          # plant bottom left
+sub 1375 775 1490 940       # plant bottom right
