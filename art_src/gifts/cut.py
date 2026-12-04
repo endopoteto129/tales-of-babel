@@ -4,9 +4,9 @@ sys.path.insert(0, site.getusersitepackages())
 import numpy as np
 from PIL import Image
 from scipy import ndimage
-IDS = ['g_nine_bird', 'g_jin_pipe', 'g_angie_bookmark', 'g_john_wrap',
-       'g_sona_cloth', 'g_ren_lion', 'g_angie_starmap', 'g_pots_cloth',
-       'g_nine_book', 'g_sona_driver', 'g_john_warmer', 'g_nine_musicbox']
+import os
+IDS = os.environ.get('IDS', 'g_nine_bird g_jin_pipe g_angie_bookmark g_john_wrap g_sona_cloth g_ren_lion g_angie_starmap g_pots_cloth g_nine_book g_sona_driver g_john_warmer g_nine_musicbox').split()
+NC, NR = map(int, os.environ.get('GRID', '4 3').split())
 src, outdir, sheetp = sys.argv[1:4]
 a = np.asarray(Image.open(src).convert('RGB')).astype(np.int32)
 H, W, _ = a.shape
@@ -15,17 +15,17 @@ fg = ndimage.binary_opening(~mag, np.ones((3, 3)))
 lab, k = ndimage.label(fg)
 sizes = ndimage.sum(fg, lab, range(1, k + 1))
 objs = ndimage.find_objects(lab)
-cells = {i: [] for i in range(12)}
+cells = {i: [] for i in range(NC * NR)}
 for i, sl in enumerate(objs):
     if sizes[i] < 40: continue
     cy = (sl[0].start + sl[0].stop) / 2; cx = (sl[1].start + sl[1].stop) / 2
-    cells[min(int(cy / (H / 3)), 2) * 4 + min(int(cx / (W / 4)), 3)].append(i + 1)
+    cells[min(int(cy / (H / NR)), NR - 1) * NC + min(int(cx / (W / NC)), NC - 1)].append(i + 1)
 boxes = []
-for c in range(12):
+for c in range(NC * NR):
     m = np.isin(lab, cells[c]); ys, xs = np.nonzero(m)
     boxes.append((m, ys.min(), ys.max() + 1, xs.min(), xs.max() + 1))
 big = max(max(b[2] - b[1], b[4] - b[3]) for b in boxes)
-sc = float(sys.argv[4]) / big if len(sys.argv) > 4 else 42 / big  # one scale for every item so relative sizes stay
+sc = (1 / float(os.environ['PPD'])) if 'PPD' in os.environ else (float(sys.argv[4]) / big if len(sys.argv) > 4 else 42 / big)  # one scale for every item so relative sizes stay
 print('scale', 1 / sc, 'raw px per dot')
 tiles = []
 for c, (m, y0, y1, x0, x1) in enumerate(boxes):
@@ -49,6 +49,6 @@ for c, (m, y0, y1, x0, x1) in enumerate(boxes):
     tile = Image.fromarray(o, 'RGBA')
     tile.save(f'{outdir}/gift_{IDS[c]}.png'); tiles.append(tile)
     print(IDS[c], w, h)
-sh = Image.new('RGBA', (4 * 52 + 4, 3 * 52 + 4), (70, 90, 70, 255))
-for c, t in enumerate(tiles): sh.alpha_composite(t, (4 + (c % 4) * 52, 4 + (c // 4) * 52))
+sh = Image.new('RGBA', (NC * 52 + 4, NR * 52 + 4), (70, 90, 70, 255))
+for c, t in enumerate(tiles): sh.alpha_composite(t, (4 + (c % NC) * 52, 4 + (c // NC) * 52))
 sh.resize((sh.width * 4, sh.height * 4), Image.NEAREST).save(sheetp)

@@ -85,6 +85,9 @@ func _ready() -> void:
 	if "--swimshot" in args:
 		add_child(load("res://scripts/swimshot.gd").new())
 		return
+	if "--gateshot" in args:
+		add_child(load("res://scripts/gateshot.gd").new())
+		return
 	if "--econ" in args:
 		add_child(load("res://scripts/econ.gd").new())
 		return

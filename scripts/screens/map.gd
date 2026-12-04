@@ -9,6 +9,7 @@ const SOLID_TILES := "#To~ WHKZ"
 const OBJ_SOLID := "CMNF?BS"
 const VIEW := Vector2(1280, 720)
 # 開いた門の切り抜き（assets/field_paint/f<n>_gate_open.png）を置く位置。元の絵のピクセル座標
+var gate_patch: Texture2D = null
 const GATE_PATCH := {2: Vector2(672, 352), 3: Vector2(704, 416), 4: Vector2(800, 448), 5: Vector2(864, 224), 6: Vector2(256, 224)}
 const DETAIL_CELL := 32
 const FIELD_DETAIL_ATLAS := Vector2(8, 15) * DETAIL_CELL
@@ -149,6 +150,9 @@ func _ready() -> void:
 		var paint := load(paint_path) as Texture2D
 		if paint and paint.get_size() == Vector2(W, H) * DETAIL_CELL:
 			field_paint = paint
+	var gp_path := "res://assets/field_paint/f%d_gate_open.png" % Game.floor_num
+	if room == "" and GATE_PATCH.has(Game.floor_num) and ResourceLoader.exists(gp_path):
+		gate_patch = load(gp_path) as Texture2D
 	FieldArt.walker_scale = 1.0
 	view = View.new()
 	view.s = self
@@ -1460,9 +1464,8 @@ func _draw_world(ci: CanvasItem) -> void:
 		ci.draw_texture_rect(field_paint, Rect2(Vector2.ZERO, Vector2(W, H) * TS), false)
 		if gate_open() and room == "":
 			# 開いた門：PCで描いた「開いた門」の切り抜きを重ねる。無い層だけ、門の中を暗い通路として描く
-			var gp_path := "res://assets/field_paint/f%d_gate_open.png" % Game.floor_num
-			if GATE_PATCH.has(Game.floor_num) and ResourceLoader.exists(gp_path):
-				var gp := load(gp_path) as Texture2D
+			if gate_patch != null:
+				var gp := gate_patch
 				var org: Vector2 = GATE_PATCH[Game.floor_num] * (TS / DETAIL_CELL)
 				ci.draw_texture_rect(gp, Rect2(org, gp.get_size() * (TS / DETAIL_CELL)), false)
 			else:
