@@ -53,6 +53,51 @@ func _ready() -> void:
 					names.append(p.act_name)
 		print("[charge] F%d chain(%d) -> %s" % [fl, names.size(), str(names)])
 		if fl == 7:
+			# コンボ中に左を倒すと、次の技の出だしで左を向く。ガードで止まる
+			p.x = 640.0
+			_act("guard", true)
+			await get_tree().create_timer(4.0).timeout
+			_act("guard", false)
+			await get_tree().process_frame
+			_act("guard", true)
+			await _press("attack")
+			_act("guard", false)
+			await get_tree().create_timer(0.1).timeout
+			p.facing = 1
+			var f0: int = p.facing
+			_act("move_left", true)
+			await get_tree().create_timer(0.9).timeout
+			print("[charge] turn: facing before=%d after=%d queue=%d" % [f0, p.facing, p.arte_queue.size()])
+			_act("move_left", false)
+			print("[charge] before guard: state=%s ground=%s" % [p.state, p.on_ground()])
+			_act("guard", true)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			print("[charge] cancel by guard: state=%s queue=%d" % [p.state, p.arte_queue.size()])
+			_act("guard", false)
+			await get_tree().create_timer(0.3).timeout
+			_act("guard", true)
+			await get_tree().create_timer(4.0).timeout
+			await _press("attack")
+			_act("guard", false)
+			await get_tree().create_timer(0.4).timeout
+			await _press("dodge")
+			await get_tree().process_frame
+			print("[charge] cancel by dodge: state=%s dodge_t=%.2f queue=%d" % [p.state, p.dodge_t, p.arte_queue.size()])
+			await get_tree().create_timer(1.2).timeout
+			# 地上で：出だしの魔神剣の途中でガード
+			_act("guard", true)
+			await get_tree().create_timer(4.0).timeout
+			await _press("attack")
+			_act("guard", false)
+			await get_tree().create_timer(0.08).timeout
+			var st0: String = p.state
+			_act("guard", true)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			print("[charge] ground cancel: before=%s ground=%s after=%s queue=%d" % [st0, p.on_ground(), p.state, p.arte_queue.size()])
+			_act("guard", false)
+			await get_tree().create_timer(0.6).timeout
 			# オーバーリミッツ中は、ためが速い
 			b.ovl_t = 10.0
 			_act("guard", true)

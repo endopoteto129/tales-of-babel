@@ -280,9 +280,11 @@ func tick(dt: float) -> void:
 				set_state("idle")
 				invul = 0.5
 		"act":
-			_tick_act(dt)
+			if not _cancel_by_defense():
+				_tick_act(dt)
 		"cast":
-			_tick_cast(dt)
+			if not _cancel_by_defense():
+				_tick_cast(dt)
 		"guard":
 			guard_t += dt
 		"win", "link":
@@ -555,7 +557,7 @@ func fire_charge(n: int) -> bool:
 	charge_keep_t = 0.0
 	if state == "guard":
 		set_state("idle")
-	_auto_face()
+	_face_input()
 	_depth_assist()
 	arte_queue = slots.slice(1)
 	if not use_slot_forced(slots[0]):
@@ -573,10 +575,52 @@ func use_slot_forced(slot: int) -> bool:
 	return use_arte(aid, true)
 
 
+# 術技（コンボの途中も）と詠唱は、ガードか回避でいつでも止められる。
+# ここで行動を止めて待機に戻すと、同じフレームの操作処理がガード／回避を出す
+func _cancel_by_defense() -> bool:
+	if not is_player or team != 0:
+		return false
+	if state == "act" and act_level < 1 and arte_queue.is_empty():
+		return false
+	var want_dodge: bool = Input.is_action_just_pressed("dodge") and dodge_cd <= 0.0
+	if not (want_dodge or Input.is_action_just_pressed("guard")):
+		return false
+	arte_queue = []
+	buffered = ""
+	act = {}
+	act_level = 0
+	combo_idx = 0
+	chain_count = 0
+	cast_id = ""
+	vx = 0.0
+	if on_ground():
+		set_state("idle")
+	else:
+		# 空中：コンボをやめて落ちる。回避なら空中でそのまま身をかわす
+		set_state("jump")
+		if want_dodge:
+			var dx: float = Input.get_axis("move_left", "move_right")
+			_dodge(Vector2(dx if absf(dx) > 0.35 else float(-facing), 0))
+			set_state("jump")
+	return true
+
+
+# スティック（キーボードは左右）を倒している向きを向く。倒していなければ狙っている敵の方へ
+func _face_input() -> void:
+	var dir: float = _stick().x if _dpad_down() else Input.get_axis("move_left", "move_right")
+	if absf(dir) > 0.3:
+		facing = 1 if dir > 0.0 else -1
+	else:
+		_auto_face()
+
+
 # 硬直に入ったら、ため撃ちの残りを出す
 func _next_queued() -> bool:
 	while not arte_queue.is_empty():
 		var sl: int = arte_queue.pop_front()
+		# 技ごとの出だしで、スティックを倒している向きへ向き直る（倒していなければ狙っている敵へ）
+		_face_input()
+		_depth_assist()
 		if use_slot_forced(sl):
 			return true
 	return false
