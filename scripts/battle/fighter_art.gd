@@ -85,7 +85,8 @@ static func _draw_charge(f: Fighter, a: float) -> void:
 		f.draw_string(UI.FONT_BOLD, c + Vector2(-4, 5), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.1, 0.1, 0.15, a) if on else Color(1, 1, 1, 0.6 * a))
 
 
-# 仲間スキルで返せる技の溜め中：頭上に、その仲間の色の丸と十字キーの向き
+# 仲間スキルで返せる技の溜め中：敵のまわりにその仲間の色の輪（残り時間で縮む）、
+# 頭上に「[ボタン] ○○で止める！」の札。まだ使えない仲間なら灰色で残り秒数
 static func _draw_counter_hint(f: Fighter, top: float) -> void:
 	var kind: String = DB.AllySkills.counter_of(f.act)
 	if kind == "":
@@ -97,15 +98,44 @@ static func _draw_counter_hint(f: Fighter, top: float) -> void:
 	var ally: Fighter = f.battle.skill_slots().get(d)
 	if ally == null or not ally.alive():
 		return
-	var ready: bool = f.battle.skill_ready_in(cid) <= 0.0
-	var c := Vector2(30, top - 10)
-	var pulse: float = 0.7 + sin(f.anim_t * 14.0) * 0.3
-	var col: Color = DB.ccolor(cid).lightened(0.35)
-	f.draw_circle(c, 17, Color(0, 0, 0, 0.7))
-	f.draw_circle(c, 15, Color(col.r, col.g, col.b, (0.95 * pulse) if ready else 0.35))
-	f.draw_string(UI.FONT_BOLD, c + Vector2(-9, 8), {"left": "←", "right": "→", "down": "↓"}[d], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.08, 0.05, 0.1))
-	f.draw_string_outline(UI.FONT_BOLD, c + Vector2(20, 6), DB.cname(cid), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color(0, 0, 0, 0.8))
-	f.draw_string(UI.FONT_BOLD, c + Vector2(20, 6), DB.cname(cid), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col)
+	var wait: float = f.battle.skill_ready_in(cid)
+	var ready: bool = wait <= 0.0
+	# 色は仲間ごとではなく目立つ金に統一（暗い色の仲間だと見えにくかった）
+	var col: Color = Color(1.0, 0.82, 0.25) if ready else Color(0.6, 0.6, 0.65)
+	var pulse: float = 0.6 + sin(f.anim_t * 18.0) * 0.4
+	# 残り時間（溜めが終わるまで）
+	var su: float = maxf(0.01, f.act.get("startup", 0.3))
+	var left: float = clampf(1.0 - f.act_t / su, 0.0, 1.0) if f.act_t < su else 0.0
+	var cy: float = -f.body.y * 0.5
+	if ready:
+		var rr: float = maxf(f.body.x, f.body.y) * 0.75
+		f.draw_arc(Vector2(0, cy), rr + 10.0 + pulse * 6.0, 0, TAU, 36, Color(col.r, col.g, col.b, 0.35 + pulse * 0.3), 6.0)
+		# 時計のように減っていく輪
+		f.draw_arc(Vector2(0, cy), rr, -PI / 2, -PI / 2 + TAU * left, 36, Color(1, 1, 1, 0.95), 5.0)
+		f.draw_arc(Vector2(0, cy), rr, -PI / 2, -PI / 2 + TAU * left, 36, Color(col.r, col.g, col.b, 0.9), 3.0)
+	# 札
+	var dir_arrow: String = {"left": "←", "right": "→", "down": "↓"}[d]
+	var key: String = Game.btn("skill_" + d)
+	var txt: String = ("%s %s で止める！" % [key, DB.cname(cid)]) if ready else ("%s あと%.0f秒" % [DB.cname(cid), ceilf(wait)])
+	var fs: int = 22 if ready else 16
+	var tw: float = UI.FONT_BOLD.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var bw: float = tw + 64.0
+	var bh: float = 40.0 if ready else 30.0
+	var sc: float = 1.0 + (0.06 * pulse if ready else 0.0)
+	var bp := Vector2(-bw / 2.0, top - 70.0)
+	f.draw_set_transform(Vector2(0, top - 70.0 + bh / 2.0), 0.0, Vector2(sc, sc))
+	var r := Rect2(Vector2(-bw / 2.0, -bh / 2.0), Vector2(bw, bh))
+	f.draw_rect(r, Color(0.04, 0.03, 0.08, 0.88))
+	f.draw_rect(r, Color(col.r, col.g, col.b, 0.95), false, 3.0)
+	# 下向きの三角（敵を指す）
+	f.draw_colored_polygon(PackedVector2Array([Vector2(-10, bh / 2.0), Vector2(10, bh / 2.0), Vector2(0, bh / 2.0 + 12)]), Color(col.r, col.g, col.b, 0.95))
+	# 向きの丸
+	var cc := Vector2(-bw / 2.0 + 22.0, 0)
+	f.draw_circle(cc, 15.0, Color(col.r, col.g, col.b, (0.75 + pulse * 0.25) if ready else 0.5))
+	f.draw_string(UI.FONT_BOLD, cc + Vector2(-9, 8), dir_arrow, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.06, 0.04, 0.1))
+	f.draw_string_outline(UI.FONT_BOLD, Vector2(-bw / 2.0 + 44.0, fs * 0.36), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.8))
+	f.draw_string(UI.FONT_BOLD, Vector2(-bw / 2.0 + 44.0, fs * 0.36), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1) if ready else Color(0.75, 0.75, 0.8))
+	f.draw_set_transform(Vector2.ZERO)
 
 
 # ------------------------------------------------------------ ドット絵のシート（8列。行は下の表）

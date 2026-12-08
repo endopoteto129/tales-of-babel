@@ -1730,10 +1730,6 @@ func add_ovl_charge(v: float) -> void:
 func _press_overlimit() -> void:
 	if player == null or not player.alive() or not ovl_unlocked():
 		return
-	if player.cid != "ren":
-		# OVLはポッツがレンに積んだ兵装
-		popup_text(player.head() + Vector2(0, -30), "OVLはレンだけ（%sでレンへ）" % Game.btn("skill_up"), Color(0.8, 0.8, 0.9), 16)
-		return
 	if ovl_t > 0.0:
 		# 秘奥義：OVLが入口、絆3本が燃料
 		if link >= LINK_MAX - 0.5:
@@ -1851,9 +1847,13 @@ func fire_mystic() -> void:
 	var level: int = clampi(link_stocks(), 1, 3)
 	var cands: Array = []
 	for p in party:
-		if p != player and p.alive():
+		if p.cid != "ren" and p != player and p.alive():
 			cands.append(p.cid)
 	cands.shuffle()
+	# 秘奥義はレンが軸。レン以外がOVLを使っていたら、その仲間は必ず加わる
+	if player.cid != "ren":
+		cands.push_front(player.cid)
+		level = maxi(level, 2)
 	var allies: Array = cands.slice(0, level - 1)
 	level = 1 + allies.size()
 	link = maxf(0.0, link - level * LINK_STOCK)

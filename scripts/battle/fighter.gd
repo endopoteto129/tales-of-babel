@@ -150,7 +150,7 @@ func setup_enemy(b: Node, eid: String, scale: float) -> void:
 	role = data["ai"]
 	display_name = data["name"]
 	var st: Dictionary = data["stats"]
-	var hp_scale = scale * (1.0 + (scale - 1.0) * 0.35) * DB.Floors.ENEMY_HP_MULT
+	var hp_scale = scale * (1.0 + (scale - 1.0) * 0.35) * DB.Floors.ENEMY_HP_MULT * DB.Floors.DURABILITY[clampi(Game.floor_num, 0, 7)]
 	var pow_scale = scale * DB.Floors.ENEMY_POWER_MULT
 	if data.get("boss", false):
 		hp_scale *= DB.floor_data(Game.floor_num).get("boss_hp", 1.0)

@@ -176,6 +176,19 @@ func _styles() -> void:
 	(_sb_plate as StyleBoxTexture).texture_margin_bottom = 12
 
 
+# 敵の誰かが、この仲間のスキルで止められる技を溜めていて、仲間のスキルが使えるか
+func _counter_wanted(cid: String) -> bool:
+	if battle.skill_ready_in(cid) > 0.0:
+		return false
+	for e in battle.enemies:
+		if not e.alive() or e.state != "act" or e.act_t >= e.act.get("startup", 0.0):
+			continue
+		var kind: String = DB.AllySkills.counter_of(e.act)
+		if kind != "" and DB.AllySkills.owner_of(kind) == cid:
+			return true
+	return false
+
+
 func _party_rect(i: int) -> Rect2:
 	return Rect2(8 + i * 318, 618, 310, 98)
 
@@ -264,6 +277,16 @@ func _draw_party() -> void:
 					draw_circle(cc, 4.5, Color(1.0, 0.85, 0.35) if f.in_just_window() else Color(0.55, 0.9, 1.0))
 				else:
 					draw_arc(cc, 4.5, 0, TAU, 12, Color(0.55, 0.9, 1.0, 0.35), 1.5)
+		# この仲間のスキルで止められる敵の技が来ている：枠を仲間の色で点滅させ、ボタンを見せる
+		if f.alive() and not f.is_player and _counter_wanted(f.cid):
+			var cp: float = 0.55 + sin(t * 18.0) * 0.45
+			var cc := Color(1.0, 0.82, 0.25)
+			draw_rect(r.grow(2), Color(cc.r, cc.g, cc.b, cp), false, 5.0)
+			draw_rect(r, Color(cc.r, cc.g, cc.b, 0.12 * cp))
+			var d: String = battle.skill_dir_of(f.cid)
+			var lab: String = "%s 止める！" % Game.btn("skill_" + d)
+			draw_string_outline(UI.FONT_BOLD, r.position + Vector2(8, -10), lab, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color(0, 0, 0, 0.85))
+			draw_string(UI.FONT_BOLD, r.position + Vector2(8, -10), lab, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(cc.r, cc.g, cc.b, 0.7 + cp * 0.3))
 		# 状態（顔の上に重ねる）
 		var st := ""
 		var sc := Color.WHITE
