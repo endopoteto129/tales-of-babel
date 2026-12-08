@@ -70,6 +70,9 @@ const CHARGE_STEPS := [0.45, 0.9, 1.3, 1.7, 2.1, 2.5, 2.9, 3.3]
 var charge_t := 0.0
 var charge_keep_t := 0.0      # ガードを離した直後も少しだけ段階を残す
 var charge_shown := 0
+var chain_total := 0   # 術技コンボ：全部で何個つなぐか（0 = コンボ中でない）
+var chain_pos := 0     # いま何個目か（1から）
+var ghost_t := 0.0     # 残像を出す間隔
 var arte_queue: Array = []    # ため撃ちで続けて出す残りのスロット
 var dodge_t := 0.0       # 回避（方向＋ガード）中の残り時間
 var dodge_cd := 0.0
@@ -290,6 +293,10 @@ func tick(dt: float) -> void:
 		"win", "link":
 			pass
 
+	if is_player:
+		_tick_chain(dt)
+	elif chain_total > 0:
+		chain_total = 0
 	if state in ["idle", "move", "jump", "guard"] and battle.started and not battle.frozen and not (team == 0 and battle.ambush_t > 0.0):
 		if is_player:
 			_player_control(dt)
@@ -560,9 +567,13 @@ func fire_charge(n: int) -> bool:
 	_face_input()
 	_depth_assist()
 	arte_queue = slots.slice(1)
+	chain_total = slots.size()
+	chain_pos = 1
 	if not use_slot_forced(slots[0]):
 		arte_queue = []
+		chain_total = 0
 		return false
+	battle.on_chain_step(self)
 	if slots.size() > 1:
 		battle.on_charge_fire(self, slots.size())
 	return true
@@ -587,6 +598,10 @@ func _cancel_by_defense() -> bool:
 		return false
 	arte_queue = []
 	buffered = ""
+	if chain_total > 0:
+		battle.on_chain_end(self, false)
+		chain_total = 0
+		chain_pos = 0
 	act = {}
 	act_level = 0
 	combo_idx = 0
@@ -603,6 +618,32 @@ func _cancel_by_defense() -> bool:
 			_dodge(Vector2(dx if absf(dx) > 0.35 else float(-facing), 0))
 			set_state("jump")
 	return true
+
+
+# 術技コンボの途中か（次の技が控えている、または最後の技を出している）
+func in_chain() -> bool:
+	return chain_total > 0 and state in ["act", "cast"] and (not arte_queue.is_empty() or act_level >= 1 or state == "cast")
+
+
+# コンボが終わったか、止められたかを見て片づける
+func _tick_chain(dt: float) -> void:
+	if chain_total <= 0:
+		return
+	if in_chain():
+		# 術技中は残像
+		if state == "act" and act_level >= 1 and act.has("arte_id"):
+			ghost_t -= dt
+			var fx: String = act.get("fx", "")
+			var fast: bool = act.get("dash_now", false) or fx in ["iai", "thrust", "rise", "punch"]
+			if ghost_t <= 0.0 and fast and act_t >= act.get("startup", 0.0) * 0.5:
+				ghost_t = 0.035
+				battle.spawn_ghost(self)
+		return
+	var done: bool = chain_pos >= chain_total and arte_queue.is_empty()
+	battle.on_chain_end(self, done)
+	arte_queue = []
+	chain_total = 0
+	chain_pos = 0
 
 
 # スティック（キーボードは左右）を倒している向きを向く。倒していなければ狙っている敵の方へ
@@ -622,6 +663,8 @@ func _next_queued() -> bool:
 		_face_input()
 		_depth_assist()
 		if use_slot_forced(sl):
+			chain_pos = mini(chain_pos + 1, chain_total)
+			battle.on_chain_step(self)
 			return true
 	return false
 
@@ -778,6 +821,9 @@ func _tick_act(dt: float) -> void:
 	var su: float = act.get("startup", 0.1)
 	var ac: float = act.get("active", 0.1)
 	var rc: float = act.get("recovery", 0.2)
+	if act_t >= su and not act.get("_arte_fx", false) and act.has("arte_id"):
+		act["_arte_fx"] = true
+		battle.on_arte_strike(self)
 	if act_t >= su and act_t < su + ac:
 		act["dash_now"] = act.has("dash")
 		if act.has("dash"):

@@ -1353,6 +1353,78 @@ func on_break(f: Fighter) -> void:
 		chat("break", {})
 
 
+# ------------------------------------------------------------ 術技コンボの演出（12-08）
+# コンボの次の技が始まった
+func on_chain_step(f: Fighter) -> void:
+	if f.chain_total >= 2:
+		Sfx.play("charge", 1.0 + f.chain_pos * 0.08, -3)
+		Sfx.play("chain_step", 1.0 + f.chain_pos * 0.05, -2)
+	hud.on_chain_step(f)
+
+
+# コンボが終わった（done = 最後まで出し切った / false = ガード・回避・被弾で止まった）
+func on_chain_end(f: Fighter, done: bool) -> void:
+	hud.on_chain_end(f, done)
+	if done and f.chain_total >= 2:
+		popup_text(f.head() + Vector2(0, -60), "FINISH!", Color(1.0, 0.85, 0.35), 30, true)
+		spawn_fx("ring", f.center(), Color(1.0, 0.85, 0.4), 1.6)
+		Sfx.play("chain_finish", 1.0, -2)
+		Sfx.play("link", 1.4, -8)
+
+
+# 残像：いまの姿を術技の色で残して、すぐ消す
+func spawn_ghost(f: Fighter) -> void:
+	var g := Fx.new()
+	g.setup("ghost", f.position, f.act.get("color", Color(0.7, 0.9, 1.0)), f.scale.x)
+	g.ghost_of(f)
+	layer_fx.add_child(g)
+	fxs.append(g)
+
+
+# 術技の一撃目が出た瞬間：技の型に合わせた斬撃・衝撃の演出
+func on_arte_strike(f: Fighter) -> void:
+	var a: Dictionary = f.act
+	var col: Color = a.get("color", Color(1, 1, 1))
+	var fx: String = a.get("fx", "slash")
+	var lvl: int = f.act_level
+	var big: float = 1.0 if lvl <= 1 else 1.3
+	var c: Vector2 = f.center()
+	var reach: float = a.get("reach", 80.0)
+	if a.has("projectile") or a.has("aoe"):
+		spawn_fx_dir("muzzle", c + Vector2(f.facing * f.body.x * 0.6, -4), col, big, f.facing)
+	elif fx in ["thrust", "punch"]:
+		spawn_fx_dir("thrust", c + Vector2(f.facing * (f.body.x * 0.5 + reach * 0.5), 0), col, big, f.facing)
+	elif fx == "rise":
+		spawn_fx_dir("rise", c + Vector2(f.facing * (f.body.x * 0.3 + reach * 0.3), -10), col, big, f.facing)
+	elif fx == "iai":
+		spawn_fx_dir("iai", c + Vector2(f.facing * (a.get("dash", 300.0) * 0.18 + reach * 0.5), 0), col, big, f.facing)
+	elif fx in ["burst", "lion"]:
+		spawn_fx_dir("burst", c + Vector2(f.facing * (f.body.x * 0.5 + reach * 0.4), 0), col, big * 1.1, f.facing)
+		spawn_fx_dir("shock", Vector2(f.x + f.facing * reach * 0.5, f.ground_y()), col, big, f.facing)
+	elif fx == "quake":
+		spawn_fx_dir("shock", Vector2(f.x, f.ground_y()), col, big * 1.4, f.facing)
+		spawn_fx_dir("burst", Vector2(f.x, f.ground_y() - 20), col, big, f.facing)
+	else:
+		spawn_fx_dir("sweep", c + Vector2(f.facing * (f.body.x * 0.3 + reach * 0.35), -6), col, big, f.facing)
+	Sfx.play("arte_whoosh", 1.0 + randf() * 0.1, -4)
+	var el: String = a.get("element", "")
+	if el != "":
+		spawn_fx_dir("el_" + el, c + Vector2(f.facing * reach * 0.6, -10), col, big, f.facing)
+	# 奥義は一瞬止めて、画面をその色で光らせる
+	if lvl >= 2 and f.team == 0:
+		hitstop = maxf(hitstop, 0.07)
+		flash(Color(col.r, col.g, col.b, 0.22))
+		spawn_fx("ring", c, col.lightened(0.3), 1.4)
+
+
+func spawn_fx_dir(k: String, pos: Vector2, c: Color, s: float, d: int) -> void:
+	var fx = Fx.new()
+	fx.dir = d
+	fx.setup(k, pos, c, s)
+	layer_fx.add_child(fx)
+	fxs.append(fx)
+
+
 # ------------------------------------------------------------ 層ごとの敵の仕掛け
 # 詠唱（interrupt つきの技）を溜め中に止めた
 func on_interrupt(f: Fighter) -> void:

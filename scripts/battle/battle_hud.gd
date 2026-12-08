@@ -558,6 +558,35 @@ func show_arte_name(name: String, level: int) -> void:
 	arte_t = 1.0
 
 
+# 術技コンボ：技名の前に「3 / 7」をつけて、いま何個目かを見せる
+func on_chain_step(f: Fighter) -> void:
+	if f.chain_total < 2 or not f.is_player:
+		return
+	var nm: String = arte_label.text
+	var cut: int = nm.find("　")
+	if nm.begins_with("[") and cut >= 0:
+		nm = nm.substr(cut + 1)
+	arte_label.text = "[%d/%d]　%s" % [f.chain_pos, f.chain_total, nm]
+	arte_label.modulate.a = 1.0
+	arte_t = 1.0
+	arte_label.pivot_offset = arte_label.size / 2.0
+	arte_label.scale = Vector2(1.18, 1.18)
+	create_tween().tween_property(arte_label, "scale", Vector2.ONE, 0.15)
+
+
+func on_chain_end(f: Fighter, done: bool) -> void:
+	if f.chain_total < 2 or not f.is_player:
+		return
+	if done:
+		arte_label.text = "COMBO FINISH"
+		arte_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	else:
+		arte_label.text = "コンボ中断"
+		arte_label.add_theme_color_override("font_color", Color(0.75, 0.8, 0.9))
+	arte_label.modulate.a = 1.0
+	arte_t = 0.6
+
+
 func show_warning(text: String) -> void:
 	warn_label.text = "！ " + text + " ！"
 	warn_t = 2.0

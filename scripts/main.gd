@@ -76,6 +76,9 @@ func _ready() -> void:
 		return
 	if "--enctest" in args:
 		add_child(load("res://scripts/enctest.gd").new())
+	if "--arteshot" in args:
+		add_child(load("res://scripts/arteshot.gd").new())
+		return
 	if "--chargetest" in args:
 		add_child(load("res://scripts/chargetest.gd").new())
 		return

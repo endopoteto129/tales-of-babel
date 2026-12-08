@@ -45,7 +45,9 @@ static func draw_fighter(f: Fighter) -> void:
 		var gc = Color(0.5, 0.8, 1.0, 0.45 + sin(f.anim_t * 20.0) * 0.1)
 		f.draw_arc(Vector2(f.facing * 10, -f.body.y / 2.0), f.body.y * 0.62, -PI / 2.6 if f.facing > 0 else PI - PI / 2.6, (PI / 2.6) if f.facing > 0 else PI + PI / 2.6, 16, gc, 5.0)
 	# ガードため：頭上に段階の玉。ジャストの直後は全部が金色に光る（攻撃で最大段階）
-	if f.is_player and not f.dead and (f.state == "guard" or f.charge_keep_t > 0.0 or f.in_just_window()) and (f.charge_t > 0.05 or f.in_just_window()):
+	if f.is_player and not f.dead and f.in_chain():
+		_draw_chain(f, a)
+	elif f.is_player and not f.dead and (f.state == "guard" or f.charge_keep_t > 0.0 or f.in_just_window()) and (f.charge_t > 0.05 or f.in_just_window()):
 		_draw_charge(f, a)
 	# 予備動作（敵の攻撃予告）
 	if f.team == 1 and f.state == "act" and f.act_t < f.act.get("startup", 0.0):
@@ -129,6 +131,8 @@ static func sheet_frame(f: Fighter) -> Vector2i:
 			"act", "link":
 				if f.act_level == 0 and f.state == "act":
 					return Vector2i(int(k * 4.0), 4 + min(f.combo_idx, 2))
+				if f.state == "act" and f.act.has("arte_id"):
+					return _arte_frame(f)
 				return Vector2i(int(k * 6.0), 7)
 			"cast":
 				return Vector2i(int(t * 8.0) % 4, 8)
@@ -161,7 +165,126 @@ static func sheet_frame(f: Fighter) -> Vector2i:
 	return Vector2i(int(t * 6.0) % 4, 0)
 
 
+# ------------------------------------------------------------ 術技のモーション（12-08）
+# 技の型（fx）ごとに、手持ちの行からコマを選んで並べ直す。出だし・当たり・戻りで分ける
+# PCで描いた <id>_artes.png（8列×6行）があれば、その型の行を使う
+const ARTE_ROW := {"thrust": 0, "punch": 0, "rise": 1, "slash": 2, "iai": 3, "burst": 4, "lion": 4, "quake": 4, "shoot": 5}
+const ARTE_FRAMES := {
+	# [出だし], [当たり（くり返す）], [戻り]  …… (列, 行)
+	"thrust": [[Vector2i(1, 7)], [Vector2i(1, 4), Vector2i(2, 5)], [Vector2i(3, 4)]],
+	"punch": [[Vector2i(1, 7)], [Vector2i(1, 4), Vector2i(2, 5)], [Vector2i(3, 4)]],
+	"rise": [[Vector2i(3, 4)], [Vector2i(2, 4), Vector2i(1, 5)], [Vector2i(0, 6)]],
+	"slash": [[Vector2i(0, 6), Vector2i(1, 6)], [Vector2i(2, 7), Vector2i(3, 7), Vector2i(4, 7)], [Vector2i(5, 7)]],
+	"iai": [[Vector2i(2, 7)], [Vector2i(5, 7)], [Vector2i(5, 7), Vector2i(4, 7)]],
+	"burst": [[Vector2i(0, 6), Vector2i(1, 6)], [Vector2i(3, 6), Vector2i(3, 5)], [Vector2i(3, 5)]],
+	"lion": [[Vector2i(0, 6), Vector2i(1, 6)], [Vector2i(1, 4), Vector2i(2, 5)], [Vector2i(3, 4)]],
+	"quake": [[Vector2i(0, 6), Vector2i(1, 6)], [Vector2i(3, 6), Vector2i(3, 5)], [Vector2i(3, 5)]],
+	"shoot": [[Vector2i(1, 6)], [Vector2i(1, 4)], [Vector2i(1, 4), Vector2i(0, 0)]],
+}
+
+
+static func arte_kind(f: Fighter) -> String:
+	if f.act.has("projectile") or f.act.has("aoe"):
+		return "shoot"
+	var fx: String = f.act.get("fx", "slash")
+	return fx if ARTE_FRAMES.has(fx) else "slash"
+
+
+static func _arte_phase(f: Fighter) -> Array:
+	var su: float = f.act.get("startup", 0.1)
+	var ac: float = f.act.get("active", 0.1)
+	var rc: float = f.act.get("recovery", 0.2)
+	if f.act_t < su:
+		return [0, f.act_t / maxf(0.01, su)]
+	if f.act_t < su + ac:
+		return [1, (f.act_t - su) / maxf(0.01, ac)]
+	return [2, clampf((f.act_t - su - ac) / maxf(0.01, rc), 0.0, 0.999)]
+
+
+static func _arte_frame(f: Fighter) -> Vector2i:
+	var kind := arte_kind(f)
+	var ph: Array = _arte_phase(f)
+	var seq: Array = ARTE_FRAMES[kind][ph[0]]
+	var i: int
+	if ph[0] == 1 and seq.size() > 1:
+		# 当たりのあいだは、手数（hits）に合わせてコマを往復させる
+		var hits: int = int(f.act.get("hits", 1))
+		i = int(float(ph[1]) * maxf(seq.size(), hits * 2)) % seq.size()
+	else:
+		i = mini(seq.size() - 1, int(float(ph[1]) * seq.size()))
+	return seq[i]
+
+
+# 型ごとの体の傾き・伸び縮み（[回転, 横の伸び, 縦の伸び]）
+static func _arte_body(f: Fighter) -> Array:
+	if f.team != 0 or f.state != "act" or not f.act.has("arte_id"):
+		return [0.0, 1.0, 1.0]
+	var ph: Array = _arte_phase(f)
+	var k: float = ph[1]
+	match arte_kind(f):
+		"thrust", "punch", "lion":
+			return [0.12, 1.08, 0.96] if ph[0] == 1 else ([-0.08, 0.95, 1.04] if ph[0] == 0 else [0.0, 1.0, 1.0])
+		"rise":
+			return [-0.35 * sin(k * PI), 0.94, 1.12] if ph[0] == 1 else ([0.1, 1.06, 0.9] if ph[0] == 0 else [0.0, 1.0, 1.0])
+		"iai":
+			if ph[0] == 0:
+				return [0.18, 1.05, 0.88]
+			if ph[0] == 1:
+				return [0.22, 1.3, 0.86]
+			return [0.06 * (1.0 - k), 1.0, 1.0]
+		"burst", "quake":
+			if ph[0] == 0:
+				return [-0.12, 0.92, 1.12]
+			if ph[0] == 1:
+				return [0.16, 1.16, 0.86]
+			return [0.0, 1.0, 1.0]
+		"slash":
+			return [0.1 * sin(k * PI), 1.05, 0.97] if ph[0] == 1 else [0.0, 1.0, 1.0]
+	return [0.0, 1.0, 1.0]
+
+
+# 残像や描画で使う「いまの姿」：シート・コマ・向き・傾き
+static func sheet_pose(f: Fighter) -> Dictionary:
+	var sheet: Texture2D = _sheet_of(f)
+	if sheet == null:
+		return {}
+	var cols := 8
+	var fr: Vector2i = sheet_frame(f)
+	var alt: Texture2D = null
+	if f.team == 0 and f.state == "act" and f.act.has("arte_id"):
+		alt = PixelArt.tex("battle/%s_artes.png" % f.cid)
+	if alt:
+		var kind := arte_kind(f)
+		var ph: Array = _arte_phase(f)
+		var n: int = 8 if kind in ["slash", "burst", "quake"] else 6
+		var cut: Array = [int(n * 0.34), int(n * 0.84)]
+		var lo: int = [0, cut[0], cut[1]][ph[0]]
+		var hi: int = [cut[0], cut[1], n][ph[0]]
+		var col: int = lo + mini(hi - lo - 1, int(float(ph[1]) * (hi - lo)))
+		sheet = alt
+		fr = Vector2i(col, ARTE_ROW.get(kind if kind != "slash" else "slash", 2))
+	var rows: int = max(1, int(round(sheet.get_height() / (sheet.get_width() / float(cols)))))
+	var body: Array = _arte_body(f)
+	return {"tex": sheet, "cols": cols, "rows": rows, "frame": Vector2i(fr.x, mini(fr.y, rows - 1)), "flip": f.facing < 0,
+		"rot": float(body[0]) * f.facing, "scale": Vector2(body[1], body[2])}
+
+
+static func _sheet_of(f: Fighter) -> Texture2D:
+	var sheet: Texture2D = null
+	if f.team == 0 and Game.flags.get("costume_swim", false):
+		sheet = PixelArt.tex("battle/%s_swim.png" % f.cid)
+	if sheet == null and f.cid == "ren" and Game.flags.get("red_cape", false):
+		sheet = PixelArt.tex("battle/ren_cape.png")
+	if sheet == null:
+		sheet = PixelArt.tex("battle/%s.png" % (f.data.get("sprite", f.cid) if f.team == 1 else f.cid))
+	return sheet
+
+
 static func _draw_sheet(f: Fighter, sheet: Texture2D, a: float) -> void:
+	var pose: Dictionary = sheet_pose(f)
+	if not pose.is_empty() and f.team == 0:
+		_draw_pose(f, pose, a)
+		return
 	var cell: float = sheet.get_width() / 8.0
 	var rows: int = max(1, int(round(sheet.get_height() / cell)))
 	var fr: Vector2i = sheet_frame(f)
@@ -177,6 +300,74 @@ static func _draw_sheet(f: Fighter, sheet: Texture2D, a: float) -> void:
 		mod.a *= 0.8
 	f.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	PixelArt.draw_cell(f, sheet, 8, rows, fr.x, min(fr.y, rows - 1), Vector2.ZERO, f.facing < 0, mod)
+
+
+# 味方：傾き・伸び縮みつきで描く。術技コンボ中は術技の色の縁取りで光らせる
+static func _draw_pose(f: Fighter, pose: Dictionary, a: float) -> void:
+	var t: Texture2D = pose["tex"]
+	var cw: float = t.get_width() / float(pose["cols"])
+	var chh: float = t.get_height() / float(pose["rows"])
+	var fr: Vector2i = pose["frame"]
+	var src := Rect2(cw * fr.x, chh * fr.y, cw, chh)
+	var sz := Vector2(cw, chh) * PixelArt.SCALE
+	var dst := Rect2(Vector2(-sz.x / 2.0, -sz.y), sz)
+	var sc: Vector2 = pose["scale"]
+	var xf := Vector2(sc.x * (-1.0 if pose["flip"] else 1.0), sc.y)
+	f.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if f.is_player and f.in_chain():
+		var gc: Color = f.act.get("color", Color(0.6, 0.9, 1.0)) if not f.act.is_empty() else Color(0.6, 0.9, 1.0)
+		var pulse: float = 0.75 + sin(f.anim_t * 16.0) * 0.25
+		var glow := Color(gc.r * 2.0 + 0.4, gc.g * 2.0 + 0.4, gc.b * 2.0 + 0.4, 0.85 * a * pulse)
+		for off in [Vector2(-3, 0), Vector2(3, 0), Vector2(0, -3), Vector2(0, 3)]:
+			f.draw_set_transform(off, pose["rot"], xf)
+			f.draw_texture_rect_region(t, dst, src, glow)
+	var mod := Color(1, 1, 1, a)
+	if f.flash_t > 0.0:
+		mod = Color(2.2, 2.2, 2.2, a)
+	elif f.invul > 0.0 and fmod(f.anim_t, 0.12) < 0.06:
+		mod.a = 0.5 * a
+	f.draw_set_transform(Vector2.ZERO, pose["rot"], xf)
+	f.draw_texture_rect_region(t, dst, src, mod)
+	f.draw_set_transform(Vector2.ZERO)
+
+
+# 術技コンボ中：頭上に「何個目／全部で何個」。済んだ玉は金、いまの玉は大きく光り、残りは輪だけ
+static func _draw_chain(f: Fighter, a: float) -> void:
+	var n: int = f.chain_total
+	var gap := 22.0
+	var y0: float = -f.body.y - 80.0
+	var x0: float = -gap * (n - 1) / 2.0
+	var col: Color = f.act.get("color", Color(0.6, 0.9, 1.0)) if not f.act.is_empty() else Color(0.6, 0.9, 1.0)
+	# 足元の輪（術技の色で回る）
+	var gy: float = f.h
+	for i in range(3):
+		var r: float = f.body.x * (0.75 + i * 0.18)
+		var st: float = f.anim_t * (5.0 - i) + i * 2.0
+		f.draw_set_transform(Vector2(0, gy), 0.0, Vector2(1.0, 0.3))
+		f.draw_arc(Vector2.ZERO, r, st, st + 2.4, 18, Color(col.r, col.g, col.b, 0.75 * a), 4.0)
+		f.draw_arc(Vector2.ZERO, r, st + PI, st + PI + 2.4, 18, Color(col.r, col.g, col.b, 0.75 * a), 4.0)
+	f.draw_set_transform(Vector2.ZERO)
+	# 「術技コンボ」の札
+	var label := "COMBO  %d / %d" % [f.chain_pos, n]
+	var fs := 15
+	var w: float = UI.FONT_BOLD.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var lp := Vector2(-w / 2.0, y0 - 18.0)
+	f.draw_rect(Rect2(lp + Vector2(-8, -15), Vector2(w + 16, 20)), Color(0.05, 0.04, 0.1, 0.75 * a))
+	f.draw_rect(Rect2(lp + Vector2(-8, -15), Vector2(w + 16, 20)), Color(1.0, 0.85, 0.4, 0.9 * a), false, 1.5)
+	f.draw_string(UI.FONT_BOLD, lp, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.92, 0.6, a))
+	for i in range(n):
+		var c := Vector2(x0 + gap * i, y0 + 6.0)
+		var idx: int = i + 1
+		f.draw_circle(c, 9.0, Color(0, 0, 0, 0.6 * a))
+		if idx < f.chain_pos:
+			f.draw_circle(c, 6.5, Color(1.0, 0.82, 0.35, a))
+		elif idx == f.chain_pos:
+			var pulse: float = 1.0 + sin(f.anim_t * 20.0) * 0.18
+			f.draw_circle(c, 12.0 * pulse, Color(col.r, col.g, col.b, 0.35 * a))
+			f.draw_circle(c, 7.5 * pulse, Color(1, 1, 1, a))
+			f.draw_circle(c, 5.0 * pulse, Color(col.r, col.g, col.b, a))
+		else:
+			f.draw_arc(c, 6.0, 0, TAU, 14, Color(0.6, 0.85, 1.0, 0.8 * a), 2.0)
 
 
 static func _ellipse(f: Node2D, c: Vector2, rx: float, ry: float, col: Color) -> void:

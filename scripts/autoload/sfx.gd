@@ -62,6 +62,14 @@ func _ready() -> void:
 	_streams["coin"] = _make(0.25, func(t: float, i: int) -> float:
 		var f = 988.0 if t < 0.07 else 1319.0
 		return _sq(t * f) * 0.13 * _env(t, 0.25, 0.002))
+	# 術技コンボ（12-08）：次の技へ＝澄んだ鈴の音、出し切り＝上がっていく和音、術技の振り＝風切り
+	_streams["chain_step"] = _make(0.18, func(t: float, i: int) -> float:
+		return (sin(t * TAU * 1568.0) * 0.22 + sin(t * TAU * 2352.0) * 0.1) * _env(t, 0.18, 0.002))
+	_streams["chain_finish"] = _make(0.55, func(t: float, i: int) -> float:
+		var f: float = [784.0, 988.0, 1175.0, 1568.0][mini(3, int(t / 0.07))]
+		return (sin(t * TAU * f) * 0.22 + sin(t * TAU * f * 2.0) * 0.07) * _env(t, 0.55, 0.004))
+	_streams["arte_whoosh"] = _make(0.22, func(t: float, i: int) -> float:
+		return _noise() * 0.42 * sin(PI * clampf(t / 0.22, 0.0, 1.0)) * (0.6 + sin(t * TAU * 18.0) * 0.4))
 	# 素材の効果音（CC0、assets/se/CREDITS.txt）で置き換える
 	for id in _streams.keys() + ["crit", "item", "door", "step", "page", "charge", "cutin", "just", "shatter"]:
 		var path := "res://assets/se/%s.ogg" % id

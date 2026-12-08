@@ -2,6 +2,8 @@
 class_name Fx
 extends Node2D
 
+const FighterArt := preload("res://scripts/battle/fighter_art.gd")
+
 var kind := "spark"
 var color := Color.WHITE
 var t := 0.0
@@ -15,6 +17,14 @@ var heavy := false
 var crit := false
 var ang0 := 0.0
 var parts: Array = []  # 飛び散る破片 [位置, 速度, 大きさ]
+# 残像（kind == "ghost"）用：絵のシートとコマ
+var g_tex: Texture2D = null
+var g_cols := 8
+var g_rows := 12
+var g_frame := Vector2i.ZERO
+var g_flip := false
+var g_rot := 0.0
+var g_scale := Vector2.ONE
 var realtime := false  # ヒットストップ中も止めずに動かす（ジャストの光）
 
 
@@ -42,6 +52,22 @@ func setup(k: String, pos: Vector2, c: Color, s: float = 1.0) -> void:
 			life = 0.9
 		"hit":
 			life = 0.42
+		"ghost":
+			life = 0.22
+		"sweep", "rise":
+			life = 0.3
+		"thrust":
+			life = 0.24
+		"iai":
+			life = 0.42
+		"burst":
+			life = 0.4
+		"shock":
+			life = 0.5
+		"muzzle":
+			life = 0.18
+		"el_fire", "el_ice", "el_thunder", "el_wind", "el_earth", "el_light", "el_water":
+			life = 0.55
 		"just":
 			life = 0.45
 			realtime = true
@@ -90,6 +116,12 @@ func _draw() -> void:
 		return
 	if kind == "just":
 		_draw_just(k)
+		return
+	if kind == "ghost":
+		_draw_ghost(k)
+		return
+	if kind in ARTE_KINDS:
+		_draw_arte(k)
 		return
 	var pix: Texture2D = PixelArt.tex("fx/%s.png" % kind)
 	if pix:
@@ -155,6 +187,186 @@ func _draw_just(k: float) -> void:
 		var r: float = (40.0 + e * (110.0 + j * 50.0)) * scale_k
 		var pts := PackedVector2Array([Vector2(0, -r), Vector2(r * 0.8, 0), Vector2(0, r), Vector2(-r * 0.8, 0), Vector2(0, -r)])
 		draw_polyline(pts, Color(1, 1, 1, a * (0.9 - j * 0.35)), (6.0 - j * 2.0) * a + 1.0)
+
+
+func ghost_of(f: Node2D) -> void:
+	var fr: Dictionary = FighterArt.sheet_pose(f)
+	if fr.is_empty():
+		queue_free()
+		return
+	g_tex = fr["tex"]
+	g_cols = fr["cols"]
+	g_rows = fr["rows"]
+	g_frame = fr["frame"]
+	g_flip = fr["flip"]
+	g_rot = fr["rot"]
+	g_scale = fr["scale"]
+	z_index = -1
+
+
+func _draw_ghost(k: float) -> void:
+	if g_tex == null:
+		return
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var cw: float = g_tex.get_width() / float(g_cols)
+	var chh: float = g_tex.get_height() / float(g_rows)
+	var src := Rect2(cw * g_frame.x, chh * g_frame.y, cw, chh)
+	var sz := Vector2(cw, chh) * PixelArt.SCALE
+	draw_set_transform(Vector2.ZERO, g_rot, Vector2(g_scale.x * (-1.0 if g_flip else 1.0), g_scale.y) * scale_k)
+	var a: float = (1.0 - k) * 0.55
+	draw_texture_rect_region(g_tex, Rect2(Vector2(-sz.x / 2.0, -sz.y), sz), src, Color(color.r * 1.6, color.g * 1.6, color.b * 1.6, a))
+	draw_set_transform(Vector2.ZERO)
+
+
+# 術技の型ごとの斬撃・衝撃。PCで描いた絵（fx/arte_*.png・fx/el_*.png）があればそれを使う
+const ARTE_KINDS := ["sweep", "rise", "thrust", "iai", "burst", "shock", "muzzle", "el_fire", "el_ice", "el_thunder", "el_wind", "el_earth", "el_light", "el_water"]
+const ARTE_PIX := {"sweep": "arte_slash", "rise": "arte_rise", "thrust": "arte_thrust", "iai": "arte_slash", "burst": "arte_impact", "shock": "arte_shock"}
+
+
+func _draw_arte(k: float) -> void:
+	var pname: String = ARTE_PIX.get(kind, kind)
+	var pix: Texture2D = PixelArt.tex("fx/%s.png" % pname)
+	if pix:
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var n: int = PixelArt.strip_frames(pix)
+		var tint: Color = Color(1, 1, 1, 1.0 - k * 0.4) if kind.begins_with("el_") else Color(color.r, color.g, color.b, 1.0 - k * 0.4)
+		var sc: float = PixelArt.SCALE * scale_k * (1.6 if kind == "iai" else 1.0)
+		if kind == "rise" or kind == "iai" or kind == "sweep" or kind == "thrust":
+			PixelArt.draw_strip(self, pix, mini(n - 1, int(k * n)), Vector2.ZERO, tint, sc, dir < 0)
+		else:
+			PixelArt.draw_strip(self, pix, mini(n - 1, int(k * n)), Vector2.ZERO, tint, sc)
+		return
+	var s: float = scale_k
+	var e: float = 1.0 - pow(1.0 - k, 3.0)
+	var a: float = 1.0 - k
+	var col := Color(color.r, color.g, color.b, a)
+	var white := Color(1, 1, 1, a)
+	match kind:
+		"sweep":
+			_crescent(Vector2.ZERO, 96.0 * s, -1.9, -1.9 + 3.6 * minf(1.0, k * 3.0), 34.0 * s * a, col, white)
+			_crescent(Vector2(dir * 10.0, 0), 70.0 * s, -1.4, -1.4 + 2.8 * minf(1.0, k * 3.5), 14.0 * s * a, Color(1, 1, 1, a * 0.7), Color(1, 1, 1, 0))
+			_sparks(10, 60.0 * s + e * 90.0 * s, a, col)
+		"rise":
+			# 下から上へ振り上げる三日月
+			_crescent(Vector2.ZERO, 90.0 * s, 1.6, 1.6 - 3.4 * minf(1.0, k * 3.0), 32.0 * s * a, col, white)
+			for i in range(6):
+				var px: float = (float(rnd[i].x) - 0.5) * 70.0 * s
+				var py: float = 40.0 * s - e * (120.0 + float(rnd[i].y) * 80.0) * s
+				draw_line(Vector2(px, py), Vector2(px, py + 36.0 * s), col, 3.0 * s)
+		"thrust":
+			var len: float = (60.0 + 160.0 * e) * s
+			for i in range(5):
+				var yy: float = (float(rnd[i].x) - 0.5) * 50.0 * s
+				var l: float = len * (0.5 + float(rnd[i].y) * 0.5)
+				draw_line(Vector2(-dir * 40.0 * s, yy), Vector2(dir * l, yy), col, (7.0 if i == 0 else 3.0) * s * a + 1.0)
+			_star(Vector2(dir * len * 0.7, 0), 50.0 * s * a, 9.0 * s * a, 4, 0.0, white)
+		"iai":
+			# 抜けた跡に残る一本の線と、少し遅れて走る×字の斬撃
+			var w: float = 420.0 * s
+			var lk: float = minf(1.0, k * 4.0)
+			draw_line(Vector2(-dir * w * 0.5, 0), Vector2(-dir * w * 0.5 + dir * w * lk, 0), col, 10.0 * s * a + 1.0)
+			draw_line(Vector2(-dir * w * 0.5, 0), Vector2(-dir * w * 0.5 + dir * w * lk, 0), white, 3.0 * s * a + 1.0)
+			if k > 0.35:
+				var xk: float = clampf((k - 0.35) / 0.3, 0.0, 1.0)
+				var r: float = 70.0 * s * xk
+				var c2 := Vector2(dir * w * 0.3, 0)
+				draw_line(c2 + Vector2(-r, -r), c2 + Vector2(r, r), col, 8.0 * s * a + 1.0)
+				draw_line(c2 + Vector2(-r, r), c2 + Vector2(r, -r), col, 8.0 * s * a + 1.0)
+				draw_line(c2 + Vector2(-r, -r), c2 + Vector2(r, r), white, 3.0 * s * a)
+				draw_line(c2 + Vector2(-r, r), c2 + Vector2(r, -r), white, 3.0 * s * a)
+		"burst":
+			draw_circle(Vector2.ZERO, (30.0 + 90.0 * e) * s, Color(color.r, color.g, color.b, a * 0.35))
+			_star(Vector2.ZERO, (60.0 + 80.0 * e) * s * a, 14.0 * s, 8, k * 0.6, col)
+			_star(Vector2.ZERO, (36.0 + 50.0 * e) * s * a, 8.0 * s, 8, k * 0.6, white)
+			_sparks(14, (40.0 + 150.0 * e) * s, a, col)
+		"shock":
+			# 地面を走る衝撃波（横に広い楕円の輪）と土けむり
+			var rx: float = (40.0 + 240.0 * e) * s
+			var ry: float = rx * 0.22
+			var pts := PackedVector2Array()
+			for i in range(33):
+				var an: float = TAU * i / 32.0
+				pts.append(Vector2(cos(an) * rx, sin(an) * ry))
+			draw_polyline(pts, col, 9.0 * a * s + 1.0)
+			draw_polyline(pts, white, 3.0 * a * s)
+			for i in range(10):
+				var side: float = -1.0 if i % 2 == 0 else 1.0
+				var px2: float = side * rx * (0.6 + float(rnd[i].x) * 0.4)
+				draw_circle(Vector2(px2, -float(rnd[i].y) * 40.0 * s * e), (10.0 + float(rnd[i].y) * 10.0) * s * a, Color(0.85, 0.8, 0.7, a * 0.5))
+		"muzzle":
+			_star(Vector2.ZERO, 46.0 * s * a, 10.0 * s, 6, 0.0, col)
+			_star(Vector2.ZERO, 28.0 * s * a, 6.0 * s, 6, 0.0, white)
+		"el_fire":
+			for i in range(14):
+				var p := Vector2((float(rnd[i].x) - 0.5) * 90.0, 20.0 - e * (60.0 + float(rnd[i].y) * 100.0)) * s
+				draw_circle(p, (5.0 + float(rnd[i].y) * 6.0) * s * a, Color(1.0, 0.45 + float(rnd[i].x) * 0.4, 0.1, a))
+		"el_ice":
+			for i in range(8):
+				var an2: float = TAU * i / 8.0 + float(rnd[i].x) * 0.3
+				var v := Vector2(cos(an2), sin(an2))
+				var r1: float = (20.0 + e * 80.0) * s
+				var tip := v * (r1 + 26.0 * s)
+				var side2 := Vector2(-v.y, v.x) * 7.0 * s
+				draw_colored_polygon(PackedVector2Array([v * r1 + side2, tip, v * r1 - side2]), Color(0.75, 0.95, 1.0, a))
+		"el_thunder":
+			for j in range(3):
+				var pts2 := PackedVector2Array()
+				var x0: float = (float(rnd[j].x) - 0.5) * 120.0 * s
+				for i in range(7):
+					pts2.append(Vector2(x0 + (float(rnd[(i + j * 3) % 16].y) - 0.5) * 40.0 * s, -160.0 * s + i * 30.0 * s))
+				if fmod(t * 30.0, 2.0) < 1.4:
+					draw_polyline(pts2, Color(1.0, 1.0, 0.5, a), 5.0 * s)
+					draw_polyline(pts2, Color(1, 1, 1, a), 2.0 * s)
+		"el_wind":
+			for i in range(4):
+				var r3: float = (30.0 + i * 18.0 + e * 50.0) * s
+				draw_arc(Vector2.ZERO, r3, k * 8.0 + i, k * 8.0 + i + 2.2, 16, Color(0.7, 1.0, 0.8, a), 4.0 * s)
+		"el_earth":
+			for i in range(9):
+				var p3 := Vector2((float(rnd[i].x) - 0.5) * 140.0, 30.0 - e * (40.0 + float(rnd[i].y) * 110.0) + k * k * 160.0) * s
+				draw_rect(Rect2(p3 - Vector2(7, 7) * s, Vector2(14, 14) * s), Color(0.65, 0.5, 0.3, a))
+		"el_light":
+			for i in range(10):
+				var an3: float = TAU * i / 10.0
+				var v4 := Vector2(cos(an3), sin(an3))
+				draw_line(v4 * 20.0 * s, v4 * (40.0 + e * 110.0) * s, Color(1.0, 1.0, 0.85, a), 4.0 * s)
+			draw_circle(Vector2.ZERO, 30.0 * s * a, Color(1, 1, 0.9, a))
+		"el_water":
+			for i in range(12):
+				var an4: float = -PI * float(rnd[i].x)
+				var p4 := Vector2(cos(an4), sin(an4)) * (30.0 + e * 100.0) * s + Vector2(0, k * k * 120.0 * s)
+				draw_circle(p4, 6.0 * s * a, Color(0.45, 0.75, 1.0, a))
+
+
+# 両端が細く、まん中が太い三日月。a0→a1 の角度（右向き基準。dir で左右反転）
+func _crescent(c: Vector2, r: float, a0: float, a1: float, thick: float, col: Color, core: Color) -> void:
+	if thick < 1.0:
+		return
+	var outer := PackedVector2Array()
+	var inner := PackedVector2Array()
+	var segs := 18
+	for i in range(segs + 1):
+		var an: float = lerpf(a0, a1, float(i) / segs)
+		var w: float = maxf(0.08, sin(PI * float(i) / segs))
+		var v := Vector2(cos(an) * dir, sin(an))
+		outer.append(c + v * (r + thick * w * 0.5))
+		inner.insert(0, c + v * (r - thick * w * 0.5))
+	var poly := outer + inner
+	if poly.size() >= 3:
+		draw_colored_polygon(poly, col)
+	if core.a > 0.0:
+		var ln := PackedVector2Array()
+		for i in range(segs + 1):
+			var an2: float = lerpf(a0, a1, float(i) / segs)
+			ln.append(c + Vector2(cos(an2) * dir, sin(an2)) * (r + thick * 0.15))
+		draw_polyline(ln, core, maxf(2.0, thick * 0.22))
+
+
+func _sparks(n: int, r: float, a: float, col: Color) -> void:
+	for i in range(mini(n, 16)):
+		var an: float = TAU * float(rnd[i].x) + i
+		var v := Vector2(cos(an), sin(an))
+		draw_line(v * r * 0.8, v * r, col, 3.0)
 
 
 func _q(v: Vector2) -> Vector2:
