@@ -12,6 +12,7 @@ const SCREENS := {
 	"menu": "res://scripts/screens/menu.gd",
 	"gameover": "res://scripts/screens/gameover.gd",
 	"ending": "res://scripts/screens/ending.gd",
+	"demo": "res://scripts/screens/demo.gd",
 }
 
 static var inst: Main
@@ -87,6 +88,8 @@ func _ready() -> void:
 		return
 	if "--chargetest" in args:
 		add_child(load("res://scripts/chargetest.gd").new())
+	if "--demotest" in args:
+		add_child(load("res://scripts/demotest.gd").new())
 	if "--kitchenshot" in args:
 		add_child(load("res://scripts/kitchenshot.gd").new())
 	if "--combotut" in args:

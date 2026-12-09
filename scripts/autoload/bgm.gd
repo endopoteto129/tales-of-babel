@@ -155,7 +155,7 @@ func story_bgm(id: String) -> String:
 # 画面ごとの曲
 func for_screen(name: String, params: Dictionary) -> String:
 	match name:
-		"title":
+		"title", "demo":
 			return "title"
 		"map", "shop", "event":
 			# 第二層は南が魔物のいない街。中盤の話で北の門が開くまでは街の曲

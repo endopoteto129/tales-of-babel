@@ -12,6 +12,7 @@ var help: Control
 
 func _ready() -> void:
 	UI.full(self)
+	Game.demo = false
 	for i in range(120):
 		stars.append(Vector3(randf() * 1280, randf() * 720, randf()))
 	var title = UI.outlined(UI.label("テイルズ オブ バベル", 64, Color(1.0, 0.95, 0.85), true), 10)
@@ -32,11 +33,12 @@ func _ready() -> void:
 	tag.size = Vector2(1280, 30)
 	add_child(tag)
 	menu = VBoxContainer.new()
-	menu.position = Vector2(440, 392)
+	menu.position = Vector2(440, 360)
 	menu.custom_minimum_size = Vector2(400, 0)
 	menu.add_theme_constant_override("separation", 4)
 	add_child(menu)
 	menu.add_child(UI.menu_item("はじめから", _new_game, 26))
+	menu.add_child(UI.menu_item("体験版（バトル）", func() -> void: Main.inst.goto("demo", {"step": 0}), 26))
 	var cont = UI.menu_item("つづきから", _continue, 26)
 	cont.disabled = not Game.has_save()
 	menu.add_child(cont)

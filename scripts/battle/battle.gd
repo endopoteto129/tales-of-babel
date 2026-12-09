@@ -451,7 +451,7 @@ func _combo_tut_wanted() -> bool:
 	if "--combotut" in OS.get_cmdline_user_args():
 		return true
 	return kind == "battle" and Game.floor_num == 1 and not Game.flags.get("combo_tut_done", false) \
-		and OS.get_cmdline_user_args().is_empty()
+		and (OS.get_cmdline_user_args().is_empty() or Game.demo)
 
 
 func _start_combo_tut() -> void:
@@ -1786,6 +1786,8 @@ func add_ovl_charge(v: float) -> void:
 		return
 	if law:
 		v *= law.ovl_gain()
+	if Game.demo:
+		v *= 2.5   # 体験版の後半戦は、OVLを何度も味わえるように
 	var before := ovl_gauge
 	ovl_gauge = minf(OVL_MAX, ovl_gauge + v)
 	if before < OVL_MAX and ovl_gauge >= OVL_MAX:
@@ -2361,6 +2363,9 @@ func _story_stop() -> void:
 
 
 func finish_victory() -> void:
+	if Game.demo:
+		Main.inst.goto("demo", {"step": int(Game.flags.get("demo_stage", 1)) + 1})
+		return
 	Main.inst.goto("map", {"after_battle": kind, "won": true})
 
 
@@ -2372,6 +2377,9 @@ func _defeat() -> void:
 	hud.show_banner("全滅……", Color(0.8, 0.3, 0.3))
 	await get_tree().create_timer(2.0).timeout
 	if is_inside_tree():
+		if Game.demo:
+			Main.inst.goto("demo", {"step": int(Game.flags.get("demo_stage", 1)), "lost": true})
+			return
 		Main.inst.goto("gameover", {})
 
 

@@ -33,6 +33,7 @@ const SETTINGS_PATH := "user://settings.cfg"
 var battle_25d := true  # バトルは 2.5D（奥行きあり）が正式仕様。--2d を付けて起動したときだけ従来の 2D で比較できる
 var pad_mode := false  # 最後の入力がゲームパッドなら true（ボタン表示を切り替える）
 var touch_mode := false  # 最後の入力がタッチ（スマホ・タブレット）なら true。画面にタッチ操作ボタンを出す
+var demo := false   # 体験版の最中（セーブしない）
 var quiet := false  # true の間は通知（トースト）を出さない（デバッグジャンプ用）
 
 # 通常プレイでの想定レベル（層の開始時 / ボス戦時）。バランス確認とデバッグジャンプで使う
@@ -791,6 +792,8 @@ func from_dict(d: Dictionary) -> void:
 
 
 func save_game() -> void:
+	if demo:
+		return
 	var f = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		var d = to_dict()
