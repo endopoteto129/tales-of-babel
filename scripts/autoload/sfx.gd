@@ -77,6 +77,35 @@ func _ready() -> void:
 			_streams[id] = load(path)
 
 
+# ガードための音は専用の1本で鳴らす。新しい段で鳴らし直し、ためをやめたらすぐ絞って止める
+var _charge_p: AudioStreamPlayer = null
+var _charge_tw: Tween = null
+
+
+func play_charge(pitch: float, vol: float = -4.0) -> void:
+	if not _streams.has("charge"):
+		return
+	if _charge_p == null:
+		_charge_p = AudioStreamPlayer.new()
+		add_child(_charge_p)
+	if _charge_tw and _charge_tw.is_valid():
+		_charge_tw.kill()
+	_charge_p.stream = _streams["charge"]
+	_charge_p.pitch_scale = pitch
+	_charge_p.volume_db = volume_db + vol
+	_charge_p.play()
+
+
+func stop_charge(fade: float = 0.08) -> void:
+	if _charge_p == null or not _charge_p.playing:
+		return
+	if _charge_tw and _charge_tw.is_valid():
+		return
+	_charge_tw = create_tween()
+	_charge_tw.tween_property(_charge_p, "volume_db", -60.0, fade)
+	_charge_tw.tween_callback(_charge_p.stop)
+
+
 func has(id: String) -> bool:
 	return _streams.has(id)
 

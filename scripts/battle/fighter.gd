@@ -66,6 +66,7 @@ var guard_t := 0.0
 var guard_pressed_at := -10.0
 # ガードため：ガードを押し続けると段階がたまり、攻撃ボタンで術技スロット1〜段階数を続けて放つ
 # ため段階のしきい値（秒）。何段までためられるかは層で決まる（一層2・二層3…七層8）
+const NORMAL_POWER := 0.4
 const CHARGE_STEPS := [0.45, 0.9, 1.3, 1.7, 2.1, 2.5, 2.9, 3.3]
 var charge_t := 0.0
 var charge_keep_t := 0.0      # ガードを離した直後も少しだけ段階を残す
@@ -365,14 +366,14 @@ func _physics(dt: float) -> void:
 
 # ------------------------------------------------------------ プレイヤー操作
 func _player_control(dt: float) -> void:
-	var dir = Input.get_axis("move_left", "move_right")
-	var dz: float = Input.get_axis("move_down", "move_up") if battle.depth else 0.0
-	# 戦闘中の十字キーは仲間スキル。移動はスティック（とキーボード）だけ
-	var dpad := _dpad_down()
-	if dpad:
-		var st := _stick()
-		dir = st.x
-		dz = -st.y if battle.depth else 0.0
+	# 移動はスティック（丸い遊びで読む：斜めや奥行きが取りこぼされないように）とキーボード。
+	# 戦闘中の十字キーは仲間スキルなので、移動には使わない
+	var mv := _move_vec()
+	var dir: float = mv.x
+	var dz: float = mv.y if battle.depth else 0.0
+	var mag: float = Vector2(dir, dz).length()
+	var slide_edge: bool = mag >= 0.6 and slide_prev < 0.6
+	slide_prev = mag
 	if dodge_t > 0.0:
 		return
 	# 回避ボタン（パッドは RT）：倒している方向へ。倒していなければ後ろへ
@@ -402,15 +403,17 @@ func _player_control(dt: float) -> void:
 		if cs > charge_shown:
 			charge_shown = cs
 			battle.on_charge_stage(self, cs)
-		# ガード中に方向を入れても回避
-		if dodge_cd <= 0.0 and not dpad and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right") or (battle.depth and (Input.is_action_just_pressed("move_up") or Input.is_action_just_pressed("move_down")))):
-			_dodge(Vector2(dir, dz) if Vector2(dir, dz).length() > 0.35 else Vector2(-1 if Input.is_action_just_pressed("move_left") else 1, 0))
+		# ガード中に倒した瞬間、倒した向きへ回避（スティックの向きそのまま。奥・手前も横に取られない）
+		if dodge_cd <= 0.0 and slide_edge:
+			_dodge(Vector2(dir, dz))
 			return
 		if not Input.is_action_just_pressed("attack"):
 			return
 	elif state == "guard":
 		set_state("idle")
 	if not guarding:
+		if is_player:
+			Sfx.stop_charge()
 		charge_keep_t -= dt
 		if charge_keep_t <= 0.0:
 			charge_t = 0.0
@@ -432,7 +435,7 @@ func _player_control(dt: float) -> void:
 		_depth_assist()
 		start_normal()
 		return
-	vz = dz * speed * 0.65
+	vz = dz * speed * 0.8
 	if abs(dir) > 0.2 or abs(dz) > 0.2:
 		if abs(dir) > 0.2:
 			facing = 1 if dir > 0 else -1
@@ -456,7 +459,7 @@ func _dodge(v: Vector2) -> void:
 	dodge_at = battle.time
 	invul = max(invul, 0.3)
 	vx = n.x * 1150.0
-	vz = n.y * 800.0
+	vz = n.y * 950.0
 	set_state("move")
 	Sfx.play("jump", 0.7)
 	battle.spawn_fx("dust", Vector2(x, ground_y()), Color(1, 1, 1, 0.8), 0.8)
@@ -491,6 +494,25 @@ static func _dpad_down() -> bool:
 			if Input.is_joy_button_pressed(dev, b):
 				return true
 	return false
+
+
+var slide_prev := 0.0
+
+
+# 移動の向き（x：右が＋、y：奥が＋）。スティックは丸い遊び 0.22 で読み、キーボードの入力と合わせる
+static func _move_vec() -> Vector2:
+	var v := Vector2.ZERO
+	if not _dpad_down():
+		v = Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("move_down", "move_up"))
+	for dev in Input.get_connected_joypads():
+		var st := Vector2(Input.get_joy_axis(dev, JOY_AXIS_LEFT_X), -Input.get_joy_axis(dev, JOY_AXIS_LEFT_Y))
+		if st.length() > 0.22:
+			var k: float = clampf((st.length() - 0.22) / 0.7, 0.0, 1.0)
+			v = st.normalized() * k
+			break
+	if v.length() > 1.0:
+		v = v.normalized()
+	return v
 
 
 static func _stick() -> Vector2:
@@ -562,6 +584,7 @@ func fire_charge(n: int) -> bool:
 		return false
 	charge_t = 0.0
 	charge_keep_t = 0.0
+	Sfx.stop_charge(0.05)
 	if state == "guard":
 		set_state("idle")
 	_face_input()
@@ -594,7 +617,8 @@ func _cancel_by_defense() -> bool:
 	if state == "act" and act_level < 1 and arte_queue.is_empty():
 		return false
 	var want_dodge: bool = Input.is_action_just_pressed("dodge") and dodge_cd <= 0.0
-	if not (want_dodge or Input.is_action_just_pressed("guard")):
+	var want_jump: bool = Input.is_action_just_pressed("jump")
+	if not (want_dodge or want_jump or Input.is_action_just_pressed("guard")):
 		return false
 	arte_queue = []
 	buffered = ""
@@ -648,7 +672,7 @@ func _tick_chain(dt: float) -> void:
 
 # スティック（キーボードは左右）を倒している向きを向く。倒していなければ狙っている敵の方へ
 func _face_input() -> void:
-	var dir: float = _stick().x if _dpad_down() else Input.get_axis("move_left", "move_right")
+	var dir: float = _move_vec().x
 	if absf(dir) > 0.3:
 		facing = 1 if dir > 0.0 else -1
 	else:
@@ -690,6 +714,9 @@ func start_normal() -> bool:
 			return false
 	var spec: Dictionary = combo[idx].duplicate()
 	spec["normal"] = true
+	# 通常攻撃は術技より弱く（12-09：今の4割。術技コンボを撃つほうが強いように）
+	if team == 0:
+		spec["power"] = float(spec.get("power", 1.0)) * NORMAL_POWER
 	if not on_ground():
 		spec["float"] = true
 	combo_idx = idx
@@ -966,6 +993,8 @@ func take_hit(dmg: int, knock: float, launch: float, from_dir: int, stun: float,
 		return
 	hp = max(0.0, hp - dmg)
 	flash_t = 0.12
+	if is_player and state != "guard":
+		Sfx.stop_charge()
 	if team == 0:
 		hurt_this_battle = true
 	if hp <= 0.0:

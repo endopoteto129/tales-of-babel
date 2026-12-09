@@ -76,6 +76,9 @@ func _ready() -> void:
 		return
 	if "--enctest" in args:
 		add_child(load("res://scripts/enctest.gd").new())
+	if "--telegraphshot" in args:
+		add_child(load("res://scripts/telegraphshot.gd").new())
+		return
 	if "--chaindmg" in args:
 		add_child(load("res://scripts/chaindmg.gd").new())
 		return

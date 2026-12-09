@@ -201,7 +201,7 @@ func on_evade(f: Fighter, att: Fighter) -> void:
 # ガードため：段階が上がった
 func on_charge_stage(f: Fighter, n: int) -> void:
 	spawn_fx("ring", f.center(), Color(0.55, 0.9, 1.0) if n < f.charge_max() else Color(1.0, 0.85, 0.35), 0.6 + n * 0.15)
-	Sfx.play("charge", 0.9 + n * 0.15, -4)
+	Sfx.play_charge(0.9 + n * 0.15)
 
 
 # ため撃ち：術技を続けて放つ。続けた数だけ絆ゲージが伸びる
@@ -796,6 +796,7 @@ func switch_to(nxt: Fighter, entry_attack: bool = true) -> void:
 		return
 	switch_cd = time + SWITCH_CD
 	old.is_player = false
+	Sfx.stop_charge()
 	old.ai_t = 0.4
 	old.tp = minf(old.max_tp, old.tp + old.max_tp * 0.06)
 	nxt.is_player = true
@@ -1357,7 +1358,6 @@ func on_break(f: Fighter) -> void:
 # コンボの次の技が始まった
 func on_chain_step(f: Fighter) -> void:
 	if f.chain_total >= 2:
-		Sfx.play("charge", 1.0 + f.chain_pos * 0.08, -3)
 		Sfx.play("chain_step", 1.0 + f.chain_pos * 0.05, -2)
 	hud.on_chain_step(f)
 
@@ -2371,3 +2371,7 @@ func _tick_callout(delta: float) -> void:
 # 奥行きの差が小さければ当たる（2D のときは常に当たる）
 func depth_ok(za: float, zb: float, tol: float = DEPTH_HIT) -> bool:
 	return not depth or abs(za - zb) <= tol
+
+
+func _exit_tree() -> void:
+	Sfx.stop_charge(0.05)

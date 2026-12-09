@@ -149,7 +149,9 @@ func _floor_quad(x0: float, x1: float, z0: float, z1: float) -> PackedVector2Arr
 # 2.5D：床に攻撃範囲を描く（予告中は赤く点滅し、当たる瞬間に向けて中が満ちていく）
 func _draw_floor_marker(p: float, active: float) -> void:
 	var col := Color(1.0, 0.2, 0.15) if team == 1 else Color(color.r, color.g, color.b)
-	var a: float = 0.34 + 0.14 * sin(t * 24.0) if active <= 0.0 else active * 0.6
+	# 予告は濃く、当たる直前ほど速く点滅
+	var pp: float = clampf(p, 0.0, 1.0)
+	var a: float = (0.46 + 0.2 * sin(t * (18.0 + 30.0 * pp))) if active <= 0.0 else active * 0.6
 	var z0: float = 0.0 if full_depth else max(0.0, z - dz)
 	var z1: float = battle.Z_MAX if full_depth else min(battle.Z_MAX, z + dz)
 	if shape == "ring":
@@ -179,7 +181,9 @@ func _draw_floor_marker(p: float, active: float) -> void:
 			UI.poly(self, _floor_quad(-w / 2.0 * p, w / 2.0 * p, z0, z1), Color(col.r, col.g, col.b, a))
 	var outline := _floor_quad(x0, x1, z0, z1)
 	outline.append(outline[0])
-	draw_polyline(outline, Color(col.r, col.g, col.b, 0.9), 3.0)
+	draw_polyline(outline, Color(col.r, col.g, col.b, 1.0), 5.0)
+	if active <= 0.0 and pp > 0.7:
+		draw_polyline(outline, Color(1, 1, 1, (pp - 0.7) / 0.3 * 0.9), 2.0)
 
 
 # ドーナツ型の予告：外側の帯が赤く、内側の穴は安全（外から内へ満ちていく）
@@ -203,6 +207,37 @@ func _draw_ring_marker(p: float, active: float, col: Color, a: float) -> void:
 	draw_polyline(hole, Color(0.6, 1.0, 0.7, 0.9), 3.0)
 
 
+# 敵の範囲攻撃の予告（横スクロール）：床に赤い帯と斜線、範囲の縁、上に「！」。満ちたら当たる
+func _draw_hazard(p: float, blink: float) -> void:
+	var red := Color(1.0, 0.18, 0.12)
+	var x0: float = -w / 2.0
+	var hh: float = 14.0 if shape == "quake" else hgt
+	# 範囲の柱（薄く）
+	if shape != "quake" and shape != "wave" and shape != "meteor":
+		draw_rect(Rect2(x0, -hh, w, hh), Color(red.r, red.g, red.b, 0.10 + 0.08 * blink))
+		draw_rect(Rect2(x0, -hh, w, hh), Color(red.r, red.g, red.b, 0.55 + 0.35 * blink), false, 3.0)
+	# 床の帯：斜線＋満ちていくゲージ
+	var band := Rect2(x0, -10, w, 18)
+	draw_rect(band, Color(0.1, 0.0, 0.0, 0.55))
+	var step := 18.0
+	var xx: float = x0 - 18.0 + fmod(t * 60.0, step)
+	while xx < x0 + w:
+		var a0 := Vector2(maxf(x0, xx), 8)
+		var a1 := Vector2(minf(x0 + w, xx + 14.0), -10)
+		draw_line(a0, a1, Color(red.r, red.g, red.b, 0.75), 5.0)
+		xx += step
+	draw_rect(Rect2(x0, -10, w * p, 18), Color(1.0, 0.35, 0.2, 0.35 + 0.3 * blink))
+	draw_rect(band, Color(1, 1, 1, 0.35 + 0.5 * (p if p > 0.7 else 0.0)), false, 2.0)
+	# 「！」
+	var top: float = -hh - 30.0 if shape != "quake" else -60.0
+	var sc: float = 1.0 + 0.25 * blink * p
+	draw_set_transform(Vector2(0, top), 0.0, Vector2(sc, sc))
+	draw_circle(Vector2.ZERO, 20.0, Color(0.1, 0.0, 0.0, 0.8))
+	draw_circle(Vector2.ZERO, 17.0, Color(red.r, red.g, red.b, 0.9))
+	draw_string(UI.FONT_BOLD, Vector2(-6, 10), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color(1, 1, 1))
+	draw_set_transform(Vector2.ZERO)
+
+
 func _draw() -> void:
 	if shape == "safe":
 		# 当たらない目印：安全な列を緑の枠で示す
@@ -220,8 +255,11 @@ func _draw() -> void:
 	if t < delay:
 		# 予告
 		var p = t / max(0.01, delay)
-		var wc = Color(1, 0.15, 0.1, 0.18 + 0.12 * sin(t * 30.0)) if team == 1 else Color(color.r, color.g, color.b, 0.15)
-		if shape == "quake":
+		var blink: float = 0.5 + 0.5 * sin(t * (16.0 + 34.0 * p))
+		var wc = Color(1, 0.15, 0.1, 0.32 + 0.22 * blink) if team == 1 else Color(color.r, color.g, color.b, 0.15)
+		if team == 1:
+			_draw_hazard(p, blink)
+		elif shape == "quake":
 			draw_rect(Rect2(-w / 2, -14, w, 14), wc)
 		elif shape != "wave" and shape != "meteor":
 			draw_rect(Rect2(-w / 2, -hgt, w, hgt), Color(wc.r, wc.g, wc.b, wc.a * 0.6))

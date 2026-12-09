@@ -53,8 +53,7 @@ static func draw_fighter(f: Fighter) -> void:
 	if f.team == 1 and f.state == "act" and f.act_t < f.act.get("startup", 0.0):
 		var k: float = f.act_t / max(0.01, f.act.get("startup", 0.3))
 		var top = -f.body.y - 28
-		f.draw_string(UI.FONT_BOLD, Vector2(-8, top), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(1.0, 0.3 + k * 0.5, 0.2, a))
-		f.draw_circle(Vector2(0, -f.body.y / 2.0), f.body.x * (0.4 + k * 0.5), Color(1, 0.2, 0.1, 0.12 * k))
+		_draw_windup(f, k, top, a)
 		_draw_counter_hint(f, top)
 	elif f.team == 1 and f.state == "act" and f.act.has("chain"):
 		_draw_counter_hint(f, -f.body.y - 28)
@@ -83,6 +82,37 @@ static func _draw_charge(f: Fighter, a: float) -> void:
 			var k: float = clampf((tt - lo) / (Fighter.CHARGE_STEPS[i] - lo), 0.0, 1.0)
 			f.draw_arc(c, 7.0, -PI / 2, -PI / 2 + TAU * k, 20, Color(col.r, col.g, col.b, 0.9 * a), 3.0)
 		f.draw_string(UI.FONT_BOLD, c + Vector2(-4, 5), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.1, 0.1, 0.15, a) if on else Color(1, 1, 1, 0.6 * a))
+
+
+# 敵の攻撃の溜め：頭上の「！」が赤い丸の中で大きくなり、満ちる直前に白く光る。
+# 近接の技は、当たる範囲を足元に赤い帯で出す（満ちていく）
+static func _draw_windup(f: Fighter, k: float, top: float, a: float) -> void:
+	var red := Color(1.0, 0.2, 0.12)
+	var late: bool = k > 0.75
+	var blink: float = 0.5 + 0.5 * sin(f.anim_t * (20.0 + 30.0 * k))
+	var act: Dictionary = f.act
+	if not act.has("projectile") and not act.has("aoe") and not act.get("support", false):
+		var reach: float = act.get("reach", 70.0)
+		var off: float = act.get("offset", 0.0)
+		var x0: float = f.body.x / 2.0 + off
+		var x1: float = x0 + reach
+		var lo: float = minf(x0, x1) * f.facing
+		var hi: float = maxf(x0, x1) * f.facing
+		var r := Rect2(minf(lo, hi), f.h - 8.0, absf(hi - lo), 16.0)
+		f.draw_rect(r, Color(0.1, 0.0, 0.0, 0.5 * a))
+		var fill := Rect2(r.position, Vector2(r.size.x * k, r.size.y))
+		if f.facing < 0:
+			fill.position.x = r.end.x - r.size.x * k
+		f.draw_rect(fill, Color(red.r, red.g, red.b, (0.45 + 0.35 * blink) * a))
+		f.draw_rect(r, Color(1, 1, 1, (0.9 if late else 0.4) * a), false, 2.0)
+	var sc: float = 0.8 + 0.4 * k + (0.15 * blink if late else 0.0)
+	var c := Vector2(0, top - 6)
+	f.draw_set_transform(c, 0.0, Vector2(sc, sc))
+	f.draw_circle(Vector2.ZERO, 19.0, Color(0, 0, 0, 0.75 * a))
+	f.draw_arc(Vector2.ZERO, 17.0, -PI / 2, -PI / 2 + TAU * k, 24, Color(red.r, red.g, red.b, a), 4.0)
+	var fc: Color = Color(1, 1, 1, a) if (late and blink > 0.5) else Color(1.0, 0.35, 0.2, a)
+	f.draw_string(UI.FONT_BOLD, Vector2(-6, 11), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, fc)
+	f.draw_set_transform(Vector2.ZERO)
 
 
 # 仲間スキルで返せる技の溜め中：敵のまわりにその仲間の色の輪（残り時間で縮む）、
