@@ -1,0 +1,14 @@
+# F6: open the left stage plaza (looked walkable, was fully blocked)
+add 9 6 13 8      # upper terrace above the stage
+add 10 9 16 9     # curved path down from the terrace
+add 7 10 9 17     # cobble ring left of the stage
+add 8 15 18 17    # bench plaza in front of the stage
+add 15 12 16 14   # cobble right of the stage
+add 17 14 20 15   # cobble toward the avenue
+add 9 18 13 21    # lower plaza down to the main street
+add 3 19 6 21     # little landing by the stairs (left)
+sub 10 10 14 14   # stage
+sub 7 18 10 22    # market stall
+sub 13 18 17 21   # inn building front
+add 10 22 12 23   # lower lane joins the main street
+add 8 9 9 9       # curve joins the stage ring
