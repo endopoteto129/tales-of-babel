@@ -449,6 +449,23 @@ func arte_slot_count() -> int:
 	return clampi(floor_num + 1, 2, ARTE_SLOT_MAX)
 
 
+# SPで今すぐ覚えられるノードがあるか
+func can_learn_any(cid: String) -> bool:
+	var m = member(cid)
+	if m.is_empty() or int(m["sp"]) <= 0:
+		return false
+	for n in DB.tree(cid):
+		if n["id"] in m["nodes"] or m["sp"] < n["cost"]:
+			continue
+		var ok := true
+		for r in n["req"]:
+			if not r in m["nodes"]:
+				ok = false
+		if ok:
+			return true
+	return false
+
+
 func learn_node(cid: String, nid: String) -> bool:
 	var m = member(cid)
 	var n = DB.tree_node(cid, nid)

@@ -17,6 +17,8 @@ var tree_focus := ""
 
 func setup(p: Dictionary) -> void:
 	params = p
+	tab = int(p.get("tab", 0))
+	cidx = int(p.get("cidx", 0))
 
 
 func _ready() -> void:

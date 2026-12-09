@@ -75,6 +75,9 @@ func _ready() -> void:
 func _line() -> Array:
 	if Game.flags.get("nine_absent", false) and Game.floor_num == 1:
 		return ["", "「……隊長……」"]
+	# レッドマンの話が出てくるのは第二層から
+	if Game.floor_num <= 1:
+		return ["nine", "レン……起きて……ナインを、ひとりにしないで……"]
 	return ["nine", "レン……起きて……レッドマンは、負けないんだよ……"]
 
 

@@ -215,6 +215,13 @@ func _load_floor() -> void:
 					continue
 				if c == "S" and not _spot_here(props):
 					continue
+				# 贈り物は、レンがみんなに心を開いてから（それまでの分は宿で預かってもらう）
+				if c == "C" and props.has("present") and not Game.flags.get("link_unlocked", false):
+					var pend: Array = Game.flags.get("gift_pending", [])
+					if not str(props["present"]) in pend:
+						pend.append(str(props["present"]))
+					Game.flags["gift_pending"] = pend
+					continue
 				# 店は町の中だけ（ダンジョンの行商人は出さない）
 				if c == "M" and room == "":
 					continue
@@ -727,9 +734,10 @@ func _talk(o: Dictionary) -> void:
 	Sfx.play("select")
 	await _say(lines)
 	if o["props"].get("inn", false):
+		await _inn_pending_gifts()
 		# 宿屋：泊まる／厨房で料理（料理は層ごとに1回）
 		var can_cook: bool = not Game.flags.get("cooked_f%d" % Game.floor_num, false) and not Game.known_recipes.is_empty()
-		var opts: Array = ["泊まる（HP全回復）", "厨房で料理する" if can_cook else "厨房で料理する（この層ではもう作った）", "やめておく"]
+		var opts: Array = ["泊まる（HP全回復）", "台所で料理する" if can_cook else "台所で料理する（この層ではもう作った）", "やめておく"]
 		var pick: int = await Main.inst.ask("宿屋", "どうする？", opts)
 		if pick == 1 and can_cook:
 			_save_pos()
@@ -749,8 +757,36 @@ func _talk(o: Dictionary) -> void:
 	locked = false
 
 
+# 心を開く前に通り過ぎた町の贈り物は、宿の主人が預かっていてくれる
+func _inn_pending_gifts() -> void:
+	if not Game.flags.get("link_unlocked", false):
+		return
+	var pend: Array = Game.flags.get("gift_pending", [])
+	pend = pend.filter(func(g) -> bool: return not Game.flags.get("gift_" + str(g), false))
+	if pend.is_empty():
+		Game.flags["gift_pending"] = []
+		return
+	await _say([["towner", "ソウダ。上ノ層ノ住人カラ、アンタタチ宛テノ預カリ物ガアル。", ""], ["nine", "あずかりもの？　だれから？", "surprise"], ["towner", "『仲間ニ渡シテヤレ』ト。……ホラ。", ""]])
+	for gid in pend:
+		var g: Dictionary = DB.Towns.PRESENTS.get(str(gid), {})
+		var to := str(g.get("to", ""))
+		if g.is_empty() or to == "":
+			continue
+		await _present({}, str(gid))
+		locked = true
+	Game.flags["gift_pending"] = []
+
+
 # 宿で休んだあと：贈り物をもらった仲間の、ひとこと
 func _inn_gift_talk() -> void:
+	# その層の宿での、長めのひと幕（一度だけ）。見たあとは贈り物の話
+	var night: Dictionary = DB.Towns.INN_NIGHT.get(Game.floor_num, {})
+	var nk := "inn_night_f%d" % Game.floor_num
+	if not night.is_empty() and not Game.flags.get(nk, false) and night["need"].all(func(c) -> bool: return Game.is_joined(c)):
+		Game.flags[nk] = true
+		await get_tree().create_timer(0.6).timeout
+		await _say(night["lines"])
+		return
 	var cands: Array = []
 	for gid in DB.Towns.GIFT_TALK:
 		var to := str(DB.Towns.PRESENTS[gid]["to"])
@@ -969,6 +1005,20 @@ func _start_boss() -> void:
 	locked = true
 	moving = false
 	_save_pos()
+	# ボスの前：SPが残っていて覚えられるノードがあれば、ポッツが呼び止める
+	if not Game.flags.get("boss_prep_skip_f%d" % Game.floor_num, false) and OS.get_cmdline_user_args().is_empty():
+		var who := -1
+		for i in range(Game.party.size()):
+			if Game.can_learn_any(Game.party[i]["id"]):
+				who = i
+				break
+		if who >= 0:
+			var pick: int = await Main.inst.ask("ポッツ", "警告。この先にボスの反応があります。\nSPが残っていて、覚えられるスキルがあります。まだ準備できますが、進みますか？", ["準備する（スキルツリーへ）", "進む"])
+			if pick == 0:
+				Sfx.play("confirm")
+				Main.inst.goto("menu", {"back": "map", "tab": 3, "cidx": who})
+				return
+			Game.flags["boss_prep_skip_f%d" % Game.floor_num] = true
 	var fs2: Dictionary = DB.Story.FLOORS.get(Game.floor_num, {})
 	if fs2.has("boss_pre"):
 		await _story(fs2["boss_pre"])

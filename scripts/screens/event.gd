@@ -58,11 +58,22 @@ func _pick() -> String:
 				ok = false
 		if ok:
 			cands.append(id)
+	# まだ見ていないイベントを優先。何度でも起きるもの（願いの井戸・鍛錬）は、ほかが尽きたときだけ
+	var fresh: Array = cands.filter(func(id) -> bool: return not Game.flags.get("event_seen_" + id, false))
+	if not fresh.is_empty():
+		cands = fresh
 	if cands.is_empty():
 		for id in DB.Events.DATA.keys():
-			if DB.Events.DATA[id].get("repeat", false):
+			var e2: Dictionary = DB.Events.DATA[id]
+			if e2.get("repeat", false) and e2.get("floor_min", 1) <= Game.floor_num:
 				cands.append(id)
-	return cands[Game.rng.randi() % cands.size()]
+	# 直前と同じものは避ける
+	var last: String = Game.flags.get("event_last", "")
+	if cands.size() > 1:
+		cands.erase(last)
+	var pick: String = cands[Game.rng.randi() % cands.size()]
+	Game.flags["event_last"] = pick
+	return pick
 
 
 func _choice_ok(c: Dictionary) -> bool:

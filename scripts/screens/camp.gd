@@ -26,7 +26,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _ready() -> void:
 	UI.full(self)
-	var head = UI.title_band("宿の厨房" if kitchen else "焚火", 36, "かまどを借りて、腕をふるう。" if kitchen else "揺れる炎を囲んで、ひと休み。")
+	var head = UI.title_band("宿の台所" if kitchen else "焚火", 36, "かまどを借りて、腕をふるう。" if kitchen else "揺れる炎を囲んで、ひと休み。")
 	head.position = Vector2(0, 18)
 	head.custom_minimum_size = Vector2(620, 62)
 	add_child(head)
@@ -211,21 +211,14 @@ func _draw_kitchen() -> void:
 	draw_rect(Rect2(0, 0, 1280, 720), Color(0.06, 0.04, 0.03))
 	if inn_bg:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		draw_texture_rect(inn_bg, Rect2(-100, -80, 1080, 720), false, Color(0.8, 0.7, 0.6))
+		draw_texture_rect(inn_bg, Rect2(-120, 0, 1080, 720), false, Color(0.85, 0.75, 0.65))
 	for i in range(40):
 		var x := 640.0 + i * 16.0
 		draw_rect(Rect2(x, 0, 16, 720), Color(0.02, 0.02, 0.06, 0.62 * smoothstep(0.0, 1.0, i / 28.0)))
-	var glow := 0.85 + sin(t * 9.0) * 0.08
-	for i in range(6):
-		draw_circle(Vector2(428, 440), (260.0 - i * 38.0) * glow, Color(1.0, 0.55, 0.2, 0.05))
-	# 鍋と湯気
-	draw_rect(Rect2(368, 420, 120, 24), Color(0.25, 0.2, 0.18))
-	draw_circle(Vector2(428, 410), 46, Color(0.18, 0.16, 0.16))
-	draw_rect(Rect2(382, 380, 92, 30), Color(0.18, 0.16, 0.16))
-	draw_rect(Rect2(376, 376, 104, 8), Color(0.35, 0.3, 0.28))
+	# 湯気（どこかで鍋が煮えている）
 	for j in range(5):
-		var k: float = fmod(t * 0.6 + j * 0.2, 1.0)
-		draw_circle(Vector2(400 + j * 14 + sin(t * 2.0 + j) * 8.0, 368 - k * 90.0), 8.0 + k * 10.0, Color(1, 1, 1, 0.18 * (1.0 - k)))
+		var k: float = fmod(t * 0.5 + j * 0.2, 1.0)
+		draw_circle(Vector2(410 + j * 14 + sin(t * 2.0 + j) * 8.0, 420 - k * 120.0), 8.0 + k * 12.0, Color(1, 1, 1, 0.12 * (1.0 - k)))
 	_draw_camp_party()
 
 
