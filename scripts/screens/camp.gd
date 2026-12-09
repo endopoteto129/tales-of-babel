@@ -7,18 +7,26 @@ var menu: VBoxContainer
 var sparks: Array = []
 var locked := false
 var in_cook := false
+var kitchen := false   # 町の宿の厨房（料理だけ）
+
+
+func setup(p: Dictionary) -> void:
+	kitchen = p.get("mode", "") == "kitchen"
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if in_cook and not locked and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		Sfx.play("cancel")
-		_build_menu()
+		if kitchen:
+			_leave_kitchen()
+		else:
+			_build_menu()
 
 
 func _ready() -> void:
 	UI.full(self)
-	var head = UI.title_band("焚火", 36, "揺れる炎を囲んで、ひと休み。")
+	var head = UI.title_band("宿の厨房" if kitchen else "焚火", 36, "かまどを借りて、腕をふるう。" if kitchen else "揺れる炎を囲んで、ひと休み。")
 	head.position = Vector2(0, 18)
 	head.custom_minimum_size = Vector2(620, 62)
 	add_child(head)
@@ -33,6 +41,9 @@ func _ready() -> void:
 	mp.add_child(menu)
 	# 層ごとの「キャンプ記録」（ストーリー）を最初に再生。
 	# 中盤のストーリーマスより後の出来事なので、そこを通るまでは流さない（加入前の仲間が出てしまうため）
+	if kitchen:
+		_cook_menu()
+		return
 	var fs: Dictionary = DB.Story.FLOORS.get(Game.floor_num, {})
 	var mid_done: bool = not fs.has("mid") or Game.flags.get("story_" + fs["mid"], false)
 	if fs.has("camp") and mid_done and not Game.flags.get("story_" + fs["camp"], false):
@@ -50,20 +61,14 @@ func _build_menu() -> void:
 	_clear_menu()
 	in_cook = false
 	menu.add_child(UI.heading("どうする？", 24))
-	menu.add_child(UI.label("ひとつだけ選べます", 14, UI.C_DIM))
-	menu.add_child(_opt("bottle", "休む", "HPが全回復", _rest))
-	var meal := ""
-	if not Game.meal.is_empty():
-		meal = "（いまの料理：%s あと%d戦）" % [DB.Items.RECIPES[Game.meal["id"]]["name"], Game.meal["left"]]
-	menu.add_child(_opt("food", "料理する", "HPを30%回復＋3戦の間効果" + meal, _cook_menu))
+	menu.add_child(UI.label("炎を囲んで語らうと、みんなのHPが全回復", 14, UI.C_DIM))
 	var tid := _pick_talk()
 	var talk: Button
 	if tid == "":
-		talk = _opt("fire", "語らう", "今は話すことがない", _talk)
-		talk.disabled = true
+		talk = _opt("fire", "語らう", "HPが全回復　・　他愛ない話をする", _talk)
 	else:
 		var who := _talk_members(tid)
-		talk = _opt("fire", "語らう", "HPを30%回復　・　話したそうにしている", _talk, who)
+		talk = _opt("fire", "語らう", "HPが全回復　・　話したそうにしている", _talk, who)
 	menu.add_child(talk)
 	_party_strip()
 	UI.focus_first(menu)
@@ -164,10 +169,14 @@ func _process(delta: float) -> void:
 
 
 @onready var campsite: Texture2D = UI.art("camp.png")
+var inn_bg: Texture2D = null
 @onready var fire: Texture2D = UI.art("campfire.png")
 
 
 func _draw() -> void:
+	if kitchen:
+		_draw_kitchen()
+		return
 	if campsite:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		draw_texture_rect(campsite, Rect2(0, 0, 1280, 720), false)
@@ -189,6 +198,34 @@ func _draw() -> void:
 			var frame := int(t * 12.0) % PixelArt.strip_frames(fire)
 			var cell := float(fire.get_height())
 			draw_texture_rect_region(fire, Rect2(355, 339, 140, 140), Rect2(frame * cell, 0, cell, cell))
+	_draw_camp_party()
+
+
+# 厨房：その層の宿の絵を背景に、かまどの火と鍋
+func _draw_kitchen() -> void:
+	if inn_bg == null:
+		for f in ["f%d_tavern.png" % Game.floor_num, "f%d_inn.png" % Game.floor_num]:
+			if ResourceLoader.exists("res://assets/field_paint/" + f):
+				inn_bg = load("res://assets/field_paint/" + f)
+				break
+	draw_rect(Rect2(0, 0, 1280, 720), Color(0.06, 0.04, 0.03))
+	if inn_bg:
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		draw_texture_rect(inn_bg, Rect2(-100, -80, 1080, 720), false, Color(0.8, 0.7, 0.6))
+	for i in range(40):
+		var x := 640.0 + i * 16.0
+		draw_rect(Rect2(x, 0, 16, 720), Color(0.02, 0.02, 0.06, 0.62 * smoothstep(0.0, 1.0, i / 28.0)))
+	var glow := 0.85 + sin(t * 9.0) * 0.08
+	for i in range(6):
+		draw_circle(Vector2(428, 440), (260.0 - i * 38.0) * glow, Color(1.0, 0.55, 0.2, 0.05))
+	# 鍋と湯気
+	draw_rect(Rect2(368, 420, 120, 24), Color(0.25, 0.2, 0.18))
+	draw_circle(Vector2(428, 410), 46, Color(0.18, 0.16, 0.16))
+	draw_rect(Rect2(382, 380, 92, 30), Color(0.18, 0.16, 0.16))
+	draw_rect(Rect2(376, 376, 104, 8), Color(0.35, 0.3, 0.28))
+	for j in range(5):
+		var k: float = fmod(t * 0.6 + j * 0.2, 1.0)
+		draw_circle(Vector2(400 + j * 14 + sin(t * 2.0 + j) * 8.0, 368 - k * 90.0), 8.0 + k * 10.0, Color(1, 1, 1, 0.18 * (1.0 - k)))
 	_draw_camp_party()
 
 
@@ -289,14 +326,14 @@ func _cook_menu() -> void:
 	if has_node("Strip"):
 		get_node("Strip").queue_free()
 	menu.add_child(UI.heading("何を作る？", 24))
-	menu.add_child(UI.label("得意な仲間が作ると、効果が1戦長く続きます", 14, UI.C_DIM))
+	menu.add_child(UI.label("効果は6戦（得意な仲間が作ると8戦）続きます", 14, UI.C_DIM))
 	var here: Array = Game.present_party().map(func(m) -> String: return m["id"])
 	for rid in Game.known_recipes:
 		var r: Dictionary = DB.Items.RECIPES[rid]
 		var id: String = rid
 		var faces: Array = [r["best"]] if r["best"] in here else []
 		menu.add_child(_opt("food", r["name"], r["desc"], func() -> void: _cook(id), faces))
-	var back := UI.button("戻る", _build_menu, 18)
+	var back := UI.button("戻る", _leave_kitchen if kitchen else _build_menu, 18)
 	menu.add_child(back)
 	UI.focus_first(menu)
 
@@ -308,14 +345,22 @@ func _cook(rid: String) -> void:
 	var cooks: Array = Game.present_party().map(func(m) -> String: return m["id"])
 	var cook: String = cooks[Game.rng.randi() % cooks.size()]
 	var best: bool = r["best"] == cook
-	Game.meal = {"id": rid, "left": 4 if best else 3}
+	Game.meal = {"id": rid, "left": 8 if best else 6}
+	Game.flags["cooked_f%d" % Game.floor_num] = true
 	_heal(0.3, true)
 	Game.count("cooked_" + cook)
-	var lines: Array = DB.Skits.cook_lines(cook, rid, best)
-	Main.inst.play_dialogue({"title": "料理：" + r["name"], "mode": "camp", "bg": "camp", "lines": lines}, func() -> void:
+	var lines: Array = DB.Skits.cook_lines(cook, rid, best) + DB.Skits.table_talk(rid)
+	Main.inst.play_dialogue({"title": "料理：" + r["name"], "mode": "camp", "bg": "none" if kitchen else "camp", "lines": lines}, func() -> void:
 		if cook == "john" and Game.counters.get("cooked_john", 0) >= 2:
 			Game.award_title("john_bigbro", "")
-		Main.inst.goto("map", {"after": "camp"}))
+		Main.inst.goto("map", {"after": "kitchen" if kitchen else "camp"}))
+
+
+func _leave_kitchen() -> void:
+	if locked:
+		return
+	locked = true
+	Main.inst.goto("map", {})
 
 
 func _pick_talk() -> String:
@@ -347,10 +392,13 @@ func _talk() -> void:
 	if locked:
 		return
 	var id = _pick_talk()
-	if id == "":
-		return
 	locked = true
-	_heal(0.3, true)
+	Game.full_heal_party()
+	Sfx.play("heal")
+	if id == "":
+		# 話題がないときは、他愛ない会話で休む
+		_finish_with_line()
+		return
 	var s: Dictionary = DB.Skits.CAMP[id].duplicate()
 	s["mode"] = "camp"
 	s["bg"] = "camp"

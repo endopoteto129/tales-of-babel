@@ -679,6 +679,82 @@ static func cook_lines(cook: String, rid: String, best: bool) -> Array:
 	return lines
 
 
+# 厨房で料理したあと、食卓を囲んでのひと幕。need の全員がそろっているものから選ぶ
+const TABLE_TALK := [
+	{"need": ["angie", "nine"], "lines": [
+		["nine", "アンジー、それ、ナインのぶんのデザート……？", "surprise"],
+		["angie", "ち、違うわよ。味見よ、味見。魔術師は何でも検証するの。", "sweat"],
+		["nine", "じーっ……。", "think"],
+		["angie", "……はい、半分。半分だけよ！", "angry"],
+		["nine", "やったー！　アンジー、だいすき！", "laugh"],
+		["pots", "記録。アンジーの『半分』は、計測上、七割でした。", ""],
+	]},
+	{"need": ["john"], "lines": [
+		["john", "……おかわり。", ""],
+		["ren", "それで四杯目だぞ。", "sweat"],
+		["john", "闘技場じゃ、食える時に食っとくのが鉄則だ。", ""],
+		["nine", "じゃあナインも、てっそく！　おかわり！", "laugh"],
+		["ren", "……鍋が空になる前に、俺の分を確保しておくか。", "sweat"],
+	]},
+	{"need": ["jin"], "lines": [
+		["jin", "ええ匂いやなあ。……こういう場面、物語やったら必ず入れたくなるわ。", "smile"],
+		["ren", "飯を食っているだけだろう。", ""],
+		["jin", "それがええねん。剣を置いて、同じ鍋をつつく。仲間の話は、ここから始まるもんや。", "smile"],
+		["nine", "じゃあジン、ナインのことも書いてね！　『いっぱい食べた』って！", "laugh"],
+		["jin", "はいはい。『歌姫、四杯目に突入す』……と。", "smile"],
+	]},
+	{"need": ["sona"], "lines": [
+		["sona", "……ちゃんと野菜も食べなさい、レン。", ""],
+		["ren", "……食べている。", "sweat"],
+		["sona", "皿の端に寄せたのは、食べたうちに入らないわ。", "serious"],
+		["nine", "ソナ、お母さんみたい！", "laugh"],
+		["sona", "……弟によく言ってたの。くせね。", "smile"],
+		["ren", "（……観念して食べるか）", "sweat"],
+	]},
+	{"need": ["angie", "sona"], "lines": [
+		["angie", "ねえソナ、この香草、魔力を通すと香りが変わるのよ。知ってた？", "smile"],
+		["sona", "……それ、薬効も変わるわよ。勝手に試さないで。", "serious"],
+		["angie", "ちょっとだけ！　ほんのちょっと！", "laugh"],
+		["pots", "警告。前回の『ちょっとだけ』で、鍋がひとつ失われています。", ""],
+		["angie", "……あれは事故よ。", "sweat"],
+	]},
+	{"need": ["john", "jin"], "lines": [
+		["jin", "ジョンはん、その肉の切り方、豪快やなあ。", "smile"],
+		["john", "……小さく切ると、食った気がしねえ。", ""],
+		["jin", "アヅマやと、細う切って味を染みさせるんよ。今度、教えたろか？", "smile"],
+		["john", "……お前のは、腹にたまらねえ。", ""],
+		["jin", "言うたな？　ほな次は、ボクが作ったる。覚悟しときや。", "laugh"],
+		["nine", "わーい、勝負だ！　ナイン、しんぱんやる！", "laugh"],
+	]},
+	{"need": [], "lines": [
+		["nine", "ねえレン。みんなでごはん食べると、なんでこんなにおいしいのかな。", "smile"],
+		["ren", "……さあな。", ""],
+		["pots", "解析。味覚への影響は確認できません。ただし、レンの食べる速度は、平常時より一割遅い。", ""],
+		["ren", "……余計なことは記録しなくていい。", "sweat"],
+		["nine", "えへへ。ゆっくり食べたいくらい、おいしいってことだね！", "laugh"],
+	]},
+]
+
+
+static func table_talk(_rid: String) -> Array:
+	var cands: Array = []
+	for tt in TABLE_TALK:
+		var ok := true
+		for c in tt["need"]:
+			if not Game.is_joined(c):
+				ok = false
+		if ok:
+			cands.append(tt["lines"])
+	if cands.is_empty():
+		return []
+	var lines: Array = cands[Game.rng.randi() % cands.size()]
+	if Game.flags.get("nine_absent", false):
+		lines = lines.filter(func(l) -> bool: return l[0] != "nine")
+	if Game.flags.get("pots_absent", false):
+		lines = lines.filter(func(l) -> bool: return l[0] != "pots")
+	return lines
+
+
 # 休むだけのときの会話
 static func rest_lines() -> Array:
 	var cands: Array = []

@@ -215,6 +215,9 @@ func _load_floor() -> void:
 					continue
 				if c == "S" and not _spot_here(props):
 					continue
+				# 店は町の中だけ（ダンジョンの行商人は出さない）
+				if c == "M" and room == "":
+					continue
 				objs.append(o)
 				if c == "B":
 					boss_obj = o
@@ -724,7 +727,18 @@ func _talk(o: Dictionary) -> void:
 	Sfx.play("select")
 	await _say(lines)
 	if o["props"].get("inn", false):
-		# 宿屋：泊まって全員回復
+		# 宿屋：泊まる／厨房で料理（料理は層ごとに1回）
+		var can_cook: bool = not Game.flags.get("cooked_f%d" % Game.floor_num, false) and not Game.known_recipes.is_empty()
+		var opts: Array = ["泊まる（HP全回復）", "厨房で料理する" if can_cook else "厨房で料理する（この層ではもう作った）", "やめておく"]
+		var pick: int = await Main.inst.ask("宿屋", "どうする？", opts)
+		if pick == 1 and can_cook:
+			_save_pos()
+			Sfx.play("confirm")
+			Main.inst.goto("camp", {"mode": "kitchen"})
+			return
+		if pick != 0:
+			locked = false
+			return
 		Game.full_heal_party()
 		Sfx.play("heal")
 		flash = 0.6
