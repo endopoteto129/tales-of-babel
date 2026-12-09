@@ -114,6 +114,8 @@ func _ready() -> void:
 			print("[charge] shake after just=%.2f" % b.shake_amt)
 	# レン以外でOVL・秘奥義
 	Game.debug_setup(7, false)
+	for k in DB.Tutorials.DATA:
+		Game.flags["tut_" + k] = true
 	main.busy = false
 	main.goto("battle", {"enemies": DB.floor_data(7)["groups"][0], "kind": "battle"})
 	await get_tree().create_timer(3.0).timeout
@@ -124,7 +126,10 @@ func _ready() -> void:
 	b2._press_overlimit()
 	await get_tree().create_timer(0.3).timeout
 	print("[charge] OVL by %s: ovl_t=%.1f" % [b2.player.cid, b2.ovl_t])
-	b2.link = b2.LINK_MAX
+	b2.myst = 160.0
+	await get_tree().create_timer(0.3).timeout
+	await _shot("myst_gauge")
+	b2.myst = b2.MYST_MAX
 	b2._press_overlimit()
 	await get_tree().create_timer(4.0).timeout
 	print("[charge] mystic by %s done, ovl_t=%.1f link=%.0f" % [b2.player.cid if b2.player else "-", b2.ovl_t, b2.link])

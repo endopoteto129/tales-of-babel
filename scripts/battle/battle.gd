@@ -70,6 +70,12 @@ const LINK_STOCK := 100.0
 const OVL_COST := 100.0  # オーバーリミッツは絆1本
 var ovl_t := 0.0         # オーバーリミッツの残り時間
 const OVL_TIME := 10.0
+# 秘奥義ゲージ（OVL中だけ画面中央に出る。1段=操作キャラ単独、2段=＋仲間1人、3段=＋仲間2人）
+const MYST_SEG := 100.0
+const MYST_MAX := 300.0
+const MYST_PER_HIT := 7.0
+const MYST_PER_SEC := 9.0
+var myst := 0.0
 # ゲージのたまりやすさ（1ヒットあたり）。OVLはボス戦で1回、絆はそれより少し多く満タンになる目安
 const LINK_PER_HIT := 0.36
 const LINK_PER_CHAIN := 0.9
@@ -446,7 +452,7 @@ func _check_tutorials() -> void:
 		_tutorial("teamwork")
 	elif link >= LINK_STOCK and link_unlocked() and not Game.flags.get("tut_link", false):
 		_tutorial("link")
-	elif ovl_t > 0.0 and link >= LINK_MAX - 0.5 and not Game.flags.get("tut_mystic", false):
+	elif ovl_t > 0.0 and myst >= MYST_SEG and not Game.flags.get("tut_mystic", false):
 		_tutorial("mystic")
 
 
@@ -471,6 +477,7 @@ func _process(delta: float) -> void:
 	guard_up_t = maxf(0.0, guard_up_t - dt)
 	if ovl_t > 0.0:
 		ovl_t -= dt
+		add_myst(MYST_PER_SEC * dt)
 		if ovl_t <= 0.0:
 			ovl_t = 0.0
 			popup_text(player.head() + Vector2(0, -30), "オーバーリミッツ終了", Color(1.0, 0.85, 0.5), 18)
@@ -1080,6 +1087,8 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 				popup_text(tgt.head() + Vector2(0, -40), "連携！", Color(1.0, 0.75, 0.9), 22)
 		last_hitter[tgt] = [att, time]
 		add_link(gain)
+		if ovl_t > 0.0:
+			add_myst(MYST_PER_HIT)
 		if spec.get("normal", false):
 			att.tp = min(att.max_tp, att.tp + 1.0 + Game.bmod("tp_on_hit"))
 		if combo_hits == 20:
@@ -1731,11 +1740,11 @@ func _press_overlimit() -> void:
 	if player == null or not player.alive() or not ovl_unlocked():
 		return
 	if ovl_t > 0.0:
-		# 秘奥義：OVLが入口、絆3本が燃料
-		if link >= LINK_MAX - 0.5:
+		# 秘奥義：OVL中にたまる秘奥義ゲージが燃料
+		if myst >= MYST_SEG:
 			fire_mystic()
 		else:
-			popup_text(player.head() + Vector2(0, -30), "秘奥義には絆が3本いる", Color(1.0, 0.6, 0.6), 18)
+			popup_text(player.head() + Vector2(0, -30), "秘奥義ゲージがたまっていない", Color(1.0, 0.6, 0.6), 18)
 	elif ovl_gauge >= OVL_MAX:
 		ovl_gauge = 0.0
 		start_ovl()
@@ -1749,8 +1758,20 @@ func _ovl_bgm_end() -> void:
 		Bgm.play(Bgm.for_screen("battle", params))
 
 
+func add_myst(v: float) -> void:
+	if ovl_t <= 0.0 or ended:
+		return
+	var before := myst
+	myst = minf(MYST_MAX, myst + v)
+	if int(before / MYST_SEG) < int(myst / MYST_SEG):
+		Sfx.play("link", 1.2 + int(myst / MYST_SEG) * 0.2, -4)
+		if hud:
+			hud.myst_flash_t = 0.5
+
+
 func start_ovl() -> void:
 	ovl_t = OVL_TIME
+	myst = 0.0
 	if player.state == "hit":
 		player.hitstun = 0.0
 		player.set_state("idle" if player.on_ground() else "jump")
@@ -1837,29 +1858,26 @@ func _ovl_event() -> void:
 	await _tutorial("ovl")
 	if not is_inside_tree() or ended:
 		return
-	link = LINK_MAX   # 解放の場面では、そのまま秘奥義まで撃てるように絆を満たす
 	start_ovl()
+	myst = MYST_MAX   # 解放の場面では、そのまま3人の秘奥義まで撃てるように
 
 
 func fire_mystic() -> void:
 	if frozen or ended:
 		return
-	var level: int = clampi(link_stocks(), 1, 3)
+	var level: int = clampi(int(myst / MYST_SEG), 1, 3)
+	# 秘奥義は操作キャラが軸。2段目・3段目は、戦える仲間からランダムに加わる
 	var cands: Array = []
 	for p in party:
-		if p.cid != "ren" and p != player and p.alive():
+		if p != player and p.alive():
 			cands.append(p.cid)
 	cands.shuffle()
-	# 秘奥義はレンが軸。レン以外がOVLを使っていたら、その仲間は必ず加わる
-	if player.cid != "ren":
-		cands.push_front(player.cid)
-		level = maxi(level, 2)
 	var allies: Array = cands.slice(0, level - 1)
 	level = 1 + allies.size()
-	link = maxf(0.0, link - level * LINK_STOCK)
+	myst = 0.0
 	ovl_t = 0.0
 	_ovl_bgm_end()
-	var md: Dictionary = DB.Mystics.pick(level, allies)
+	var md: Dictionary = DB.Mystics.pick(player.cid, allies)
 	var total_pct: float = [0.0, 0.16, 0.26, 0.40][level]
 	frozen = true
 	if is_instance_valid(chat_bubble):
@@ -1885,6 +1903,7 @@ func fire_mystic() -> void:
 			"power": md["power"] / waves / h_i, "color": col, "link": true, "knock": 30, "launch": 160, "element": md.get("element", ""),
 			"pct": total_pct / waves / h_i}
 		spawn_aoe(player, spec, 640, spec["power"])
+		_mystic_fx(md, 1.6 + i * 0.4)
 		popup_text(speaker_pos(cid) + Vector2(0, -40), DB.cname(cid), col, 22, true)
 		flash(Color(col.r, col.g, col.b, 0.55))
 		shake(0.7)
@@ -1897,6 +1916,7 @@ func fire_mystic() -> void:
 		"power": md["power"] / waves / hf, "color": md.get("color", Color(1, 0.4, 0.3)), "link": true, "knock": 50, "launch": 260,
 		"element": md.get("element", ""), "pct": total_pct / waves / hf}
 	spawn_aoe(player, fin, 640, fin["power"])
+	_mystic_fx(md, 3.2)
 	flash(Color(1, 1, 1, 0.9))
 	shake(1.4)
 	slowmo = 0.35
@@ -1906,7 +1926,19 @@ func fire_mystic() -> void:
 	Game.count("mystics")
 	await get_tree().create_timer(1.4).timeout
 	if is_inside_tree() and not ended:
-		chat("mystic_used", {"who": allies[0] if not allies.is_empty() else "ren"})
+		chat("mystic_used", {"who": allies[0] if not allies.is_empty() else player.cid})
+
+
+# インディグネイションなど、技ごとの追加演出（敵ひとりずつに雷を落とす）
+func _mystic_fx(md: Dictionary, s: float) -> void:
+	var k: String = md.get("fx", "")
+	if k == "":
+		return
+	for e in enemies:
+		if e.alive():
+			spawn_fx(k, e.center() + Vector2(0, -20), md.get("color", Color.WHITE), s)
+	if k == "el_thunder":
+		Sfx.play("explode", 1.5, -2)
 
 
 # ------------------------------------------------------------ ボスのとどめ

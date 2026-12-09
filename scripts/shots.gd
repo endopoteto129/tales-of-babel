@@ -93,7 +93,7 @@ func _run() -> void:
 	# オーバーリミッツと3人の合体秘奥義
 	var b = main.screen
 	b.start_ovl()
-	b.link = 300.0
+	b.myst = 300.0
 	await get_tree().create_timer(0.8).timeout
 	await shot("14_ovl")
 	b.fire_mystic()

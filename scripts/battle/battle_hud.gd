@@ -16,6 +16,7 @@ var t := 0.0
 var shatter_t := 0.0   # OVLに入った瞬間の、ガラスが割れる演出
 var _shards: Array = []
 var link_full_t := 0.0
+var myst_flash_t := 0.0
 # カットインは攻撃・ジャンプ・決定で飛ばせる。同じものの2回目以降は短縮版
 var cut_active := false
 var cut_skip := false
@@ -116,6 +117,7 @@ func _process(delta: float) -> void:
 		combo_sub.modulate.a = combo_label.modulate.a
 	if battle.link >= battle.LINK_STOCK:
 		link_full_t += delta
+	myst_flash_t = maxf(0.0, myst_flash_t - delta)
 
 
 func _draw() -> void:
@@ -129,6 +131,8 @@ func _draw() -> void:
 	_draw_party()
 	_draw_enemies()
 	_draw_link()
+	if battle.ovl_t > 0.0 and not battle.frozen:
+		_draw_myst()
 	_draw_finish_prompt()
 	_draw_buffs()
 	if battle.law:
@@ -434,12 +438,7 @@ func _draw_link() -> void:
 		draw_string(UI.FONT_BOLD, Vector2(x - 2, y + 24), "OVL", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.85, 0.4))
 	# 使えるもの
 	var tips: Array = []
-	if ovl_on:
-		if stocks >= 3:
-			tips.append(["秘奥義 " + Game.btn("overlimit"), Color(1.0, 0.5, 0.45, pulse)])
-		else:
-			tips.append(["秘奥義には絆3本", Color(1.0, 0.75, 0.7)])
-	else:
+	if not ovl_on:
 		if stocks >= 1:
 			tips.append(["共鳴秘技 " + Game.btn("link"), Color(1, 0.75, 0.9, pulse)])
 		if battle.ovl_unlocked() and battle.ovl_gauge >= battle.OVL_MAX:
@@ -448,9 +447,46 @@ func _draw_link() -> void:
 	for tp in tips:
 		draw_string(UI.FONT_BOLD, Vector2(tx, y - 8), tp[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, tp[1])
 		tx += UI.FONT_BOLD.get_string_size(tp[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 16.0
-	if ovl_on:
-		draw_string(UI.FONT_BOLD, Vector2(bx, y - 28), "OVER LIMIT", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.85, 0.35, pulse))
-		UI.bar(self, Rect2(bx + 92, y - 37, w - 32 - 92, 7), battle.ovl_t / battle.OVL_TIME, Color(1.0, 0.85, 0.35))
+
+
+# OVL中だけ、画面の上中央に大きな秘奥義ゲージ。3段で、1段ごとに加わる人数が増える
+func _draw_myst() -> void:
+	var w := 660.0
+	var h := 30.0
+	var x := 640.0 - w / 2.0
+	var y := 150.0 if battle.enemies.any(func(e) -> bool: return e.data.get("boss", false)) else 110.0
+	var pulse: float = 0.6 + sin(t * 9.0) * 0.4
+	var segs: int = int(battle.myst / battle.MYST_SEG)
+	# 帯の背景
+	draw_rect(Rect2(x - 120, y - 30, w + 240, h + 58), Color(0.02, 0.02, 0.08, 0.55))
+	draw_rect(Rect2(x - 120, y - 30, w + 240, h + 58), Color(1.0, 0.85, 0.4, 0.5), false, 2.0)
+	draw_string_outline(UI.font_head(), Vector2(x - 110, y + 23), "秘奥義", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 6, Color(0.05, 0.02, 0.0, 0.9))
+	draw_string(UI.font_head(), Vector2(x - 110, y + 23), "秘奥義", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color(1.0, 0.8, 0.4))
+	var who: String = DB.cname(battle.player.cid) if is_instance_valid(battle.player) else ""
+	var labels := [who + " 単独", "＋仲間ひとり", "＋仲間ふたり"]
+	var cols := [Color(1.0, 0.55, 0.35), Color(1.0, 0.75, 0.35), Color(1.0, 0.95, 0.5)]
+	var sw: float = (w - 16.0) / 3.0
+	for i in range(3):
+		var r := Rect2(x + i * (sw + 8.0), y, sw, h)
+		var k: float = clampf((battle.myst - i * battle.MYST_SEG) / battle.MYST_SEG, 0.0, 1.0)
+		draw_rect(r, Color(0.08, 0.04, 0.02, 0.9))
+		var c: Color = cols[i]
+		if k < 1.0:
+			c = c.darkened(0.4)
+		draw_rect(Rect2(r.position, Vector2(sw * k, h)), c)
+		if k >= 1.0:
+			draw_rect(r.grow(2.0), Color(1, 1, 1, 0.5 * pulse), false, 3.0)
+		draw_rect(r, Color(1.0, 0.85, 0.45, 0.9), false, 2.0)
+		var lc := Color(0.1, 0.05, 0.0) if k >= 0.6 else Color(1.0, 0.9, 0.75)
+		draw_string(UI.FONT_BOLD, r.position + Vector2(0, 21), labels[i], HORIZONTAL_ALIGNMENT_CENTER, sw, 16, lc)
+	if myst_flash_t > 0.0:
+		draw_rect(Rect2(x - 6, y - 6, w + 12, h + 12), Color(1, 1, 0.8, myst_flash_t), false, 6.0)
+	# ボタン案内とOVLの残り時間
+	var tip := "%s で秘奥義（%d人）" % [Game.btn("overlimit"), segs] if segs >= 1 else "攻撃を当ててためる"
+	draw_string_outline(UI.FONT_BOLD, Vector2(x, y + h + 22), tip, HORIZONTAL_ALIGNMENT_CENTER, w, 18, 4, Color(0, 0, 0, 0.8))
+	draw_string(UI.FONT_BOLD, Vector2(x, y + h + 22), tip, HORIZONTAL_ALIGNMENT_CENTER, w, 18, Color(1.0, 0.85, 0.45, pulse if segs >= 1 else 0.8))
+	draw_string(UI.FONT_BOLD, Vector2(x - 110, y - 10), "OVER LIMIT", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.85, 0.35))
+	UI.bar(self, Rect2(x, y - 18, w, 6), battle.ovl_t / battle.OVL_TIME, Color(1.0, 0.85, 0.35))
 
 
 # オーバーリミッツ中は画面の縁を金色に光らせる

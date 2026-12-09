@@ -194,7 +194,7 @@ func _ready() -> void:
 	b.start_ovl()
 	await _wait(0.7)
 	await _cap("ovl")
-	b.link = 300.0
+	b.myst = 300.0
 	b.fire_mystic()
 	await _wait(1.3)
 	await _cap("mystic")
