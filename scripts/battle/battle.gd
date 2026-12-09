@@ -70,6 +70,10 @@ const LINK_STOCK := 100.0
 const OVL_COST := 100.0  # オーバーリミッツは絆1本
 var ovl_t := 0.0         # オーバーリミッツの残り時間
 const OVL_TIME := 10.0
+# 初戦の術技コンボ練習（-1=なし、0〜=成功回数）。敵は動かず、HPも減らない
+const COMBO_TUT_GOAL := 2
+var combo_tut := -1
+var combo_tut_hit := false
 # 秘奥義ゲージ（OVL中だけ画面中央に出る。1段=操作キャラ単独、2段=＋仲間1人、3段=＋仲間2人）
 const MYST_SEG := 100.0
 const MYST_MAX := 300.0
@@ -212,6 +216,7 @@ func on_charge_stage(f: Fighter, n: int) -> void:
 
 # ため撃ち：術技を続けて放つ。続けた数だけ絆ゲージが伸びる
 func on_charge_fire(f: Fighter, n: int) -> void:
+	combo_tut_hit = false
 	popup_text(f.head() + Vector2(0, -48), "%d連術技！" % n, Color(0.7, 0.95, 1.0), 22, true)
 	Game.count("charge_chains")
 	law.on_big_play("chain", n)
@@ -434,13 +439,53 @@ func _intro() -> void:
 	if Game.flags.get("debug_full_gauges", false):
 		link = LINK_MAX
 	_check_analysis()
-	_tutorial("battle")
+	if _combo_tut_wanted():
+		await _tutorial("battle")
+		if is_inside_tree() and not ended:
+			_start_combo_tut()
+	else:
+		_tutorial("battle")
+
+
+func _combo_tut_wanted() -> bool:
+	if "--combotut" in OS.get_cmdline_user_args():
+		return true
+	return kind == "battle" and Game.floor_num == 1 and not Game.flags.get("combo_tut_done", false) \
+		and OS.get_cmdline_user_args().is_empty()
+
+
+func _start_combo_tut() -> void:
+	combo_tut = 0
+	for p in party:
+		p.vx = 0.0
+	hud.show_banner("術技コンボを練習しよう", Color(0.7, 0.95, 1.0))
+	Sfx.play("confirm", 1.2)
+
+
+func _combo_tut_done() -> void:
+	combo_tut = -1
+	Game.flags["combo_tut_done"] = true
+	hud.show_banner("CLEAR!", Color(1.0, 0.85, 0.35))
+	Sfx.play("chain_finish", 1.0)
+	Sfx.play("link", 1.2, -4)
+	flash(Color(1.0, 0.9, 0.5, 0.45))
+	for e in enemies:
+		e.ai_t = 0.8
 
 
 # 新しい要素のチュートリアル。表示中は戦闘を止める
+# 一度の戦闘で出すのはひとつまで（ボスの大技・OVL・とどめは、その場で要るので別）
+var tut_shown := false
+
+
 func _tutorial(id: String) -> void:
-	if ended or not Game.should_tutorial(id):
+	if ended:
 		return
+	if tut_shown and id not in ["ovl", "boss_jump", "boss_guard", "finisher", "mystic"]:
+		return
+	if not Game.should_tutorial(id):
+		return
+	tut_shown = true
 	paused = true
 	await Main.inst.show_tutorial(id)
 	if is_inside_tree():
@@ -1086,6 +1131,8 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 			if randf() < 0.12:
 				popup_text(tgt.head() + Vector2(0, -40), "連携！", Color(1.0, 0.75, 0.9), 22)
 		last_hitter[tgt] = [att, time]
+		if att == player and att.in_chain():
+			combo_tut_hit = true
 		add_link(gain)
 		if ovl_t > 0.0:
 			add_myst(MYST_PER_HIT)
@@ -1374,6 +1421,17 @@ func on_chain_step(f: Fighter) -> void:
 # コンボが終わった（done = 最後まで出し切った / false = ガード・回避・被弾で止まった）
 func on_chain_end(f: Fighter, done: bool) -> void:
 	hud.on_chain_end(f, done)
+	if combo_tut >= 0 and f == player:
+		if done and f.chain_total >= f.charge_max() and combo_tut_hit:
+			combo_tut += 1
+			if combo_tut >= COMBO_TUT_GOAL:
+				_combo_tut_done.call_deferred()
+			else:
+				popup_text(f.head() + Vector2(0, -90), "いいぞ！　あと%d回" % (COMBO_TUT_GOAL - combo_tut), Color(0.7, 1.0, 0.8), 26, true)
+		elif f.chain_total < f.charge_max():
+			popup_text(f.head() + Vector2(0, -90), "玉を%dつ、ためきってから！" % f.charge_max(), Color(1.0, 0.8, 0.6), 22, true)
+		elif not combo_tut_hit:
+			popup_text(f.head() + Vector2(0, -90), "敵に近づいて当てよう", Color(1.0, 0.8, 0.6), 22, true)
 	if done and f.chain_total >= 2:
 		popup_text(f.head() + Vector2(0, -60), "FINISH!", Color(1.0, 0.85, 0.35), 30, true)
 		spawn_fx("ring", f.center(), Color(1.0, 0.85, 0.4), 1.6)

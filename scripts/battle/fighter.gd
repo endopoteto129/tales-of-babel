@@ -301,6 +301,8 @@ func tick(dt: float) -> void:
 	if state in ["idle", "move", "jump", "guard"] and battle.started and not battle.frozen and not (team == 0 and battle.ambush_t > 0.0):
 		if is_player:
 			_player_control(dt)
+		elif battle.combo_tut >= 0:
+			vx = 0.0   # 術技コンボの練習中は、仲間も敵も待つ
 		elif team == 0:
 			_ally_ai(dt)
 		else:
@@ -992,6 +994,8 @@ func take_hit(dmg: int, knock: float, launch: float, from_dir: int, stun: float,
 		battle.on_boss_held(self)
 		return
 	hp = max(0.0, hp - dmg)
+	if team == 1 and battle.combo_tut >= 0:
+		hp = max_hp
 	flash_t = 0.12
 	if is_player and state != "guard":
 		Sfx.stop_charge()

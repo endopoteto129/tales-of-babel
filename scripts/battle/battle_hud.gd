@@ -134,6 +134,8 @@ func _draw() -> void:
 	if battle.ovl_t > 0.0 and not battle.frozen:
 		_draw_myst()
 	_draw_finish_prompt()
+	if battle.combo_tut >= 0:
+		_draw_combo_tut()
 	_draw_buffs()
 	if battle.law:
 		var ly: float = 16.0 if not battle.enemies.any(func(e) -> bool: return e.data.get("boss", false)) else 92.0
@@ -356,7 +358,7 @@ func _draw_enemies() -> void:
 			draw_rect(Rect2(cp + Vector2(0, 8), Vector2(88 * clampf(1.0 - e.cast_dmg / need, 0.0, 1.0), 4)), Color(1.0, 0.85, 0.4))
 			draw_string(UI.FONT_BOLD, cp + Vector2(0, -4), "詠唱 ― 殴って止めろ", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.85, 0.75, 1.0))
 		# 頭上の小さなHPバー
-		if e.alive() and not e.data.get("boss", false):
+		if e.alive() and not e.data.get("boss", false) and battle.combo_tut < 0:
 			var p: Vector2 = e.head() + battle.world.position + Vector2(-30, -6)
 			draw_rect(Rect2(p, Vector2(60, 6)), Color(0, 0, 0, 0.6))
 			draw_rect(Rect2(p, Vector2(60 * e.hp_ratio(), 6)), Color(1.0, 0.35, 0.3))
@@ -389,7 +391,7 @@ func _draw_enemies() -> void:
 		var hp2: Vector2 = tg.head() + battle.world.position + Vector2(0, -22)
 		var bobv = sin(t * 6.0) * 4.0
 		UI.poly(self, PackedVector2Array([hp2 + Vector2(-9, -14 + bobv), hp2 + Vector2(9, -14 + bobv), hp2 + Vector2(0, -2 + bobv)]), Color(1, 0.85, 0.3))
-		if not tg.data.get("boss", false):
+		if not tg.data.get("boss", false) and battle.combo_tut < 0:
 			# 狙っている敵：左上に小さな名札と HP（ボスの名札と同じ見た目）
 			_styles()
 			var nw: float = max(220.0, UI.font_head().get_string_size(tg.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 70.0)
@@ -487,6 +489,32 @@ func _draw_myst() -> void:
 	draw_string(UI.FONT_BOLD, Vector2(x, y + h + 22), tip, HORIZONTAL_ALIGNMENT_CENTER, w, 18, Color(1.0, 0.85, 0.45, pulse if segs >= 1 else 0.8))
 	draw_string(UI.FONT_BOLD, Vector2(x - 110, y - 10), "OVER LIMIT", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.85, 0.35))
 	UI.bar(self, Rect2(x, y - 18, w, 6), battle.ovl_t / battle.OVL_TIME, Color(1.0, 0.85, 0.35))
+
+
+# 初戦の術技コンボ練習：やることを上中央の札に出す
+func _draw_combo_tut() -> void:
+	var p: Fighter = battle.player
+	if not is_instance_valid(p):
+		return
+	var w := 560.0
+	var x := 640.0 - w / 2.0
+	var y := 96.0
+	draw_rect(Rect2(x, y, w, 112), Color(0.03, 0.03, 0.1, 0.78))
+	draw_rect(Rect2(x, y, w, 112), Color(1.0, 0.85, 0.45, 0.9), false, 2.0)
+	var head := "練習：術技コンボ　%d / %d" % [battle.combo_tut, battle.COMBO_TUT_GOAL]
+	draw_string(UI.font_head(), Vector2(x, y + 30), head, HORIZONTAL_ALIGNMENT_CENTER, w, 22, UI.C_GOLD_HI)
+	var full: bool = p.charge_stage() >= p.charge_max() or p.in_chain()
+	var steps := [
+		["%s を長押しして、玉を%dつためる" % [Game.btn("guard"), p.charge_max()], full],
+		["%s で術技を放ち、最後まで当てる" % Game.btn("attack"), false],
+	]
+	var pulse: float = 0.7 + sin(t * 7.0) * 0.3
+	for i in range(steps.size()):
+		var ok: bool = steps[i][1]
+		var now: bool = (i == 0 and not ok) or (i == 1 and full)
+		var c := Color(0.6, 1.0, 0.7) if ok else (Color(1.0, 0.95, 0.8, pulse) if now else Color(0.75, 0.75, 0.8))
+		var mark := "✓" if ok else ("▶" if now else "・")
+		draw_string(UI.FONT_BOLD, Vector2(x + 30, y + 64 + i * 30), mark + "  " + steps[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, c)
 
 
 # オーバーリミッツ中は画面の縁を金色に光らせる

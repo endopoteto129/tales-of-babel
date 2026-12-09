@@ -1031,14 +1031,15 @@ func _arrive() -> void:
 	locked = false
 
 
+# チュートリアルは一度にひとつだけ。残りは次にマップへ戻ったときに出す
 func _map_tutorials() -> void:
 	if Game.should_tutorial("map"):
 		await Main.inst.show_tutorial("map")
-	if Game.party.any(func(m) -> bool: return m["sp"] > 0) and Game.should_tutorial("menu"):
+	elif Game.party.any(func(m) -> bool: return m["sp"] > 0) and Game.counters.get("battles", 0) >= 2 and Game.should_tutorial("menu"):
 		await Main.inst.show_tutorial("menu")
-	if Game.party.size() >= 5 and Game.should_tutorial("formation"):
+	elif Game.party.size() >= 5 and Game.should_tutorial("formation"):
 		await Main.inst.show_tutorial("formation")
-	if not Game.pending_skits.is_empty() and Game.should_tutorial("skit"):
+	elif not Game.pending_skits.is_empty() and Game.should_tutorial("skit"):
 		await Main.inst.show_tutorial("skit")
 
 

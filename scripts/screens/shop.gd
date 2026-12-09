@@ -69,7 +69,7 @@ func _ready() -> void:
 	if Game.should_tutorial("shop"):
 		await Main.inst.show_tutorial("shop")
 		_refresh()
-	if stock.any(func(x) -> bool: return str(x).begins_with("equip:")) and Game.should_tutorial("equip"):
+	elif stock.any(func(x) -> bool: return str(x).begins_with("equip:")) and Game.should_tutorial("equip"):
 		await Main.inst.show_tutorial("equip")
 		_refresh()
 	_say("towner", DB.Skits.shop_greeting())

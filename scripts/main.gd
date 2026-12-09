@@ -87,6 +87,8 @@ func _ready() -> void:
 		return
 	if "--chargetest" in args:
 		add_child(load("res://scripts/chargetest.gd").new())
+	if "--combotut" in args:
+		add_child(load("res://scripts/combotuttest.gd").new())
 		return
 	if "--concepttest" in args:
 		add_child(load("res://scripts/concepttest.gd").new())
