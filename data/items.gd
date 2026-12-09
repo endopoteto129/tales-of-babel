@@ -14,6 +14,6 @@ const RECIPES := {
 	"onigiri": {"name": "おにぎり", "desc": "戦闘終了時にHPが15%回復する。", "effects": {"meal_heal": 0.15}, "best": "ren"},
 	"curry": {"name": "フェルガリアカレー", "desc": "攻撃力が15%上がる。", "effects": {"atk_mult": 1.15}, "best": "john"},
 	"herb_soup": {"name": "薬草スープ", "desc": "ガードためが15%早くたまる。", "effects": {"charge_speed_mult": 1.15}, "best": "sona"},
-	"star_parfait": {"name": "星屑パフェ", "desc": "戦闘開始時に絆ゲージが半本たまる。", "effects": {"link_start": 50.0}, "best": "angie"},
+	"star_parfait": {"name": "星屑パフェ", "desc": "戦闘開始時にOVLゲージが半分たまる。", "effects": {"link_start": 50.0}, "best": "angie"},
 	"azuma_soba": {"name": "アヅマ蕎麦", "desc": "術技の威力が10%上がる。", "effects": {"damage_mult": 1.1}, "best": "jin"},
 }

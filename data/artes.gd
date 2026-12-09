@@ -4,6 +4,20 @@
 # mystic=秘奥義
 extends RefCounted
 
+# 術技コンボの初期の並び（覚えている術技だけを、この順に枠へ入れる）。プレイヤーが枠を触ったら、それ以降は触らない。
+# レン：間合いを詰め→打ち上げ→空中で刻み→獅子戦吼で吹き飛ばし、鳳凰天駆で追いすがってとどめ
+# アンジー：詠唱の短い術から長い大魔術へ。回復・補助は入れない
+# ソナ：連射で止め、スタンで縫い止め、爆発でまとめて、最後に狙撃
+# ジン：相手を翻弄するように動きながら斬り刻む（12-09 ユキが気に入った並びのまま）
+# ジョン：拳の連打から打ち上げ、空中蹴り、地面に叩きつけて大技
+const DEFAULT_CHAIN := {
+	"ren": ["sanzasame", "sougazan", "kogahazan", "majinken", "senkuu", "rekkuuzan", "akisasame", "shunjinken", "shishisenkou", "houou", "souga"],
+	"angie": ["fireball", "aquaedge", "lightning", "icicle", "airthrust", "stoneblast", "freezelancer", "thunderblade", "eruption"],
+	"sona": ["rapidshot", "twinbullet", "stunbullet", "grenade", "flashbomb", "raybullet", "gatling", "chargeshot", "deadlyaim"],
+	"jin": ["oborozuki", "tsubame", "hinezumi", "mikazuki", "taketori", "ryuunotama", "tsukikage", "hourai", "hotoke", "hagoromo"],
+	"john": ["renga", "shouhaken", "hienrenkyaku", "ressenkou", "shoutei", "kuuhazan", "shikou", "bakusaishou", "goumajin"],
+}
+
 const DATA := {
 	# ---------- レン（剣） ----------
 	"majinken": {

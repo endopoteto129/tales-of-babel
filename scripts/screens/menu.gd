@@ -548,6 +548,7 @@ func _artes() -> void:
 				if m["slots"][j] == id:
 					m["slots"][j] = ""
 			m["slots"][slot_sel] = id
+			m["slots_custom"] = true
 			var back := slot_sel
 			slot_sel = -1
 			_rebuild()

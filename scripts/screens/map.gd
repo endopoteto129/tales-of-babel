@@ -1284,9 +1284,9 @@ func _law_up() -> void:
 # ランダムな加護の代わりに、絆ゲージ（解放前は道具）を持ち帰る
 func _elite_reward() -> void:
 	var msg: String
-	if Game.flags.get("link_unlocked", false):
-		Game.flags["bond_gauge"] = minf(300.0, float(Game.flags.get("bond_gauge", 0.0)) + 100.0)
-		msg = "強敵を倒した！ 絆ゲージ +1本"
+	if Game.flags.get("ovl_unlocked", false):
+		Game.flags["ovl_gauge"] = 100.0
+		msg = "強敵を倒した！ OVLゲージが満タンに"
 	else:
 		Game.add_item("life_bottle", 1)
 		msg = "強敵を倒した！ ライフボトルを手に入れた"

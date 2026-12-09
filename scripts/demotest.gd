@@ -32,8 +32,22 @@ func _ready() -> void:
 	for e in b.enemies:
 		hp += e.max_hp
 	print("[demo] stage2 floor=%d charge_max=%d ovl=%.0f link=%.0f enemies_hp=%.0f party=%s save_blocked=%s" % [Game.floor_num, b.player.charge_max(), b.ovl_gauge, b.link, hp, str(b.party.map(func(p): return p.cid)), Game.demo])
+	for m in Game.party:
+		print("[demo] slots ", m["id"], " ", m["slots"])
+	await _shot("c2_gauge_full")
+	b.switch_to(b.party[1])
+	await get_tree().create_timer(0.25).timeout
+	await _shot("c3_switch")
+	b.switch_to(b.party[0])
+	await get_tree().create_timer(0.8).timeout
+	b.just_feedback(b.player)
+	await get_tree().create_timer(0.15).timeout
+	await _shot("c35_justslow")
+	b.end_just_slow()
+	await get_tree().create_timer(0.3).timeout
 	b._press_overlimit()
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(1.2).timeout
+	await _shot("c4_ovl")
 	b.myst = 300.0
 	await get_tree().create_timer(0.3).timeout
 	await _shot("d_stage2_ovl")

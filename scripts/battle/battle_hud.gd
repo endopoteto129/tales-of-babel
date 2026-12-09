@@ -17,6 +17,7 @@ var shatter_t := 0.0   # OVLに入った瞬間の、ガラスが割れる演出
 var _shards: Array = []
 var link_full_t := 0.0
 var myst_flash_t := 0.0
+var just_rel_t := 0.0
 # カットインは攻撃・ジャンプ・決定で飛ばせる。同じものの2回目以降は短縮版
 var cut_active := false
 var cut_skip := false
@@ -118,6 +119,7 @@ func _process(delta: float) -> void:
 	if battle.link >= battle.LINK_STOCK:
 		link_full_t += delta
 	myst_flash_t = maxf(0.0, myst_flash_t - delta)
+	just_rel_t = maxf(0.0, just_rel_t - delta)
 
 
 func _draw() -> void:
@@ -126,11 +128,14 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), battle.flash_col)
 	if battle.ovl_t > 0.0:
 		_draw_ovl_frame()
+	if battle.just_slow or just_rel_t > 0.0:
+		_draw_just_slow()
 	if shatter_t > 0.0:
 		_draw_shatter()
 	_draw_party()
 	_draw_enemies()
 	_draw_link()
+	_draw_ovl_gauge()
 	if battle.ovl_t > 0.0 and not battle.frozen:
 		_draw_myst()
 	_draw_finish_prompt()
@@ -451,6 +456,57 @@ func _draw_link() -> void:
 		tx += UI.FONT_BOLD.get_string_size(tp[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 16.0
 
 
+# OVLゲージ：右下。藍の札に金の二重枠、明朝の「OVER LIMIT」。満タンで光が走り、ボタンを出す。OVL中は残り時間
+func _draw_ovl_gauge() -> void:
+	if not battle.ovl_unlocked():
+		return
+	var x := 980.0
+	var y := 546.0 + _gauge_dy()
+	var w := 284.0
+	var on: bool = battle.ovl_t > 0.0
+	var k: float = battle.ovl_t / battle.OVL_TIME if on else battle.ovl_gauge / battle.OVL_MAX
+	var full: bool = not on and k >= 1.0
+	var pulse: float = 0.55 + sin(t * 8.0) * 0.45
+	var r := Rect2(x, y, w, 40)
+	draw_rect(r, Color(0.04, 0.03, 0.12, 0.88))
+	draw_rect(r, UI.C_GOLD if (full or on) else Color(0.6, 0.5, 0.3), false, 2.0)
+	draw_rect(r.grow(-4), Color(UI.C_GOLD.r, UI.C_GOLD.g, UI.C_GOLD.b, 0.35), false, 1.0)
+	if full or on:
+		draw_rect(r.grow(3), Color(1.0, 0.85, 0.4, 0.45 * pulse), false, 3.0)
+	# 星の飾りと題字
+	var sx := x + 8.0
+	var sy := y + 20.0
+	UI.poly(self, PackedVector2Array([Vector2(sx, sy - 8), Vector2(sx + 3, sy - 2), Vector2(sx + 9, sy), Vector2(sx + 3, sy + 2), Vector2(sx, sy + 8), Vector2(sx - 3, sy + 2), Vector2(sx - 9, sy), Vector2(sx - 3, sy - 2)]), UI.C_GOLD_HI if (full or on) else UI.C_GOLD)
+	draw_string(UI.font_head(), Vector2(x + 20, y + 17), "OVER LIMIT", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UI.C_GOLD_HI if (full or on) else UI.C_GOLD)
+	# ゲージ本体（10目盛）
+	var br := Rect2(x + 20, y + 22, w - 30, 11)
+	draw_rect(br, Color(0.12, 0.08, 0.04, 0.95))
+	var fc := Color(1.0, 0.95, 0.75) if on else (Color(1.0, 0.82, 0.35) if full else Color(0.85, 0.6, 0.25))
+	draw_rect(Rect2(br.position, Vector2(br.size.x * clampf(k, 0.0, 1.0), br.size.y)), fc)
+	draw_rect(Rect2(br.position, Vector2(br.size.x * clampf(k, 0.0, 1.0), 3)), Color(1, 1, 1, 0.35))
+	for i in range(1, 10):
+		var tx: float = br.position.x + br.size.x * i / 10.0
+		draw_line(Vector2(tx, br.position.y), Vector2(tx, br.end.y), Color(0.05, 0.03, 0.1, 0.6), 1.0)
+	if full:
+		# 光が走る
+		var sw: float = fmod(t * 1.6, 1.6) / 1.6
+		var gx: float = br.position.x + br.size.x * sw
+		draw_rect(Rect2(gx - 18, br.position.y, 36, br.size.y), Color(1, 1, 1, 0.45))
+	# 右上の数字・案内
+	var tip := ""
+	var tc := UI.C_DIM
+	if on:
+		tip = "発動中"
+		tc = Color(1.0, 0.95, 0.75, pulse)
+	elif full:
+		tip = "%s で発動！" % Game.btn("overlimit")
+		tc = Color(1.0, 0.9, 0.5, pulse)
+	else:
+		tip = "%d%%" % int(k * 100.0)
+	draw_string_outline(UI.FONT_BOLD, Vector2(x + w - 150, y + 17), tip, HORIZONTAL_ALIGNMENT_RIGHT, 140, 15, 4, Color(0, 0, 0, 0.8))
+	draw_string(UI.FONT_BOLD, Vector2(x + w - 150, y + 17), tip, HORIZONTAL_ALIGNMENT_RIGHT, 140, 15, tc)
+
+
 # OVL中だけ、画面の上中央に大きな秘奥義ゲージ。3段で、1段ごとに加わる人数が増える
 func _draw_myst() -> void:
 	var w := 660.0
@@ -491,6 +547,31 @@ func _draw_myst() -> void:
 	UI.bar(self, Rect2(x, y - 18, w, 6), battle.ovl_t / battle.OVL_TIME, Color(1.0, 0.85, 0.35))
 
 
+# ジャストのスロー：画面の縁を青く沈め、操作キャラの頭上に「攻撃でフルチャージ」
+func just_release() -> void:
+	just_rel_t = 0.25
+	battle.flash(Color(0.8, 1.0, 1.0, 0.35))
+
+
+func _draw_just_slow() -> void:
+	var k: float = 1.0 if battle.just_slow else just_rel_t / 0.25
+	for i in range(8):
+		var w := 10.0 + i * 12.0
+		var c := Color(0.25, 0.7, 1.0, 0.12 * k * (1.0 - i / 8.0))
+		draw_rect(Rect2(0, 0, 1280, w), c)
+		draw_rect(Rect2(0, 720 - w, 1280, w), c)
+		draw_rect(Rect2(0, 0, w, 720), c)
+		draw_rect(Rect2(1280 - w, 0, w, 720), c)
+	draw_rect(Rect2(0, 0, 1280, 720), Color(0.05, 0.15, 0.3, 0.28 * k))
+	var p: Fighter = battle.player
+	if battle.just_slow and is_instance_valid(p):
+		var hp: Vector2 = p.head() + battle.world.position + Vector2(0, -70)
+		var pulse: float = 0.75 + sin(t * 14.0) * 0.25
+		var txt := "%s フルチャージ！" % Game.btn("attack")
+		draw_string_outline(UI.FONT_BOLD, hp + Vector2(-160, 0), txt, HORIZONTAL_ALIGNMENT_CENTER, 320, 28, 7, Color(0, 0.05, 0.15, 0.9))
+		draw_string(UI.FONT_BOLD, hp + Vector2(-160, 0), txt, HORIZONTAL_ALIGNMENT_CENTER, 320, 28, Color(0.7, 1.0, 1.0, pulse))
+
+
 # 初戦の術技コンボ練習：やることを上中央の札に出す
 func _draw_combo_tut() -> void:
 	var p: Fighter = battle.player
@@ -501,13 +582,20 @@ func _draw_combo_tut() -> void:
 	var y := 96.0
 	draw_rect(Rect2(x, y, w, 112), Color(0.03, 0.03, 0.1, 0.78))
 	draw_rect(Rect2(x, y, w, 112), Color(1.0, 0.85, 0.45, 0.9), false, 2.0)
-	var head := "練習：術技コンボ　%d / %d" % [battle.combo_tut, battle.COMBO_TUT_GOAL]
+	var jt: bool = battle.combo_tut >= battle.COMBO_TUT_JUST_STAGE
+	var head := ("練習：ジャストでフルチャージ" if jt else "練習：術技コンボ　%d / %d" % [battle.combo_tut, battle.COMBO_TUT_JUST_STAGE])
 	draw_string(UI.font_head(), Vector2(x, y + 30), head, HORIZONTAL_ALIGNMENT_CENTER, w, 22, UI.C_GOLD_HI)
 	var full: bool = p.charge_stage() >= p.charge_max() or p.in_chain()
 	var steps := [
 		["%s を長押しして、玉を%dつためる" % [Game.btn("guard"), p.charge_max()], full],
 		["%s で術技を放ち、最後まで当てる" % Game.btn("attack"), false],
 	]
+	if jt:
+		full = battle.just_slow or p.in_chain()
+		steps = [
+			["敵の攻撃が当たる直前に %s（ガード＋方向で回避）" % Game.btn("guard"), full],
+			["スローの間に %s ― ためなしでフルチャージ！" % Game.btn("attack"), false],
+		]
 	var pulse: float = 0.7 + sin(t * 7.0) * 0.3
 	for i in range(steps.size()):
 		var ok: bool = steps[i][1]
@@ -549,28 +637,12 @@ func _draw_shatter() -> void:
 
 
 func _draw_ovl_frame() -> void:
-	# 特殊な領域：地面に金の光の帯と紋、立ちのぼる光の粒
-	var gy: float = battle.GROUND_Y + battle.world.position.y
-	for i in range(5):
-		draw_rect(Rect2(0, gy - 6 - i * 10, 1280, 10), Color(1.0, 0.8, 0.35, 0.05 * (5 - i)))
-	var pc := Vector2(640, gy)
-	if is_instance_valid(battle.player):
-		pc = Vector2(battle.player.x + battle.world.position.x, gy)
-	for r in [180.0, 260.0]:
-		var pts := PackedVector2Array()
-		for j in range(49):
-			var ang: float = TAU * j / 48.0 + t * (0.6 if r < 200.0 else -0.4)
-			pts.append(pc + Vector2(cos(ang) * r, sin(ang) * r * 0.18))
-		draw_polyline(pts, Color(1.0, 0.85, 0.4, 0.45), 2.0)
-	for j in range(36):
-		var x: float = fmod(j * 137.0 + sin(j * 1.3) * 40.0, 1280.0)
-		var y: float = gy - fmod(t * (60.0 + (j % 5) * 25.0) + j * 53.0, 420.0)
-		draw_circle(Vector2(x, y), 1.5 + (j % 3), Color(1.0, 0.9, 0.55, 0.5 * (1.0 - (gy - y) / 420.0)))
+	# 空間の変化は ovl_field（キャラの下）。ここでは画面の縁だけ、控えめに金で縁取る
 	var pulse = 0.5 + sin(t * 7.0) * 0.2
-	var c = Color(1.0, 0.8, 0.3, 0.35 * pulse)
-	for i in range(6):
-		var w = 4.0 + i * 5.0
-		var a = c * Color(1, 1, 1, 1.0 - i / 6.0)
+	var c = Color(1.0, 0.8, 0.3, 0.22 * pulse)
+	for i in range(5):
+		var w = 3.0 + i * 4.0
+		var a = c * Color(1, 1, 1, 1.0 - i / 5.0)
 		draw_rect(Rect2(0, 0, 1280, w), a)
 		draw_rect(Rect2(0, 720 - w, 1280, w), a)
 		draw_rect(Rect2(0, 0, w, 720), a)
@@ -619,6 +691,55 @@ func on_switch(f: Fighter) -> void:
 	tw.tween_property(l, "position:y", l.position.y - 16, 0.5)
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.5).set_delay(0.3)
 	tw.tween_callback(l.queue_free)
+
+
+# 交代技のカットイン：入ってきた仲間の帯が右から滑り込み、すぐ抜ける（戦闘は止めない）
+const SWITCH_LINES := {
+	"ren": ["任せろ！", "下がれ、俺が行く！", "ここだ……！"],
+	"angie": ["あたしの番ね！", "燃やしてあげる！", "どいて、詠唱いくわよ！"],
+	"sona": ["援護するわ！", "狙い撃つ！", "背中は任せて！"],
+	"jin": ["ほな、出番やな！", "お次はボクや！", "ちょいと失礼！"],
+	"john": ["オレが行く！", "砕けろ！", "下がってろ！"],
+}
+var _cut_band: Control = null
+
+
+func switch_cutin(cid: String, chained: bool) -> void:
+	if is_instance_valid(_cut_band):
+		_cut_band.queue_free()
+	var lines: Array = SWITCH_LINES.get(cid, ["行くぞ！"])
+	var h := 120.0
+	var w := 720.0
+	var y := 150.0
+	var node: Control
+	var art_path := "res://assets/pixel/cutin/%s.png" % cid
+	if ResourceLoader.exists(art_path):
+		var tr := TextureRect.new()
+		tr.texture = load(art_path)
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		node = tr
+		h = 160.0
+		w = 480.0
+	else:
+		var band := CutinBand.new()
+		band.cid = cid
+		band.col = DB.ccolor(cid)
+		band.from_left = false
+		band.line = lines[randi() % lines.size()]
+		node = band
+	node.size = Vector2(w, h)
+	node.position = Vector2(1300, y)
+	node.rotation = -0.03
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	node.modulate.a = 0.96
+	add_child(node)
+	_cut_band = node
+	var tw := node.create_tween()
+	tw.tween_property(node, "position:x", 1280.0 - w + 30.0, 0.12).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.62 if chained else 0.5)
+	tw.tween_property(node, "position:x", 1320.0, 0.14).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN)
+	tw.tween_callback(node.queue_free)
 
 
 # ------------------------------------------------------------ 演出

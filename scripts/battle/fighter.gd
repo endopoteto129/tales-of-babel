@@ -301,7 +301,7 @@ func tick(dt: float) -> void:
 	if state in ["idle", "move", "jump", "guard"] and battle.started and not battle.frozen and not (team == 0 and battle.ambush_t > 0.0):
 		if is_player:
 			_player_control(dt)
-		elif battle.combo_tut >= 0:
+		elif battle.combo_tut >= 0 and not (team == 1 and battle.combo_tut_attacker == self):
 			vx = 0.0   # 術技コンボの練習中は、仲間も敵も待つ
 		elif team == 0:
 			_ally_ai(dt)
@@ -359,6 +359,9 @@ func _physics(dt: float) -> void:
 		var sc: float = 1.0 - z / battle.Z_MAX * 0.2
 		scale = Vector2(sc, sc)
 		z_index = int(battle.Z_MAX - z)
+		# 攻撃を構えている敵は、技の演出より手前に（予兆を最優先で見せる）
+		if team == 1 and state == "act" and act_t < float(act.get("startup", 0.0)):
+			z_index += 400
 		if is_player and get_parent() is CanvasGroup:
 			# 輪郭線の入れ物ごと奥行き順に並べる
 			get_parent().z_index = z_index
@@ -576,6 +579,9 @@ func in_just_window() -> bool:
 
 # ため撃ち：スロット1〜n を続けて放つ。撃てたら true
 func fire_charge(n: int) -> bool:
+	if is_player and battle.just_slow:
+		battle.combo_tut_just = in_just_window()
+		battle.end_just_slow()
 	n = mini(CHARGE_STEPS.size(), battle.law.charge_bonus(self, n))
 	# 1番目から n 番目の枠の術技を、順につなげる（空の枠は飛ばす）
 	var slots: Array = []
@@ -681,6 +687,27 @@ func _face_input() -> void:
 		_auto_face()
 
 
+# コンボの次の近接技が届かない距離なら、踏み込んで間合いを詰める（スティックを倒していないときだけ）
+func _chain_step_in(sl: int) -> void:
+	var aid: String = arte_slots[sl] if sl < arte_slots.size() else ""
+	var a: Dictionary = DB.arte(aid) if aid != "" else {}
+	if a.is_empty() or a.has("projectile") or a.has("cast") or a.has("aoe") or not a.has("reach"):
+		return
+	if absf(_move_vec().x) > 0.3:
+		return
+	var t = battle.player_target
+	if t == null or not t.alive():
+		return
+	var d: float = t.x - x
+	var reach: float = float(a["reach"]) + float(a.get("dash", 0.0)) * 0.25
+	if absf(d) <= reach * 0.9 or absf(d) > 360.0:
+		return
+	facing = 1 if d > 0.0 else -1
+	battle.spawn_ghost(self)
+	x = t.x - facing * float(a["reach"]) * 0.6
+	battle.spawn_ghost(self)
+
+
 # 硬直に入ったら、ため撃ちの残りを出す
 func _next_queued() -> bool:
 	while not arte_queue.is_empty():
@@ -688,6 +715,7 @@ func _next_queued() -> bool:
 		# 技ごとの出だしで、スティックを倒している向きへ向き直る（倒していなければ狙っている敵へ）
 		_face_input()
 		_depth_assist()
+		_chain_step_in(sl)
 		if use_slot_forced(sl):
 			chain_pos = mini(chain_pos + 1, chain_total)
 			battle.on_chain_step(self)

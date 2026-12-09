@@ -25,6 +25,7 @@ var layer_fighters: Node2D
 var layer_fx: Node2D
 var hud: Control
 var bg: Node2D
+var ovl_field: Node2D
 var companions: Node2D
 
 var fighters: Array = []
@@ -66,6 +67,7 @@ var combo_t := 0.0
 var max_combo := 0
 var link := 0.0          # 絆ゲージ（0〜300、100で1本）。戦闘をまたいで持ち越す
 const LINK_MAX := 300.0
+const LINK_TO_OVL := 0.3
 const LINK_STOCK := 100.0
 const OVL_COST := 100.0  # オーバーリミッツは絆1本
 var ovl_t := 0.0         # オーバーリミッツの残り時間
@@ -74,6 +76,9 @@ const OVL_TIME := 10.0
 const COMBO_TUT_GOAL := 2
 var combo_tut := -1
 var combo_tut_hit := false
+var combo_tut_just := false
+var combo_tut_attacker: Fighter = null   # ジャストの練習で、ゆっくり攻撃してくる敵
+const COMBO_TUT_JUST_STAGE := 2          # 普通のコンボ2回のあと、ジャストからのフルチャージを1回
 # 秘奥義ゲージ（OVL中だけ画面中央に出る。1段=操作キャラ単独、2段=＋仲間1人、3段=＋仲間2人）
 const MYST_SEG := 100.0
 const MYST_MAX := 300.0
@@ -127,6 +132,9 @@ func _ready() -> void:
 	bg.deco = DB.floor_data(Game.floor_num)["deco"]
 	bg.boss = kind == "boss"
 	add_child(bg)
+	ovl_field = load("res://scripts/battle/ovl_field.gd").new()
+	ovl_field.battle = self
+	add_child(ovl_field)
 	world = Node2D.new()
 	add_child(world)
 	companions = CompanionScript.new()
@@ -185,7 +193,7 @@ func _ready() -> void:
 	law.setup(self)
 	first_strike_t = Game.bmod("first_strike")
 	link = clampf(float(Game.flags.get("bond_gauge", 0.0)) + Game.bmod("link_start"), 0.0, LINK_MAX)
-	ovl_gauge = clampf(float(Game.flags.get("ovl_gauge", 0.0)), 0.0, OVL_MAX)
+	ovl_gauge = clampf(float(Game.flags.get("ovl_gauge", 0.0)) + Game.bmod("link_start"), 0.0, OVL_MAX)
 	_apply_advantage(str(params.get("adv", "")))
 	hud.build()
 	_intro()
@@ -226,12 +234,29 @@ func on_charge_fire(f: Fighter, n: int) -> void:
 
 # ジャストガード・ジャスト回避が決まった瞬間の手応え：止め（ヒットストップ）と光。画面は揺らさない
 # （揺らすとショートチャットまで揺れて読みにくい）
+const JUST_SLOW := 0.2
+const JUST_SLOW_TIME := 1.2
+var just_slow := false
+
+
+# ジャスト後のスローの中でコンボを放ったら、スローを解いて一気に
+func end_just_slow() -> void:
+	if just_slow:
+		just_slow = false
+		slowmo_t = minf(slowmo_t, 0.06)
+		hud.just_release()
+
+
 func just_feedback(f: Fighter) -> void:
 	add_ovl_charge(9.0)
 	Sfx.play("just")
 	law.on_big_play("just")
 	just_t = time
-	hitstop = maxf(hitstop, 0.22)
+	hitstop = maxf(hitstop, 0.08)
+	# 大きなスロー：この間に攻撃でフルチャージコンボ
+	slowmo = JUST_SLOW
+	slowmo_t = JUST_SLOW_TIME
+	just_slow = true
 	f.flash_t = 0.2
 	spawn_fx("just", f.center(), Color(0.75, 1.0, 1.0), 1.0)
 	spawn_fx("ring", f.center(), Color(0.7, 1.0, 1.0), 1.3)
@@ -462,7 +487,21 @@ func _start_combo_tut() -> void:
 	Sfx.play("confirm", 1.2)
 
 
+# 練習の後半：敵がひとり、ゆっくり攻撃してくる。ジャストで一瞬フルチャージ
+func _start_just_tut() -> void:
+	combo_tut_attacker = enemies[0] if not enemies.is_empty() else null
+	for e in enemies:
+		if e.alive():
+			combo_tut_attacker = e
+			break
+	if combo_tut_attacker:
+		combo_tut_attacker.ai_t = 1.2
+	hud.show_banner("次は、ジャストからのフルチャージ", Color(0.7, 0.95, 1.0))
+	Sfx.play("confirm", 1.3)
+
+
 func _combo_tut_done() -> void:
+	combo_tut_attacker = null
 	combo_tut = -1
 	Game.flags["combo_tut_done"] = true
 	hud.show_banner("CLEAR!", Color(1.0, 0.85, 0.35))
@@ -513,6 +552,8 @@ func _process(delta: float) -> void:
 	if slowmo_t > 0.0:
 		slowmo_t -= delta
 		dt *= slowmo
+	elif just_slow:
+		just_slow = false
 	if frozen:
 		dt = 0.0
 	time += dt
@@ -887,6 +928,8 @@ func switch_to(nxt: Fighter, entry_attack: bool = true) -> void:
 	nxt.set_state("act")
 	nxt.invul = maxf(nxt.invul, 0.4)
 	hud.on_switch(nxt)
+	hud.switch_cutin(nxt.cid, chained)
+	hitstop = maxf(hitstop, 0.1)
 	var pw: float = a["power"] * (1.0 if chained else 0.55)
 	var spec := {"power": pw, "knock": a["knock"] * 0.6, "launch": a["launch"] * 0.6, "color": a["color"], "stun": 1.4,
 		"magic": a.get("magic", false), "element": a.get("element", "")}
@@ -1106,10 +1149,12 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 		# OVL は守りでたまる：痛手を負うほど
 		add_ovl_charge(60.0 * idmg / maxf(1.0, tgt.max_hp) * (1.0 if tgt == player else 0.5))
 	tgt.take_hit(idmg, knock, launch, dir, spec.get("stun", 1.0), heavy)
+	fx_quiet = ALLY_FX_ALPHA if _is_ally_npc(att) else 1.0
 	_dmg_number(tgt, idmg, crit, label_extra, tgt.team == 0)
 	var sc = Color(1, 0.95, 0.7) if att.team == 0 else Color(1, 0.5, 0.4)
 	var style := "magic" if magic else ("shot" if ranged else "melee")
 	spawn_hit(tgt.center() + Vector2(-dir * 10, randf_range(-12, 12)), spec.get("color", sc), dir, style, heavy, crit)
+	fx_quiet = 1.0
 	Sfx.play("hit_heavy" if heavy else "hit", 1.0 + randf() * 0.15, -2 if heavy else -5)
 	if crit:
 		Sfx.play("crit", 1.0, -3)
@@ -1165,6 +1210,10 @@ func _dmg_number(tgt: Fighter, n: int, crit: bool, extra: String, ally: bool) ->
 	# 大きい敵（ボス）は体の幅いっぱいに散らして、数字が一か所に積み上がらないようにする
 	var sx: float = clamp(tgt.body.x * 0.45, 20.0, 90.0)
 	var p = tgt.head() + Vector2(randf_range(-sx, sx), randf_range(-10, 4 + sx * 0.3))
+	if fx_quiet < 1.0:
+		# 仲間の与ダメージは小さく、薄く
+		popup_text(p, str(n), Color(col.r, col.g, col.b, 0.6), 18, false)
+		return
 	popup_text(p, str(n), col, 30 if crit else 24, true)
 	if crit:
 		popup_text(p + Vector2(0, -28), "CRITICAL", Color(1, 0.8, 0.3), 16)
@@ -1222,9 +1271,20 @@ func resolve_spell(caster: Fighter, aid: String, tgt: Fighter) -> void:
 			Sfx.play("heal", 0.8)
 
 
+# 演出の見やすさ：敵の行動・予兆 ＞ 操作キャラの技 ＞ 仲間の技。仲間の演出は薄く小さく
+const ALLY_FX_ALPHA := 0.4
+var fx_quiet := 1.0
+
+
+func _is_ally_npc(f: Fighter) -> bool:
+	return f != null and is_instance_valid(f) and f.team == 0 and f != player
+
+
 func spawn_projectile(f: Fighter, spec: Dictionary, power: float) -> void:
 	var p = Projectile.new()
 	p.setup(self, f, spec, power)
+	if _is_ally_npc(f):
+		p.modulate.a = 0.6
 	layer_fx.add_child(p)
 	projectiles.append(p)
 
@@ -1233,6 +1293,8 @@ func spawn_aoe(f: Fighter, spec: Dictionary, x: float, power: float, z: float = 
 	var a = AoE.new()
 	a.z = z if z >= 0.0 else f.z
 	a.setup(self, f, spec, x, power)
+	if _is_ally_npc(f) and not spec.get("link", false):
+		a.modulate.a = 0.5
 	layer_fx.add_child(a)
 	aoes.append(a)
 
@@ -1289,13 +1351,17 @@ func spawn_depth_pattern(f: Fighter, act: Dictionary, tx: float, tz: float, tgt:
 func spawn_hit(pos: Vector2, c: Color, d: int, style: String, heavy: bool, crit: bool) -> void:
 	var fx = Fx.new()
 	fx.setup_hit(pos, c, d, style, heavy, crit)
+	fx.modulate.a = fx_quiet
+	if fx_quiet < 1.0:
+		fx.scale = Vector2(0.75, 0.75)
 	layer_fx.add_child(fx)
 	fxs.append(fx)
 
 
 func spawn_fx(k: String, pos: Vector2, c: Color, s: float = 1.0) -> void:
 	var fx = Fx.new()
-	fx.setup(k, pos, c, s)
+	fx.setup(k, pos, c, s * (0.75 if fx_quiet < 1.0 else 1.0))
+	fx.modulate.a = fx_quiet
 	layer_fx.add_child(fx)
 	fxs.append(fx)
 
@@ -1348,11 +1414,12 @@ func _separate_allies(dt: float) -> void:
 func shake(a: float) -> void:
 	if not Settings.shake:
 		return
-	shake_amt = max(shake_amt, a)
+	shake_amt = max(shake_amt, a * 0.7)
 
 
 func flash(c: Color) -> void:
-	flash_col = c
+	# 画面全体の光は控えめに（何が起きているか見えるように）
+	flash_col = Color(c.r, c.g, c.b, c.a * 0.55)
 
 
 # ------------------------------------------------------------ 通知
@@ -1421,13 +1488,21 @@ func on_chain_step(f: Fighter) -> void:
 # コンボが終わった（done = 最後まで出し切った / false = ガード・回避・被弾で止まった）
 func on_chain_end(f: Fighter, done: bool) -> void:
 	hud.on_chain_end(f, done)
-	if combo_tut >= 0 and f == player:
+	if combo_tut >= COMBO_TUT_JUST_STAGE and f == player:
+		# ジャストの練習：ジャストガード／ジャスト回避のあと、スローの中で攻撃してフルチャージ
+		if done and combo_tut_just and combo_tut_hit:
+			combo_tut += 1
+			_combo_tut_done.call_deferred()
+		elif not combo_tut_just:
+			popup_text(f.head() + Vector2(0, -90), "敵の攻撃に合わせて、ジャストから！", Color(1.0, 0.8, 0.6), 22, true)
+		combo_tut_just = false
+	elif combo_tut >= 0 and f == player:
 		if done and f.chain_total >= f.charge_max() and combo_tut_hit:
 			combo_tut += 1
-			if combo_tut >= COMBO_TUT_GOAL:
-				_combo_tut_done.call_deferred()
+			if combo_tut >= COMBO_TUT_JUST_STAGE:
+				_start_just_tut.call_deferred()
 			else:
-				popup_text(f.head() + Vector2(0, -90), "いいぞ！　あと%d回" % (COMBO_TUT_GOAL - combo_tut), Color(0.7, 1.0, 0.8), 26, true)
+				popup_text(f.head() + Vector2(0, -90), "いいぞ！　あと%d回" % (COMBO_TUT_JUST_STAGE - combo_tut), Color(0.7, 1.0, 0.8), 26, true)
 		elif f.chain_total < f.charge_max():
 			popup_text(f.head() + Vector2(0, -90), "玉を%dつ、ためきってから！" % f.charge_max(), Color(1.0, 0.8, 0.6), 22, true)
 		elif not combo_tut_hit:
@@ -1441,6 +1516,8 @@ func on_chain_end(f: Fighter, done: bool) -> void:
 
 # 残像：いまの姿を術技の色で残して、すぐ消す
 func spawn_ghost(f: Fighter) -> void:
+	if _is_ally_npc(f):
+		return
 	var g := Fx.new()
 	g.setup("ghost", f.position, f.act.get("color", Color(0.7, 0.9, 1.0)), f.scale.x)
 	g.ghost_of(f)
@@ -1450,6 +1527,12 @@ func spawn_ghost(f: Fighter) -> void:
 
 # 術技の一撃目が出た瞬間：技の型に合わせた斬撃・衝撃の演出
 func on_arte_strike(f: Fighter) -> void:
+	fx_quiet = ALLY_FX_ALPHA if _is_ally_npc(f) else 1.0
+	_arte_strike_fx(f)
+	fx_quiet = 1.0
+
+
+func _arte_strike_fx(f: Fighter) -> void:
 	var a: Dictionary = f.act
 	var col: Color = a.get("color", Color(1, 1, 1))
 	var fx: String = a.get("fx", "slash")
@@ -1478,16 +1561,17 @@ func on_arte_strike(f: Fighter) -> void:
 	if el != "":
 		spawn_fx_dir("el_" + el, c + Vector2(f.facing * reach * 0.6, -10), col, big, f.facing)
 	# 奥義は一瞬止めて、画面をその色で光らせる
-	if lvl >= 2 and f.team == 0:
+	if lvl >= 2 and f == player:
 		hitstop = maxf(hitstop, 0.07)
-		flash(Color(col.r, col.g, col.b, 0.22))
+		flash(Color(col.r, col.g, col.b, 0.12))
 		spawn_fx("ring", c, col.lightened(0.3), 1.4)
 
 
 func spawn_fx_dir(k: String, pos: Vector2, c: Color, s: float, d: int) -> void:
 	var fx = Fx.new()
 	fx.dir = d
-	fx.setup(k, pos, c, s)
+	fx.setup(k, pos, c, s * (0.75 if fx_quiet < 1.0 else 1.0))
+	fx.modulate.a = fx_quiet
 	layer_fx.add_child(fx)
 	fxs.append(fx)
 
@@ -1698,8 +1782,9 @@ func link_partner() -> String:
 
 
 # 共鳴秘技は、第三層のボス戦のあと（アンジーの「まだ子供じゃない」の場面）で解放される
+# 12-10：共鳴秘技（絆技）は外した。仲間との交代技にカットインが入る形に置き換え（フラグは物語・贈り物の解放に残す）
 func link_unlocked() -> bool:
-	return bool(Game.flags.get("link_unlocked", false))
+	return false
 
 
 # オーバーリミッツは、第五層のボス戦の途中でポッツがOVLシステムを起動して解放される
@@ -1747,6 +1832,9 @@ func try_link() -> void:
 # ------------------------------------------------------------ オーバーリミッツと秘奥義
 # 絆ゲージ。1本で共鳴秘技、1本でオーバーリミッツ、オーバーリミッツ中は残りの本数ぶんの秘奥義
 func add_link(v: float) -> void:
+	# 絆ゲージは無くなったので、連携で得ていた分はOVLゲージへ回す
+	if v > 0.0 and not ended:
+		add_ovl_charge(v * LINK_TO_OVL)
 	if not link_unlocked() or ended or v <= 0.0:
 		return
 	var before = link

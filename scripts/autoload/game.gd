@@ -110,16 +110,16 @@ func key(action: String) -> String:
 func controls_text(battle_only: bool = false) -> String:
 	var t := ""
 	if pad_mode:
-		t = "[b]バトル（ゲームパッド）[/b]\n移動：左スティック（上下で奥・手前）　通常攻撃：□（X）\n術技：L1（LB）を押し続けてため、□で放つ（1段で術技1、2段で術技1→2）\nジャストガード・ジャスト回避の直後の□は最大段階\nジャンプ：×（A）　ガード：L1（LB）　回避：R2 か L1＋スティックを倒す\n仲間スキル：十字キー（上でレンへ戻る、左・右・下で仲間）\nターゲット切替：右スティック　共鳴秘技：L2（絆ゲージ1本）\nオーバーリミッツ：L3（OVLゲージが満タンのとき。被弾・ジャスト・見切りでたまる）\n秘奥義：オーバーリミッツ中に L3（絆ゲージ3本）\nメニュー：START"
+		t = "[b]バトル（ゲームパッド）[/b]\n移動：左スティック（上下で奥・手前）　通常攻撃：□（X）\n術技：L1（LB）を押し続けてため、□で放つ（1段で術技1、2段で術技1→2）\nジャストガード・ジャスト回避の直後の□は最大段階\nジャンプ：×（A）　ガード：L1（LB）　回避：R2 か L1＋スティックを倒す\n仲間スキル：十字キー（上でレンへ戻る、左・右・下で仲間）\nターゲット切替：右スティック\nオーバーリミッツ：L3（OVLゲージが満タンのとき。被弾・ジャスト・見切りでたまる）\n秘奥義：オーバーリミッツ中に L3（秘奥義ゲージ1段から）\nメニュー：START"
 		if not battle_only:
 			t += "\n\n[b]マップ[/b]\n移動：左スティック　調べる：×　ダッシュ：L1 を押しながら\nスキット：SELECT　メニュー：START"
 	else:
-		t = "[b]バトル（キーボード）[/b]\n移動：WASD・矢印キー（上下で奥・手前）　通常攻撃：J\n術技：U を押し続けてため、J で放つ（1段で術技1、2段で術技1→2）\nジャストガード・ジャスト回避の直後の J は最大段階\nジャンプ：Space　ガード：U（Shift）　ガード＋方向キーで回避\n仲間スキル：1（レンへ戻る）・2・3・4（仲間）\nターゲット切替：Tab　共鳴秘技：E（絆ゲージ1本）\nオーバーリミッツ：R（OVLゲージが満タンのとき）\n秘奥義：オーバーリミッツ中に R（絆ゲージ3本）\nメニュー：Esc\n（デバッグ：F9 で敵のHPを残り10に）"
+		t = "[b]バトル（キーボード）[/b]\n移動：WASD・矢印キー（上下で奥・手前）　通常攻撃：J\n術技：U を押し続けてため、J で放つ（1段で術技1、2段で術技1→2）\nジャストガード・ジャスト回避の直後の J は最大段階\nジャンプ：Space　ガード：U（Shift）　ガード＋方向キーで回避\n仲間スキル：1（レンへ戻る）・2・3・4（仲間）\nターゲット切替：Tab\nオーバーリミッツ：R（OVLゲージが満タンのとき）\n秘奥義：オーバーリミッツ中に R（秘奥義ゲージ1段から）\nメニュー：Esc\n（デバッグ：F9 で敵のHPを残り10に）"
 		if not battle_only:
 			t += "\n\n[b]マップ[/b]\n移動：WASD・矢印キー　調べる：Enter（J）　ダッシュ：Shift を押しながら\nスキット：T　メニュー：M"
 	t += "\n\n[b]回避[/b]\nガードしながら方向を入れると、その方向へ一瞬で移動して攻撃をかわす（移動中は無敵）。\nバトルは奥行きのある 2.5D。上下で奥・手前へ移動でき、回避も奥・手前に出せる。"
 	t += "\n\n[b]ボスの大技[/b]\nボスが大技を構えると、仲間が声をかけ、レンの頭上に対処方法のアイコンが出る。\n矢印なら「ジャンプ」、盾なら「ガード」。外側の輪が内側の円に重なる瞬間に攻撃が来る。"
-	t += "\n\n[b]テイルズ流のコツ[/b]\n敵の技はガードで受けながら術技をため、ジャストで返して一気に放とう。\n仲間と同じ敵を叩くと「連携」で絆ゲージがたまる。絆ゲージは戦闘をまたいで3本までたまる。\n敵の構えに仲間の矢印が出たら、十字キーでその仲間のスキル（見切り）。"
+	t += "\n\n[b]テイルズ流のコツ[/b]\n敵の技はガードで受けながら術技をため、ジャストで返して一気に放とう。\n仲間と同じ敵を叩くと「連携」でOVLゲージがたまる。満タンでオーバーリミッツ。\n敵の構えに仲間の矢印が出たら、十字キーでその仲間のスキル（見切り）。"
 	return t
 
 
@@ -229,8 +229,7 @@ func _new_member(cid: String) -> Dictionary:
 		"slots": ["", "", "", "", "", "", "", ""],
 		"hp": 0, "tp": 0,
 	}
-	for i in range(min(4, m["artes"].size())):
-		m["slots"][i] = m["artes"][i]
+	apply_default_chain(m)
 	m["hp"] = max_hp_of(m)
 	m["tp"] = int(c["base"]["tp"])
 	return m
@@ -298,7 +297,7 @@ func should_tutorial(id: String) -> bool:
 
 # 自動テスト中か（チュートリアルや戦闘中の強制イベントの会話を飛ばす）
 func is_test_run() -> bool:
-	for a in ["--autotest", "--balance", "--shots", "--gallery"]:
+	for a in ["--autotest", "--balance", "--shots", "--gallery", "--demotest"]:
 		if a in OS.get_cmdline_user_args():
 			return true
 	return false
@@ -450,6 +449,25 @@ func arte_slot_count() -> int:
 	return clampi(floor_num + 1, 2, ARTE_SLOT_MAX)
 
 
+# 術技コンボの枠を、キャラごとの初期の並び（Artes.DEFAULT_CHAIN）で埋める。回復・補助は後ろへ
+func apply_default_chain(m: Dictionary) -> void:
+	var order: Array = DB.Artes.DEFAULT_CHAIN.get(m["id"], [])
+	var out: Array = []
+	for aid in order:
+		if aid in m["artes"]:
+			out.append(aid)
+	for aid in m["artes"]:
+		if not aid in out and not DB.arte(aid).get("kind", "") in ["heal", "support"]:
+			out.append(aid)
+	for aid in m["artes"]:
+		if not aid in out:
+			out.append(aid)
+	var slots: Array = []
+	for i in range(ARTE_SLOT_MAX):
+		slots.append(out[i] if i < out.size() else "")
+	m["slots"] = slots
+
+
 # SPで今すぐ覚えられるノードがあるか
 func can_learn_any(cid: String) -> bool:
 	var m = member(cid)
@@ -480,10 +498,13 @@ func learn_node(cid: String, nid: String) -> bool:
 	var eff: Dictionary = n["effect"]
 	if eff.has("arte"):
 		m["artes"].append(eff["arte"])
-		for i in range(arte_slot_count()):
-			if m["slots"][i] == "":
-				m["slots"][i] = eff["arte"]
-				break
+		if m.get("slots_custom", false):
+			for i in range(arte_slot_count()):
+				if m["slots"][i] == "":
+					m["slots"][i] = eff["arte"]
+					break
+		else:
+			apply_default_chain(m)
 	if eff.has("stat"):
 		m["hp"] = min(m["hp"] + int(eff["stat"].get("hp", 0)), max_hp(cid))
 	return true
@@ -748,6 +769,9 @@ func from_dict(d: Dictionary) -> void:
 				var si: int = m["slots"].find("")
 				if si >= 0 and si < arte_slot_count():
 					m["slots"][si] = aid
+		# 12-10：枠を触っていないセーブは、キャラごとの初期の並びに組み直す
+		if not m.get("slots_custom", false):
+			apply_default_chain(m)
 	gald = int(d["gald"])
 	items = {}
 	for k in d["items"]:

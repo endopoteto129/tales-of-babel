@@ -53,7 +53,7 @@ func _build() -> void:
 				text = ("[b]8チャージ[/b]　%s 長押しで玉が8つまでたまり、%s で8つの術技を続けて放ちます。\n" % [Game.btn("guard"), Game.btn("attack")]) \
 					+ ("[b]オーバーリミッツ[/b]　OVLゲージは最初から満タン。%s で発動すると、ためが超高速になり、のけぞらなくなります。\n" % Game.btn("overlimit")) \
 					+ ("[b]秘奥義[/b]　OVL中に画面上の秘奥義ゲージをため、もう一度 %s。1段で単独、3段で3人の合体秘奥義。\n" % Game.btn("overlimit")) \
-					+ ("[b]共鳴秘技[/b]　絆ゲージも満タン。%s で仲間との合体技。　[b]仲間スキル[/b]　%s で仲間に交代。" % [Game.btn("link"), Game.btn("skill")])
+					+ ("[b]仲間に交代[/b]　%s で操作キャラを入れ替え。コンボの途中でも割り込んで、カットインとともに仲間が続きます。" % Game.btn("skill"))
 				buttons = [["後半戦をはじめる", func() -> void: _start(2)], ["タイトルへ", _to_title]]
 			_:
 				title = "体験版はここまで"

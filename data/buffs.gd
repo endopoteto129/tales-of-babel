@@ -11,7 +11,7 @@ const DATA := {
 		"effects": {"air_power_mult": 1.6}},
 	"blood_feast": {"name": "凱歌の加護", "rarity": 1, "desc": "敵を倒すたび、味方全員のHPが8%回復する。",
 		"effects": {"kill_heal": 0.08}},
-	"bond_flame": {"name": "絆火の加護", "rarity": 1, "desc": "絆ゲージの上昇量が2倍になる。",
+	"bond_flame": {"name": "絆火の加護", "rarity": 1, "desc": "OVLゲージの上昇量が2倍になる。",
 		"effects": {"link_gain_mult": 2.0}},
 	"iron_wall": {"name": "鉄壁の加護", "rarity": 1, "desc": "ガード中の被ダメージがさらに半減する。",
 		"effects": {"guard_mult": 0.5}},
