@@ -170,6 +170,10 @@ func _frame_for(kind: String, k: float) -> Vector2i:
 	if custom:
 		var n: int = 16
 		var tk: float = clampf((t - CUT_END) / (DANCE_END - CUT_END), 0.0, 1.0)
+		if style == "magic":
+			# 術者は宙で詠唱し続ける：踏み込み・打撃のコマを飛ばす
+			var seq: Array = [0, 8, 9, 10, 9, 10, 9, 10, 11, 12]
+			return Vector2i(seq[mini(seq.size() - 1, int(tk * seq.size()))], 0)
 		return Vector2i(mini(n - 4, int(tk * (n - 3))), 0)
 	if not hero:
 		return Vector2i(int(k * 4.0) % 4, 3) if kind not in ["float", "cast"] else Vector2i(int(t * 8.0) % 2, 2)
