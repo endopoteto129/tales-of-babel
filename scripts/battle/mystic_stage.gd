@@ -135,6 +135,8 @@ func _process(delta: float) -> void:
 	if t >= DANCE_END and not fired.has("finish"):
 		fired["finish"] = true
 		_finish()
+	if last and t > DUR - 0.4:
+		modulate.a = clampf((DUR - t) / 0.4, 0.0, 1.0)   # 技名の札もいっしょに消す
 	if t >= DUR:
 		queue_free()
 	queue_redraw()
