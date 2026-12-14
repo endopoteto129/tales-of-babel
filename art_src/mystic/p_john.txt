@@ -1,0 +1,19 @@
+Create ONE new image file and save it as art_src/mystic/raw_john.png (PNG, about 1024x1024).
+
+Reference image attached: the battle sprite sheet of John, a big brawler (pixel art, shown at 4x on a magenta background).
+Draw the SAME character (same face, hair, outfit, colours, fists) in the SAME pixel-art style, but a bit larger and more detailed,
+performing a flashy special finishing move ("mystic arte"): Earth. "Haou Tenchi Houken": rush of punches, uppercut, somersault, ground-smash.
+
+Layout (very important):
+- A 4 x 4 grid of 16 equal square cells, read left-to-right, top-to-bottom = frames 0..15.
+- Flat pure magenta background (#FF00FF) everywhere, no grid lines, no text, no numbers, no shadows on the ground, no effects that touch the cell edges.
+- ONE full-body figure per cell, centred, the whole figure inside its cell with margin, all figures at the same scale (standing height about 60% of the cell).
+- The character faces RIGHT in every frame.
+- Crisp pixel art with a dark outline, limited palette, no anti-aliasing blur, no gradients on the background.
+
+Frames:
+0 ready stance, 1 crouch to dash, 2 dash forward, 3 first strike, 4 second strike (other direction), 5 third strike,
+6 spinning strike, 7 fourth strike, 8 crouch to jump, 9 leap up, 10 mid-air spin / wind-up at the top, 11 diving down attack,
+12 landing impact (crouched, weapon down), 13-15 victory finishing pose (13 standing up, 14 the pose, 15 the pose with a small cape/hair flutter).
+Small effect accents (sparks, a short slash arc) may be drawn on the figure, but keep them inside the cell.
+Only write that one file. Do not modify anything else.
