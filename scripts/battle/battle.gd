@@ -1,6 +1,8 @@
 # 戦闘画面。LMBS（リニアモーションバトル）風のリアルタイム横一列バトル。
 extends Node2D
 
+const MysticStage = preload("res://scripts/battle/mystic_stage.gd")
+
 const LEFT := 40.0
 const RIGHT := 1240.0
 const GROUND_Y := 600.0
@@ -67,7 +69,8 @@ var combo_t := 0.0
 var max_combo := 0
 var link := 0.0          # 絆ゲージ（0〜300、100で1本）。戦闘をまたいで持ち越す
 const LINK_MAX := 300.0
-const LINK_TO_OVL := 0.3
+const LINK_TO_OVL := 0.0   # 仲間の連携ではOVLはたまらない（12-14：勝手にたまるのがわかりにくい）
+const OVL_PER_PLAYER_HIT := 0.6   # 操作キャラの攻撃が当たるたび
 const LINK_STOCK := 100.0
 const OVL_COST := 100.0  # オーバーリミッツは絆1本
 var ovl_t := 0.0         # オーバーリミッツの残り時間
@@ -247,8 +250,30 @@ func end_just_slow() -> void:
 		hud.just_release()
 
 
+# 無敵で攻撃をすり抜けたか。止める技・秘奥義（no_just）は、回避の無敵では抜けられない
+func can_evade(f: Fighter, spec: Dictionary) -> bool:
+	if f.invul <= 0.0:
+		return false
+	if spec.get("no_just", false) and time - f.dodge_at < 0.6:
+		return false
+	return true
+
+
+# 入れ替えで敵の技を止めた：その場でフルチャージ（スローの間に攻撃で最大コンボ）
+func grant_full_charge(f: Fighter) -> void:
+	just_t = time
+	hitstop = maxf(hitstop, 0.1)
+	slowmo = JUST_SLOW
+	slowmo_t = JUST_SLOW_TIME
+	just_slow = true
+	f.flash_t = 0.2
+	popup_text(f.head() + Vector2(0, -70), "フルチャージ！", Color(1.0, 0.88, 0.4), 28, true)
+	spawn_fx("ring", f.center(), Color(1.0, 0.85, 0.4), 1.4)
+	Sfx.play("chain_finish", 1.2, -4)
+
+
 func just_feedback(f: Fighter) -> void:
-	add_ovl_charge(9.0)
+	add_ovl_charge(12.0)
 	Sfx.play("just")
 	law.on_big_play("just")
 	just_t = time
@@ -520,7 +545,7 @@ var tut_shown := false
 func _tutorial(id: String) -> void:
 	if ended:
 		return
-	if tut_shown and id not in ["ovl", "boss_jump", "boss_guard", "finisher", "mystic"]:
+	if tut_shown and id not in ["ovl", "boss_jump", "boss_guard", "boss_stop", "finisher", "mystic"]:
 		return
 	if not Game.should_tutorial(id):
 		return
@@ -574,6 +599,7 @@ func _process(delta: float) -> void:
 		f.tick(dt)
 	_separate_allies(dt)
 	_check_ovl_event()
+	_tick_boss_ovl(dt)
 	for p in projectiles.duplicate():
 		if is_instance_valid(p):
 			p.tick(dt)
@@ -733,9 +759,12 @@ func use_skill_slot(d: String) -> void:
 		if f == player:
 			return
 		_focus_on(f)
+		var se: Fighter = stop_pending()
 		switch_to(f, true)
+		if se:
+			_counter_break(se, f, "any")
 		return
-	if skill_ready_in(f.cid) > 0.0:
+	if skill_ready_in(f.cid) > 0.0 and stop_pending() == null:
 		popup_text(f.head() + Vector2(0, -30), "準備中 %d" % ceili(skill_ready_in(f.cid)), Color(0.8, 0.8, 0.9), 16)
 		Sfx.play("cancel")
 		return
@@ -781,6 +810,14 @@ func _tick_focus(delta: float) -> void:
 	cam_zoom = lerpf(cam_zoom, 1.0, clampf(delta * 6.0, 0.0, 1.0)) if focus_t < 0.25 else cam_zoom
 
 
+# 入れ替えで止めるべき技（stop）を溜めている敵
+func stop_pending() -> Fighter:
+	for e in enemies:
+		if e.alive() and e.state == "act" and e.act.get("stop", false) and e.act_t < e.act.get("startup", 0.0):
+			return e
+	return null
+
+
 func _counter_target(kind: String) -> Fighter:
 	if kind == "":
 		return null
@@ -788,10 +825,11 @@ func _counter_target(kind: String) -> Fighter:
 	for e in enemies:
 		if not e.alive() or e.state != "act":
 			continue
-		if DB.AllySkills.counter_of(e.act) != kind:
+		var ck: String = DB.AllySkills.counter_of(e.act)
+		if ck != kind and ck != "any":
 			continue
 		# 溜め中か、連打の途中
-		if e.act_t < e.act.get("startup", 0.0) or (kind == "heavy" and e.act.has("chain")):
+		if e.act_t < e.act.get("startup", 0.0) or (kind == "heavy" and e.act.has("chain") and not e.act.get("stop", false)):
 			if best == null or absf(e.x - player.x) < absf(best.x - player.x):
 				best = e
 	return best
@@ -844,6 +882,7 @@ func _ally_skill(f: Fighter) -> void:
 
 # 見切り：その仲間でしか返せない技を返した。技は止まり、大きく崩れる
 func _counter_break(e: Fighter, f: Fighter, kind: String) -> void:
+	var was_stop: bool = e.act.get("stop", false)
 	counter_count += 1
 	Game.count("counters")
 	if warn_f == e:
@@ -854,7 +893,7 @@ func _counter_break(e: Fighter, f: Fighter, kind: String) -> void:
 		e.break_t = e.BREAK_TIME
 		on_break(e)
 	e._stagger(2.2, dir, 240)
-	popup_text(e.head() + Vector2(0, -50), "見切り！", Color(1.0, 0.9, 0.5), 34, true)
+	popup_text(e.head() + Vector2(0, -50), "止めた！" if was_stop else "見切り！", Color(1.0, 0.9, 0.5), 34, true)
 	law.on_big_play("counter")
 	spawn_fx("break", e.center(), DB.AllySkills.DATA[f.cid]["color"], 1.3)
 	hitstop = maxf(hitstop, 0.22)
@@ -863,7 +902,9 @@ func _counter_break(e: Fighter, f: Fighter, kind: String) -> void:
 	_helped_by(f, 12.0)
 	if link_unlocked():
 		add_link(15.0 * Game.bmod("link_gain_mult"))
-	add_ovl_charge(12.0)
+	add_ovl_charge(15.0)
+	if f == player:
+		grant_full_charge(f)
 
 
 func _clear_enemy_shots(_t: Fighter) -> void:
@@ -1089,11 +1130,14 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 	var idmg = int(max(1.0, round(dmg)))
 
 	# ガード判定
-	var guarding = tgt.state == "guard" and (tgt.facing == -dir or spec.get("guardable", false))
+	var no_just: bool = spec.get("no_just", false)
+	var just_timing: bool = tgt == player and tgt.state == "guard" and time - tgt.guard_pressed_at < 0.2 and not no_just
+	# ジャストガードは向きを問わない（12-14：敵のあらゆる攻撃をジャストで返せる）
+	var guarding = tgt.state == "guard" and (tgt.facing == -dir or spec.get("guardable", false) or just_timing or no_just)
 	if tgt.team == 1 and tgt.guard_rate > 0.0 and tgt.state in ["idle", "move"] and tgt.facing == -dir and randf() < tgt.guard_rate * 0.5:
 		guarding = true
 	if guarding and not spec.get("link", false):
-		var just = (tgt == player or tgt.skills.has("perfect_guard") or (tgt.team == 0 and law.just_guard_ok())) and time - tgt.guard_pressed_at < (0.26 if tgt.skills.has("perfect_guard") else 0.2)
+		var just = not no_just and (tgt == player or tgt.skills.has("perfect_guard") or (tgt.team == 0 and law.just_guard_ok())) and time - tgt.guard_pressed_at < (0.26 if tgt.skills.has("perfect_guard") else 0.2)
 		if just:
 			idmg = 0
 			law.on_just_guard(tgt)
@@ -1109,6 +1153,8 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 			var gm = 0.2 * Game.bmod("guard_mult") if tgt.team == 0 else 0.3
 			if spec.get("guardable", false) and tgt.team == 0:
 				gm = 0.15 * Game.bmod("guard_mult")
+			if no_just and tgt.team == 0:
+				gm = 0.5 * Game.bmod("guard_mult")   # 止める技・秘奥義は、構えても半分しか防げない
 			idmg = int(max(1, idmg * gm))
 			if tgt.team == 0:
 				tgt.tp = min(tgt.max_tp, tgt.tp + Game.bmod("guard_tp"))
@@ -1146,8 +1192,9 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 	if tgt.team == 0 and guard_up_t > 0.0:
 		idmg = int(maxf(1.0, idmg * 0.6))   # ジョンの剛体受けの間は全員の被ダメージが減る
 	if tgt.team == 0 and idmg > 0:
-		# OVL は守りでたまる：痛手を負うほど
-		add_ovl_charge(60.0 * idmg / maxf(1.0, tgt.max_hp) * (1.0 if tgt == player else 0.5))
+		# OVL は守りでたまる：操作キャラが痛手を負うほど（1回で大きく跳ねないよう上限つき）
+		if tgt == player:
+			add_ovl_charge(minf(10.0, 40.0 * idmg / maxf(1.0, tgt.max_hp)))
 	tgt.take_hit(idmg, knock, launch, dir, spec.get("stun", 1.0), heavy)
 	fx_quiet = ALLY_FX_ALPHA if _is_ally_npc(att) else 1.0
 	_dmg_number(tgt, idmg, crit, label_extra, tgt.team == 0)
@@ -1179,6 +1226,8 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 		if att == player and att.in_chain():
 			combo_tut_hit = true
 		add_link(gain)
+		if att == player:
+			add_ovl_charge(OVL_PER_PLAYER_HIT)
 		if ovl_t > 0.0:
 			add_myst(MYST_PER_HIT)
 		if spec.get("normal", false):
@@ -1665,10 +1714,12 @@ func boss_warning(f: Fighter, text: String, spec: Dictionary) -> void:
 	# 予告は画面の文字ではなく、仲間の声と、対処方法のアイコンで伝える
 	Sfx.play("warn")
 	warn_f = f
-	warn_kind = "jump" if ("跳" in text or "飛" in text) else "guard"
+	warn_kind = "stop" if spec.get("stop", false) else ("jump" if ("跳" in text or "飛" in text) else "guard")
 	warn_spec = spec
 	callout(warn_kind, f)
-	if warn_kind == "jump":
+	if warn_kind == "stop":
+		_tutorial("boss_stop")
+	elif warn_kind == "jump":
 		_tutorial("boss_jump")
 	else:
 		_tutorial("boss_guard")
@@ -1719,6 +1770,8 @@ func danger_escape(f: Fighter) -> Vector2:
 
 # 大技の予告中なら [種類, 当たるまでの残り秒, 予告の長さ] を返す
 func warning_state() -> Array:
+	if warn_kind == "mystic" and boss_myst_t >= 0.0 and warn_f != null:
+		return ["mystic", boss_myst_t, BOSS_MYST_WINDUP]
 	if warn_f == null or not is_instance_valid(warn_f) or not warn_f.alive() or warn_f.state != "act" or warn_f.act != warn_spec:
 		return []
 	var su: float = warn_spec.get("startup", WARN_TIME)
@@ -1943,6 +1996,134 @@ const OVL_EVENT_HP := 0.6
 var ovl_event_done := false
 
 
+# ------------------------------------------------------------ 人間のボスのOVLと秘奥義（12-14）
+# HPが6割・2.5割を切ると OVL（速く・のけぞらない）。OVLに入って少しすると秘奥義を構え、
+# 構えのあいだにガードすれば半分で耐えられる（ジャストガード・ジャスト回避はできない）
+const BOSS_OVL_TIME := 10.0
+const BOSS_MYST_WINDUP := 1.8
+var boss_ovl_f: Fighter = null
+var boss_ovl_t := 0.0
+var boss_ovl_n := 0
+var boss_myst_t := -1.0        # 秘奥義の構えの残り（-1 = 構えていない）
+var boss_myst_wait := 0.0      # OVLに入ってから構えるまで
+var boss_myst_guard := {}
+
+
+func _tick_boss_ovl(dt: float) -> void:
+	if ended or frozen or not started:
+		return
+	for e in enemies:
+		if not e.alive() or not DB.Mystics.BOSS.has(e.cid):
+			continue
+		var th: float = [0.6, 0.25, -1.0][mini(boss_ovl_n, 2)]
+		if boss_ovl_f == null and e.hp_ratio() < th:
+			_start_boss_ovl(e)
+	if boss_ovl_f == null:
+		return
+	var b: Fighter = boss_ovl_f
+	if not is_instance_valid(b) or not b.alive():
+		_end_boss_ovl()
+		return
+	boss_ovl_t -= dt
+	b.armor = b.armor_max
+	b.break_t = 0.0
+	if boss_myst_t < 0.0 and boss_myst_wait > 0.0:
+		boss_myst_wait -= dt
+		if boss_myst_wait <= 0.0 and b.state in ["idle", "move"]:
+			_boss_myst_windup(b)
+		elif boss_myst_wait <= 0.0:
+			boss_myst_wait = 0.1
+	elif boss_myst_t >= 0.0:
+		boss_myst_t -= dt
+		b.vx = 0.0
+		if b.state != "act":
+			b.set_state("act")
+		b.act_t = 0.0
+		if boss_myst_t <= 0.0:
+			boss_myst_t = -1.0
+			_boss_mystic(b)
+			return
+	if boss_ovl_t <= 0.0 and boss_myst_t < 0.0 and boss_myst_wait <= 0.0:
+		_end_boss_ovl()
+
+
+func _start_boss_ovl(e: Fighter) -> void:
+	boss_ovl_f = e
+	boss_ovl_n += 1
+	boss_ovl_t = BOSS_OVL_TIME
+	boss_myst_wait = 2.5
+	boss_myst_t = -1.0
+	e.enemy_speed_mult *= 1.3
+	e.hitstun = 0.0
+	if e.state == "hit":
+		e.set_state("idle")
+	popup_text(e.head() + Vector2(0, -70), "OVER LIMIT", Color(1.0, 0.35, 0.35), 40, true)
+	flash(Color(1.0, 0.3, 0.3, 0.45))
+	shake(0.8)
+	Sfx.play("shatter", 0.8)
+	Sfx.play("warn")
+	spawn_fx("break", e.center(), Color(1.0, 0.35, 0.3), 1.6)
+	callout("boss_ovl", e)
+
+
+func _end_boss_ovl() -> void:
+	if is_instance_valid(boss_ovl_f):
+		boss_ovl_f.enemy_speed_mult /= 1.3
+		if boss_ovl_f.alive() and boss_ovl_f.state == "act" and boss_ovl_f.act.get("boss_myst", false):
+			boss_ovl_f.set_state("idle")
+	boss_ovl_f = null
+	boss_myst_t = -1.0
+	boss_myst_wait = 0.0
+
+
+func _boss_myst_windup(b: Fighter) -> void:
+	boss_myst_t = BOSS_MYST_WINDUP
+	b.act = {"startup": 99.0, "active": 0.0, "recovery": 0.5, "boss_myst": true, "name": DB.Mystics.BOSS[b.cid]["name"]}
+	b.act_t = 0.0
+	b.set_state("act")
+	b.vx = 0.0
+	warn_f = b
+	warn_kind = "mystic"
+	warn_spec = b.act
+	popup_text(b.head() + Vector2(0, -90), "秘奥義", Color(1.0, 0.3, 0.3), 44, true)
+	Sfx.play("warn", 0.8)
+	callout("boss_mystic", b)
+
+
+# 構えが終わった：誰がガードしていたかを覚えてから演出へ
+func _boss_mystic(b: Fighter) -> void:
+	warn_f = null
+	boss_myst_guard.clear()
+	for p in party:
+		boss_myst_guard[p] = p.alive() and p.state == "guard"
+	b.act = {}
+	b.set_state("idle")
+	frozen = true
+	if is_instance_valid(chat_bubble):
+		chat_bubble.queue_free()
+	var md: Dictionary = DB.Mystics.BOSS[b.cid].duplicate()
+	var stage := _mystic_stage(b, player, md, 0.5, true)
+	await get_tree().create_timer(MysticStage.DUR).timeout
+	if not is_inside_tree():
+		return
+	frozen = false
+	boss_ovl_t = minf(boss_ovl_t, 0.0)
+
+
+# 敵の秘奥義の一撃：最大HPの割合で削る（構えていれば半分）。倒れはしない（HP1で残る）
+func _boss_mystic_hit(_u: Fighter, e: Fighter, share: float) -> void:
+	var guarded: bool = boss_myst_guard.get(e, false)
+	var dmg: int = int(maxf(1.0, e.max_hp * share * (0.5 if guarded else 1.0) * Game.bmod("taken_mult")))
+	if e.hp - dmg < 1.0:
+		dmg = int(e.hp - 1.0)
+	if dmg <= 0:
+		return
+	e.hp -= dmg
+	e.hurt_this_battle = true
+	e.flash_t = 0.1
+	_dmg_number(e, dmg, false, "GUARD" if guarded else "", true)
+
+
 func _check_ovl_event() -> void:
 	if ovl_event_done or kind != "boss" or ended or frozen or ovl_unlocked() or Game.floor_num != OVL_EVENT_FLOOR:
 		return
@@ -2014,67 +2195,64 @@ func fire_mystic() -> void:
 	if frozen or ended:
 		return
 	var level: int = clampi(int(myst / MYST_SEG), 1, 3)
-	# 秘奥義は操作キャラが軸。2段目・3段目は、戦える仲間からランダムに加わる
+	# 12-14：合体技ではなく、操作キャラから順に、ひとりずつの秘奥義が最大3人つながる
 	var cands: Array = []
 	for p in party:
 		if p != player and p.alive():
-			cands.append(p.cid)
+			cands.append(p)
 	cands.shuffle()
-	var allies: Array = cands.slice(0, level - 1)
-	level = 1 + allies.size()
+	var chain: Array = [player] + cands.slice(0, level - 1)
+	level = chain.size()
 	myst = 0.0
 	ovl_t = 0.0
 	_ovl_bgm_end()
-	var md: Dictionary = DB.Mystics.pick(player.cid, allies)
-	var total_pct: float = [0.0, 0.16, 0.26, 0.40][level]
+	var total_pct: float = [0.0, 0.14, 0.26, 0.40][level]
 	frozen = true
 	if is_instance_valid(chat_bubble):
 		chat_bubble.queue_free()
 	chat_t = 0.0
 	for p in party:
-		p.invul = max(p.invul, 6.0)
+		p.invul = max(p.invul, 8.0)
 	Sfx.play("link", 0.6)
-	await hud.play_mystic_cutin(md)
-	if not is_inside_tree():
-		return
-	frozen = false
-	# 参加した仲間が順に一撃ずつ入れ、最後に全員の大技
-	var members: Array = md["members"]
-	var waves = members.size() + 1
-	var total_hits: int = md.get("hits", 14)
-	var shapes = ["burst", "spikes", "storm"]
-	for i in range(members.size()):
-		var cid: String = members[i]
-		var col: Color = DB.ccolor(cid).lightened(0.25)
-		var h_i: int = max(3, total_hits / waves)
-		var spec = {"aoe": {"w": 1400, "h": 700, "delay": 0.02, "hits": h_i, "interval": 0.05, "shape": shapes[i % shapes.size()], "at_self": true},
-			"power": md["power"] / waves / h_i, "color": col, "link": true, "knock": 30, "launch": 160, "element": md.get("element", ""),
-			"pct": total_pct / waves / h_i}
-		spawn_aoe(player, spec, 640, spec["power"])
-		_mystic_fx(md, 1.6 + i * 0.4)
-		popup_text(speaker_pos(cid) + Vector2(0, -40), DB.cname(cid), col, 22, true)
-		flash(Color(col.r, col.g, col.b, 0.55))
-		shake(0.7)
-		Sfx.play("explode", 1.0 + i * 0.15)
-		await get_tree().create_timer(0.45).timeout
-		if not is_inside_tree() or ended:
+	var tgt: Fighter = player_target if player_target and player_target.alive() else nearest_enemy(player)
+	for i in range(chain.size()):
+		var u: Fighter = chain[i]
+		var md: Dictionary = DB.Mystics.SOLO.get(u.cid, DB.Mystics.SOLO["ren"]).duplicate()
+		var pct: float = total_pct / level
+		var stage := _mystic_stage(u, tgt, md, pct, i == chain.size() - 1)
+		# 技名が出ているあいだに、次の人のカットインが重なる
+		await get_tree().create_timer(MysticStage.DANCE_END if i < chain.size() - 1 else MysticStage.DUR).timeout
+		if not is_inside_tree():
 			return
-	var hf: int = max(6, total_hits - (total_hits / waves) * members.size())
-	var fin = {"aoe": {"w": 1400, "h": 700, "delay": 0.05, "hits": hf, "interval": 0.06, "shape": md.get("shape", "pillar"), "at_self": true},
-		"power": md["power"] / waves / hf, "color": md.get("color", Color(1, 0.4, 0.3)), "link": true, "knock": 50, "launch": 260,
-		"element": md.get("element", ""), "pct": total_pct / waves / hf}
-	spawn_aoe(player, fin, 640, fin["power"])
-	_mystic_fx(md, 3.2)
-	flash(Color(1, 1, 1, 0.9))
-	shake(1.4)
-	slowmo = 0.35
-	slowmo_t = 0.7
-	Sfx.play("explode", 0.7)
+	frozen = false
 	Game.award_title("mystic_first", "")
 	Game.count("mystics")
-	await get_tree().create_timer(1.4).timeout
+	await get_tree().create_timer(0.8).timeout
 	if is_inside_tree() and not ended:
-		chat("mystic_used", {"who": allies[0] if not allies.is_empty() else player.cid})
+		chat("mystic_used", {"who": chain[1].cid if chain.size() > 1 else player.cid})
+
+
+# ひとり分の秘奥義の演出を出し、一撃ごとに敵へ（敵の秘奥義なら味方へ）ダメージ
+func _mystic_stage(u: Fighter, tgt: Fighter, md: Dictionary, pct: float, is_last: bool) -> Control:
+	var stage: Control = MysticStage.new()
+	var foes: Array = enemies if u.team == 0 else party
+	var strikes := 9.0
+	var strike := func(n: int) -> void:
+		if not is_instance_valid(u):
+			return
+		var share: float = pct * (3.0 if n < 0 else 1.0) / (strikes + 3.0)
+		for e in foes.duplicate():
+			if not is_instance_valid(e) or not e.alive():
+				continue
+			if u.team == 0:
+				var spec := {"power": md.get("power", 9.0) / (strikes + 3.0) * (3.0 if n < 0 else 1.0), "color": md.get("color", Color.WHITE), "link": true,
+					"knock": 20, "launch": 0.0 if n >= 0 else 220.0, "element": md.get("element", ""), "pct": share}
+				apply_hit(u, e, spec, spec["power"], true, 1)
+			else:
+				_boss_mystic_hit(u, e, share)
+	stage.setup(self, u, tgt, md, strike, is_last)
+	hud.add_child(stage)
+	return stage
 
 
 # インディグネイションなど、技ごとの追加演出（敵ひとりずつに雷を落とす）
@@ -2427,10 +2605,87 @@ func _victory() -> void:
 	chat_t = 0.0
 	if is_instance_valid(chat_bubble):
 		chat_bubble.queue_free()
+	_victory_lineup()
 	hud.show_results(rewards)
-	chat("victory_boss" if kind == "boss" else "victory", {})
+	_victory_banter()
 	if ups.size() > 0:
 		Sfx.play("levelup")
+
+
+# 勝利：仲間は画面の左半分（リザルトの窓の外）に並んで決めポーズ
+func _victory_lineup() -> void:
+	var alive: Array = party.filter(func(p) -> bool: return p.alive())
+	var n: int = alive.size()
+	for i in range(n):
+		var p: Fighter = alive[i]
+		var tx: float = 150.0 + (440.0 / maxf(1.0, n - 1)) * i if n > 1 else 360.0
+		p.facing = 1
+		p.vx = 0.0
+		p.vz = 0.0
+		var tw := p.create_tween().set_parallel()
+		tw.tween_property(p, "x", tx, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(p, "h", 0.0, 0.25)
+		if depth:
+			tw.tween_property(p, "z", 0.0, 0.35)
+
+
+# 勝利の掛け合い：おなじみの決め台詞か、その場に合った会話を、しゃべる人の頭の上に順に出す
+func _victory_banter() -> void:
+	var ctx := {"boss": enemies[0].cid if kind == "boss" and not enemies.is_empty() else ""}
+	var pools: Array = []
+	if kind == "boss":
+		pools = [["victory_boss", 0.6], ["victory_classic_boss", 0.7], ["victory_classic", 1.0], ["victory", 1.0]]
+	else:
+		pools = [["victory_classic", 0.55], ["victory", 1.0], ["victory_classic", 1.0]]
+	var lines: Array = []
+	for pl in pools:
+		if randf() > pl[1]:
+			continue
+		lines = _pick_exchange(pl[0], ctx)
+		if not lines.is_empty():
+			break
+	if lines.is_empty():
+		return
+	await get_tree().create_timer(0.55).timeout
+	for line in lines:
+		if not is_inside_tree():
+			return
+		var t: float = clampf(0.9 + String(line[1]).length() * 0.07, 1.3, 3.0)
+		hud.victory_bubble(line[0], line[1], speaker_pos(line[0]) + world.position, t)
+		Sfx.play("chat", 1.0 if line[0] != "nine" else 1.3, -6)
+		await get_tree().create_timer(t * 0.8).timeout
+
+
+# 掛け合い（2人以上がしゃべるもの）をひとつ選ぶ
+func _pick_exchange(event: String, ctx: Dictionary) -> Array:
+	if not DB.Chats.DATA.has(event):
+		return []
+	var cands: Array = []
+	var list: Array = DB.Chats.DATA[event]
+	var recent: Array = Game.flags.get("_chat_recent", [])
+	for i in range(list.size()):
+		var c: Dictionary = list[i]
+		var speakers := {}
+		for l in c["lines"]:
+			speakers[l[0]] = true
+		if speakers.size() < 2 and event != "victory_boss":
+			continue
+		if not _chat_ok(c, ctx):
+			continue
+		if event == "victory_boss" and not c.has("boss"):
+			continue
+		cands.append(["%s_%d" % [event, i], c])
+	if cands.is_empty():
+		return []
+	var fresh = cands.filter(func(x) -> bool: return not x[0] in recent)
+	if not fresh.is_empty():
+		cands = fresh
+	var pick: Array = cands[randi() % cands.size()]
+	recent.append(pick[0])
+	if recent.size() > 40:
+		recent.pop_front()
+	Game.flags["_chat_recent"] = recent
+	return pick[1]["lines"]
 
 
 func _story_stop() -> void:

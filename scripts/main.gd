@@ -92,6 +92,12 @@ func _ready() -> void:
 		add_child(load("res://scripts/demotest.gd").new())
 	if "--kitchenshot" in args:
 		add_child(load("res://scripts/kitchenshot.gd").new())
+	if "--victoryshot" in args:
+		add_child(load("res://scripts/victoryshot.gd").new())
+	if "--mysticshot" in args:
+		add_child(load("res://scripts/mysticshot.gd").new())
+	if "--ovlprobe" in args:
+		add_child(load("res://scripts/ovlprobe.gd").new())
 	if "--combotut" in args:
 		add_child(load("res://scripts/combotuttest.gd").new())
 		return

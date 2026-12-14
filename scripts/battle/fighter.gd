@@ -981,7 +981,7 @@ func _melee_hits() -> void:
 			continue
 		if not r.intersects(f.body_rect()) or not battle.depth_ok(z, f.z):
 			continue
-		if f.invul > 0.0:
+		if battle.can_evade(f, act):
 			battle.on_evade(f, self)
 			continue
 		var rec: Array = act_hits.get(f, [0, -10.0])
@@ -1046,8 +1046,8 @@ func take_hit(dmg: int, knock: float, launch: float, from_dir: int, stun: float,
 		return
 	if armor_max > 0.0 and break_t <= 0.0:
 		# ボスは割れにくい（1戦で2〜3回ブレイクする程度。ブレイクを狙って攻める価値を残す）
-		armor -= (dmg * 0.6 + 6) * 0.5 * (0.32 if data.get("boss", false) else 1.0)
-		armor_regen_t = 3.5
+		armor -= (dmg * 0.6 + 6) * 0.5 * (0.2 if data.get("boss", false) else 1.0)
+		armor_regen_t = 3.5 if not data.get("boss", false) else 2.2
 		if resist_t > 0.0:
 			# ブレイク明けの立て直し中は割れない
 			armor = max(armor, 1.0)
@@ -1174,7 +1174,7 @@ func _ally_ai(dt: float) -> void:
 						return
 	# 跳んでよける大技は、当たる直前に仲間もいっしょに跳ぶ（ひとりずつ少しずらす）
 	var w: Array = battle.warning_state()
-	if w.size() > 0 and w[0] == "jump":
+	if w.size() > 0 and w[0] == "jump" and false:
 		if on_ground() and state in ["idle", "move", "guard"] and w[1] < 0.22 + _role_slot() * 0.04 and w[1] > 0.0:
 			vy = 720.0
 			h = 1.0
@@ -1186,7 +1186,7 @@ func _ally_ai(dt: float) -> void:
 				set_state("idle")
 			return
 	# 敵の大技にはガードで備える
-	if enemy.state == "act" and enemy.act.get("guardable", false) and on_ground():
+	if enemy.state == "act" and (enemy.act.get("guardable", false) or enemy.act.get("stop", false) or enemy.act.get("boss_myst", false)) and on_ground():
 		if state != "guard":
 			set_state("guard")
 		vx = 0.0
@@ -1364,6 +1364,12 @@ func _enemy_attack(i: int) -> void:
 	ai_t = at.get("recovery", 0.6) + randf_range(0.2, 0.8) * (0.6 if role == "boss" else 1.0)
 	at["startup"] = at["windup"] / enemy_speed_mult
 	if at.has("warn"):
+		# 12-14：跳ぶ・構えるでしのぐ大技は、仲間に入れ替えて止める技になった（ジャスト不可）
+		at["stop"] = true
+		at["counter"] = "any"
+		at["no_just"] = true
+		at.erase("guardable")
+		at.erase("interrupt")
 		# 大技は予告を長めにとり、落ち着いて跳ぶ・構えるができるようにする
 		at["startup"] = max(at["startup"], battle.WARN_TIME)
 	at["hit_interval"] = at.get("active", 0.2) / max(1, at.get("hits", 1))

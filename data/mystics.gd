@@ -3,16 +3,25 @@
 # DUO / TRIO のキーは参加者の id を名前順に + でつないだもの。lines はカットインの台詞。
 extends RefCounted
 
+# 人間のボスの秘奥義（12-14）。OVL中に一度放つ。ジャストガード・ジャスト回避はできない（構えれば半分）
+const BOSS := {
+	"boss_nene": {"name": "千影・嘘月の舞", "style": "blade", "color": Color(0.95, 0.45, 0.65), "line": "見て……私だけを、見てよ！"},
+	"john_rival": {"name": "剛覇・闘神撃", "style": "fist", "color": Color(1.0, 0.6, 0.3), "line": "これが……闘技場の頂点の拳だ！"},
+	"boss_val": {"name": "グランド・ジャッジメント", "style": "magic", "color": Color(0.7, 0.5, 1.0), "line": "大義の前に、ひれ伏せ……！"},
+	"boss_zone": {"name": "殲滅指令・ゼロアワー", "style": "gun", "color": Color(0.6, 0.9, 0.7), "line": "作戦終了の時刻だ。――全弾、撃て。"},
+	"boss_shasta": {"name": "王権・天光覇斬", "style": "blade", "color": Color(1.0, 0.85, 0.4), "line": "ひざまずけ。……僕が、この塔の王だ！"},
+}
+
 const SOLO := {
-	"ren": {"name": "紅蓮・天穿斬", "power": 9.0, "hits": 14, "shape": "pillar", "element": "fire", "color": Color(1.0, 0.35, 0.25),
+	"ren": {"name": "紅蓮・天穿斬", "style": "blade", "power": 9.0, "hits": 14, "shape": "pillar", "element": "fire", "color": Color(1.0, 0.35, 0.25),
 		"line": "ここで決める……！　天まで、穿て！"},
-	"angie": {"name": "インディグネイション", "power": 9.5, "hits": 16, "shape": "pillar", "element": "thunder", "color": Color(1.0, 0.95, 0.45),
+	"angie": {"name": "インディグネイション", "style": "magic", "power": 9.5, "hits": 16, "shape": "pillar", "element": "thunder", "color": Color(1.0, 0.95, 0.45),
 		"fx": "el_thunder", "line": "天の光よ、裁きの雷となりて――降り注げ！", "shout": ["インディグネイション！"]},
-	"sona": {"name": "アストラル・ゼロショット", "power": 9.0, "hits": 18, "shape": "meteor", "element": "wind", "color": Color(0.5, 0.9, 1.0),
+	"sona": {"name": "アストラル・ゼロショット", "style": "gun", "power": 9.0, "hits": 18, "shape": "meteor", "element": "wind", "color": Color(0.5, 0.9, 1.0),
 		"line": "全弾装填。……この一発で、終わらせる！"},
-	"jin": {"name": "月下・千刃一閃", "power": 9.0, "hits": 20, "shape": "spikes", "element": "ice", "color": Color(0.8, 0.9, 1.0),
+	"jin": {"name": "月下・千刃一閃", "style": "blade", "power": 9.0, "hits": 20, "shape": "spikes", "element": "ice", "color": Color(0.8, 0.9, 1.0),
 		"line": "ほな、ええとこ見せたろか――月まで斬り上げや！"},
-	"john": {"name": "覇王・天地崩拳", "power": 9.5, "hits": 12, "shape": "burst", "element": "earth", "color": Color(1.0, 0.75, 0.3),
+	"john": {"name": "覇王・天地崩拳", "style": "fist", "power": 9.5, "hits": 12, "shape": "burst", "element": "earth", "color": Color(1.0, 0.75, 0.3),
 		"line": "オレの拳は……仲間のためにある！"},
 }
 

@@ -297,7 +297,7 @@ func should_tutorial(id: String) -> bool:
 
 # 自動テスト中か（チュートリアルや戦闘中の強制イベントの会話を飛ばす）
 func is_test_run() -> bool:
-	for a in ["--autotest", "--balance", "--shots", "--gallery", "--demotest"]:
+	for a in ["--autotest", "--balance", "--shots", "--gallery", "--demotest", "--ovlprobe", "--victoryshot", "--mysticshot"]:
 		if a in OS.get_cmdline_user_args():
 			return true
 	return false

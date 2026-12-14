@@ -118,7 +118,7 @@ func _pulse() -> void:
 	for f in battle.opponents_of_team(team):
 		if not f.alive():
 			continue
-		if shape == "quake" and f.h > 12.0:
+		if shape == "quake" and f.h > 12.0 and not spec.get("no_just", false):
 			continue
 		if (full_depth or dz >= 0.0) and battle.depth:
 			r.position.y = f.ground_y() - hgt
@@ -127,7 +127,7 @@ func _pulse() -> void:
 			hit_depth = covers(f.x, f.z, f.body.x) and f.h < hgt
 			if shape == "ring" and hit_depth:
 				r = Rect2(f.body_rect().position, f.body_rect().size)  # 輪は床の判定だけで当てる
-		if r.intersects(f.body_rect()) and hit_depth and f.invul > 0.0:
+		if r.intersects(f.body_rect()) and hit_depth and battle.can_evade(f, spec):
 			battle.on_evade(f, owner_f)
 			continue
 		if r.intersects(f.body_rect()) and hit_depth:

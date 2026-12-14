@@ -812,6 +812,50 @@ func show_combo_end(hits: int, dmg: int) -> void:
 
 
 # 戦闘中のショートチャット・仲間の声。顔アイコンつきで大きめに出す。urgent は敵の攻撃予告など
+# 勝利の掛け合い：しゃべる人の頭のすぐ上に、しっぽつきの小さな吹き出し
+var _vbubbles: Array = []
+
+
+func victory_bubble(sp: String, text: String, head: Vector2, life: float) -> void:
+	var known: bool = DB.Characters.DATA.has(sp)
+	var col: Color = DB.ccolor(sp) if known else UI.C_GOLD
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UI.frame("panel_small.png", 12, Vector4(14, 8, 14, 8)))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", -2)
+	p.add_child(v)
+	v.add_child(UI.outlined(UI.label(DB.cname(sp), 14, col.lightened(0.35), true), 3))
+	var l := UI.label(text, 21, UI.C_TEXT)
+	v.add_child(l)
+	p.z_index = 60
+	add_child(p)
+	p.reset_size()
+	var sz: Vector2 = p.get_combined_minimum_size()
+	p.position = Vector2(clampf(head.x - sz.x / 2.0, 8.0, 1272.0 - sz.x), maxf(8.0, head.y - sz.y - 22.0))
+	# しっぽ（頭を指す）
+	var tail := Polygon2D.new()
+	var tx: float = clampf(head.x - p.position.x, 18.0, sz.x - 18.0)
+	tail.polygon = PackedVector2Array([Vector2(tx - 10, sz.y - 3), Vector2(tx + 10, sz.y - 3), Vector2(head.x - p.position.x, sz.y + 16)])
+	tail.color = Color(0.06, 0.07, 0.16, 0.95)
+	p.add_child(tail)
+	# 前の吹き出しは少し薄く、上へ押し上げる（掛け合いの流れが追える）
+	for old in _vbubbles:
+		if is_instance_valid(old):
+			old.modulate.a = minf(old.modulate.a, 0.55)
+	_vbubbles = _vbubbles.filter(func(b) -> bool: return is_instance_valid(b))
+	_vbubbles.append(p)
+	p.modulate.a = 0.0
+	p.pivot_offset = Vector2(sz.x / 2.0, sz.y)
+	p.scale = Vector2(0.6, 0.6)
+	var tw := p.create_tween()
+	tw.set_parallel()
+	tw.tween_property(p, "modulate:a", 1.0, 0.1)
+	tw.tween_property(p, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_interval(life)
+	tw.chain().tween_property(p, "modulate:a", 0.0, 0.25)
+	tw.chain().tween_callback(p.queue_free)
+
+
 func make_bubble(sp: String, text: String, urgent: bool = false) -> Control:
 	var known: bool = DB.Characters.DATA.has(sp)
 	var col: Color = DB.ccolor(sp) if known else UI.C_GOLD
@@ -864,7 +908,7 @@ func _draw_warning(ci: CanvasItem) -> void:
 	var kind: String = w[0]
 	var left: float = w[1]
 	var ratio: float = clampf(left / w[2], 0.0, 1.0)
-	var col := Color(0.45, 0.9, 1.0) if kind == "jump" else Color(1.0, 0.65, 0.25)
+	var col := Color(0.45, 0.9, 1.0) if kind == "jump" else (Color(1.0, 0.82, 0.25) if kind == "stop" else (Color(1.0, 0.3, 0.3) if kind == "mystic" else Color(1.0, 0.65, 0.25)))
 	# 吹き出しと重ならない画面中央の上寄りに、大きく出す
 	var c := Vector2(640, 215)
 	var now := left < 0.5
@@ -882,13 +926,18 @@ func _draw_warning(ci: CanvasItem) -> void:
 		# 上向きの矢印と地面
 		UI.poly(ci, PackedVector2Array([c + Vector2(0, -30), c + Vector2(22, -6), c + Vector2(8, -6), c + Vector2(8, 16), c + Vector2(-8, 16), c + Vector2(-8, -6), c + Vector2(-22, -6)]), ic)
 		ci.draw_line(c + Vector2(-26, 26), c + Vector2(26, 26), ic, 4.0)
+	elif kind == "stop":
+		# 入れ替えの矢印（上は右へ、下は左へ）
+		UI.poly(ci, PackedVector2Array([c + Vector2(-24, -14), c + Vector2(10, -14), c + Vector2(10, -24), c + Vector2(28, -8), c + Vector2(10, 8), c + Vector2(10, -2), c + Vector2(-24, -2)]), ic)
+		UI.poly(ci, PackedVector2Array([c + Vector2(24, 8), c + Vector2(-10, 8), c + Vector2(-10, -2), c + Vector2(-28, 14), c + Vector2(-10, 30), c + Vector2(-10, 20), c + Vector2(24, 20)]), ic)
 	else:
 		# 盾
 		UI.poly(ci, PackedVector2Array([c + Vector2(-22, -26), c + Vector2(22, -26), c + Vector2(22, 0), c + Vector2(0, 28), c + Vector2(-22, 0)]), ic)
-	var key := Game.btn("jump") if kind == "jump" else Game.btn("guard")
+	var key := Game.btn("jump") if kind == "jump" else (Game.btn("skill") + " 交代で止める" if kind == "stop" else (Game.btn("guard") + " 構えて耐える" if kind == "mystic" else Game.btn("guard")))
 	var kl := Color(1, 1, 1) if not now else col.lightened(0.5)
-	ci.draw_rect(Rect2(c + Vector2(-60, r_in + 8), Vector2(120, 32)), Color(0, 0, 0, 0.7))
-	ci.draw_string(UI.FONT_BOLD, c + Vector2(-60, r_in + 33), key, HORIZONTAL_ALIGNMENT_CENTER, 120, 22, kl)
+	var kw: float = maxf(120.0, UI.FONT_BOLD.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 24.0)
+	ci.draw_rect(Rect2(c + Vector2(-kw / 2.0, r_in + 8), Vector2(kw, 32)), Color(0, 0, 0, 0.7))
+	ci.draw_string(UI.FONT_BOLD, c + Vector2(-kw / 2.0, r_in + 33), key, HORIZONTAL_ALIGNMENT_CENTER, kw, 22, kl)
 
 
 # 飛ばされたら途中で戻る待ち時間

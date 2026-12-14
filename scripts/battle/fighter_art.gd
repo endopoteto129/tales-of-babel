@@ -14,15 +14,17 @@ static func draw_fighter(f: Fighter) -> void:
 	if f.state == "cast":
 		_magic_circle(f, f.cast_t, f.cast_time)
 	# オーバーリミッツ中の金色のオーラ
-	if f.is_player and f.battle.ovl_t > 0.0 and not f.dead:
+	var boss_ovl: bool = f.team == 1 and f.battle.boss_ovl_f == f and not f.dead
+	if (f.is_player and f.battle.ovl_t > 0.0 and not f.dead) or boss_ovl:
+		var ac: Color = Color(1.0, 0.3, 0.3) if boss_ovl else Color(1.0, 0.8, 0.3)
 		var B0: float = f.body.y
 		for i in range(3):
 			var rr = B0 * (0.55 + i * 0.12) + sin(f.anim_t * 10.0 + i) * 4.0
-			f.draw_circle(Vector2(0, -B0 * 0.5), rr, Color(1.0, 0.8, 0.3, 0.12 * a))
+			f.draw_circle(Vector2(0, -B0 * 0.5), rr, Color(ac.r, ac.g, ac.b, 0.12 * a))
 		for i in range(5):
 			var px = sin(f.anim_t * 3.0 + i * 1.7) * f.body.x * 0.6
 			var py = -fmod(f.anim_t * 120.0 + i * 37.0, B0 * 1.2)
-			f.draw_circle(Vector2(px, py), 3.0, Color(1.0, 0.9, 0.5, 0.8 * a))
+			f.draw_circle(Vector2(px, py), 3.0, Color(ac.r, ac.g + 0.1, ac.b + 0.2, 0.8 * a))
 	var sheet: Texture2D = null
 	if f.team == 0 and Game.flags.get("costume_swim", false):
 		sheet = PixelArt.tex("battle/%s_swim.png" % f.cid)
@@ -121,14 +123,16 @@ static func _draw_counter_hint(f: Fighter, top: float) -> void:
 	var kind: String = DB.AllySkills.counter_of(f.act)
 	if kind == "":
 		return
-	var cid: String = DB.AllySkills.owner_of(kind)
-	var d: String = f.battle.skill_dir_of(cid)
+	var any: bool = kind == "any"
+	var cid: String = DB.AllySkills.owner_of(kind) if not any else ""
+	var d: String = f.battle.skill_dir_of(cid) if not any else "any"
 	if d == "" or d == "up":
 		return
-	var ally: Fighter = f.battle.skill_slots().get(d)
-	if ally == null or not ally.alive():
-		return
-	var wait: float = f.battle.skill_ready_in(cid)
+	if not any:
+		var ally: Fighter = f.battle.skill_slots().get(d)
+		if ally == null or not ally.alive():
+			return
+	var wait: float = f.battle.skill_ready_in(cid) if not any else 0.0
 	var ready: bool = wait <= 0.0
 	# 色は仲間ごとではなく目立つ金に統一（暗い色の仲間だと見えにくかった）
 	var col: Color = Color(1.0, 0.82, 0.25) if ready else Color(0.6, 0.6, 0.65)
@@ -144,9 +148,9 @@ static func _draw_counter_hint(f: Fighter, top: float) -> void:
 		f.draw_arc(Vector2(0, cy), rr, -PI / 2, -PI / 2 + TAU * left, 36, Color(1, 1, 1, 0.95), 5.0)
 		f.draw_arc(Vector2(0, cy), rr, -PI / 2, -PI / 2 + TAU * left, 36, Color(col.r, col.g, col.b, 0.9), 3.0)
 	# 札
-	var dir_arrow: String = {"left": "←", "right": "→", "down": "↓"}[d]
-	var key: String = Game.btn("skill_" + d)
-	var txt: String = ("%s %s で止める！" % [key, DB.cname(cid)]) if ready else ("%s あと%.0f秒" % [DB.cname(cid), ceilf(wait)])
+	var dir_arrow: String = {"left": "←", "right": "→", "down": "↓", "any": "交"}[d]
+	var key: String = Game.btn("skill") if any else Game.btn("skill_" + d)
+	var txt: String = ("%s 仲間に交代して止めろ！" % key) if any else (("%s %s で止める！" % [key, DB.cname(cid)]) if ready else ("%s あと%.0f秒" % [DB.cname(cid), ceilf(wait)]))
 	var fs: int = 22 if ready else 16
 	var tw: float = UI.FONT_BOLD.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var bw: float = tw + 64.0

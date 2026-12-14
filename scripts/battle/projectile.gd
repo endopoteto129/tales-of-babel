@@ -85,7 +85,7 @@ func tick(dt: float) -> void:
 			continue
 		if not r.intersects(f.body_rect()) or not battle.depth_ok(z, f.z):
 			continue
-		if f.invul > 0.0:
+		if battle.can_evade(f, spec):
 			battle.on_evade(f, owner_f)
 			continue
 		var rec: Array = hits.get(f, [0, -10.0])
