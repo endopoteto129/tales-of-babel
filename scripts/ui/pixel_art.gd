@@ -102,3 +102,100 @@ static func fit_k(frame_h: float, base_h: float) -> float:
 
 static func strip_frames(t: Texture2D) -> int:
 	return max(1, int(t.get_width() / t.get_height()))
+
+
+# ---- ドットのエフェクト（assets/pixel/fx/<name>.png、正方形のコマを横に並べた帯）----
+# 拡大は常に SCALE（4倍）。引き伸ばしも半透明のフェードもしない（消え方はコマで描く）。
+static func fx(name: String) -> Texture2D:
+	return tex("fx/%s.png" % name)
+
+
+# k は 0..1 の進み具合。最後のコマで止まる
+static func fx_frame(t: Texture2D, k: float) -> int:
+	var n := strip_frames(t)
+	return clampi(int(k * n), 0, n - 1)
+
+
+static func draw_fx(ci: CanvasItem, name: String, k: float, center: Vector2, mod: Color = Color.WHITE, flip: bool = false) -> bool:
+	var t := fx(name)
+	if t == null:
+		return false
+	draw_strip(ci, t, fx_frame(t, k), _snap(center), mod, SCALE, flip)
+	return true
+
+
+# 帯の1コマを横に並べて敷く（地面を走る範囲・光線など）。y は中心
+static func tile_x(ci: CanvasItem, t: Texture2D, frame: int, x0: float, x1: float, y: float, mod: Color = Color.WHITE) -> void:
+	var s: float = t.get_height()
+	var n := strip_frames(t)
+	var src := Rect2(s * (frame % n), 0, s, s)
+	var w := s * SCALE
+	var a := minf(x0, x1)
+	var b := maxf(x0, x1)
+	var x := a
+	while x < b - 0.5:
+		var cw := minf(w, b - x)
+		ci.draw_texture_rect_region(t, Rect2(_snap(Vector2(x, y - w / 2.0)), Vector2(cw, w)), Rect2(src.position, Vector2(cw / SCALE, s)), mod)
+		x += w
+
+
+# 縦に並べて敷く（柱・光の柱）。x は中心、y0 が上
+static func tile_y(ci: CanvasItem, t: Texture2D, frame: int, x: float, y0: float, y1: float, mod: Color = Color.WHITE) -> void:
+	var s: float = t.get_height()
+	var n := strip_frames(t)
+	var src := Rect2(s * (frame % n), 0, s, s)
+	var w := s * SCALE
+	var a := minf(y0, y1)
+	var b := maxf(y0, y1)
+	var y := a
+	while y < b - 0.5:
+		var chh := minf(w, b - y)
+		ci.draw_texture_rect_region(t, Rect2(_snap(Vector2(x - w / 2.0, y)), Vector2(w, chh)), Rect2(src.position, Vector2(s, chh / SCALE)), mod)
+		y += w
+
+
+static func _snap(v: Vector2) -> Vector2:
+	return (v / SCALE).round() * SCALE
+
+
+# 模様の帯を床に敷く：高さ4px（1ドット）の行を、画面に固定した模様で並べる（予告の斜線・満ちる部分など）
+static func pattern_row(ci: CanvasItem, t: Texture2D, frame: int, x0: float, x1: float, y: float, mod: Color = Color.WHITE) -> void:
+	var s: int = int(t.get_height())
+	var n := strip_frames(t)
+	var fx0: float = s * (frame % n)
+	var yy: float = round(y / SCALE) * SCALE
+	var row: int = posmod(int(yy / SCALE), s)
+	var x: float = round(minf(x0, x1) / SCALE) * SCALE
+	var xe: float = round(maxf(x0, x1) / SCALE) * SCALE
+	while x < xe:
+		var col: int = posmod(int(x / SCALE), s)
+		var run: float = minf(float(s - col) * SCALE, xe - x)
+		ci.draw_texture_rect_region(t, Rect2(x, yy, run, SCALE), Rect2(fx0 + col, row, run / SCALE, 1), mod)
+		x += run
+
+
+static func pattern_rect(ci: CanvasItem, t: Texture2D, frame: int, r: Rect2, mod: Color = Color.WHITE) -> void:
+	var y: float = round(r.position.y / SCALE) * SCALE
+	while y < r.end.y:
+		pattern_row(ci, t, frame, r.position.x, r.end.x, y, mod)
+		y += SCALE
+
+
+# 楕円（中心 c、半径 rx, ry）を模様で埋める。hole>0 ならその割合の内側は空ける（ドーナツ）
+static func pattern_ellipse(ci: CanvasItem, t: Texture2D, frame: int, c: Vector2, rx: float, ry: float, mod: Color = Color.WHITE, hole: float = 0.0) -> void:
+	if rx < 1.0 or ry < 1.0:
+		return
+	var y: float = round((c.y - ry) / SCALE) * SCALE
+	while y < c.y + ry:
+		var v: float = (y + SCALE * 0.5 - c.y) / ry
+		if absf(v) < 1.0:
+			var hw: float = rx * sqrt(1.0 - v * v)
+			var iw: float = 0.0
+			if hole > 0.0 and absf(v) < hole:
+				iw = rx * hole * sqrt(1.0 - pow(v / hole, 2.0))
+			if iw <= 0.0:
+				pattern_row(ci, t, frame, c.x - hw, c.x + hw, y, mod)
+			else:
+				pattern_row(ci, t, frame, c.x - hw, c.x - iw, y, mod)
+				pattern_row(ci, t, frame, c.x + iw, c.x + hw, y, mod)
+		y += SCALE

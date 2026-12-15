@@ -69,6 +69,21 @@ static func _draw_charge(f: Fighter, a: float) -> void:
 	var y0: float = -f.body.y - 78.0
 	var x0: float = -gap * (mx - 1) / 2.0
 	var tt: float = f.charge_t * f.charge_speed()
+	var orb: Texture2D = PixelArt.fx("charge_orb")
+	if orb:
+		# ドット版：コマ0=空、1=ためている途中、2=満ちた、3=光った（ジャスト中は2と3を点滅）
+		f.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var og: float = maxf(gap, orb.get_height() * PixelArt.SCALE)
+		var ox: float = -og * (mx - 1) / 2.0
+		var ocol: Color = Color(1.0, 0.85, 0.35) if just else Color(0.55, 0.9, 1.0)
+		for i in range(mx):
+			var fr := 0
+			if i < st:
+				fr = (3 if int(f.anim_t * 12.0) % 2 == 0 else 2) if just else 2
+			elif i == st and not just:
+				fr = 1
+			PixelArt.draw_strip(f, orb, fr, PixelArt._snap(Vector2(ox + og * i, y0)), Color(ocol.r, ocol.g, ocol.b, a))
+		return
 	for i in range(mx):
 		var c := Vector2(x0 + gap * i, y0)
 		var on: bool = i < st
@@ -101,12 +116,30 @@ static func _draw_windup(f: Fighter, k: float, top: float, a: float) -> void:
 		var lo: float = minf(x0, x1) * f.facing
 		var hi: float = maxf(x0, x1) * f.facing
 		var r := Rect2(minf(lo, hi), f.h - 8.0, absf(hi - lo), 16.0)
-		f.draw_rect(r, Color(0.1, 0.0, 0.0, 0.5 * a))
-		var fill := Rect2(r.position, Vector2(r.size.x * k, r.size.y))
-		if f.facing < 0:
-			fill.position.x = r.end.x - r.size.x * k
-		f.draw_rect(fill, Color(red.r, red.g, red.b, (0.45 + 0.35 * blink) * a))
-		f.draw_rect(r, Color(1, 1, 1, (0.9 if late else 0.4) * a), false, 2.0)
+		var tlf: Texture2D = PixelArt.fx("tl_floor")
+		if tlf:
+			f.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			PixelArt.pattern_rect(f, tlf, int(f.anim_t * (8.0 + 10.0 * k)) % PixelArt.strip_frames(tlf), r)
+			var tfill: Texture2D = PixelArt.fx("tl_fill")
+			if tfill:
+				var fl := Rect2(r.position, Vector2(r.size.x * k, r.size.y))
+				if f.facing < 0:
+					fl.position.x = r.end.x - r.size.x * k
+				PixelArt.pattern_rect(f, tfill, 0, fl)
+		else:
+			f.draw_rect(r, Color(0.1, 0.0, 0.0, 0.5 * a))
+		if tlf == null:
+			var fill := Rect2(r.position, Vector2(r.size.x * k, r.size.y))
+			if f.facing < 0:
+				fill.position.x = r.end.x - r.size.x * k
+			f.draw_rect(fill, Color(red.r, red.g, red.b, (0.45 + 0.35 * blink) * a))
+			f.draw_rect(r, Color(1, 1, 1, (0.9 if late else 0.4) * a), false, 2.0)
+	var mark: Texture2D = PixelArt.fx("tl_mark")
+	if mark:
+		# ドット版の「！」：コマ0=赤、1=白く光る（満ちる直前に点滅）
+		f.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		PixelArt.draw_strip(f, mark, 1 if (late and blink > 0.5) else 0, PixelArt._snap(Vector2(0, top - 6)), Color(1, 1, 1, a))
+		return
 	var sc: float = 0.8 + 0.4 * k + (0.15 * blink if late else 0.0)
 	var c := Vector2(0, top - 6)
 	f.draw_set_transform(c, 0.0, Vector2(sc, sc))
@@ -141,7 +174,11 @@ static func _draw_counter_hint(f: Fighter, top: float) -> void:
 	var su: float = maxf(0.01, f.act.get("startup", 0.3))
 	var left: float = clampf(1.0 - f.act_t / su, 0.0, 1.0) if f.act_t < su else 0.0
 	var cy: float = -f.body.y * 0.5
-	if ready:
+	var cring: Texture2D = PixelArt.fx("counter_ring")
+	if ready and cring:
+		f.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		PixelArt.draw_strip(f, cring, int(f.anim_t * 10.0) % PixelArt.strip_frames(cring), PixelArt._snap(Vector2(0, cy)), col)
+	elif ready:
 		var rr: float = maxf(f.body.x, f.body.y) * 0.75
 		f.draw_arc(Vector2(0, cy), rr + 10.0 + pulse * 6.0, 0, TAU, 36, Color(col.r, col.g, col.b, 0.35 + pulse * 0.3), 6.0)
 		# 時計のように減っていく輪
@@ -404,13 +441,17 @@ static func _draw_chain(f: Fighter, a: float) -> void:
 	var col: Color = f.act.get("color", Color(0.6, 0.9, 1.0)) if not f.act.is_empty() else Color(0.6, 0.9, 1.0)
 	# 足元の輪（術技の色で回る）
 	var gy: float = f.h
-	for i in range(3):
+	var carc: Texture2D = PixelArt.fx("chain_arc")
+	for i in range(0 if carc else 3):
 		var r: float = f.body.x * (0.75 + i * 0.18)
 		var st: float = f.anim_t * (5.0 - i) + i * 2.0
 		f.draw_set_transform(Vector2(0, gy), 0.0, Vector2(1.0, 0.3))
 		f.draw_arc(Vector2.ZERO, r, st, st + 2.4, 18, Color(col.r, col.g, col.b, 0.75 * a), 4.0)
 		f.draw_arc(Vector2.ZERO, r, st + PI, st + PI + 2.4, 18, Color(col.r, col.g, col.b, 0.75 * a), 4.0)
 	f.draw_set_transform(Vector2.ZERO)
+	if carc:
+		f.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		PixelArt.draw_strip(f, carc, int(f.anim_t * 10.0) % PixelArt.strip_frames(carc), PixelArt._snap(Vector2(0, gy)), Color(col.r, col.g, col.b, a))
 	# 「術技コンボ」の札
 	var label := "COMBO  %d / %d" % [f.chain_pos, n]
 	var fs := 15

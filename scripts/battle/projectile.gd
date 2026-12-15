@@ -110,8 +110,12 @@ func _draw() -> void:
 	if pix:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var n: int = PixelArt.strip_frames(pix)
-		draw_set_transform(Vector2.ZERO, vel.angle() if shape in ["lance", "bullet"] else 0.0, Vector2(1, 1))
-		PixelArt.draw_strip(self, pix, int(Time.get_ticks_msec() / 80) % n, Vector2.ZERO, c, PixelArt.SCALE, dir < 0 and not shape in ["lance", "bullet"])
+		# ドットが崩れないよう、回すのは90度単位だけ（左向きは反転で描く）
+		var rot := 0.0
+		if shape in ["lance", "bullet"] and absf(vel.y) > absf(vel.x) * 2.0:
+			rot = PI / 2.0 if vel.y > 0.0 else -PI / 2.0
+		draw_set_transform(Vector2.ZERO, rot, Vector2(1, 1))
+		PixelArt.draw_strip(self, pix, int(Time.get_ticks_msec() / 80) % n, Vector2.ZERO, Color(c.r, c.g, c.b, 1.0), PixelArt.SCALE, dir < 0 and rot == 0.0)
 		draw_set_transform(Vector2.ZERO)
 		return
 	match shape:

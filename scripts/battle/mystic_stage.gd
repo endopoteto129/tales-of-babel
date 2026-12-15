@@ -210,11 +210,45 @@ func _strike(kind: String, p0: Vector2, p1: Vector2) -> void:
 			sparks.append([T + Vector2(0, -90), 120.0, 0.3, "slash", dirv.rotated(randf_range(-0.4, 0.4))])
 			sparks.append([T + Vector2(0, -90), 50.0, 0.3, "burst", dirv])
 			Sfx.play("slash", 1.0 + randf() * 0.3, -2)
+	_mark_life()
 	Sfx.play("hit", 1.1, -6)
 	battle.shake(0.4)
 	Settings.rumble(0.3, 0.5, 0.08)
 	if on_strike.is_valid():
 		on_strike.call(hits)
+
+
+# 火花の最初の長さを覚えておく（ドット版のコマ送りに使う）
+func _mark_life() -> void:
+	for sp in sparks:
+		if sp.size() == 5:
+			sp.append(maxf(0.01, sp[2]))
+
+
+# ドット版の火花。帯（fx/ms_*.png）がひとつでもあればこちらで描く
+func _draw_sparks_pix(a2: float) -> bool:
+	if PixelArt.fx("ms_burst") == null:
+		return false
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var mod := Color(col.r, col.g, col.b, a2)
+	for sp in sparks:
+		var kp: float = clampf(1.0 - sp[2] / (sp[5] if sp.size() > 5 else 0.3), 0.0, 0.999)
+		match sp[3]:
+			"slash":
+				PixelArt.draw_fx(self, "ms_slash", kp, sp[0], mod, (sp[4] as Vector2).x < 0.0)
+			"burst":
+				PixelArt.draw_fx(self, "ms_burst", kp, sp[0], mod)
+			"ring":
+				PixelArt.draw_fx(self, "ms_ring", kp, sp[0], mod)
+			"pillar":
+				var tp: Texture2D = PixelArt.fx("ms_pillar")
+				if tp:
+					PixelArt.tile_y(self, tp, PixelArt.fx_frame(tp, kp), (sp[0] as Vector2).x, 0.0, (sp[0] as Vector2).y, mod)
+			"beam":
+				var tb: Texture2D = PixelArt.fx("ms_beam")
+				if tb:
+					PixelArt.tile_x(self, tb, PixelArt.fx_frame(tb, kp), (sp[0] as Vector2).x, (sp[1] as Vector2).x, (sp[0] as Vector2).y, mod)
+	return true
 
 
 func _finish() -> void:
@@ -226,6 +260,7 @@ func _finish() -> void:
 	add_child(plate)
 	sparks.append([T + Vector2(0, -90), 260.0, 0.6, "burst", Vector2.RIGHT])
 	sparks.append([T + Vector2(0, -90), 420.0, 0.5, "ring", Vector2.RIGHT])
+	_mark_life()
 	pos = T + Vector2(-330, 0)
 	flip = false
 	lift = 0.0
@@ -269,7 +304,13 @@ func _draw() -> void:
 		var tsc: float = clampf(260.0 / maxf(1.0, (tsheet.get_height() / trows) * PixelArt.SCALE), 0.5, 1.4)
 		PixelArt.draw_cell(self, tsheet, tcols, trows, int(t * 10.0) % 2, mini(trow, trows - 1), T + shake, target.team == 0, Color(1, 1, 1, a2 * 0.9), PixelArt.SCALE * tsc)
 	# 魔法：足元と相手の上に魔法陣
-	if style == "magic" and t < DANCE_END + 0.3:
+	var mcircle: Texture2D = PixelArt.fx("ms_circle")
+	if style == "magic" and t < DANCE_END + 0.3 and mcircle:
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var mf: int = int(t * 10.0) % PixelArt.strip_frames(mcircle)
+		PixelArt.draw_strip(self, mcircle, mf, PixelArt._snap(pos + Vector2(0, 10)), Color(col.r, col.g, col.b, a2))
+		PixelArt.draw_strip(self, mcircle, mf, PixelArt._snap(T + Vector2(0, -300)), Color(col.r, col.g, col.b, a2))
+	elif style == "magic" and t < DANCE_END + 0.3:
 		var cc := pos + Vector2(0, 10)
 		for r in [70.0, 100.0]:
 			draw_arc(cc, r, t * 2.0, t * 2.0 + TAU, 48, Color(col.r, col.g, col.b, 0.7 * a2), 3.0)
@@ -281,7 +322,7 @@ func _draw() -> void:
 	# 本体
 	_draw_sprite(pos + Vector2(0, -lift), frame if t < DANCE_END else _pose_frame(), flip, Color(1, 1, 1, a2))
 	# 火花・光の筋
-	for sp in sparks:
+	for sp in ([] if _draw_sparks_pix(a2) else sparks):
 		var k: float = sp[2]
 		match sp[3]:
 			"slash":

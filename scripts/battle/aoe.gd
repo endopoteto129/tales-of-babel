@@ -148,6 +148,9 @@ func _floor_quad(x0: float, x1: float, z0: float, z1: float) -> PackedVector2Arr
 
 # 2.5D：床に攻撃範囲を描く（予告中は赤く点滅し、当たる瞬間に向けて中が満ちていく）
 func _draw_floor_marker(p: float, active: float) -> void:
+	if PixelArt.fx("tl_floor") != null:
+		_draw_floor_marker_pix(p, active)
+		return
 	var col := Color(1.0, 0.2, 0.15) if team == 1 else Color(color.r, color.g, color.b)
 	# 予告は濃く、当たる直前ほど速く点滅
 	var pp: float = clampf(p, 0.0, 1.0)
@@ -209,6 +212,9 @@ func _draw_ring_marker(p: float, active: float, col: Color, a: float) -> void:
 
 # 敵の範囲攻撃の予告（横スクロール）：床に赤い帯と斜線、範囲の縁、上に「！」。満ちたら当たる
 func _draw_hazard(p: float, blink: float) -> void:
+	if PixelArt.fx("tl_floor") != null:
+		_draw_hazard_pix(p)
+		return
 	var red := Color(1.0, 0.18, 0.12)
 	var x0: float = -w / 2.0
 	var hh: float = 14.0 if shape == "quake" else hgt
@@ -238,9 +244,108 @@ func _draw_hazard(p: float, blink: float) -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
+# ---- ドット版の予告（tl_floor＝斜線の床、tl_fill＝満ちる部分、tl_safe＝安全、tl_mark＝「！」）----
+func _tl_frame(tex: Texture2D, p: float) -> int:
+	return int(t * (8.0 + 10.0 * p)) % PixelArt.strip_frames(tex)
+
+
+func _draw_floor_marker_pix(p: float, active: float) -> void:
+	if active > 0.0 and active < 0.5:
+		return
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var tf: Texture2D = PixelArt.fx("tl_floor")
+	var tfill: Texture2D = PixelArt.fx("tl_fill")
+	var tsafe: Texture2D = PixelArt.fx("tl_safe")
+	var f0: int = _tl_frame(tf, p)
+	var pp: float = clampf(p, 0.0, 1.0) if active <= 0.0 else 1.0
+	var z0: float = 0.0 if full_depth else max(0.0, z - dz)
+	var z1: float = battle.Z_MAX if full_depth else min(battle.Z_MAX, z + dz)
+	if shape == "circle" or shape == "ring":
+		var rx: float = w / 2.0
+		var ry: float = dz * battle.Z_TO_Y
+		var hole: float = inner if shape == "ring" else 0.0
+		PixelArt.pattern_ellipse(self, tf, f0, Vector2.ZERO, rx, ry, Color.WHITE, hole)
+		if tfill:
+			if shape == "ring":
+				var fr: float = 1.0 - (1.0 - inner) * pp
+				PixelArt.pattern_ellipse(self, tfill, 0, Vector2.ZERO, rx, ry, Color.WHITE, fr)
+			else:
+				PixelArt.pattern_ellipse(self, tfill, 0, Vector2.ZERO, rx * pp, ry * pp)
+		if hole > 0.0 and tsafe:
+			PixelArt.pattern_ellipse(self, tsafe, 0, Vector2.ZERO, rx * inner, ry * inner)
+		return
+	var top: float = _floor_y(z1)
+	var r := Rect2(-w / 2.0, top, w, _floor_y(z0) - top)
+	PixelArt.pattern_rect(self, tf, f0, r)
+	if tfill and active <= 0.0:
+		if shape == "column":
+			PixelArt.pattern_rect(self, tfill, 0, Rect2(r.position, Vector2(r.size.x, r.size.y * pp)))
+		else:
+			PixelArt.pattern_rect(self, tfill, 0, Rect2(-w / 2.0 * pp, top, w * pp, r.size.y))
+
+
+func _draw_mark_pix(at: Vector2, p: float) -> void:
+	var tm: Texture2D = PixelArt.fx("tl_mark")
+	if tm:
+		PixelArt.draw_strip(self, tm, int(t * (4.0 + 8.0 * p)) % PixelArt.strip_frames(tm), PixelArt._snap(at), Color.WHITE)
+
+
+func _draw_hazard_pix(p: float) -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var red := Color(1.0, 0.18, 0.12)
+	var x0: float = -w / 2.0
+	var hh: float = 14.0 if shape == "quake" else hgt
+	if shape != "quake" and shape != "wave" and shape != "meteor":
+		draw_rect(Rect2(PixelArt._snap(Vector2(x0, -hh)), PixelArt._snap(Vector2(w, hh))), red, false, PixelArt.SCALE)
+	var tf: Texture2D = PixelArt.fx("tl_floor")
+	PixelArt.pattern_rect(self, tf, _tl_frame(tf, p), Rect2(x0, -12, w, 20))
+	var tfill: Texture2D = PixelArt.fx("tl_fill")
+	if tfill:
+		PixelArt.pattern_rect(self, tfill, 0, Rect2(x0, -12, w * p, 20))
+	_draw_mark_pix(Vector2(0, -hh - 36.0 if shape != "quake" else -60.0), p)
+
+
+# 発動中のドット：64ドット四方のコマを地面から横に並べる（引き伸ばさない）
+func _draw_active_pix(pix: Texture2D, k: float, mod: Color) -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var fi: int = PixelArt.fx_frame(pix, clampf(k, 0.0, 0.999))
+	var fs: float = pix.get_height() * PixelArt.SCALE
+	match shape:
+		"lane":
+			var cnt: int = maxi(1, int(ceil(w / fs)))
+			for i in range(cnt):
+				PixelArt.draw_strip(self, pix, fi, PixelArt._snap(Vector2(-cnt * fs / 2.0 + fs * (i + 0.5), _floor_y(z) - fs / 2.0)), mod)
+		"column":
+			PixelArt.tile_y(self, pix, fi, 0.0, _floor_y(battle.Z_MAX) - hgt, _floor_y(0.0), mod)
+		"circle":
+			PixelArt.draw_strip(self, pix, fi, PixelArt._snap(Vector2(0, -fs * 0.35)), mod)
+		"ring":
+			PixelArt.draw_strip(self, pix, fi, PixelArt._snap(Vector2(0, -fs * 0.35)), mod)
+			var lane: Texture2D = PixelArt.fx("aoe_lane")
+			if lane:
+				var lf: int = PixelArt.fx_frame(lane, clampf(k, 0.0, 0.999))
+				var ls: float = lane.get_height() * PixelArt.SCALE
+				var rx: float = w / 2.0
+				var ry: float = dz * battle.Z_TO_Y
+				var n: int = clampi(int(TAU * rx / ls), 6, 24)
+				for i in range(n):
+					var an: float = TAU * i / n
+					PixelArt.draw_strip(self, lane, lf, PixelArt._snap(Vector2(cos(an) * rx, sin(an) * ry - ls / 2.0)), mod)
+		_:
+			var cnt2: int = maxi(1, int(ceil(w / fs)))
+			for i in range(cnt2):
+				PixelArt.draw_strip(self, pix, fi, PixelArt._snap(Vector2(-cnt2 * fs / 2.0 + fs * (i + 0.5), -fs / 2.0)), mod)
+
+
 func _draw() -> void:
 	if shape == "safe":
 		# 当たらない目印：安全な列を緑の枠で示す
+		var tsafe: Texture2D = PixelArt.fx("tl_safe")
+		if t < delay and tsafe:
+			texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			var top: float = _floor_y(min(battle.Z_MAX, z + dz))
+			PixelArt.pattern_rect(self, tsafe, 0, Rect2(-w / 2.0, top, w, _floor_y(max(0.0, z - dz)) - top))
+			return
 		if t < delay:
 			var q := _floor_quad(-w / 2.0, w / 2.0, max(0.0, z - dz), min(battle.Z_MAX, z + dz))
 			q.append(q[0])
@@ -274,6 +379,9 @@ func _draw() -> void:
 	var artwork: String = asp.get("art", "")
 	var custom_texture: Texture2D = PixelArt.tex("fx/%s.png" % artwork) if not artwork.is_empty() else null
 	var pix: Texture2D = custom_texture if custom_texture else PixelArt.tex("fx/aoe_%s.png" % shape)
+	if pix and PixelArt.fx("tl_floor") != null:
+		_draw_active_pix(pix, k, Color.WHITE if custom_texture else Color(c.r, c.g, c.b, 1.0))
+		return
 	if pix and not shape in ["lane", "column", "circle", "ring"]:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var n: int = PixelArt.strip_frames(pix)

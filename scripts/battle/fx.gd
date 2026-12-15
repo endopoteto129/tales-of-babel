@@ -112,10 +112,16 @@ func _draw() -> void:
 	var c = Color(color.r, color.g, color.b, a)
 	# ドット絵のエフェクト（正方形のコマを横に並べた画像。白〜灰色で描き、ここで属性の色を乗せる）
 	if kind == "hit":
-		_draw_hit(k)
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		if PixelArt.fx("hit_star") != null:
+			_draw_hit_pix()
+		else:
+			_draw_hit(k)
 		return
 	if kind == "just":
-		_draw_just(k)
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		if not PixelArt.draw_fx(self, "just", k, Vector2.ZERO, Color.WHITE):
+			_draw_just(k)
 		return
 	if kind == "ghost":
 		_draw_ghost(k)
@@ -127,8 +133,8 @@ func _draw() -> void:
 	if pix:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var n: int = PixelArt.strip_frames(pix)
-		# 当たった相手（特にボス）が隠れないよう、少し透かして描く
-		PixelArt.draw_strip(self, pix, min(n - 1, int(k * n)), Vector2.ZERO, Color(color.r, color.g, color.b, 0.78 - 0.3 * k), PixelArt.SCALE * scale_k)
+		# 案A：拡大は常に4倍、色は不透明のまま。消え方はコマで描く
+		PixelArt.draw_strip(self, pix, min(n - 1, int(k * n)), PixelArt._snap(Vector2.ZERO), Color(color.r, color.g, color.b, 1.0), PixelArt.SCALE)
 		return
 	match kind:
 		"spark", "crit":
@@ -220,7 +226,7 @@ func _draw_ghost(k: float) -> void:
 
 # 術技の型ごとの斬撃・衝撃。PCで描いた絵（fx/arte_*.png・fx/el_*.png）があればそれを使う
 const ARTE_KINDS := ["sweep", "rise", "thrust", "iai", "burst", "shock", "muzzle", "el_fire", "el_ice", "el_thunder", "el_wind", "el_earth", "el_light", "el_water"]
-const ARTE_PIX := {"sweep": "arte_slash", "rise": "arte_rise", "thrust": "arte_thrust", "iai": "arte_slash", "burst": "arte_impact", "shock": "arte_shock"}
+const ARTE_PIX := {"sweep": "arte_slash", "rise": "arte_rise", "thrust": "arte_thrust", "iai": "arte_iai", "burst": "arte_impact", "shock": "arte_shock"}
 
 
 func _draw_arte(k: float) -> void:
@@ -229,8 +235,8 @@ func _draw_arte(k: float) -> void:
 	if pix:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var n: int = PixelArt.strip_frames(pix)
-		var tint: Color = Color(1, 1, 1, 1.0 - k * 0.4) if kind.begins_with("el_") else Color(color.r, color.g, color.b, 1.0 - k * 0.4)
-		var sc: float = PixelArt.SCALE * scale_k * (1.6 if kind == "iai" else 1.0)
+		var tint: Color = Color.WHITE if kind.begins_with("el_") else Color(color.r, color.g, color.b, 1.0)
+		var sc: float = PixelArt.SCALE
 		if kind == "rise" or kind == "iai" or kind == "sweep" or kind == "thrust":
 			PixelArt.draw_strip(self, pix, mini(n - 1, int(k * n)), Vector2.ZERO, tint, sc, dir < 0)
 		else:
@@ -381,6 +387,29 @@ func _star(c: Vector2, r_long: float, r_short: float, spikes: int, rot: float, c
 		var r := r_long if i % 2 == 0 else r_short
 		pts.append(c + Vector2(cos(a), sin(a)) * r)
 	draw_colored_polygon(pts, col)
+
+
+# ドット版の当たり：星（光・衝撃）→斬撃→輪→集中線→術の粒。どれもコマ送りで、拡大は4倍のまま
+func _draw_hit_pix() -> void:
+	var col := Color(color.r, color.g, color.b, 1.0)
+	var big := heavy or crit
+	PixelArt.draw_fx(self, "hit_star_heavy" if big and PixelArt.fx("hit_star_heavy") else "hit_star", clampf(t / 0.24, 0.0, 0.999), Vector2.ZERO, col)
+	if style == "melee":
+		PixelArt.draw_fx(self, "hit_slash", clampf(t / 0.2, 0.0, 0.999), Vector2.ZERO, col, dir < 0)
+	if big or style == "magic":
+		PixelArt.draw_fx(self, "hit_ring", clampf(t / 0.3, 0.0, 0.999), Vector2.ZERO, col)
+	if big and t < 0.16:
+		PixelArt.draw_fx(self, "hit_lines", t / 0.16, Vector2.ZERO, Color.WHITE)
+	if style == "magic":
+		PixelArt.draw_fx(self, "hit_magic", t / life, Vector2(0, -16), col)
+	# 破片は4pxの粒にそろえ、不透明のまま落とす
+	for i in range(parts.size()):
+		var p: Array = parts[i]
+		if t > life * 0.8 and i % 2 == 1:
+			continue
+		var sz := 4.0 * (2.0 if p[2] > 3.0 else 1.0)
+		var pc := Color.WHITE if i % 3 == 0 else col
+		draw_rect(Rect2(PixelArt._snap(p[0]), Vector2(sz, sz)), pc)
 
 
 func _draw_hit(k: float) -> void:
