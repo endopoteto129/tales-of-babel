@@ -17,6 +17,10 @@ func _run() -> void:
 		await _law_test(main, floors)
 		get_tree().quit()
 		return
+	if "--bossclock" in OS.get_cmdline_user_args():
+		await _boss_clock(main, floors)
+		get_tree().quit()
+		return
 	if "--mystic" in OS.get_cmdline_user_args():
 		await _mystic_test(main, floors)
 		get_tree().quit()
@@ -128,3 +132,48 @@ func _mystic_test(main: Main, floors: Array) -> void:
 			b.fire_mystic()
 			await get_tree().create_timer(12.0).timeout
 			print("[mystic] F%d level=%d boss=%s dealt=%.1f%% of max hp" % [f, level, boss.cid, (before - boss.hp) / boss.max_hp * 100.0])
+
+
+# ボスの硬さの確認（12-15）：同じ乱数の種で何戦も回し、勝率と決着までの時間を出す。
+# 操作キャラはAIのまま、3秒ごとにフルチャージの術技コンボを撃つ（ジャストを取れる人の想定）
+func _boss_clock(main: Main, floors: Array) -> void:
+	var runs := 4
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--runs="):
+			runs = int(a.substr(7))
+	for f in floors:
+		var times: Array = []
+		var wins := 0
+		var hp_left: Array = []
+		for r in range(runs):
+			seed(1000 + r)
+			Game.debug_setup(f, true)
+			Game._debug_apply_story(DB.Story.FLOORS[f]["boss_pre"])
+			main.busy = false
+			main.goto("battle", {"enemies": DB.floor_data(f)["boss"], "kind": "boss"})
+			await get_tree().create_timer(1.0).timeout
+			var b: Node = main.screen
+			b.player.is_player = false
+			b.gauge_probe = true
+			var t := 0.0
+			var limit := 300.0
+			var next_fire := 3.0
+			while t < limit:
+				await get_tree().create_timer(0.5).timeout
+				t += 0.5
+				if not is_instance_valid(b) or b.ended:
+					break
+				if t >= next_fire and b.player.alive() and b.player.state in ["idle", "move"] and not b.frozen:
+					next_fire = t + 3.0
+					b.player.fire_charge(b.player.charge_max())
+			var alive_e: int = b.enemies.filter(func(e) -> bool: return e.alive()).size()
+			var alive_p: int = b.party.filter(func(p) -> bool: return p.alive()).size()
+			if alive_e == 0:
+				wins += 1
+				times.append(t)
+			else:
+				var be = b.enemies.filter(func(e) -> bool: return e.alive())[0]
+				hp_left.append(be.hp_ratio())
+			print("[bossclock] F%d run%d %s t=%d party=%d/%d" % [f, r, "WIN" if alive_e == 0 else ("LOSE" if alive_p == 0 else "TIMEOUT"), t, alive_p, b.party.size()])
+		var avg: float = 0.0 if times.is_empty() else times.reduce(func(x, y): return x + y, 0.0) / times.size()
+		print("[bossclock] F%d wins=%d/%d avg_win_t=%.0fs left=%s" % [f, wins, runs, avg, str(hp_left)])

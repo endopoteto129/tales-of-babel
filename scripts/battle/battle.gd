@@ -265,6 +265,8 @@ func grant_full_charge(f: Fighter) -> void:
 	slowmo_t = JUST_SLOW_TIME
 	just_slow = true
 	f.flash_t = 0.2
+	Settings.rumble(0.6, 0.9, 0.22)
+	Bgm.duck(-12.0, 0.3, 0.6)
 	popup_text(f.head() + Vector2(0, -70), "フルチャージ！", Color(1.0, 0.88, 0.4), 28, true)
 	spawn_fx("ring", f.center(), Color(1.0, 0.85, 0.4), 1.4)
 	Sfx.play("chain_finish", 1.2, -4)
@@ -276,6 +278,8 @@ func just_feedback(f: Fighter) -> void:
 	law.on_big_play("just")
 	just_t = time
 	hitstop = maxf(hitstop, 0.08)
+	Settings.rumble(0.5, 0.8, 0.18)
+	Bgm.duck(-12.0, 0.3, 0.6)
 	# 大きなスロー：この間に攻撃でフルチャージコンボ
 	slowmo = JUST_SLOW
 	slowmo_t = JUST_SLOW_TIME
@@ -1198,6 +1202,8 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 		# OVL は守りでたまる：操作キャラが痛手を負うほど（1回で大きく跳ねないよう上限つき）
 		if tgt == player:
 			add_ovl_charge(minf(10.0, 40.0 * idmg / maxf(1.0, tgt.max_hp)))
+			var hk: float = clampf(idmg / maxf(1.0, tgt.max_hp) * 6.0, 0.15, 0.8)
+			Settings.rumble(hk * 0.6, hk, 0.14)
 	tgt.take_hit(idmg, knock, launch, dir, spec.get("stun", 1.0), heavy)
 	fx_quiet = ALLY_FX_ALPHA if _is_ally_npc(att) else 1.0
 	_dmg_number(tgt, idmg, crit, label_extra, tgt.team == 0)
@@ -1217,9 +1223,11 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 			finisher_hit_t = time
 			hs = 0.21
 			punch(tgt.center(), 0.08)
+			Settings.rumble(0.5, 1.0, 0.25)
 		elif heavy:
 			hs = 0.13
 			punch(tgt.center(), 0.04)
+			Settings.rumble(0.2, 0.5, 0.1)
 		hitstop = maxf(hitstop, hs)
 	elif att.team == 0:
 		hitstop = maxf(hitstop, 0.04 if heavy else 0.02)
@@ -1550,6 +1558,8 @@ func on_break(f: Fighter) -> void:
 	spawn_fx("break", f.center(), Color(1.0, 0.85, 0.4), 1.0)
 	popup_text(f.head() + Vector2(0, -40), "BREAK!", Color(1.0, 0.85, 0.3), 34, true)
 	Sfx.play("explode", 1.4)
+	Settings.rumble(0.5, 0.9, 0.25)
+	Bgm.duck(-10.0, 0.4, 0.6)
 	hitstop = 0.15
 	shake(0.6)
 	if f.data.get("boss", false):

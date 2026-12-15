@@ -9,6 +9,7 @@ var se := 8       # 0〜10
 var text_speed := 1
 var shake := true
 var event_style := 0   # イベントの見せ方 0: ドットの芝居 1: 立ち絵
+var vibrate := true     # コントローラーの振動
 
 # 元の音量（10 段階の 8 で今までと同じ大きさになるようにする基準）
 const BGM_BASE_DB := -10.0
@@ -23,6 +24,7 @@ func _ready() -> void:
 		text_speed = int(cf.get_value("game", "text_speed", text_speed))
 		shake = bool(cf.get_value("game", "shake", shake))
 		event_style = int(cf.get_value("game", "event_style", event_style))
+		vibrate = bool(cf.get_value("game", "vibrate", vibrate))
 	apply()
 
 
@@ -33,6 +35,7 @@ func save() -> void:
 	cf.set_value("game", "text_speed", text_speed)
 	cf.set_value("game", "shake", shake)
 	cf.set_value("game", "event_style", event_style)
+	cf.set_value("game", "vibrate", vibrate)
 	cf.save(PATH)
 
 
@@ -45,6 +48,14 @@ func _db(level: int, base: float) -> float:
 func apply() -> void:
 	Bgm.set_volume(_db(bgm, BGM_BASE_DB))
 	Sfx.volume_db = _db(se, SE_BASE_DB)
+
+
+# コントローラーを震わせる（つながっている全部のパッド）。weak＝高い振動、strong＝低い振動
+func rumble(weak: float, strong: float, sec: float) -> void:
+	if not vibrate:
+		return
+	for dev in Input.get_connected_joypads():
+		Input.start_joy_vibration(dev, clampf(weak, 0.0, 1.0), clampf(strong, 0.0, 1.0), sec)
 
 
 func text_cps() -> float:
@@ -91,6 +102,16 @@ func build_panel(parent: Control, on_back: Callable) -> VBoxContainer:
 		upd3.call()
 		Sfx.play("select"))
 	v.add_child(es)
+	var vb := UI.button("", func() -> void: pass, 20)
+	var upd4 := func() -> void: vb.text = "コントローラーの振動：%s" % ("あり" if vibrate else "なし")
+	upd4.call()
+	vb.pressed.connect(func() -> void:
+		vibrate = not vibrate
+		upd4.call()
+		if vibrate:
+			rumble(0.4, 0.6, 0.15)
+		Sfx.play("select"))
+	v.add_child(vb)
 	v.add_child(UI.button("戻る", func() -> void:
 		save()
 		on_back.call(), 20))

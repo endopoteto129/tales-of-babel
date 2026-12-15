@@ -112,6 +112,25 @@ func pop() -> void:
 	play(_stack.pop_back())
 
 
+# 決めの瞬間（ジャスト・ブレイク・秘奥義）に、曲を一瞬下げて効果音を立てる
+var _duck_tw: Tween
+
+
+func duck(amount_db: float = -12.0, hold: float = 0.35, back: float = 0.5) -> void:
+	var p: AudioStreamPlayer = _players[_active]
+	if not p.playing:
+		return
+	var old_tw: Tween = _tweens.get(p)
+	if old_tw and old_tw.is_valid():
+		return   # 曲の切り替え中は触らない
+	if _duck_tw and _duck_tw.is_valid():
+		_duck_tw.kill()
+	_duck_tw = create_tween()
+	_duck_tw.tween_property(p, "volume_db", volume_db + amount_db, 0.04)
+	_duck_tw.tween_interval(hold)
+	_duck_tw.tween_property(p, "volume_db", volume_db, back)
+
+
 func set_volume(db: float) -> void:
 	volume_db = db
 	var p: AudioStreamPlayer = _players[_active]

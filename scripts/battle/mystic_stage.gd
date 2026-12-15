@@ -81,6 +81,7 @@ func _ready() -> void:
 	tw.tween_property(band, "position:x", 1400.0 if hero else -1500.0, 0.2).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN)
 	Sfx.play("slash", 0.7)
 	Sfx.play("cutin", 1.0, -2)
+	Bgm.duck(-8.0, 0.5, 0.6)
 
 
 # 型ごとの舞い：相手 T のまわりを跳びまわって打ち込む
@@ -211,6 +212,7 @@ func _strike(kind: String, p0: Vector2, p1: Vector2) -> void:
 			Sfx.play("slash", 1.0 + randf() * 0.3, -2)
 	Sfx.play("hit", 1.1, -6)
 	battle.shake(0.4)
+	Settings.rumble(0.3, 0.5, 0.08)
 	if on_strike.is_valid():
 		on_strike.call(hits)
 
@@ -231,6 +233,8 @@ func _finish() -> void:
 	Sfx.play("crit", 0.8)
 	battle.flash(Color(1, 1, 1, 0.8))
 	battle.shake(1.2)
+	Settings.rumble(0.8, 1.0, 0.45)
+	Bgm.duck(-14.0, 0.6, 0.8)
 	if on_strike.is_valid():
 		on_strike.call(-1)
 
