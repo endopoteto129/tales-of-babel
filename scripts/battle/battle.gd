@@ -211,10 +211,8 @@ func on_evade(f: Fighter, att: Fighter) -> void:
 		return
 	evade_t = time
 	popup_text(f.head() + Vector2(0, -20), "ジャスト回避！", Color(0.6, 1.0, 1.0), 24)
-	just_feedback(f)
+	just_feedback(f)   # スローは just_feedback の大きなスロー（ジャストガードと同じ）
 	law.on_just_guard(f)
-	slowmo = 0.35
-	slowmo_t = 0.3
 	Sfx.play("guard", 1.6, -4)
 	assist(att, "evade")
 
