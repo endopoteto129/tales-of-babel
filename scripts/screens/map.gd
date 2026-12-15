@@ -154,6 +154,9 @@ func _ready() -> void:
 		if paint and paint.get_size() == Vector2(W, H) * DETAIL_CELL:
 			field_paint = paint
 	_load_walk_mask(paint_path.replace(".png", "_walk.png"))
+	_unstick_symbols()
+	if walk_mask != null and blocked(ppos):
+		ppos = _nudge_free(ppos, false)
 	var gp_path := "res://assets/field_paint/f%d_gate_open.png" % Game.floor_num
 	if room == "" and GATE_PATCH.has(Game.floor_num) and ResourceLoader.exists(gp_path):
 		gate_patch = load(gp_path) as Texture2D
@@ -343,6 +346,30 @@ func _load_walk_mask(path: String) -> void:
 	if img.is_compressed():
 		img.decompress()
 	walk_mask = img
+
+
+# 細かい判定で壁の中に置かれてしまった敵シンボルを、近くの空いた場所へずらす
+func _unstick_symbols() -> void:
+	if walk_mask == null:
+		return
+	for o in objs:
+		if not (o["ch"] in ["E", "L"]) or not blocked(o["pos"], true):
+			continue
+		o["pos"] = _nudge_free(o["pos"], true)
+		o["home"] = o["pos"]
+
+
+# p のまわりで、いちばん近い通れる場所（4マス以内。なければそのまま）
+func _nudge_free(p: Vector2, for_enemy: bool) -> Vector2:
+	var r := 12.0
+	while r <= TS * 4.0:
+		for i in range(16):
+			var ang := TAU * i / 16.0
+			var q: Vector2 = p + Vector2(cos(ang), sin(ang)) * r
+			if not blocked(q, for_enemy):
+				return q
+		r += 12.0
+	return p
 
 
 # 細かい判定での地形チェック。マスクの外は壁
