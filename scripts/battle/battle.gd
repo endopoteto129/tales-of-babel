@@ -2495,6 +2495,11 @@ func _tick_chat(delta: float) -> void:
 	Sfx.play("chat", 1.0 if chat_speaker != "nine" else 1.3, -6)
 
 
+# 戦場の座標を画面の座標に（カメラの寄り・揺れ込み）
+func to_screen(p: Vector2) -> Vector2:
+	return world.position + p * world.scale
+
+
 func speaker_pos(sp: String) -> Vector2:
 	if sp == "nine":
 		return companions.nine_pos() + Vector2(0, -70)

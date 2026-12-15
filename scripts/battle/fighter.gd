@@ -125,7 +125,8 @@ func setup_party(b: Node, member: Dictionary, player: bool) -> void:
 	matk = Game.stat(cid, "matk")
 	mdef = Game.stat(cid, "mdef")
 	agi = Game.stat(cid, "agi")
-	body = Vector2(44, 96) if cid != "john" else Vector2(54, 104)
+	# 案A のドット（立ち 45〜49ドット）に合わせ、当たりも少し大きく
+	body = Vector2(48, 108) if cid != "john" else Vector2(58, 116)
 	speed = 270.0 + agi * 1.5
 	combo = data["combo"].duplicate(true)
 	for k in ["combo_plus", "perfect_guard", "crit_up", "chain_plus", "fast_cast", "iron_cast", "tp_regen"]:
@@ -197,8 +198,16 @@ func center() -> Vector2:
 	return Vector2(x, ground_y() - h - body.y / 2.0)
 
 
+var _art_h := -1.0
 func head() -> Vector2:
-	return Vector2(x, ground_y() - h - body.y - 10)
+	return Vector2(x, ground_y() - h - top_h() - 10)
+
+
+# 足元から頭のてっぺんまで（当たりの高さと絵の高さの大きい方）
+func top_h() -> float:
+	if _art_h < 0.0:
+		_art_h = ArtScript.art_height(self)
+	return maxf(body.y, _art_h * 0.92)
 
 
 func alive() -> bool:

@@ -54,11 +54,11 @@ static func draw_fighter(f: Fighter) -> void:
 	# 予備動作（敵の攻撃予告）
 	if f.team == 1 and f.state == "act" and f.act_t < f.act.get("startup", 0.0):
 		var k: float = f.act_t / max(0.01, f.act.get("startup", 0.3))
-		var top = -f.body.y - 28
+		var top = -f.top_h() - 56
 		_draw_windup(f, k, top, a)
 		_draw_counter_hint(f, top)
 	elif f.team == 1 and f.state == "act" and f.act.has("chain"):
-		_draw_counter_hint(f, -f.body.y - 28)
+		_draw_counter_hint(f, -f.top_h() - 56)
 
 
 static func _draw_charge(f: Fighter, a: float) -> void:
@@ -66,7 +66,7 @@ static func _draw_charge(f: Fighter, a: float) -> void:
 	var just: bool = f.in_just_window()
 	var st: int = mx if just else f.charge_stage()
 	var gap := 22.0
-	var y0: float = -f.body.y - 78.0
+	var y0: float = -f.top_h() - 78.0
 	var x0: float = -gap * (mx - 1) / 2.0
 	var tt: float = f.charge_t * f.charge_speed()
 	var orb: Texture2D = PixelArt.fx("charge_orb")
@@ -370,6 +370,16 @@ static func sheet_pose(f: Fighter) -> Dictionary:
 		"rot": float(body[0]) * f.facing, "scale": Vector2(body[1], body[2])}
 
 
+# 立ち絵の高さ（画面px）。絵がなければ 0
+static func art_height(f: Fighter) -> float:
+	var sheet := _sheet_of(f)
+	if sheet == null:
+		return 0.0
+	var cell: float = sheet.get_width() / 8.0
+	var rows: int = maxi(1, int(round(sheet.get_height() / cell)))
+	return PixelArt.stand_height(sheet, 8, rows) * PixelArt.SCALE
+
+
 static func _sheet_of(f: Fighter) -> Texture2D:
 	var sheet: Texture2D = null
 	if f.team == 0 and Game.flags.get("costume_swim", false):
@@ -393,14 +403,16 @@ static func _draw_sheet(f: Fighter, sheet: Texture2D, a: float) -> void:
 	if f.team == 1 and f.data.has("tint"):
 		var tn: Color = f.data["tint"]
 		mod = Color(tn.r, tn.g, tn.b, a * tn.a)
+	var white := false
 	if f.flash_t > 0.0:
-		mod = Color(2.2, 2.2, 2.2, a)
+		white = true
+		mod = Color(1, 1, 1, a)
 	elif f.invul > 0.0 and fmod(f.anim_t, 0.12) < 0.06 and f.team == 0:
 		mod.a = 0.5 * a
 	if f.state == "dead" and f.team == 1:
 		mod.a *= 0.8
 	f.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	PixelArt.draw_cell(f, sheet, 8, rows, fr.x, min(fr.y, rows - 1), Vector2.ZERO, f.facing < 0, mod)
+	PixelArt.draw_cell(f, PixelArt.silhouette(sheet) if white else sheet, 8, rows, fr.x, min(fr.y, rows - 1), Vector2.ZERO, f.facing < 0, mod)
 
 
 # 味方：傾き・伸び縮みつきで描く。術技コンボ中は術技の色の縁取りで光らせる
@@ -423,12 +435,13 @@ static func _draw_pose(f: Fighter, pose: Dictionary, a: float) -> void:
 			f.draw_set_transform(off, pose["rot"], xf)
 			f.draw_texture_rect_region(t, dst, src, glow)
 	var mod := Color(1, 1, 1, a)
+	var white := false
 	if f.flash_t > 0.0:
-		mod = Color(2.2, 2.2, 2.2, a)
+		white = true
 	elif f.invul > 0.0 and fmod(f.anim_t, 0.12) < 0.06:
 		mod.a = 0.5 * a
 	f.draw_set_transform(Vector2.ZERO, pose["rot"], xf)
-	f.draw_texture_rect_region(t, dst, src, mod)
+	f.draw_texture_rect_region(PixelArt.silhouette(t) if white else t, dst, src, mod)
 	f.draw_set_transform(Vector2.ZERO)
 
 
@@ -436,7 +449,7 @@ static func _draw_pose(f: Fighter, pose: Dictionary, a: float) -> void:
 static func _draw_chain(f: Fighter, a: float) -> void:
 	var n: int = f.chain_total
 	var gap := 22.0
-	var y0: float = -f.body.y - 80.0
+	var y0: float = -f.top_h() - 80.0
 	var x0: float = -gap * (n - 1) / 2.0
 	var col: Color = f.act.get("color", Color(0.6, 0.9, 1.0)) if not f.act.is_empty() else Color(0.6, 0.9, 1.0)
 	# 足元の輪（術技の色で回る）

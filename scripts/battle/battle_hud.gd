@@ -355,7 +355,7 @@ func _draw_enemies() -> void:
 			boss = e
 		# 詠唱（止められる技）：頭上に紫の帯。下の細い帯が「あとどれだけ殴れば止まるか」
 		if e.alive() and e.state == "act" and e.act.has("interrupt") and e.act_t < e.act.get("startup", 0.0):
-			var cp: Vector2 = e.head() + battle.world.position + Vector2(-44, -34)
+			var cp: Vector2 = battle.to_screen(e.head()) + Vector2(-44, -34)
 			var su: float = maxf(0.01, e.act.get("startup", 1.0))
 			var need: float = maxf(1.0, e.max_hp * float(e.act["interrupt"]))
 			draw_rect(Rect2(cp - Vector2(2, 2), Vector2(92, 16)), Color(0, 0, 0, 0.7))
@@ -364,7 +364,7 @@ func _draw_enemies() -> void:
 			draw_string(UI.FONT_BOLD, cp + Vector2(0, -4), "詠唱 ― 殴って止めろ", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.85, 0.75, 1.0))
 		# 頭上の小さなHPバー
 		if e.alive() and not e.data.get("boss", false) and battle.combo_tut < 0:
-			var p: Vector2 = e.head() + battle.world.position + Vector2(-30, -6)
+			var p: Vector2 = battle.to_screen(e.head()) + Vector2(-30, -6)
 			draw_rect(Rect2(p, Vector2(60, 6)), Color(0, 0, 0, 0.6))
 			draw_rect(Rect2(p, Vector2(60 * e.hp_ratio(), 6)), Color(1.0, 0.35, 0.3))
 			if e.break_t > 0.0:
@@ -393,7 +393,7 @@ func _draw_enemies() -> void:
 	# ターゲット表示
 	var tg: Fighter = battle.player_target
 	if tg and tg.alive():
-		var hp2: Vector2 = tg.head() + battle.world.position + Vector2(0, -22)
+		var hp2: Vector2 = battle.to_screen(tg.head()) + Vector2(0, -22)
 		var bobv = sin(t * 6.0) * 4.0
 		UI.poly(self, PackedVector2Array([hp2 + Vector2(-9, -14 + bobv), hp2 + Vector2(9, -14 + bobv), hp2 + Vector2(0, -2 + bobv)]), Color(1, 0.85, 0.3))
 		if not tg.data.get("boss", false) and battle.combo_tut < 0:
@@ -565,7 +565,7 @@ func _draw_just_slow() -> void:
 	draw_rect(Rect2(0, 0, 1280, 720), Color(0.05, 0.15, 0.3, 0.28 * k))
 	var p: Fighter = battle.player
 	if battle.just_slow and is_instance_valid(p):
-		var hp: Vector2 = p.head() + battle.world.position + Vector2(0, -70)
+		var hp: Vector2 = battle.to_screen(p.head()) + Vector2(0, -70)
 		var pulse: float = 0.75 + sin(t * 14.0) * 0.25
 		var txt := "%s フルチャージ！" % Game.btn("attack")
 		draw_string_outline(UI.FONT_BOLD, hp + Vector2(-160, 0), txt, HORIZONTAL_ALIGNMENT_CENTER, 320, 28, 7, Color(0, 0.05, 0.15, 0.9))
@@ -654,7 +654,7 @@ func _draw_finish_prompt() -> void:
 	var f: Fighter = battle.finish_target
 	if f == null or not is_instance_valid(f) or battle.frozen:
 		return
-	var p: Vector2 = f.head() + battle.world.position + Vector2(0, -70)
+	var p: Vector2 = battle.to_screen(f.head()) + Vector2(0, -70)
 	var pulse = 1.0 + sin(t * 9.0) * 0.12
 	var r = 30.0 * pulse
 	draw_circle(p, r + 8, Color(0, 0, 0, 0.6))
@@ -685,7 +685,7 @@ func _draw_buffs() -> void:
 # 交代：入ってきたキャラの名前を足元に小さく出す
 func on_switch(f: Fighter) -> void:
 	var l = UI.outlined(UI.label(f.display_name, 22, DB.ccolor(f.cid).lightened(0.3), true), 5)
-	l.position = f.head() + battle.world.position + Vector2(-40, -70)
+	l.position = battle.to_screen(f.head()) + Vector2(-40, -70)
 	add_child(l)
 	var tw = l.create_tween()
 	tw.tween_property(l, "position:y", l.position.y - 16, 0.5)

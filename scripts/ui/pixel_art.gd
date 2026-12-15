@@ -199,3 +199,49 @@ static func pattern_ellipse(ci: CanvasItem, t: Texture2D, frame: int, c: Vector2
 				pattern_row(ci, t, frame, c.x - hw, c.x - iw, y, mod)
 				pattern_row(ci, t, frame, c.x + iw, c.x + hw, y, mod)
 		y += SCALE
+
+
+# 1行目（立ち）のコマで、絵のいちばん上が足元から何ドット上か（HPバーなどを頭の上に置くため）
+static func stand_height(t: Texture2D, cols: int, rows: int) -> float:
+	var key := "%d#sh" % t.get_instance_id()
+	if _cache.has(key):
+		return _cache[key]
+	var img := t.get_image()
+	if img.is_compressed():
+		img.decompress()
+	var cw: int = t.get_width() / cols
+	var ch: int = t.get_height() / rows
+	var top: int = ch
+	for y in range(ch):
+		var hit := false
+		for x in range(cw * cols):
+			if img.get_pixel(x, y).a > 0.5:
+				hit = true
+				break
+		if hit:
+			top = y
+			break
+	var h: float = float(ch - top)
+	_cache[key] = h
+	return h
+
+
+# 一色の白い影絵（当たった瞬間の白い光。中間色を出さない）
+static func silhouette(t: Texture2D) -> Texture2D:
+	var key := "%d#white" % t.get_instance_id()
+	if _cache.has(key):
+		return _cache[key]
+	var img := t.get_image()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var data := img.get_data()
+	for i in range(0, data.size(), 4):
+		if data[i + 3] > 0:
+			data[i] = 255
+			data[i + 1] = 255
+			data[i + 2] = 255
+			data[i + 3] = 255
+	var out := ImageTexture.create_from_image(Image.create_from_data(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8, data))
+	_cache[key] = out
+	return out
