@@ -30,6 +30,9 @@ var ftheme := "grass"
 var field_backdrop: Texture2D
 # 層ごとに描き起こした地面の1枚絵（1マス=32ドット）。あればタイルの代わりに使う。
 var field_paint: Texture2D
+# 細かい当たり判定（assets/field_paint/<map>_walk.png、1マス4×4、白=通れる）。地形だけに使う
+var walk_mask: Image
+const WALK_SUB := 4
 var ambience: FieldAmbience
 var backdrop_mask: PackedByteArray
 var field_detail: Texture2D
@@ -150,6 +153,7 @@ func _ready() -> void:
 		var paint := load(paint_path) as Texture2D
 		if paint and paint.get_size() == Vector2(W, H) * DETAIL_CELL:
 			field_paint = paint
+	_load_walk_mask(paint_path.replace(".png", "_walk.png"))
 	var gp_path := "res://assets/field_paint/f%d_gate_open.png" % Game.floor_num
 	if room == "" and GATE_PATCH.has(Game.floor_num) and ResourceLoader.exists(gp_path):
 		gate_patch = load(gp_path) as Texture2D
@@ -325,12 +329,36 @@ func gate_open() -> bool:
 	return not fs.has("mid") or Game.flags.get("story_" + fs["mid"], false)
 
 
-func solid(x: int, y: int, for_enemy: bool = false) -> bool:
+func _load_walk_mask(path: String) -> void:
+	walk_mask = null
+	if not ResourceLoader.exists(path):
+		return
+	var tex := load(path) as Texture2D
+	if tex == null:
+		return
+	var img := tex.get_image()
+	if img == null or img.get_size() != Vector2i(W, H) * WALK_SUB:
+		push_warning("walk mask size mismatch: " + path)
+		return
+	if img.is_compressed():
+		img.decompress()
+	walk_mask = img
+
+
+# 細かい判定での地形チェック。マスクの外は壁
+func _mask_wall(p: Vector2) -> bool:
+	var q := Vector2i(int(floor(p.x / TS * WALK_SUB)), int(floor(p.y / TS * WALK_SUB)))
+	if q.x < 0 or q.y < 0 or q.x >= walk_mask.get_width() or q.y >= walk_mask.get_height():
+		return true
+	return walk_mask.get_pixelv(q).r < 0.5
+
+
+func solid(x: int, y: int, for_enemy: bool = false, skip_terrain: bool = false) -> bool:
 	var c := ch(x, y)
 	if room_people.has(Vector2i(x, y)):
 		return true
 	if c in SOLID_TILES:
-		return true
+		return not skip_terrain
 	if c == "+":
 		return for_enemy or not gate_open()
 	if for_enemy and c in "G=":
@@ -357,7 +385,10 @@ func _obj_at(x: int, y: int) -> Dictionary:
 func blocked(p: Vector2, for_enemy: bool = false) -> bool:
 	for off in [Vector2(-16, -10), Vector2(16, -10), Vector2(-16, 8), Vector2(16, 8)]:
 		var tp := tile_at(p + off)
-		if solid(tp.x, tp.y, for_enemy):
+		if walk_mask != null:
+			if _mask_wall(p + off) or solid(tp.x, tp.y, for_enemy, true):
+				return true
+		elif solid(tp.x, tp.y, for_enemy):
 			return true
 	return false
 
@@ -369,9 +400,29 @@ func move_body(p: Vector2, v: Vector2, for_enemy: bool = false) -> Vector2:
 		var nx := p + Vector2(d.x, 0)
 		if not blocked(nx, for_enemy):
 			p = nx
+		elif absf(d.y) < absf(d.x) * 0.35:
+			p = _corner_slide(p, Vector2(d.x, 0), Vector2(0, 1), for_enemy)
 		var ny := p + Vector2(0, d.y)
 		if not blocked(ny, for_enemy):
 			p = ny
+		elif absf(d.x) < absf(d.y) * 0.35:
+			p = _corner_slide(p, Vector2(0, d.y), Vector2(1, 0), for_enemy)
+	return p
+
+
+# 角に引っかかったら、近い方（最大20px）へ横に滑らせる
+const SLIDE_REACH := 20.0
+func _corner_slide(p: Vector2, step: Vector2, side: Vector2, for_enemy: bool) -> Vector2:
+	var amt := step.length()
+	var off := 4.0
+	while off <= SLIDE_REACH:
+		for sgn in [1.0, -1.0]:
+			var s: Vector2 = side * off * sgn
+			if not blocked(p + s, for_enemy) and not blocked(p + s + step, for_enemy):
+				var nudge: Vector2 = side * sgn * minf(amt, off)
+				if not blocked(p + nudge, for_enemy):
+					return p + nudge
+		off += 4.0
 	return p
 
 
