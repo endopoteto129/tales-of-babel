@@ -32,9 +32,12 @@ func _draw() -> void:
 		var r := 700.0 - i * 60.0
 		draw_circle(Vector2(640, 420), r, Color(1.0, 0.78, 0.35, 0.018 * a))
 	if art:
-		var off := fmod(t * 60.0, 1280.0)
-		draw_texture_rect(art, Rect2(-off, 0, 1280, 720), false, Color(1, 1, 1, 0.6 * a))
-		draw_texture_rect(art, Rect2(1280 - off, 0, 1280, 720), false, Color(1, 1, 1, 0.6 * a))
+		# ドット版：4倍でくっきり、4pxずつ横に流す（線や粒はコードで足さない）
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var off: float = floor(fmod(t * 60.0, 1280.0) / 4.0) * 4.0
+		draw_texture_rect(art, Rect2(-off, 0, 1280, 720), false, Color(1, 1, 1, a))
+		draw_texture_rect(art, Rect2(1280 - off, 0, 1280, 720), false, Color(1, 1, 1, a))
+		return
 	# 斜めに流れる光の帯
 	for i in range(16):
 		var y0: float = fmod(i * 97.0 + t * (180.0 + (i % 4) * 70.0), 1100.0) - 200.0

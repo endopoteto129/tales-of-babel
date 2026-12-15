@@ -285,7 +285,15 @@ func _draw() -> void:
 		PackedColorArray([ink, dk, ink, dk]))
 	if bg_tex:
 		draw_texture_rect(bg_tex, Rect2(0, 0, 1280, 720), false, Color(1, 1, 1, 0.85 * a))
-	for i in range(26):
+	var spd: Texture2D = PixelArt.fx("ms_speed")
+	if spd:
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var sn: int = PixelArt.strip_frames(spd)
+		for i in range(14):
+			var sy: float = fmod(i * 97.0 + 40.0, 720.0)
+			var sx: float = fmod(fmod(i * 233.0 - t * (900.0 + i * 37.0), 1600.0) + 1600.0, 1600.0) - 160.0
+			PixelArt.tile_x(self, spd, (i + int(t * 12.0)) % sn, sx, sx + 128.0 + (i % 3) * 64.0, sy, Color(col.r, col.g, col.b, a))
+	for i in range(0 if spd else 26):
 		var y: float = fmod(i * 97.0, 720.0)
 		var x: float = fmod(i * 233.0 - t * (900.0 + i * 37.0), 1600.0) + 1400.0
 		x = fmod(x, 1600.0) - 160.0
