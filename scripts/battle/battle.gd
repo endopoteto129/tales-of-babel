@@ -1208,7 +1208,23 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 	Sfx.play("hit_heavy" if heavy else "hit", 1.0 + randf() * 0.15, -2 if heavy else -5)
 	if crit:
 		Sfx.play("crit", 1.0, -3)
-	hitstop = max(hitstop, 0.09 if heavy else 0.05)
+	# 止め（12-15）：操作キャラの攻撃は長め（約5フレーム〜、コンボが進むほど少し長く、締めは約13フレーム）。
+	# 仲間（AI）の攻撃は全体を止めすぎないよう短く
+	if att == player:
+		var hs: float = 0.085 + minf(0.03, combo_hits * 0.0015)
+		var finisher: bool = att.in_chain() and att.chain_pos >= att.chain_total and att.chain_total >= 2 and time - finisher_hit_t > 0.6
+		if finisher:
+			finisher_hit_t = time
+			hs = 0.21
+			punch(tgt.center(), 0.08)
+		elif heavy:
+			hs = 0.13
+			punch(tgt.center(), 0.04)
+		hitstop = maxf(hitstop, hs)
+	elif att.team == 0:
+		hitstop = maxf(hitstop, 0.04 if heavy else 0.02)
+	else:
+		hitstop = maxf(hitstop, 0.09 if heavy else 0.05)
 	if heavy:
 		shake(0.45)
 	elif att.team == 0:
@@ -1470,8 +1486,19 @@ func shake(a: float) -> void:
 
 
 func flash(c: Color) -> void:
-	# 画面全体の光は控えめに（何が起きているか見えるように）
-	flash_col = Color(c.r, c.g, c.b, c.a * 0.55)
+	# 画面全体の光はごく控えめに（12-15：重さはズームと敵の光で出す）
+	flash_col = Color(c.r, c.g, c.b, minf(0.3, c.a * 0.3))
+
+
+var finisher_hit_t := -10.0
+
+
+# 一瞬のズーム（当たった所へ寄って戻る）
+func punch(at: Vector2, amt: float) -> void:
+	if focus_t > 0.0:
+		return
+	cam_focus = at
+	cam_zoom = maxf(cam_zoom, 1.0 + amt)
 
 
 # ------------------------------------------------------------ 通知
