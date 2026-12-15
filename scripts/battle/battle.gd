@@ -1146,7 +1146,12 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 			if tgt == player and randf() < 0.35:
 				callout("parry", att)
 			Sfx.play("guard", 1.4)
-			just_feedback(tgt)
+			if tgt == player:
+				just_feedback(tgt)
+			else:
+				# 仲間（AI）のジャストガード：手応えだけ。スローや操作キャラのフルチャージは出さない
+				tgt.flash_t = 0.2
+				spawn_fx("just", tgt.center(), Color(0.75, 1.0, 1.0), 0.7)
 		else:
 			var gm = 0.2 * Game.bmod("guard_mult") if tgt.team == 0 else 0.3
 			if spec.get("guardable", false) and tgt.team == 0:
