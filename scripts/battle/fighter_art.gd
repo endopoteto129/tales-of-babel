@@ -44,8 +44,13 @@ static func draw_fighter(f: Fighter) -> void:
 		f.draw_set_transform(Vector2.ZERO)
 	# ガード
 	if f.state == "guard":
+		var gtex: Texture2D = PixelArt.fx("guard")
+		if gtex:
+			f.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			var gx: float = f.facing * (f.body.x / 2.0 + 20.0)
+			PixelArt.draw_strip(f, gtex, int(f.anim_t * 10.0) % PixelArt.strip_frames(gtex), PixelArt._snap(Vector2(gx, -f.body.y / 2.0)), Color(0.55, 0.85, 1.0, a), PixelArt.SCALE, f.facing < 0)
 		var gc = Color(0.5, 0.8, 1.0, 0.45 + sin(f.anim_t * 20.0) * 0.1)
-		f.draw_arc(Vector2(f.facing * 10, -f.body.y / 2.0), f.body.y * 0.62, -PI / 2.6 if f.facing > 0 else PI - PI / 2.6, (PI / 2.6) if f.facing > 0 else PI + PI / 2.6, 16, gc, 5.0)
+		if gtex == null: f.draw_arc(Vector2(f.facing * 10, -f.body.y / 2.0), f.body.y * 0.62, -PI / 2.6 if f.facing > 0 else PI - PI / 2.6, (PI / 2.6) if f.facing > 0 else PI + PI / 2.6, 16, gc, 5.0)
 	# ガードため：頭上に段階の玉。ジャストの直後は全部が金色に光る（攻撃で最大段階）
 	if f.is_player and not f.dead and f.in_chain():
 		_draw_chain(f, a)

@@ -1427,9 +1427,7 @@ func spawn_depth_pattern(f: Fighter, act: Dictionary, tx: float, tz: float, tgt:
 func spawn_hit(pos: Vector2, c: Color, d: int, style: String, heavy: bool, crit: bool) -> void:
 	var fx = Fx.new()
 	fx.setup_hit(pos, c, d, style, heavy, crit)
-	fx.modulate.a = fx_quiet
-	if fx_quiet < 1.0:
-		fx.scale = Vector2(0.75, 0.75)
+	_quiet_fx(fx)
 	layer_fx.add_child(fx)
 	fxs.append(fx)
 
@@ -1437,9 +1435,20 @@ func spawn_hit(pos: Vector2, c: Color, d: int, style: String, heavy: bool, crit:
 func spawn_fx(k: String, pos: Vector2, c: Color, s: float = 1.0) -> void:
 	var fx = Fx.new()
 	fx.setup(k, pos, c, s * (0.75 if fx_quiet < 1.0 else 1.0))
-	fx.modulate.a = fx_quiet
+	_quiet_fx(fx)
 	layer_fx.add_child(fx)
 	fxs.append(fx)
+
+
+# 仲間（AI）の技のエフェクトは控えめに。ドットを半透明にすると煙のように見えるので、
+# 不透明のまま短く切り上げ、飾り（輪・集中線・破片）を省く
+func _quiet_fx(fx: Fx) -> void:
+	if fx_quiet >= 1.0:
+		return
+	fx.quiet = true
+	fx.life *= 0.6
+	if PixelArt.fx("hit_star") == null:
+		fx.modulate.a = fx_quiet
 
 
 func popup_text(pos: Vector2, text: String, col: Color, size: int = 22, bounce: bool = false) -> void:
@@ -1660,7 +1669,7 @@ func spawn_fx_dir(k: String, pos: Vector2, c: Color, s: float, d: int) -> void:
 	var fx = Fx.new()
 	fx.dir = d
 	fx.setup(k, pos, c, s * (0.75 if fx_quiet < 1.0 else 1.0))
-	fx.modulate.a = fx_quiet
+	_quiet_fx(fx)
 	layer_fx.add_child(fx)
 	fxs.append(fx)
 

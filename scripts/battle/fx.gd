@@ -25,6 +25,7 @@ var g_frame := Vector2i.ZERO
 var g_flip := false
 var g_rot := 0.0
 var g_scale := Vector2.ONE
+var quiet := false   # 仲間（AI）の技：短く、飾りを省く
 var realtime := false  # ヒットストップ中も止めずに動かす（ジャストの光）
 
 
@@ -219,8 +220,11 @@ func _draw_ghost(k: float) -> void:
 	var src := Rect2(cw * g_frame.x, chh * g_frame.y, cw, chh)
 	var sz := Vector2(cw, chh) * PixelArt.SCALE
 	draw_set_transform(Vector2.ZERO, g_rot, Vector2(g_scale.x * (-1.0 if g_flip else 1.0), g_scale.y) * scale_k)
-	var a: float = (1.0 - k) * 0.55
-	draw_texture_rect_region(g_tex, Rect2(Vector2(-sz.x / 2.0, -sz.y), sz), src, Color(color.r * 1.6, color.g * 1.6, color.b * 1.6, a))
+	# 昔のゲームの残像：半透明にせず、1コマおきに点滅させる（一色の影絵）
+	if int(t * 30.0) % 2 == 1:
+		draw_set_transform(Vector2.ZERO)
+		return
+	draw_texture_rect_region(PixelArt.silhouette(g_tex), Rect2(Vector2(-sz.x / 2.0, -sz.y), sz), src, Color(color.r, color.g, color.b, 1.0))
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -396,6 +400,8 @@ func _draw_hit_pix() -> void:
 	PixelArt.draw_fx(self, "hit_star_heavy" if big and PixelArt.fx("hit_star_heavy") else "hit_star", clampf(t / 0.24, 0.0, 0.999), Vector2.ZERO, col)
 	if style == "melee":
 		PixelArt.draw_fx(self, "hit_slash", clampf(t / 0.2, 0.0, 0.999), Vector2.ZERO, col, dir < 0)
+	if quiet:
+		return
 	if big or style == "magic":
 		PixelArt.draw_fx(self, "hit_ring", clampf(t / 0.3, 0.0, 0.999), Vector2.ZERO, col)
 	if big and t < 0.16:
