@@ -94,6 +94,8 @@ func _ready() -> void:
 		add_child(load("res://scripts/kitchenshot.gd").new())
 	if "--victoryshot" in args:
 		add_child(load("res://scripts/victoryshot.gd").new())
+	if "--battlemovie" in args:
+		add_child(load("res://scripts/battlemovie.gd").new())
 	if "--mysticmovie" in args:
 		add_child(load("res://scripts/mysticmovie.gd").new())
 	if "--mysticshot" in args:
