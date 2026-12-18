@@ -174,6 +174,7 @@ func goto(name: String, params: Dictionary = {}) -> void:
 	tw2.tween_property(fade, "color:a", 0.0, 0.3)
 	await tw2.finished
 	busy = false
+	_flush_held_toasts()
 
 
 func clear_toasts_if_needed() -> void:
@@ -214,10 +215,27 @@ func _pop_bgm_then(on_done: Callable) -> void:
 		on_done.call()
 
 
+# 12-18：戦闘中の称号などのお知らせは、戦闘の画面を出てからまとめて出す（戦いや結果が隠れるため）
+var _held_toasts: Array = []
+
+
 func _on_notified(text: String, kind: String) -> void:
 	if Game.quiet:
 		return
+	if screen_name == "battle":
+		_held_toasts.append([text, kind])
+		return
 	toast(text, kind)
+
+
+func _flush_held_toasts() -> void:
+	if screen_name == "battle" or _held_toasts.is_empty():
+		return
+	var held := _held_toasts.duplicate()
+	_held_toasts.clear()
+	for i in range(held.size()):
+		await get_tree().create_timer(0.6 + 0.5 * i).timeout
+		toast(held[i][0], held[i][1])
 
 
 # チュートリアルを表示し、閉じられるまで待つ

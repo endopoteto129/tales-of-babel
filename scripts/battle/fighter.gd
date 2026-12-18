@@ -371,6 +371,9 @@ func _physics(dt: float) -> void:
 		# 攻撃を構えている敵は、技の演出より手前に（予兆を最優先で見せる）
 		if team == 1 and state == "act" and act_t < float(act.get("startup", 0.0)):
 			z_index += 400
+		# 操作キャラは仲間より手前に（重なっても自分を見失わない）
+		if is_player:
+			z_index += 140
 		if is_player and get_parent() is CanvasGroup:
 			# 輪郭線の入れ物ごと奥行き順に並べる
 			get_parent().z_index = z_index
@@ -1033,7 +1036,7 @@ func take_hit(dmg: int, knock: float, launch: float, from_dir: int, stun: float,
 	hp = max(0.0, hp - dmg)
 	if team == 1 and battle.combo_tut >= 0:
 		hp = max_hp
-	flash_t = 0.12
+	flash_t = 0.07
 	if is_player and state != "guard":
 		Sfx.stop_charge()
 	if team == 0:

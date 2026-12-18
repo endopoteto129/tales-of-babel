@@ -1005,7 +1005,7 @@ func _shortcut(i: int) -> void:
 	for aid in f.arte_slots:
 		if aid != "":
 			f.shortcut_req = aid
-			popup_text(f.head() + Vector2(0, -30), "指示：" + DB.arte(aid)["name"], Color(0.7, 0.9, 1.0), 16)
+			pass
 			return
 
 
@@ -1166,7 +1166,8 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 			if tgt.team == 0:
 				tgt.tp = min(tgt.max_tp, tgt.tp + Game.bmod("guard_tp"))
 			Sfx.play("guard")
-			popup_text(tgt.head(), "GUARD", Color(0.6, 0.85, 1.0), 18)
+			if tgt == player:
+				popup_text(tgt.head(), "GUARD", Color(0.6, 0.85, 1.0), 18)
 		spawn_fx("guard", tgt.center() + Vector2(-dir * 20, 0), Color(0.6, 0.85, 1.0))
 		tgt.vx = dir * 120.0
 		if idmg > 0 and _try_cover(att, tgt, idmg):
@@ -1248,7 +1249,7 @@ func apply_hit(att: Fighter, tgt: Fighter, spec: Dictionary, power: float, range
 		if not lh.is_empty() and lh[0] != att and time - lh[1] < 1.2:
 			gain += LINK_PER_CHAIN * Game.bmod("link_gain_mult")
 			if randf() < 0.12:
-				popup_text(tgt.head() + Vector2(0, -40), "連携！", Color(1.0, 0.75, 0.9), 22)
+				pass
 		last_hitter[tgt] = [att, time]
 		if att == player and att.in_chain():
 			combo_tut_hit = true
@@ -1287,12 +1288,9 @@ func _dmg_number(tgt: Fighter, n: int, crit: bool, extra: String, ally: bool) ->
 	var sx: float = clamp(tgt.body.x * 0.45, 20.0, 90.0)
 	var p = tgt.head() + Vector2(randf_range(-sx, sx), randf_range(-10, 4 + sx * 0.3))
 	if fx_quiet < 1.0:
-		# 仲間の与ダメージは小さく、薄く
-		popup_text(p, str(n), Color(col.r, col.g, col.b, 0.6), 18, false)
+		# 12-18：仲間（AI）の与ダメージの数字は出さない（画面が数字で埋まって何が起きているか分からなくなる）
 		return
 	popup_text(p, str(n), col, 30 if crit else 24, true)
-	if crit:
-		popup_text(p + Vector2(0, -28), "CRITICAL", Color(1, 0.8, 0.3), 16)
 	# 同じ敵の「WEAK」などは、短い間に何度も出さない（文字が重なって読めなくなるため）
 	var now := Time.get_ticks_msec()
 	if extra != "" and now - int(_extra_shown.get(tgt, 0)) < 900:
@@ -1475,13 +1473,13 @@ func _separate_allies(dt: float) -> void:
 	var ps: Array = party.filter(func(f) -> bool: return f.alive() and f.state in ["idle", "move", "guard", "cast", "act"])
 	# 敵が一体（ボス戦など）だと全員が同じ所に集まりやすいので、間隔を広めにとる
 	var solo: bool = enemies.filter(func(e) -> bool: return e.alive()).size() == 1
-	var gap: float = 130.0 if solo else 118.0
+	var gap: float = 150.0 if solo else 136.0
 	for i in range(ps.size()):
 		for j in range(i + 1, ps.size()):
 			var a: Fighter = ps[i]
 			var b: Fighter = ps[j]
 			var dx: float = b.x - a.x
-			if abs(dx) < gap and abs(b.z - a.z) < 28.0:
+			if abs(dx) < gap and abs(b.z - a.z) < 60.0:
 				# 近すぎるときは奥行きでもずらす（技の途中でも少しだけ）
 				if depth and (abs(dx) < 4.0 or solo):
 					var zs: float = 1.0 if b.z <= a.z else -1.0
@@ -1549,6 +1547,9 @@ func on_arte_used(f: Fighter, name: String, level: int, aid: String = "") -> voi
 	law.on_arte(f, aid if aid != "" else name)
 	if f == player:
 		hud.show_arte_name(name, level)
+	elif f.team == 0:
+		# 12-18：仲間の技名は頭上に出さない（操作キャラと、敵の技名だけ）
+		pass
 	else:
 		var col = Color(0.8, 0.9, 1.0) if f.team == 0 else Color(1.0, 0.6, 0.55)
 		var lbl = UI.outlined(UI.label(name, 18, col, true), 5)
@@ -2403,6 +2404,9 @@ func chat(event: String, ctx: Dictionary) -> void:
 		return
 	if chat_cd > 0.0 and event not in ["start", "start_boss", "victory", "boss_phase", "ally_ko", "analysis", "link_used", "ovl", "mystic_used"]:
 		return
+	# 12-18：OVL中・秘奥義中は、きっかけの一言以外のおしゃべりを止める
+	if (ovl_t > 0.0 or frozen) and event not in ["ovl", "mystic_used", "victory"]:
+		return
 	var cands: Array = []
 	var list: Array = DB.Chats.DATA[event]
 	for i in range(list.size()):
@@ -2432,7 +2436,7 @@ func chat(event: String, ctx: Dictionary) -> void:
 	Game.flags["_chat_recent"] = recent
 	for line in pick[1]["lines"]:
 		chat_queue.append(line)
-	chat_cd = 5.0
+	chat_cd = 9.0
 
 
 func _chat_ok(c: Dictionary, ctx: Dictionary) -> bool:
@@ -2483,7 +2487,10 @@ func _tick_chat(delta: float) -> void:
 	chat_cd = max(0.0, chat_cd - delta)
 	if chat_t > 0.0:
 		chat_t -= delta
-		if is_instance_valid(chat_bubble):
+		if is_instance_valid(chat_bubble) and chat_speaker == "pots":
+			# ポッツの解説は戦いの上に重ねず、左上に固定
+			chat_bubble.position = Vector2(12, 100)
+		elif is_instance_valid(chat_bubble):
 			var anchor = speaker_pos(chat_speaker)
 			chat_bubble.position = anchor - Vector2(chat_bubble.size.x / 2.0, chat_bubble.size.y + 8) + world.position - shake_off
 			chat_bubble.position.x = clamp(chat_bubble.position.x, 8, 1272 - chat_bubble.size.x)

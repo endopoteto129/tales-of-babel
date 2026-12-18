@@ -410,8 +410,12 @@ static func _draw_sheet(f: Fighter, sheet: Texture2D, a: float) -> void:
 		mod = Color(tn.r, tn.g, tn.b, a * tn.a)
 	var white := false
 	if f.flash_t > 0.0:
-		white = true
-		mod = Color(1, 1, 1, a)
+		# 敵は白抜きにせず赤みを差すだけ（形が消えず、何が起きたか追える）
+		if f.team == 1:
+			mod = Color(1.0, 0.55, 0.5, a)
+		else:
+			white = true
+			mod = Color(1, 1, 1, a)
 	elif f.invul > 0.0 and fmod(f.anim_t, 0.12) < 0.06 and f.team == 0:
 		mod.a = 0.5 * a
 	if f.state == "dead" and f.team == 1:
@@ -440,6 +444,9 @@ static func _draw_pose(f: Fighter, pose: Dictionary, a: float) -> void:
 			f.draw_set_transform(off, pose["rot"], xf)
 			f.draw_texture_rect_region(t, dst, src, glow)
 	var mod := Color(1, 1, 1, a)
+	# 12-18：操作キャラ以外の仲間は少し暗く沈め、自分がどこにいるか一目でわかるように
+	if not f.is_player and f.team == 0 and f.battle != null and not f.battle.ended:
+		mod = Color(0.66, 0.66, 0.76, a)
 	var white := false
 	if f.flash_t > 0.0:
 		white = true

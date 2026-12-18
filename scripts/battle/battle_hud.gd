@@ -460,9 +460,10 @@ func _draw_link() -> void:
 func _draw_ovl_gauge() -> void:
 	if not battle.ovl_unlocked():
 		return
-	var x := 980.0
-	var y := 546.0 + _gauge_dy()
-	var w := 284.0
+	# 12-18：足元の戦いに被らないよう、右上の空いた所へ小さく
+	var w := 220.0
+	var x := 1268.0 - w
+	var y := 12.0
 	var on: bool = battle.ovl_t > 0.0
 	var k: float = battle.ovl_t / battle.OVL_TIME if on else battle.ovl_gauge / battle.OVL_MAX
 	var full: bool = not on and k >= 1.0
@@ -509,42 +510,32 @@ func _draw_ovl_gauge() -> void:
 
 # OVL中だけ、画面の上中央に大きな秘奥義ゲージ。3段で、1段ごとに加わる人数が増える
 func _draw_myst() -> void:
-	var w := 660.0
-	var h := 30.0
-	var x := 640.0 - w / 2.0
-	var y := 150.0 if battle.enemies.any(func(e) -> bool: return e.data.get("boss", false)) else 110.0
+	# 12-18：画面の上に大きく出すと戦いが見えなくなるので、右下のOVLゲージのすぐ上に小さくまとめる
+	var w := 212.0
+	var h := 12.0
+	var x := 1264.0 - w
+	var y := 90.0
 	var pulse: float = 0.6 + sin(t * 9.0) * 0.4
 	var segs: int = int(battle.myst / battle.MYST_SEG)
-	# 帯の背景
-	draw_rect(Rect2(x - 120, y - 30, w + 240, h + 58), Color(0.02, 0.02, 0.08, 0.55))
-	draw_rect(Rect2(x - 120, y - 30, w + 240, h + 58), Color(1.0, 0.85, 0.4, 0.5), false, 2.0)
-	draw_string_outline(UI.font_head(), Vector2(x - 110, y + 23), "秘奥義", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 6, Color(0.05, 0.02, 0.0, 0.9))
-	draw_string(UI.font_head(), Vector2(x - 110, y + 23), "秘奥義", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color(1.0, 0.8, 0.4))
-	var who: String = DB.cname(battle.player.cid) if is_instance_valid(battle.player) else ""
-	var labels := [who + " 単独", "＋仲間ひとり", "＋仲間ふたり"]
+	draw_rect(Rect2(x - 8, y - 26, w + 16, h + 34), Color(0.02, 0.02, 0.08, 0.7))
+	draw_rect(Rect2(x - 8, y - 26, w + 16, h + 34), Color(1.0, 0.85, 0.4, 0.6), false, 2.0)
+	var tip := "%s 秘奥義 ×%d" % [Game.btn("overlimit"), segs] if segs >= 1 else "秘奥義"
+	draw_string_outline(UI.FONT_BOLD, Vector2(x, y - 8), tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color(0, 0, 0, 0.8))
+	draw_string(UI.FONT_BOLD, Vector2(x, y - 8), tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.85, 0.45, pulse if segs >= 1 else 0.9))
+	UI.bar(self, Rect2(x + 130, y - 16, w - 130, 5), battle.ovl_t / battle.OVL_TIME, Color(1.0, 0.85, 0.35))
 	var cols := [Color(1.0, 0.55, 0.35), Color(1.0, 0.75, 0.35), Color(1.0, 0.95, 0.5)]
-	var sw: float = (w - 16.0) / 3.0
+	var sw: float = (w - 8.0) / 3.0
 	for i in range(3):
-		var r := Rect2(x + i * (sw + 8.0), y, sw, h)
+		var r := Rect2(x + i * (sw + 4.0), y, sw, h)
 		var k: float = clampf((battle.myst - i * battle.MYST_SEG) / battle.MYST_SEG, 0.0, 1.0)
 		draw_rect(r, Color(0.08, 0.04, 0.02, 0.9))
 		var c: Color = cols[i]
 		if k < 1.0:
 			c = c.darkened(0.4)
 		draw_rect(Rect2(r.position, Vector2(sw * k, h)), c)
-		if k >= 1.0:
-			draw_rect(r.grow(2.0), Color(1, 1, 1, 0.5 * pulse), false, 3.0)
-		draw_rect(r, Color(1.0, 0.85, 0.45, 0.9), false, 2.0)
-		var lc := Color(0.1, 0.05, 0.0) if k >= 0.6 else Color(1.0, 0.9, 0.75)
-		draw_string(UI.FONT_BOLD, r.position + Vector2(0, 21), labels[i], HORIZONTAL_ALIGNMENT_CENTER, sw, 16, lc)
+		draw_rect(r, Color(1.0, 0.85, 0.45, 0.9 if k < 1.0 else pulse), false, 2.0)
 	if myst_flash_t > 0.0:
-		draw_rect(Rect2(x - 6, y - 6, w + 12, h + 12), Color(1, 1, 0.8, myst_flash_t), false, 6.0)
-	# ボタン案内とOVLの残り時間
-	var tip := "%s で秘奥義（%d人）" % [Game.btn("overlimit"), segs] if segs >= 1 else "攻撃を当ててためる"
-	draw_string_outline(UI.FONT_BOLD, Vector2(x, y + h + 22), tip, HORIZONTAL_ALIGNMENT_CENTER, w, 18, 4, Color(0, 0, 0, 0.8))
-	draw_string(UI.FONT_BOLD, Vector2(x, y + h + 22), tip, HORIZONTAL_ALIGNMENT_CENTER, w, 18, Color(1.0, 0.85, 0.45, pulse if segs >= 1 else 0.8))
-	draw_string(UI.FONT_BOLD, Vector2(x - 110, y - 10), "OVER LIMIT", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.85, 0.35))
-	UI.bar(self, Rect2(x, y - 18, w, 6), battle.ovl_t / battle.OVL_TIME, Color(1.0, 0.85, 0.35))
+		draw_rect(Rect2(x - 6, y - 4, w + 12, h + 8), Color(1, 1, 0.8, myst_flash_t), false, 4.0)
 
 
 # ジャストのスロー：画面の縁を青く沈め、操作キャラの頭上に「攻撃でフルチャージ」

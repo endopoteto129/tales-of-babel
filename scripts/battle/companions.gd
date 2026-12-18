@@ -19,7 +19,7 @@ func tick(dt: float) -> void:
 	t += dt
 	cheer_t = max(0.0, cheer_t - dt)
 	if battle.player:
-		var target: Vector2 = battle.player.head() + Vector2(-battle.player.facing * 50, -40 + sin(t * 3.0) * 8)
+		var target: Vector2 = battle.player.head() + Vector2(-battle.player.facing * 130, -90 + sin(t * 3.0) * 8)
 		pots_p = pots_p.lerp(target, min(1.0, dt * 3.0))
 	# 戦闘から離れた後ろに隠れる
 	var leftmost = 1e9
