@@ -52,6 +52,16 @@ func setup(b: Node, f: Fighter, s: Dictionary, x: float, pw: float) -> void:
 	full_depth = shape != "ring" and ((dz < 0.0 and (asp.get("at_self", false) or w >= 900)) or dz >= battle.Z_MAX)
 	if full_depth:
 		z = 0.0
+	elif battle.depth:
+		# 12-23 広いフィールド：奥行きは横と同じ尺度。円は本当の円に、旧データの浅い奥行きは広げる
+		if shape == "circle":
+			dz = w * 0.5
+		elif dz >= 0.0 and shape != "ring":
+			dz *= battle.ZS
+		elif dz < 0.0 and team == 1 and shape not in ["quake", "wave", "ring"]:
+			# 奥行き指定のない敵の範囲技も、床に円で範囲を示してその通りに当てる
+			ellipse_foot = true
+			dz = clampf(w * 0.45, 70.0, 260.0)
 	position = Vector2(cx, battle.GROUND_Y - (z * battle.Z_TO_Y if battle.depth else 0.0))
 	for i in range(16):
 		rnd.append(Vector2(randf(), randf()))
@@ -75,7 +85,7 @@ func tick(dt: float) -> void:
 
 # 2.5D：床の位置 (x, z) にいる幅 bw の相手が、この範囲に入っているか（AIの回避判断用）
 func covers(x: float, zz: float, bw: float) -> bool:
-	if shape == "circle" or shape == "ring":
+	if _ellipse():
 		var ex: float = (x - cx) / (w / 2.0 + bw / 2.0)
 		var ez: float = (zz - z) / max(1.0, dz + 10.0)
 		var r2: float = ex * ex + ez * ez
@@ -85,6 +95,13 @@ func covers(x: float, zz: float, bw: float) -> bool:
 	var in_x: bool = abs(x - cx) < w / 2.0 + bw / 2.0
 	var in_z: bool = full_depth or abs(zz - z) < dz + 10.0
 	return in_x and in_z
+
+
+var ellipse_foot := false
+
+
+func _ellipse() -> bool:
+	return shape == "circle" or shape == "ring" or ellipse_foot
 
 
 func ring_hits(f: Fighter) -> bool:
@@ -122,8 +139,8 @@ func _pulse() -> void:
 			continue
 		if (full_depth or dz >= 0.0) and battle.depth:
 			r.position.y = f.ground_y() - hgt
-		var hit_depth: bool = full_depth or (battle.depth_ok(z, f.z, dz + 10.0) if dz >= 0.0 else battle.depth_ok(z, f.z, battle.DEPTH_HIT * 1.5))
-		if (shape == "circle" or shape == "ring") and battle.depth:
+		var hit_depth: bool = full_depth or (battle.depth_ok(z, f.z, dz + 10.0) if dz >= 0.0 else battle.depth_ok(z, f.z, maxf(battle.DEPTH_HIT * 1.5, w * 0.35)))
+		if _ellipse() and battle.depth:
 			hit_depth = covers(f.x, f.z, f.body.x) and f.h < hgt
 			if shape == "ring" and hit_depth:
 				r = Rect2(f.body_rect().position, f.body_rect().size)  # 輪は床の判定だけで当てる
@@ -160,7 +177,7 @@ func _draw_floor_marker(p: float, active: float) -> void:
 	if shape == "ring":
 		_draw_ring_marker(p, active, col, a)
 		return
-	if shape == "circle":
+	if _ellipse():
 		var ry: float = dz * battle.Z_TO_Y
 		var pts := PackedVector2Array()
 		for i in range(33):
@@ -260,7 +277,7 @@ func _draw_floor_marker_pix(p: float, active: float) -> void:
 	var pp: float = clampf(p, 0.0, 1.0) if active <= 0.0 else 1.0
 	var z0: float = 0.0 if full_depth else max(0.0, z - dz)
 	var z1: float = battle.Z_MAX if full_depth else min(battle.Z_MAX, z + dz)
-	if shape == "circle" or shape == "ring":
+	if _ellipse():
 		var rx: float = w / 2.0
 		var ry: float = dz * battle.Z_TO_Y
 		var hole: float = inner if shape == "ring" else 0.0
@@ -355,7 +372,7 @@ func _draw() -> void:
 	var floor_mark: bool = battle.depth and team == 1 and (dz >= 0.0 or full_depth)
 	if floor_mark and t < delay:
 		_draw_floor_marker(t / max(0.01, delay), 0.0)
-		if shape in ["lane", "column", "circle", "ring"]:
+		if shape in ["lane", "column", "circle", "ring"] or ellipse_foot:
 			return
 	if t < delay:
 		# 予告
@@ -373,7 +390,7 @@ func _draw() -> void:
 	k = (t - delay) / max(0.01, hits * interval + 0.45)
 	var a: float = clamp(1.0 - k, 0.0, 1.0)
 	var c = Color(color.r, color.g, color.b, a)
-	if floor_mark and shape in ["lane", "column", "circle", "ring"]:
+	if floor_mark and (shape in ["lane", "column", "circle", "ring"] or ellipse_foot):
 		_draw_floor_marker(1.0, a)
 	# ドット絵（正方形のコマを横に並べた画像）があれば、範囲いっぱいに引き伸ばして描く
 	var artwork: String = asp.get("art", "")

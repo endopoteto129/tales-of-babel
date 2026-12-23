@@ -4,6 +4,10 @@ extends Node2D
 var deco := "grass"
 var boss := false
 var depth := false   # 2.5D のときは、奥行きのある地面を描く
+var cam_x := 0.0     # 戦闘カメラの位置（背景は遅れて流し、床はカメラと一緒に流す）
+var cam_zoom := 1.0
+const PARALLAX := 0.45
+const FLOOR_BACK := 420.0 * 0.48   # battle.gd の Z_MAX × Z_TO_Y
 var t := 0.0
 var rnd: Array = []
 var _background_tex: Texture2D
@@ -45,7 +49,19 @@ func _draw() -> void:
 	# 高精細版（640×360）または従来版（320×180）を画面全体に描く。
 	if _background_tex != null:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		draw_texture_rect(_background_tex, Rect2(0, 0, 1280, 720), false)
+		# 背景は1枚絵なので、左右に鏡写しでつないで遅れて流す（継ぎ目が出ない）
+		var px: float = -cam_x * PARALLAX
+		var k0: int = int(floor(-px / 1280.0))
+		for k in range(k0 - 1, k0 + 2):
+			var x0: float = px + k * 1280.0
+			if x0 > 1280.0 or x0 < -1280.0:
+				continue
+			if posmod(k, 2) == 1:
+				draw_set_transform(Vector2(x0 + 1280.0, 0), 0.0, Vector2(-1, 1))
+			else:
+				draw_set_transform(Vector2(x0, 0))
+			draw_texture_rect(_background_tex, Rect2(0, 0, 1280, 720), false)
+		draw_set_transform(Vector2.ZERO)
 		if depth:
 			_depth_floor(gr)
 		return
@@ -152,8 +168,9 @@ func _draw() -> void:
 # 奥へ向かって狭まる床。手前（y=600）から奥（Z_MAX の高さ）まで
 func _depth_floor(gr: Color) -> void:
 	var gy: float = 600.0
-	var back: float = gy - 130.0 * 0.75 - 14.0
-	var vp := Vector2(640, back - 260.0)   # 消失点
+	gy = (gy - 590.0) * cam_zoom + 590.0
+	var back: float = gy - FLOOR_BACK * cam_zoom - 14.0
+	var vp := Vector2(640, back - 420.0)   # 消失点
 	for i in range(12):
 		var y0 = lerpf(back, gy, i / 12.0)
 		var y1 = lerpf(back, gy, (i + 1) / 12.0)
@@ -163,10 +180,15 @@ func _depth_floor(gr: Color) -> void:
 	for i in range(5):
 		var y = lerpf(back, gy, (i + 1) / 6.0)
 		draw_line(Vector2(-40, y), Vector2(1320, y), Color(gr.darkened(0.4), 0.22), 2)
-	for i in range(-4, 17):
-		var bx = i * 100.0 - 160.0
+	# 床の縦線はカメラと一緒に流れる（どれだけ動いたかが足元でわかる）
+	var step := 120.0
+	var first: float = floor((cam_x - 600.0) / step) * step
+	var wx: float = first
+	while wx < cam_x + 1900.0:
+		var bx: float = (wx - cam_x - 640.0) * cam_zoom + 640.0
 		var top = vp.lerp(Vector2(bx, gy), (back - vp.y) / (gy - vp.y))
 		draw_line(top, Vector2(bx, gy), Color(gr.darkened(0.4), 0.18), 2)
+		wx += step
 	draw_rect(Rect2(-40, gy, 1360, 4), Color(gr.lightened(0.3), 0.6))
 
 

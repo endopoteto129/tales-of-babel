@@ -25,7 +25,9 @@ func tick(dt: float) -> void:
 	var leftmost = 1e9
 	for p in battle.party:
 		leftmost = min(leftmost, p.x)
-	nine_x = lerp(nine_x, clamp(leftmost - 120.0, 84.0, 200.0), min(1.0, dt * 1.5))
+	# 広いフィールド：画面の左端寄り（カメラについてくる）、仲間より後ろ
+	var cx: float = battle.cam_x
+	nine_x = lerp(nine_x, clamp(leftmost - 120.0, cx + 60.0, cx + 200.0), min(1.0, dt * 1.5))
 	queue_redraw()
 
 

@@ -134,6 +134,7 @@ func _draw() -> void:
 		_draw_shatter()
 	_draw_party()
 	_draw_enemies()
+	_draw_offscreen()
 	_draw_link()
 	_draw_ovl_gauge()
 	if battle.ovl_t > 0.0 and not battle.frozen:
@@ -454,6 +455,32 @@ func _draw_link() -> void:
 	for tp in tips:
 		draw_string(UI.FONT_BOLD, Vector2(tx, y - 8), tp[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, tp[1])
 		tx += UI.FONT_BOLD.get_string_size(tp[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 16.0
+
+
+# 12-23 広いフィールド：画面の外にいる敵の向きを、画面の端に矢印で示す。攻撃を構えていれば赤く点滅
+func _draw_offscreen() -> void:
+	if battle.ended or battle.frozen:
+		return
+	for e in battle.enemies:
+		if not is_instance_valid(e) or not e.alive():
+			continue
+		var sp: Vector2 = battle.to_screen(e.position + Vector2(0, -50))
+		if sp.x >= -10.0 and sp.x <= 1290.0:
+			continue
+		var right: bool = sp.x > 1280.0
+		var ex: float = 1250.0 if right else 30.0
+		var ey: float = clampf(sp.y, 150.0, 560.0)
+		var warn: bool = e.state == "act" and e.act_t < float(e.act.get("startup", 0.0))
+		var pulse: float = 0.6 + 0.4 * sin(t * (16.0 if warn else 5.0))
+		var col := Color(1.0, 0.25, 0.2, pulse) if warn else Color(1.0, 0.85, 0.5, 0.75 * pulse + 0.2)
+		var d: float = 1.0 if right else -1.0
+		var tri := PackedVector2Array([Vector2(ex + d * 18.0, ey), Vector2(ex - d * 8.0, ey - 16.0), Vector2(ex - d * 8.0, ey + 16.0)])
+		UI.poly(self, tri, Color(0, 0, 0, 0.6))
+		var tri2 := PackedVector2Array([Vector2(ex + d * 14.0, ey), Vector2(ex - d * 5.0, ey - 12.0), Vector2(ex - d * 5.0, ey + 12.0)])
+		UI.poly(self, tri2, col)
+		if warn:
+			draw_string_outline(UI.FONT_BOLD, Vector2(ex - d * 30.0 - 8.0, ey + 9.0), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 5, Color(0, 0, 0, 0.9))
+			draw_string(UI.FONT_BOLD, Vector2(ex - d * 30.0 - 8.0, ey + 9.0), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color(1.0, 0.35, 0.3))
 
 
 # OVLゲージ：右下。藍の札に金の二重枠、明朝の「OVER LIMIT」。満タンで光が走り、ボタンを出す。OVL中は残り時間

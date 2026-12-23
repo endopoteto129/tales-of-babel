@@ -365,7 +365,7 @@ func _physics(dt: float) -> void:
 	if battle.depth:
 		z = clampf(z + vz * dt, 0.0, battle.Z_MAX)
 		# 奥ほど小さく、手前のキャラが上に重なるように描く
-		var sc: float = 1.0 - z / battle.Z_MAX * 0.2
+		var sc: float = 1.0 - z / battle.Z_MAX * 0.26
 		scale = Vector2(sc, sc)
 		z_index = int(battle.Z_MAX - z)
 		# 攻撃を構えている敵は、技の演出より手前に（予兆を最優先で見せる）
@@ -452,7 +452,7 @@ func _player_control(dt: float) -> void:
 		_depth_assist()
 		start_normal()
 		return
-	vz = dz * speed * 0.8
+	vz = dz * speed * 1.0
 	if abs(dir) > 0.2 or abs(dz) > 0.2:
 		if abs(dir) > 0.2:
 			facing = 1 if dir > 0 else -1
@@ -488,8 +488,17 @@ func _ai_depth() -> void:
 	if t == null or not t.alive() or state not in ["idle", "move"]:
 		vz = 0.0
 		return
-	var dz: float = t.z - z
-	vz = signf(dz) * speed * 0.55 if abs(dz) > battle.DEPTH_HIT * 0.5 else 0.0
+	var tz: float = t.z
+	if team == 0:
+		# 12-23：仲間は敵を囲むように奥行きをずらして立つ（術・銃は大きく、近接は当たる範囲で少し）
+		var idx: int = maxi(0, battle.party.find(self))
+		var sgn: float = 1.0 if idx % 2 == 0 else -1.0
+		var off: float = (130.0 if role in ["caster", "gunner"] else 36.0) * sgn
+		tz = clampf(t.z + off, 0.0, battle.Z_MAX)
+		if tz == 0.0 or tz == battle.Z_MAX:
+			tz = clampf(t.z - off, 0.0, battle.Z_MAX)
+	var dz: float = tz - z
+	vz = clampf(dz * 4.0, -speed * 0.9, speed * 0.9) if abs(dz) > battle.DEPTH_HIT * 0.4 else 0.0
 
 
 # 2.5D：味方AIは、床に予告された敵の技の範囲から逃げる
@@ -498,7 +507,7 @@ func _ai_escape() -> void:
 	if v == Vector2.ZERO:
 		return
 	vx = v.x * speed
-	vz = v.y * speed * 0.8
+	vz = v.y * speed
 	if abs(v.x) > 0.1:
 		facing = 1 if v.x > 0 else -1
 	if state != "move" and on_ground():
@@ -546,8 +555,8 @@ func _depth_assist() -> void:
 	if not battle.depth or t == null or not t.alive():
 		return
 	var dz: float = t.z - z
-	if abs(dz) < 70.0:
-		z += clampf(dz, -24.0, 24.0)
+	if abs(dz) < 180.0:
+		z += clampf(dz, -60.0, 60.0)
 
 
 func _auto_face() -> void:

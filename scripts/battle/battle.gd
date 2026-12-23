@@ -3,13 +3,17 @@ extends Node2D
 
 const MysticStage = preload("res://scripts/battle/mystic_stage.gd")
 
-const LEFT := 40.0
-const RIGHT := 1240.0
+# 12-23：フィールドを画面約2枚分の横幅と深い奥行きに広げ、カメラが追う（奥行きも横と同じ尺度）
+const LEFT := -560.0
+const RIGHT := 1840.0
 const GROUND_Y := 600.0
 # 2.5D：奥行き z を持たせる。z が大きいほど奥（画面の上・小さく描く）
-const Z_MAX := 130.0
-const Z_TO_Y := 0.75       # 奥行き1あたり、画面上で何ピクセル上にずらすか
-const DEPTH_HIT := 34.0    # この奥行き差までなら攻撃が当たる
+const Z_MAX := 420.0
+const Z_TO_Y := 0.48       # 奥行き1あたり、画面上で何ピクセル上にずらすか
+const DEPTH_HIT := 58.0    # この奥行き差までなら攻撃が当たる
+const ZS := 3.2            # 旧データ（奥行き130の頃）の奥行きの数値を今の尺度に直す倍率
+var cam_x := 0.0           # カメラ：画面の中央に映るワールドの x は cam_x + 640
+const CAM_BASE := 0.86     # ふだんは少し引いて、広い範囲を映す
 var depth := false
 
 const HudScript := preload("res://scripts/battle/battle_hud.gd")
@@ -168,7 +172,7 @@ func _ready() -> void:
 		f.x = px - i * 80.0
 		f.facing = 1
 		if depth:
-			f.z = [60.0, 20.0, 100.0, 40.0][i % 4]
+			f.z = [200.0, 110.0, 300.0, 150.0][i % 4]
 		_add_fighter(f)
 		party.append(f)
 		if i == 0:
@@ -188,10 +192,12 @@ func _ready() -> void:
 		if ids.size() > 1 and e.data.get("boss", false):
 			e.x = 1000.0
 		if depth:
-			e.z = 60.0 if e.data.get("boss", false) else [60.0, 25.0, 100.0, 45.0][i % 4]
+			e.z = 210.0 if e.data.get("boss", false) else [200.0, 90.0, 330.0, 140.0][i % 4]
 		_add_fighter(e)
 		enemies.append(e)
 	player_target = enemies[0]
+	_tick_camera(10.0)
+	cam_focus = Vector2(cam_x + 640.0, GROUND_Y - 10.0)
 	law = LawScript.new()
 	law.setup(self)
 	first_strike_t = Game.bmod("first_strike")
@@ -476,7 +482,7 @@ func _intro() -> void:
 		return
 	started = true
 	if adv_text != "":
-		popup_text(Vector2(640, 380), adv_text, Color(1.0, 0.5, 0.45) if ambush_t > 0.0 else Color(0.6, 0.9, 1.0), 30, true)
+		popup_text(Vector2(640 + cam_x, 380), adv_text, Color(1.0, 0.5, 0.45) if ambush_t > 0.0 else Color(0.6, 0.9, 1.0), 30, true)
 		if ambush_t > 0.0:
 			Sfx.play("warn", 0.9)
 			for p in party:
@@ -630,7 +636,10 @@ func _process(delta: float) -> void:
 	_tick_focus(delta)
 	world.scale = Vector2(cam_zoom, cam_zoom)
 	shake_off = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake_amt * 10.0
-	world.position = shake_off + cam_focus * (1.0 - cam_zoom)
+	_tick_camera(delta)
+	world.position = shake_off + cam_focus * (1.0 - cam_zoom) - Vector2(cam_x, 0)
+	bg.cam_x = cam_x
+	bg.cam_zoom = cam_zoom
 	flash_col.a = max(0.0, flash_col.a - delta * 2.0)
 	if player_target == null or not player_target.alive():
 		player_target = nearest_enemy(player) if player else null
@@ -700,7 +709,7 @@ var skill_uses := 0
 var counter_count := 0
 var focus_f: Fighter = null       # 操作が移った瞬間に目立たせる仲間
 var focus_t := 0.0
-var cam_zoom := 1.0
+var cam_zoom := CAM_BASE
 var cam_focus := Vector2.ZERO
 
 
@@ -788,7 +797,7 @@ func _focus_on(f: Fighter) -> void:
 	focus_f = f
 	focus_t = 0.45
 	cam_focus = f.position + Vector2(0, -f.body.y * 0.5)
-	cam_zoom = 1.12
+	cam_zoom = CAM_BASE + 0.12
 	hitstop = maxf(hitstop, 0.15)
 	f.flash_t = 0.1
 	spawn_fx("ring", Vector2(f.x, f.ground_y()), DB.ccolor(f.cid).lightened(0.4), 1.2)
@@ -809,7 +818,7 @@ func _tick_focus(delta: float) -> void:
 			p.modulate = Color(1.0 / (1.0 - dim), 1.0 / (1.0 - dim), 1.0 / (1.0 - dim * 0.8))
 		elif p.modulate != Color.WHITE and (p != focus_f or dim <= 0.0):
 			p.modulate = Color.WHITE
-	cam_zoom = lerpf(cam_zoom, 1.0, clampf(delta * 6.0, 0.0, 1.0)) if focus_t < 0.25 else cam_zoom
+	cam_zoom = lerpf(cam_zoom, CAM_BASE, clampf(delta * 6.0, 0.0, 1.0)) if focus_t < 0.25 else cam_zoom
 
 
 # 入れ替えで止めるべき技（stop）を溜めている敵
@@ -1385,7 +1394,7 @@ func spawn_depth_pattern(f: Fighter, act: Dictionary, tx: float, tz: float, tgt:
 		return sp
 	match asp["pattern"]:
 		"cross":
-			spawn_aoe(f, piece.call({"w": 1400, "dz": 22.0, "shape": "lane", "h": 90}), tx, pw, tz)
+			spawn_aoe(f, piece.call({"w": RIGHT - LEFT + 200.0, "dz": 22.0, "shape": "lane", "h": 90}), (LEFT + RIGHT) / 2.0, pw, tz)
 			spawn_aoe(f, piece.call({"w": 130, "dz": 999.0, "shape": "column", "h": 420}), tx, pw, tz)
 		"gap":
 			# 奥・中・手前の三本のうち、狙った相手がいない一本を安全地帯に残す
@@ -1394,16 +1403,19 @@ func spawn_depth_pattern(f: Fighter, act: Dictionary, tx: float, tz: float, tgt:
 			var safe: int = (mine + 1 + randi() % 2) % 3
 			for i in range(3):
 				var sh: String = "safe" if i == safe else "lane"
-				spawn_aoe(f, piece.call({"w": 1400, "dz": band / 2.0 - 2.0, "shape": sh, "hits": 0 if i == safe else 1}), (LEFT + RIGHT) / 2.0, pw, band * (i + 0.5))
+				spawn_aoe(f, piece.call({"w": RIGHT - LEFT + 200.0, "dz": (band / 2.0 - 2.0) / ZS, "shape": sh, "hits": 0 if i == safe else 1}), (LEFT + RIGHT) / 2.0, pw, band * (i + 0.5))
 		"columns":
 			# 床を五つに割り、一つおきに二回に分けて柱が落ちる
 			var n := 5
-			var cw: float = (RIGHT - LEFT) / n
+			# 画面に見えている範囲を五つに割る（フィールド全体だと一本が広すぎる）
+			var vw: float = 1280.0 / CAM_BASE
+			var vl: float = clampf(cam_x + 640.0 - vw / 2.0, LEFT, RIGHT - vw)
+			var cw: float = vw / n
 			var odd: int = randi() % 2
 			for i in range(n):
 				var first: bool = i % 2 == odd
 				spawn_aoe(f, piece.call({"w": cw * 0.96, "dz": 999.0, "shape": "column",
-					"delay": asp.get("delay", 1.4) if first else asp.get("delay2", 2.4)}), LEFT + cw * (i + 0.5), pw, 0.0)
+					"delay": asp.get("delay", 1.4) if first else asp.get("delay2", 2.4)}), vl + cw * (i + 0.5), pw, 0.0)
 		"ring":
 			spawn_aoe(f, piece.call({"w": asp.get("w", 1000), "dz": Z_MAX * 0.95, "shape": "ring", "inner": asp.get("inner", 0.3)}), f.x, pw, f.z)
 		"chase":
@@ -1471,27 +1483,45 @@ func _separate_allies(dt: float) -> void:
 	if dt <= 0.0:
 		return
 	var ps: Array = party.filter(func(f) -> bool: return f.alive() and f.state in ["idle", "move", "guard", "cast", "act"])
-	# 敵が一体（ボス戦など）だと全員が同じ所に集まりやすいので、間隔を広めにとる
-	var solo: bool = enemies.filter(func(e) -> bool: return e.alive()).size() == 1
-	var gap: float = 150.0 if solo else 136.0
+	# 12-23：床の上（x と奥行き z）の距離で押し離す。広いフィールドでは仲間が上下にも散らばる
+	var gap: float = 120.0
 	for i in range(ps.size()):
 		for j in range(i + 1, ps.size()):
 			var a: Fighter = ps[i]
 			var b: Fighter = ps[j]
-			var dx: float = b.x - a.x
-			if abs(dx) < gap and abs(b.z - a.z) < 60.0:
-				# 近すぎるときは奥行きでもずらす（技の途中でも少しだけ）
-				if depth and (abs(dx) < 4.0 or solo):
-					var zs: float = 1.0 if b.z <= a.z else -1.0
-					if b != player:
-						b.z = clamp(b.z + 50.0 * dt * zs, 0.0, Z_MAX)
-					elif a != player:
-						a.z = clamp(a.z - 50.0 * dt * zs, 0.0, Z_MAX)
-				var push: float = (gap - abs(dx)) * 3.5 * dt * (1.0 if dx >= 0.0 else -1.0)
-				if a != player:
-					a.x -= push
-				if b != player:
-					b.x += push
+			var d := Vector2(b.x - a.x, (b.z - a.z) * 1.4 if depth else 0.0)
+			var len: float = d.length()
+			if len >= gap:
+				continue
+			if len < 1.0:
+				d = Vector2(0.3, 1.0 if b.z <= a.z else -1.0)
+				len = 1.0
+			var n: Vector2 = d / len
+			var push: float = (gap - len) * 3.0 * dt
+			if a != player:
+				a.x -= n.x * push
+				if depth:
+					a.z = clampf(a.z - n.y * push, 0.0, Z_MAX)
+			if b != player:
+				b.x += n.x * push
+				if depth:
+					b.z = clampf(b.z + n.y * push, 0.0, Z_MAX)
+
+
+# カメラ：操作キャラを中心に、狙っている敵の方へ少し寄せて横に追う
+func _tick_camera(delta: float) -> void:
+	if ended or player == null or not is_instance_valid(player):
+		cam_focus = cam_focus.lerp(Vector2(cam_x + 640.0, GROUND_Y - 10.0), clampf(delta * 3.0, 0.0, 1.0))
+		return
+	var tx: float = player.x
+	if player_target != null and is_instance_valid(player_target) and player_target.alive() and absf(player_target.x - player.x) < 900.0:
+		tx = lerpf(player.x, player_target.x, 0.35)
+	var half: float = 640.0 / CAM_BASE
+	var want: float = clampf(tx, LEFT - 40.0 + half, RIGHT + 40.0 - half) - 640.0
+	cam_x = lerpf(cam_x, want, clampf(delta * 4.0, 0.0, 1.0))
+	# 寄り（技の瞬間など）が終わったら、ズームの中心を画面の中央下に戻す
+	var home := Vector2(cam_x + 640.0, GROUND_Y - 10.0)
+	cam_focus = cam_focus.lerp(home, clampf(delta * 3.0, 0.0, 1.0))
 
 
 func shake(a: float) -> void:
@@ -1513,7 +1543,7 @@ func punch(at: Vector2, amt: float) -> void:
 	if focus_t > 0.0:
 		return
 	cam_focus = at
-	cam_zoom = maxf(cam_zoom, 1.0 + amt)
+	cam_zoom = maxf(cam_zoom, CAM_BASE + amt)
 
 
 # ------------------------------------------------------------ 通知
@@ -1800,21 +1830,21 @@ func danger_escape(f: Fighter) -> Vector2:
 		return Vector2.ZERO
 	var best := Vector2.INF
 	var best_d := INF
-	for dx in range(-360, 361, 40):
+	for dx in range(-400, 401, 40):
 		var x2: float = clampf(f.x + dx, LEFT + 30.0, RIGHT - 30.0)
-		for zi in range(0, int(Z_MAX) + 1, 10):
+		for zi in range(0, int(Z_MAX) + 1, 20):
 			var z2 := float(zi)
 			if imminent.any(func(a) -> bool: return a.covers(x2, z2, bw)):
 				continue
 			# 後から来る範囲にも入らない場所を少し優先する
 			var later: bool = pend.any(func(a) -> bool: return a.covers(x2, z2, bw))
-			var d: float = Vector2(x2 - f.x, (z2 - f.z) * 3.0).length() + (80.0 if later else 0.0)
+			var d: float = Vector2(x2 - f.x, z2 - f.z).length() + (80.0 if later else 0.0)
 			if d < best_d:
 				best_d = d
 				best = Vector2(x2, z2)
 	if best == Vector2.INF:
 		return Vector2(1.0 if f.x < (LEFT + RIGHT) / 2.0 else -1.0, 0)
-	var v := Vector2(best.x - f.x, (best.y - f.z) * 3.0)
+	var v := Vector2(best.x - f.x, best.y - f.z)
 	return v.normalized() if v.length() > 1.0 else Vector2.ZERO
 
 
@@ -2527,7 +2557,7 @@ func speaker_pos(sp: String) -> Vector2:
 	for e in enemies:
 		if HudScript.officer_of(e.cid) == sp:
 			return e.head() + Vector2(0, -16)
-	return Vector2(640, 200)
+	return Vector2(640 + cam_x, 200)
 
 
 # 戦闘中、手が空いたときの仲間どうしのかけあい
@@ -2679,7 +2709,7 @@ func _victory_lineup() -> void:
 	var n: int = alive.size()
 	for i in range(n):
 		var p: Fighter = alive[i]
-		var tx: float = 150.0 + (440.0 / maxf(1.0, n - 1)) * i if n > 1 else 360.0
+		var tx: float = cam_x + (150.0 + (440.0 / maxf(1.0, n - 1)) * i if n > 1 else 360.0)
 		p.facing = 1
 		p.vx = 0.0
 		p.vz = 0.0
@@ -2687,7 +2717,7 @@ func _victory_lineup() -> void:
 		tw.tween_property(p, "x", tx, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.tween_property(p, "h", 0.0, 0.25)
 		if depth:
-			tw.tween_property(p, "z", 0.0, 0.35)
+			tw.tween_property(p, "z", 40.0, 0.35)
 
 
 # 勝利の掛け合い：おなじみの決め台詞か、その場に合った会話を、しゃべる人の頭の上に順に出す
