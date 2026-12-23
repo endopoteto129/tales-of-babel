@@ -119,6 +119,9 @@ func _process(delta: float) -> void:
 	if battle.link >= battle.LINK_STOCK:
 		link_full_t += delta
 	myst_flash_t = maxf(0.0, myst_flash_t - delta)
+	myres_t = maxf(0.0, myres_t - delta)
+	combo_label.visible = myres_t <= 0.0
+	combo_sub.visible = myres_t <= 0.0
 	just_rel_t = maxf(0.0, just_rel_t - delta)
 
 
@@ -135,6 +138,8 @@ func _draw() -> void:
 	_draw_party()
 	_draw_enemies()
 	_draw_offscreen()
+	if myres_t > 0.0:
+		_draw_mystic_result()
 	_draw_link()
 	_draw_ovl_gauge()
 	if battle.ovl_t > 0.0 and not battle.frozen:
@@ -455,6 +460,47 @@ func _draw_link() -> void:
 	for tp in tips:
 		draw_string(UI.FONT_BOLD, Vector2(tx, y - 8), tp[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, tp[1])
 		tx += UI.FONT_BOLD.get_string_size(tp[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 16.0
+
+
+# 12-23 秘奥義の余韻：戦いを止めたまま、技名と与えたダメージを中央に出す
+var myres_t := 0.0
+var myres_names: Array = []
+var myres_dmg := 0
+const MYRES_LEN := 1.5
+
+
+func mystic_result(names: Array, dmg: int) -> void:
+	myres_names = names
+	myres_dmg = dmg
+	myres_t = MYRES_LEN
+
+
+func _draw_mystic_result() -> void:
+	var k: float = MYRES_LEN - myres_t
+	var a: float = clampf(k / 0.12, 0.0, 1.0) * clampf(myres_t / 0.25, 0.0, 1.0)
+	# 画面を少し沈め、帯の上に結果
+	draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.35 * a))
+	var y := 250.0
+	draw_rect(Rect2(0, y - 60, 1280, 170), Color(UI.C_INK.r, UI.C_INK.g, UI.C_INK.b, 0.82 * a))
+	draw_rect(Rect2(0, y - 60, 1280, 3), Color(UI.C_GOLD.r, UI.C_GOLD.g, UI.C_GOLD.b, a))
+	draw_rect(Rect2(0, y + 107, 1280, 3), Color(UI.C_GOLD.r, UI.C_GOLD.g, UI.C_GOLD.b, a))
+	var title := "     ".join(myres_names)
+	var fs := 52
+	var font := UI.font_head()
+	var tw: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	if tw > 1160.0:
+		fs = int(fs * 1160.0 / tw)
+	draw_string_outline(font, Vector2(0, y + 8), title, HORIZONTAL_ALIGNMENT_CENTER, 1280, fs, 8, Color(0, 0, 0, a))
+	draw_string(font, Vector2(0, y + 8), title, HORIZONTAL_ALIGNMENT_CENTER, 1280, fs, Color(1.0, 0.95, 0.8, a))
+	# 数字は叩きつけるように
+	var sk: float = clampf((k - 0.15) / 0.18, 0.0, 1.0)
+	if sk > 0.0:
+		var sc: float = lerpf(1.8, 1.0, sk)
+		var txt := "%d DAMAGE" % myres_dmg
+		draw_set_transform(Vector2(640, y + 78), 0.0, Vector2(sc, sc))
+		draw_string_outline(UI.FONT_BOLD, Vector2(-640, 0), txt, HORIZONTAL_ALIGNMENT_CENTER, 1280, 56, 9, Color(0.2, 0.05, 0.0, a))
+		draw_string(UI.FONT_BOLD, Vector2(-640, 0), txt, HORIZONTAL_ALIGNMENT_CENTER, 1280, 56, Color(1.0, 0.8, 0.35, a))
+		draw_set_transform(Vector2.ZERO)
 
 
 # 12-23 広いフィールド：画面の外にいる敵の向きを、画面の端に矢印で示す。攻撃を構えていれば赤く点滅

@@ -9,7 +9,8 @@ const Art = preload("res://scripts/battle/fighter_art.gd")
 
 const CUT_END := 0.8      # カットインが抜ける時刻
 const DANCE_END := 2.75   # 舞い終わり（ここで次の人のカットインが始まる）
-const DUR := 3.5          # ひとり分の長さ（最後の0.4秒で消える）
+const DUR := 4.3          # ひとり分の長さ（最後の0.4秒で消える）。技名を1.5秒しっかり見せる
+const NEXT_AT := 3.9      # 次の人のカットインが始まる時刻（技名を読んでから）
 const T := Vector2(860, 450)   # 技を受ける相手の位置（画面上）
 
 var battle: Node

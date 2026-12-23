@@ -39,7 +39,7 @@ func _ready() -> void:
 	b.myst = 300.0
 	var hp0: float = boss.hp
 	b._press_overlimit()
-	for i in range(20):
+	for i in range(32):
 		await get_tree().create_timer(0.3 if i < 8 else 0.5).timeout
 		await _shot("c_%02d" % i)
 	await get_tree().create_timer(2.5).timeout

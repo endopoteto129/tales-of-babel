@@ -421,6 +421,17 @@ static func _draw_sheet(f: Fighter, sheet: Texture2D, a: float) -> void:
 	if f.state == "dead" and f.team == 1:
 		mod.a *= 0.8
 	f.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	# 12-23：攻撃を構えている・出している敵は赤い縁取りで目立たせ、何もしていない敵は少し沈める
+	if f.team == 1 and f.alive() and f.battle != null and not f.battle.ended:
+		if f.state == "act":
+			var winding: bool = f.act_t < float(f.act.get("startup", 0.0))
+			var pulse: float = 0.75 + 0.25 * sin(f.anim_t * (22.0 if winding else 10.0))
+			var oc := Color(1.0, 0.18, 0.12, a * pulse)
+			var sil: Texture2D = PixelArt.silhouette(sheet)
+			for off in [Vector2(-4, 0), Vector2(4, 0), Vector2(0, -4), Vector2(0, 4)]:
+				PixelArt.draw_cell(f, sil, 8, rows, fr.x, min(fr.y, rows - 1), off, f.facing < 0, oc)
+		elif f.flash_t <= 0.0:
+			mod = Color(mod.r * 0.82, mod.g * 0.82, mod.b * 0.86, mod.a)
 	PixelArt.draw_cell(f, PixelArt.silhouette(sheet) if white else sheet, 8, rows, fr.x, min(fr.y, rows - 1), Vector2.ZERO, f.facing < 0, mod)
 
 
@@ -446,7 +457,7 @@ static func _draw_pose(f: Fighter, pose: Dictionary, a: float) -> void:
 	var mod := Color(1, 1, 1, a)
 	# 12-18：操作キャラ以外の仲間は少し暗く沈め、自分がどこにいるか一目でわかるように
 	if not f.is_player and f.team == 0 and f.battle != null and not f.battle.ended:
-		mod = Color(0.66, 0.66, 0.76, a)
+		mod = Color(0.5, 0.5, 0.6, a)
 	var white := false
 	if f.flash_t > 0.0:
 		white = true

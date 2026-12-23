@@ -138,6 +138,7 @@ func _ready() -> void:
 	bg = BgScript.new()
 	bg.deco = DB.floor_data(Game.floor_num)["deco"]
 	bg.boss = kind == "boss"
+	bg.modulate = BG_DIM
 	add_child(bg)
 	ovl_field = load("res://scripts/battle/ovl_field.gd").new()
 	ovl_field.battle = self
@@ -147,6 +148,7 @@ func _ready() -> void:
 	companions = CompanionScript.new()
 	companions.battle = self
 	world.add_child(companions)
+	companions.modulate = Color(0.6, 0.6, 0.7)
 	layer_fighters = Node2D.new()
 	world.add_child(layer_fighters)
 	layer_fx = Node2D.new()
@@ -1356,6 +1358,8 @@ func resolve_spell(caster: Fighter, aid: String, tgt: Fighter) -> void:
 
 # 演出の見やすさ：敵の行動・予兆 ＞ 操作キャラの技 ＞ 仲間の技。仲間の演出は薄く小さく
 const ALLY_FX_ALPHA := 0.4
+const ALLY_DIM := Color(0.5, 0.5, 0.6, 0.75)   # 仲間の技・弾・範囲の色（暗く、少し透かす）
+const BG_DIM := Color(0.58, 0.58, 0.66)        # 背景はふだんから暗めにして、キャラと攻撃を浮かせる
 var fx_quiet := 1.0
 
 
@@ -1367,7 +1371,7 @@ func spawn_projectile(f: Fighter, spec: Dictionary, power: float) -> void:
 	var p = Projectile.new()
 	p.setup(self, f, spec, power)
 	if _is_ally_npc(f):
-		p.modulate.a = 0.6
+		p.modulate = ALLY_DIM
 	layer_fx.add_child(p)
 	projectiles.append(p)
 
@@ -1377,7 +1381,7 @@ func spawn_aoe(f: Fighter, spec: Dictionary, x: float, power: float, z: float = 
 	a.z = z if z >= 0.0 else f.z
 	a.setup(self, f, spec, x, power)
 	if _is_ally_npc(f) and not spec.get("link", false):
-		a.modulate.a = 0.5
+		a.modulate = ALLY_DIM
 	layer_fx.add_child(a)
 	aoes.append(a)
 
@@ -1457,6 +1461,8 @@ func _quiet_fx(fx: Fx) -> void:
 		return
 	fx.quiet = true
 	fx.life *= 0.6
+	# 12-23：仲間の演出は暗く沈め、敵の攻撃と自分の攻撃より目立たないように
+	fx.modulate = ALLY_DIM
 	if PixelArt.fx("hit_star") == null:
 		fx.modulate.a = fx_quiet
 
@@ -2295,16 +2301,34 @@ func fire_mystic() -> void:
 		p.invul = max(p.invul, 8.0)
 	Sfx.play("link", 0.6)
 	var tgt: Fighter = player_target if player_target and player_target.alive() else nearest_enemy(player)
+	var hp_before := {}
+	for e in enemies:
+		hp_before[e] = e.hp
 	for i in range(chain.size()):
 		var u: Fighter = chain[i]
 		var md: Dictionary = DB.Mystics.SOLO.get(u.cid, DB.Mystics.SOLO["ren"]).duplicate()
 		var pct: float = total_pct / level
 		var stage := _mystic_stage(u, tgt, md, pct, i == chain.size() - 1)
 		# 技名が出ているあいだに、次の人のカットインが重なる
-		await get_tree().create_timer(MysticStage.DANCE_END if i < chain.size() - 1 else MysticStage.DUR).timeout
+		await get_tree().create_timer(MysticStage.NEXT_AT if i < chain.size() - 1 else MysticStage.DUR).timeout
 		if not is_inside_tree():
 			return
+	# 12-23 メリハリ：秘奥義のあとは、ヒットストップ → 少し静止（結果を見せる）→ 再開
+	var dealt: int = 0
+	for e in enemies:
+		if is_instance_valid(e):
+			dealt += maxi(0, int(hp_before.get(e, e.hp)) - e.hp)
+	shake(1.2)
+	flash(Color(1, 1, 1, 0.35))
+	Sfx.play("hit_heavy", 0.6)
+	Settings.rumble(0.8, 1.0, 0.3)
+	hud.mystic_result(chain.map(func(c) -> String: return DB.Mystics.SOLO.get(c.cid, DB.Mystics.SOLO["ren"]).get("name", "")), dealt)
+	await get_tree().create_timer(1.5).timeout
+	if not is_inside_tree():
+		return
 	frozen = false
+	slowmo = 0.35
+	slowmo_t = 0.35
 	Game.award_title("mystic_first", "")
 	Game.count("mystics")
 	await get_tree().create_timer(0.8).timeout
@@ -2881,6 +2905,10 @@ func callout_from(sp: String, kind_key: String) -> void:
 	if is_instance_valid(callout_bubble):
 		callout_bubble.queue_free()
 	callout_speaker = sp
+	# 急ぎの声が出るときは、雑談の吹き出しを消して重ならないように
+	if is_instance_valid(chat_bubble):
+		chat_bubble.queue_free()
+	chat_t = 0.0
 	callout_bubble = hud.make_bubble(sp, text, true)
 	callout_t = 1.6
 	Sfx.play("chat", 1.15, -3)
