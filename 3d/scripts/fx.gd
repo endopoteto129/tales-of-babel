@@ -1,0 +1,155 @@
+# 戦闘エフェクト。すべて加算合成の板とメッシュで作る（Compatibility でも軽い）
+class_name Fx
+extends RefCounted
+
+static var root: Node3D
+
+static func _quad(size: Vector2) -> QuadMesh:
+	var q := QuadMesh.new(); q.size = size
+	return q
+
+static func _arc_mesh(radius: float, width: float, angle: float, segs := 18) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in segs:
+		var a0 := -angle * 0.5 + angle * float(i) / segs
+		var a1 := -angle * 0.5 + angle * float(i + 1) / segs
+		var u0 := float(i) / segs
+		var u1 := float(i + 1) / segs
+		var p := [Vector3(sin(a0), 0, -cos(a0)), Vector3(sin(a1), 0, -cos(a1))]
+		var inner0: Vector3 = p[0] * (radius - width); var outer0: Vector3 = p[0] * radius
+		var inner1: Vector3 = p[1] * (radius - width); var outer1: Vector3 = p[1] * radius
+		# u は「振り終わり側」が 1
+		for v in [[inner0, Vector2(1.0 - u0, 0)], [outer0, Vector2(1.0 - u0, 1)], [outer1, Vector2(1.0 - u1, 1)],
+				[inner0, Vector2(1.0 - u0, 0)], [outer1, Vector2(1.0 - u1, 1)], [inner1, Vector2(1.0 - u1, 0)]]:
+			st.set_uv(v[1]); st.add_vertex(v[0])
+	return st.commit()
+
+static func _add(n: Node3D) -> void:
+	if root and is_instance_valid(root):
+		root.add_child(n)
+
+# 斬撃の弧。xf はワールドの姿勢（-Z が中心方向）。roll で傾ける
+static func slash(xf: Transform3D, color: Color, radius := 1.4, angle := 2.4, roll := 0.0, width := 0.55, dur := 0.22) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _arc_mesh(radius, width, angle)
+	var m := Toon.add_mat(color, 4)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_add(mi)
+	mi.global_transform = xf * Transform3D(Basis(Vector3(0, 0, 1), roll), Vector3.ZERO)
+	var tw := mi.create_tween()
+	tw.tween_method(func(v): m.set_shader_parameter("progress", v), 0.0, 1.6, dur)
+	tw.parallel().tween_property(mi, "scale", Vector3.ONE * 1.08, dur)
+	tw.tween_callback(mi.queue_free)
+
+static func burst(pos: Vector3, color: Color, size := 1.0, dur := 0.25) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _quad(Vector2.ONE * size)
+	var m := Toon.add_mat(color, 1)
+	m.set_shader_parameter("alpha", 1.0)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_add(mi)
+	mi.global_position = pos
+	_billboard(mi)
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale", Vector3.ONE * 2.2, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_method(func(v): m.set_shader_parameter("alpha", v), 1.0, 0.0, dur)
+	tw.tween_callback(mi.queue_free)
+
+static func _billboard(mi: MeshInstance3D) -> void:
+	var m: ShaderMaterial = mi.material_override
+	# 加算シェーダーはビルボード指定がないので、カメラの方を向ける
+	var cam := mi.get_viewport().get_camera_3d() if mi.is_inside_tree() else null
+	if cam:
+		mi.look_at(cam.global_position, Vector3.UP, true)
+
+static func ring(pos: Vector3, color: Color, size := 2.0, dur := 0.35, flat := true) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _quad(Vector2.ONE * size)
+	var m := Toon.add_mat(color, 2)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_add(mi)
+	mi.global_position = pos + Vector3(0, 0.06, 0)
+	if flat:
+		mi.rotation_degrees.x = -90
+	else:
+		_billboard(mi)
+	mi.scale = Vector3.ONE * 0.3
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale", Vector3.ONE, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_method(func(v): m.set_shader_parameter("alpha", v), 1.0, 0.0, dur)
+	tw.tween_callback(mi.queue_free)
+
+static func pillar(pos: Vector3, color: Color, radius := 1.0, height := 6.0, dur := 0.6) -> void:
+	var mi := MeshInstance3D.new()
+	var c := CylinderMesh.new(); c.top_radius = radius; c.bottom_radius = radius; c.height = height; c.cap_top = false; c.cap_bottom = false; c.radial_segments = 20
+	mi.mesh = c
+	var m := Toon.add_mat(color, 3)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_add(mi)
+	mi.global_position = pos + Vector3(0, height * 0.5, 0)
+	mi.scale = Vector3(0.2, 1, 0.2)
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale", Vector3(1, 1, 1), dur * 0.3).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(v): m.set_shader_parameter("alpha", v), 1.0, 0.0, dur * 0.7)
+	tw.tween_callback(mi.queue_free)
+
+static func sparks(pos: Vector3, color: Color, n := 8, spd := 6.0) -> void:
+	for i in n:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _quad(Vector2(0.07, 0.4))
+		var m := Toon.add_mat(color, 1)
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_add(mi)
+		var dir := Vector3(randf_range(-1, 1), randf_range(-0.3, 1.0), randf_range(-1, 1)).normalized()
+		mi.global_position = pos
+		var to := pos + dir * spd * randf_range(0.08, 0.16)
+		if dir.cross(Vector3.UP).length() > 0.01:
+			mi.look_at(to, Vector3.UP)
+		mi.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+		var tw := mi.create_tween()
+		tw.tween_property(mi, "global_position", to, 0.18).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_method(func(v): m.set_shader_parameter("alpha", v), 1.0, 0.0, 0.18)
+		tw.tween_callback(mi.queue_free)
+
+static func number(pos: Vector3, text: String, color: Color, size := 64, dur := 0.8) -> void:
+	var l := Label3D.new()
+	l.text = text
+	l.font_size = size
+	l.outline_size = 14
+	l.modulate = color
+	l.outline_modulate = Color(0.08, 0.04, 0.08)
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.fixed_size = false
+	l.pixel_size = 0.0045
+	l.font = load("res://assets/fonts/NotoSansJP-Bold.ttf")
+	_add(l)
+	l.global_position = pos + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3))
+	l.scale = Vector3.ONE * 1.6
+	var tw := l.create_tween()
+	tw.tween_property(l, "scale", Vector3.ONE, 0.1)
+	tw.tween_property(l, "global_position", l.global_position + Vector3(0, 0.7, 0), dur).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, dur).set_delay(dur * 0.5)
+	tw.tween_callback(l.queue_free)
+
+# 地面の魔法陣（詠唱）
+static func circle(pos: Vector3, color: Color, size := 2.0, dur := 0.6) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _quad(Vector2.ONE * size)
+	var m := Toon.add_mat(color, 2)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_add(mi)
+	mi.global_position = pos + Vector3(0, 0.05, 0)
+	mi.rotation_degrees.x = -90
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "rotation_degrees:y", 180.0, dur)
+	tw.tween_method(func(v): m.set_shader_parameter("alpha", v), 1.0, 0.0, 0.2)
+	tw.tween_callback(mi.queue_free)
+	return mi

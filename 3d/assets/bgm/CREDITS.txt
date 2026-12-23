@@ -1,0 +1,33 @@
+# BGM credits / 使用楽曲のクレジット
+# All tracks from OpenGameArt.org. CC-BY tracks must be credited in the game (e.g. ending credits).
+# CC-BY の曲はゲーム内（エンディングのクレジットなど）にも表記すること。
+# id | title | author | licence | source
+title      | Winds Of Stories                       | HorrorPen          | CC-BY 3.0 | https://opengameart.org/content/winds-of-stories
+field1     | Green Plains                           | tcarisland         | CC-BY 4.0 | https://opengameart.org/content/green-plains
+field2     | Ireland's Coast (Game Edition)         | Matthew Pablo      | CC-BY 3.0 | https://opengameart.org/content/irelands-coast-game-edition
+field3     | Shinrin-Yoku                           | Varon Kein         | CC-BY 4.0 | https://opengameart.org/content/shinrin-yoku
+field4     | "Prepare your swords"                  | bojidar-bg         | CC0       | https://opengameart.org/content/prepare-your-swords
+field5     | Mirror Lake                            | Joth               | CC0       | https://opengameart.org/content/mirror-lake
+field6     | Strange Factory                        | MintoDog           | CC0       | https://opengameart.org/content/strange-factory
+field7     | Soliloquy                              | Matthew Pablo      | CC-BY 3.0 | https://opengameart.org/content/soliloquy
+battle     | Battle Theme A                         | cynicmusic         | CC0       | https://opengameart.org/content/battle-theme-a
+boss       | Rise of Spirit                         | Alexandr Zhelanov  | CC-BY 3.0 | https://opengameart.org/content/rise-of-spirit
+final_boss | The Fall of Arcana                     | Matthew Pablo      | CC-BY 3.0 | https://opengameart.org/content/the-fall-of-arcana-epic-game-theme-music
+camp       | Medieval: The Old Tower Inn            | RandomMind         | CC0       | https://opengameart.org/content/medieval-the-old-tower-inn
+sad        | Fantasy: Lament for a Warrior's Soul   | RandomMind         | CC0       | https://opengameart.org/content/fantasy-lament-for-a-warriors-soul
+tense      | Tense Situations                       | JSKNYC             | CC-BY 3.0 | https://opengameart.org/content/tense-situations
+ending     | Leap into Eternity (Live Orchestra)    | Matthew Pablo      | CC-BY 3.0 | https://opengameart.org/content/leap-into-eternity-live-orchestra
+victory    | Victory Fanfare Short                  | cynicmusic         | CC0       | https://opengameart.org/content/victory-fanfare-short
+ev_comic   | Spinning Tavern                        | Jonathan Shaw (InspectorJ) | CC-BY 3.0 | https://opengameart.org/content/spinning-tavern-rpg-orchestral-essentials-funny-music
+ev_warm    | Pleasant Creek (Loop)                  | Matthew Pablo      | CC-BY 3.0 | https://opengameart.org/content/pleasant-creek
+ev_mystery | Unsolved Investigation                 | isaiah658          | CC0       | https://opengameart.org/content/unsolved-investigation
+ev_hope    | Stepping Stones (Loop)                 | Matthew Pablo      | CC-BY 3.0 | https://opengameart.org/content/stepping-stones
+ev_daily   | Bluebonnet (looped)                    | Kistol             | CC0       | https://opengameart.org/content/bluebonnet
+ev_shock   | Dark Ambience Loop                     | Iwan Gabovitch     | CC-BY 3.0 | https://opengameart.org/content/dark-ambience-loop
+town_inside | Hot Springs Town                       | Kistol             | CC0       | https://opengameart.org/content/hot-springs-town
+ovl        | Heroes Theme                           | Alexandr Zhelanov  | CC-BY 3.0 | https://opengameart.org/content/heroes-theme
+town2      | Town Theme RPG                         | cynicmusic         | CC0       | https://opengameart.org/content/town-theme-rpg
+town3      | Medieval: The Bard's Tale (loop)       | RandomMind         | CC0       | https://opengameart.org/content/medieval-the-bards-tale
+town4      | Memories of Am Town                    | Bobjt              | CC-BY 3.0 | https://opengameart.org/content/memories-of-am-town
+town5      | Fantasy Music - Night Town             | Amacnaughton       | CC-BY 4.0 | https://opengameart.org/content/fantasy-music-night-town
+town6      | Village Ruins                          | isaiah658          | CC0       | https://opengameart.org/content/village-ruins

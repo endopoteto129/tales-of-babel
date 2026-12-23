@@ -1,0 +1,425 @@
+# 戦闘HUD：仲間の体力とブーストゲージ、術技とAG、ロック対象、コンボ、掛け合い、カットイン
+extends CanvasLayer
+
+var battle: Node
+var font_b: Font = preload("res://assets/fonts/NotoSansJP-Bold.ttf")
+var root: Control
+var panels := {}
+var target_box: Control
+var target_name: Label
+var target_bar: ProgressBar
+var target_armor: ProgressBar
+var combo_lbl: Label
+var combo_dmg_lbl: Label
+var arte_lbls: Array = []
+var ag_pips: Array = []
+var hint_lbl: Label
+var hint_t := 0.0
+var chat_box: Control
+var chat_name: Label
+var chat_text: Label
+var chat_icon: ColorRect
+var chat_t := 0.0
+var prompt_lbl: Label
+var arte_lbl: Label
+var arte_t := 0.0
+var letter_top: ColorRect
+var letter_bot: ColorRect
+var cut: Control
+var help: Label
+var wave_lbl: Label
+var result: Control
+
+func _ready() -> void:
+	layer = 5
+	root = Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+	_build()
+
+func _lbl(text: String, size: int, col := Color.WHITE, outline := 8) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", font_b)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.1, 0.95))
+	l.add_theme_constant_override("outline_size", outline)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+func _bar(col: Color, w: float, h: float) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.custom_minimum_size = Vector2(w, h)
+	b.size = Vector2(w, h)
+	var bg := StyleBoxFlat.new(); bg.bg_color = Color(0.05, 0.05, 0.1, 0.75); bg.set_corner_radius_all(int(h / 2)); bg.border_color = Color(1, 1, 1, 0.25); bg.set_border_width_all(1)
+	var fg := StyleBoxFlat.new(); fg.bg_color = col; fg.set_corner_radius_all(int(h / 2))
+	b.add_theme_stylebox_override("background", bg)
+	b.add_theme_stylebox_override("fill", fg)
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
+
+func _panel_style(col: Color, alpha := 0.62) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.06, 0.05, 0.12, alpha)
+	s.border_color = col
+	s.border_width_left = 4
+	s.set_corner_radius_all(6)
+	s.content_margin_left = 10; s.content_margin_right = 10; s.content_margin_top = 6; s.content_margin_bottom = 6
+	return s
+
+func _build() -> void:
+	var D := preload("res://data/battle_data.gd")
+	# 仲間パネル（右下）
+	for i in D.PARTY.size():
+		var cid: String = D.PARTY[i]
+		var c: Dictionary = D.CHARS[cid]
+		var p := Panel.new()
+		p.add_theme_stylebox_override("panel", _panel_style(c.color))
+		p.size = Vector2(250, 62)
+		p.anchor_left = 1.0; p.anchor_right = 1.0; p.anchor_top = 1.0; p.anchor_bottom = 1.0
+		p.position = Vector2(-270, -86 - (D.PARTY.size() - 1 - i) * 68)
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(p)
+		var key := _lbl(str(i + 1), 18, Color(1, 1, 1, 0.9), 6)
+		key.position = Vector2(-26, 16)
+		p.add_child(key)
+		var nm := _lbl(c.name, 20, Color.WHITE, 6)
+		nm.position = Vector2(12, 2)
+		p.add_child(nm)
+		var hpn := _lbl("", 18, Color(1, 1, 1), 6)
+		hpn.position = Vector2(120, 4)
+		hpn.custom_minimum_size = Vector2(120, 0)
+		hpn.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		p.add_child(hpn)
+		var hb := _bar(Color(0.45, 0.95, 0.55), 226, 9)
+		hb.position = Vector2(12, 34)
+		p.add_child(hb)
+		var bb := _bar(c.color, 226, 6)
+		bb.position = Vector2(12, 48)
+		p.add_child(bb)
+		var ready := _lbl("BOOST", 14, c.color.lerp(Color.WHITE, 0.4), 5)
+		ready.position = Vector2(176, -16)
+		p.add_child(ready)
+		panels[cid] = {"panel": p, "hp": hb, "hpn": hpn, "boost": bb, "ready": ready, "name": nm}
+	# 術技とAG（左下）
+	var ab := VBoxContainer.new()
+	ab.anchor_top = 1.0; ab.anchor_bottom = 1.0
+	ab.position = Vector2(24, -190)
+	ab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(ab)
+	var agrow := HBoxContainer.new()
+	agrow.add_theme_constant_override("separation", 6)
+	var agl := _lbl("AG", 18, Color(0.7, 0.9, 1.0), 6)
+	agrow.add_child(agl)
+	for k in 5:
+		var pip := Panel.new()
+		pip.custom_minimum_size = Vector2(26, 12)
+		agrow.add_child(pip)
+		ag_pips.append(pip)
+	ab.add_child(agrow)
+	for k in 3:
+		var l := _lbl("", 20, Color.WHITE, 6)
+		ab.add_child(l)
+		arte_lbls.append(l)
+	# ロック対象（上）
+	target_box = Control.new()
+	target_box.anchor_left = 0.5; target_box.anchor_right = 0.5
+	target_box.position = Vector2(-260, 22)
+	target_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(target_box)
+	target_name = _lbl("", 22, Color.WHITE, 7)
+	target_name.custom_minimum_size = Vector2(520, 0)
+	target_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	target_box.add_child(target_name)
+	target_bar = _bar(Color(0.95, 0.35, 0.3), 520, 12)
+	target_bar.position = Vector2(0, 36)
+	target_box.add_child(target_bar)
+	target_armor = _bar(Color(0.95, 0.8, 0.35), 520, 5)
+	target_armor.position = Vector2(0, 52)
+	target_box.add_child(target_armor)
+	# コンボ（左）
+	combo_lbl = _lbl("", 54, Color(1.0, 0.9, 0.5), 10)
+	combo_lbl.position = Vector2(40, 210)
+	root.add_child(combo_lbl)
+	combo_dmg_lbl = _lbl("", 22, Color(1, 1, 1, 0.9), 6)
+	combo_dmg_lbl.position = Vector2(44, 280)
+	root.add_child(combo_dmg_lbl)
+	# 掛け合い（左上）
+	chat_box = Panel.new()
+	chat_box.add_theme_stylebox_override("panel", _panel_style(Color.WHITE, 0.7))
+	chat_box.position = Vector2(24, 24)
+	chat_box.size = Vector2(470, 70)
+	chat_box.modulate.a = 0.0
+	chat_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(chat_box)
+	chat_icon = ColorRect.new()
+	chat_icon.size = Vector2(54, 54)
+	chat_icon.position = Vector2(10, 8)
+	chat_box.add_child(chat_icon)
+	var tex := TextureRect.new()
+	tex.name = "face"
+	tex.size = Vector2(54, 54)
+	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	chat_icon.add_child(tex)
+	chat_name = _lbl("", 16, Color.WHITE, 5)
+	chat_name.position = Vector2(76, 4)
+	chat_box.add_child(chat_name)
+	chat_text = _lbl("", 21, Color.WHITE, 6)
+	chat_text.position = Vector2(76, 28)
+	chat_box.add_child(chat_text)
+	# 中央の案内
+	hint_lbl = _lbl("", 26, Color.WHITE, 8)
+	hint_lbl.anchor_left = 0.5; hint_lbl.anchor_right = 0.5; hint_lbl.anchor_top = 0.5; hint_lbl.anchor_bottom = 0.5
+	hint_lbl.position = Vector2(-400, 130)
+	hint_lbl.custom_minimum_size = Vector2(800, 0)
+	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(hint_lbl)
+	prompt_lbl = _lbl("", 34, Color(1.0, 0.85, 0.4), 10)
+	prompt_lbl.anchor_left = 0.5; prompt_lbl.anchor_right = 0.5; prompt_lbl.anchor_top = 0.5; prompt_lbl.anchor_bottom = 0.5
+	prompt_lbl.position = Vector2(-450, 70)
+	prompt_lbl.custom_minimum_size = Vector2(900, 0)
+	prompt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(prompt_lbl)
+	arte_lbl = _lbl("", 30, Color.WHITE, 9)
+	arte_lbl.anchor_left = 0.5; arte_lbl.anchor_right = 0.5
+	arte_lbl.position = Vector2(-300, 96)
+	arte_lbl.custom_minimum_size = Vector2(600, 0)
+	arte_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(arte_lbl)
+	wave_lbl = _lbl("", 64, Color(1, 0.95, 0.85), 12)
+	wave_lbl.anchor_left = 0.5; wave_lbl.anchor_right = 0.5; wave_lbl.anchor_top = 0.5; wave_lbl.anchor_bottom = 0.5
+	wave_lbl.position = Vector2(-400, -120)
+	wave_lbl.custom_minimum_size = Vector2(800, 0)
+	wave_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wave_lbl.modulate.a = 0.0
+	root.add_child(wave_lbl)
+	# 操作説明（下中央）
+	help = _lbl("移動 WASD　攻撃 J　術技 K/L/U　回避 Space　仲間ブースト 1-4　キャラ交代 C　ロック Tab　カメラ マウス/Q・E　連携 F", 15, Color(1, 1, 1, 0.75), 5)
+	help.anchor_left = 0.5; help.anchor_right = 0.5; help.anchor_top = 1.0; help.anchor_bottom = 1.0
+	help.position = Vector2(-450, -30)
+	help.custom_minimum_size = Vector2(900, 0)
+	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(help)
+	# レターボックス
+	letter_top = ColorRect.new(); letter_top.color = Color.BLACK
+	letter_top.anchor_right = 1.0; letter_top.size = Vector2(0, 0); letter_top.custom_minimum_size = Vector2(0, 0)
+	root.add_child(letter_top)
+	letter_bot = ColorRect.new(); letter_bot.color = Color.BLACK
+	letter_bot.anchor_right = 1.0; letter_bot.anchor_top = 1.0; letter_bot.anchor_bottom = 1.0
+	root.add_child(letter_bot)
+	_set_letterbox(0.0)
+
+func _set_letterbox(h: float) -> void:
+	letter_top.offset_top = 0; letter_top.offset_bottom = h
+	letter_bot.offset_top = -h; letter_bot.offset_bottom = 0
+
+func refresh() -> void:
+	if battle == null:
+		return
+	var dt = get_process_delta_time() / max(Engine.time_scale, 0.001)
+	for f in battle.party:
+		var p: Dictionary = panels[f.cid]
+		p.hp.max_value = f.max_hp
+		p.hp.value = f.hp
+		p.hpn.text = "%d / %d" % [f.hp, f.max_hp] if not f.dead else "戦闘不能"
+		p.boost.value = f.boost
+		var ready: bool = f.boost >= 100.0 and not f.dead and f != battle.ctrl
+		p.ready.visible = ready
+		p.ready.modulate.a = 0.6 + 0.4 * sin(battle.elapsed * 8.0)
+		var sel: bool = f == battle.ctrl
+		p.panel.offset_left = lerp(p.panel.offset_left, -290.0 if sel else -270.0, 0.25)
+		p.panel.offset_right = p.panel.offset_left + 250.0
+		p.panel.modulate = Color(1, 1, 1, 1) if not f.dead else Color(0.6, 0.5, 0.5, 0.8)
+		p.name.text = ("▶ " if sel else "") + f.disp_name
+	var c: Fighter = battle.ctrl
+	for k in 5:
+		var st := StyleBoxFlat.new()
+		st.set_corner_radius_all(3)
+		var fill: float = clamp(c.ag - k, 0.0, 1.0)
+		st.bg_color = Color(0.4, 0.85, 1.0).lerp(Color(0.12, 0.14, 0.22), 1.0 - fill) if fill < 1.0 else Color(0.5, 0.9, 1.0)
+		ag_pips[k].add_theme_stylebox_override("panel", st)
+	var keys := ["K", "L", "U"]
+	for k in 3:
+		var ar: Dictionary = c.data.artes[k]
+		arte_lbls[k].text = "%s  %s  (AG%d)" % [keys[k], ar.name, ar.ag]
+		arte_lbls[k].modulate = Color(1, 1, 1, 1.0 if c.ag >= float(ar.ag) else 0.45)
+	# ロック対象
+	var t: Node3D = battle.target if battle.target and is_instance_valid(battle.target) and not battle.target.dead else null
+	if t == null:
+		for e in battle.enemies:
+			if is_instance_valid(e) and not e.dead and e.data.get("boss", false):
+				t = e
+	target_box.visible = t != null
+	if t:
+		target_name.text = t.disp_name + ("　［装甲破壊］" if t.armor_broken > 0.0 else "") + ("　［撃墜］" if t.shot_down > 0.0 else "")
+		target_bar.max_value = t.max_hp
+		target_bar.value = t.hp
+		target_armor.visible = t.armor_max > 0.0
+		target_armor.max_value = max(t.armor_max, 1.0)
+		target_armor.value = t.armor if t.armor_broken <= 0.0 else 0.0
+	# コンボ
+	if battle.combo >= 2:
+		combo_lbl.text = "%d HITS" % battle.combo
+		combo_dmg_lbl.text = "%d DAMAGE" % battle.combo_dmg
+		combo_lbl.scale = combo_lbl.scale.lerp(Vector2.ONE, 0.3)
+	else:
+		combo_lbl.text = ""
+		combo_dmg_lbl.text = ""
+	# 連携フィニッシュの案内
+	if battle.strike_ready and not battle.paused_for_cut:
+		prompt_lbl.text = "F：連携フィニッシュ　%s" % battle.strike_name(battle.ctrl.cid, battle.strike_partner.cid)
+		prompt_lbl.modulate.a = 0.7 + 0.3 * sin(battle.elapsed * 10.0)
+	else:
+		prompt_lbl.text = ""
+	hint_t -= dt
+	hint_lbl.modulate.a = clamp(hint_t * 2.0, 0.0, 1.0)
+	chat_t -= dt
+	chat_box.modulate.a = clamp(chat_t * 3.0, 0.0, 1.0)
+	arte_t -= dt
+	arte_lbl.modulate.a = clamp(arte_t * 4.0, 0.0, 1.0)
+
+func hint(text: String, col: Color) -> void:
+	hint_lbl.text = text
+	hint_lbl.add_theme_color_override("font_color", col)
+	hint_t = 2.0
+
+func chat(cid: String, text: String) -> void:
+	var D := preload("res://data/battle_data.gd")
+	var c: Dictionary = D.CHARS.get(cid, {"name": cid, "color": Color.WHITE})
+	chat_name.text = c.name
+	chat_name.add_theme_color_override("font_color", c.color.lerp(Color.WHITE, 0.3))
+	chat_text.text = text
+	chat_icon.color = c.color
+	var face: TextureRect = chat_icon.get_node("face")
+	face.texture = Game.portrait(cid, "normal")
+	(chat_box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = c.color
+	chat_t = 1.9
+	Game.sfx("chat", -14)
+
+func arte_name(f: Node, nm: String, col: Color) -> void:
+	if f != battle.ctrl:
+		return
+	arte_lbl.text = nm
+	arte_lbl.add_theme_color_override("font_color", col.lerp(Color.WHITE, 0.5))
+	arte_t = 0.9
+
+func wave_banner(text: String) -> void:
+	wave_lbl.text = text
+	var tw := create_tween()
+	wave_lbl.scale = Vector2(1.4, 1.4)
+	wave_lbl.pivot_offset = Vector2(400, 40)
+	tw.tween_property(wave_lbl, "modulate:a", 1.0, 0.2)
+	tw.parallel().tween_property(wave_lbl, "scale", Vector2.ONE, 0.25)
+	tw.tween_interval(1.0)
+	tw.tween_property(wave_lbl, "modulate:a", 0.0, 0.4)
+
+func switch_flash(f: Node) -> void:
+	var p: Dictionary = panels[f.cid]
+	var tw := create_tween()
+	p.panel.modulate = Color(2, 2, 2)
+	tw.tween_property(p.panel, "modulate", Color.WHITE, 0.3)
+
+# ブースト攻撃のカットイン（右から帯が入る）
+func cutin(f: Node, nm: String) -> void:
+	var band := Panel.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(f.data.color.r * 0.5, f.data.color.g * 0.5, f.data.color.b * 0.5, 0.85)
+	st.skew = Vector2(0.3, 0)
+	band.add_theme_stylebox_override("panel", st)
+	band.anchor_left = 1.0; band.anchor_right = 1.0; band.anchor_top = 0.5; band.anchor_bottom = 0.5
+	band.size = Vector2(560, 92)
+	band.position = Vector2(40, -210)
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(band)
+	var face := TextureRect.new()
+	face.texture = Game.portrait(f.cid, "serious")
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	face.size = Vector2(150, 92)
+	face.position = Vector2(20, 0)
+	band.add_child(face)
+	var l := _lbl(nm, 40, Color.WHITE, 10)
+	l.position = Vector2(184, 8)
+	band.add_child(l)
+	var s := _lbl(f.disp_name + "　ブースト攻撃", 16, f.data.color.lerp(Color.WHITE, 0.5), 5)
+	s.position = Vector2(188, 60)
+	band.add_child(s)
+	var tw := create_tween()
+	tw.set_ignore_time_scale(true)
+	tw.tween_property(band, "position:x", -600.0, 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_interval(0.8)
+	tw.tween_property(band, "modulate:a", 0.0, 0.25)
+	tw.tween_callback(band.queue_free)
+
+func strike_cut(a: Node, p: Node, nm: String) -> void:
+	var tw := create_tween()
+	tw.tween_method(_set_letterbox, 0.0, 86.0, 0.25)
+	for i in 2:
+		var who: Node = a if i == 0 else p
+		var face := TextureRect.new()
+		face.texture = Game.portrait(who.cid, "serious")
+		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		face.size = Vector2(300, 375)
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(face)
+		var W: float = root.get_viewport_rect().size.x
+		var H: float = root.get_viewport_rect().size.y
+		face.position = Vector2(-320.0 if i == 0 else W + 20.0, H * 0.5 - 200.0)
+		if i == 1:
+			face.flip_h = true
+		var t2 := create_tween()
+		t2.tween_property(face, "position:x", 20.0 if i == 0 else W - 320.0, 0.22).set_delay(0.08 * i).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		t2.tween_interval(0.45)
+		t2.tween_property(face, "modulate:a", 0.0, 0.25)
+		t2.tween_callback(face.queue_free)
+	var l := _lbl(nm, 58, Color(1, 0.92, 0.6), 14)
+	l.anchor_left = 0.5; l.anchor_right = 0.5; l.anchor_top = 1.0; l.anchor_bottom = 1.0
+	l.position = Vector2(-450, -170)
+	l.custom_minimum_size = Vector2(900, 0)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.name = "strike_name"
+	root.add_child(l)
+	l.modulate.a = 0.0
+	var t3 := create_tween()
+	t3.tween_property(l, "modulate:a", 1.0, 0.2).set_delay(0.3)
+
+func strike_end() -> void:
+	var tw := create_tween()
+	tw.tween_method(_set_letterbox, 86.0, 0.0, 0.3)
+	var l := root.get_node_or_null("strike_name")
+	if l:
+		var t2 := create_tween()
+		t2.tween_interval(0.6)
+		t2.tween_property(l, "modulate:a", 0.0, 0.3)
+		t2.tween_callback(l.queue_free)
+
+func victory() -> void:
+	var tw := create_tween()
+	tw.tween_method(_set_letterbox, 0.0, 60.0, 0.4)
+	result = Panel.new()
+	result.add_theme_stylebox_override("panel", _panel_style(Color(1, 0.85, 0.4), 0.78))
+	result.anchor_left = 1.0; result.anchor_right = 1.0; result.anchor_top = 0.5; result.anchor_bottom = 0.5
+	result.position = Vector2(-430, -150)
+	result.size = Vector2(400, 260)
+	root.add_child(result)
+	var t := _lbl("VICTORY", 48, Color(1, 0.9, 0.5), 10)
+	t.position = Vector2(20, 6)
+	result.add_child(t)
+	var s: Dictionary = battle.stats
+	var body := _lbl("戦闘時間　%d秒\n最大コンボ　%d HITS\nブースト攻撃　%d回（弱点を突いた %d回）\n連携フィニッシュ　%d回\nジャスト回避　%d回" % [int(battle.elapsed), battle.max_combo, s.boosts, s.counters, s.strikes, s.perfect], 20, Color.WHITE, 6)
+	body.position = Vector2(24, 78)
+	result.add_child(body)
+	var r := _lbl("R / Enter：もう一度", 16, Color(1, 1, 1, 0.8), 5)
+	r.position = Vector2(24, 226)
+	result.add_child(r)
+	help.visible = false
+	target_box.visible = false
+
+func game_over() -> void:
+	hint("全滅……　R / Enter でやり直す", Color(1, 0.5, 0.5))
+	hint_t = 9999.0

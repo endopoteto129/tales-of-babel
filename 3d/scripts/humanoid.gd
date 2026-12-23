@@ -1,0 +1,471 @@
+# 8頭身に近いヒト型の仮モデル。関節（肩・肘・股・膝）つきの骨組みを基本形状で組み、
+# 手続きアニメで動かす。足元が原点、前方は -Z。身長はおよそ 1.75m。
+class_name Humanoid
+extends Node3D
+
+const LOOKS := {
+	"ren": {"skin": Color(1.0, 0.85, 0.75), "hair": Color(0.17, 0.15, 0.22), "top": Color(0.72, 0.13, 0.17),
+		"inner": Color(0.16, 0.16, 0.22), "pants": Color(0.14, 0.14, 0.2), "boots": Color(0.3, 0.2, 0.15),
+		"trim": Color(0.92, 0.82, 0.55), "eye": Color(0.6, 0.15, 0.15), "hair_style": "short_spiky",
+		"coat": "long", "weapon": "sword", "build": 1.0, "height": 1.0},
+	"angie": {"skin": Color(1.0, 0.87, 0.8), "hair": Color(0.9, 0.38, 0.6), "top": Color(0.5, 0.26, 0.7),
+		"inner": Color(0.95, 0.85, 0.95), "pants": Color(0.25, 0.15, 0.35), "boots": Color(0.35, 0.2, 0.4),
+		"trim": Color(0.95, 0.8, 0.4), "eye": Color(0.5, 0.2, 0.7), "hair_style": "long",
+		"coat": "robe", "weapon": "rod", "build": 0.86, "height": 0.94, "hat": true},
+	"sona": {"skin": Color(0.98, 0.84, 0.74), "hair": Color(0.32, 0.33, 0.38), "top": Color(0.2, 0.48, 0.52),
+		"inner": Color(0.9, 0.93, 0.92), "pants": Color(0.2, 0.22, 0.26), "boots": Color(0.15, 0.15, 0.18),
+		"trim": Color(0.8, 0.85, 0.85), "eye": Color(0.2, 0.45, 0.5), "hair_style": "bob",
+		"coat": "short", "weapon": "gun", "build": 0.88, "height": 0.96},
+	"john": {"skin": Color(0.9, 0.72, 0.58), "hair": Color(0.88, 0.76, 0.5), "top": Color(0.62, 0.38, 0.18),
+		"inner": Color(0.25, 0.2, 0.18), "pants": Color(0.28, 0.24, 0.2), "boots": Color(0.2, 0.15, 0.12),
+		"trim": Color(0.75, 0.75, 0.8), "eye": Color(0.3, 0.5, 0.3), "hair_style": "swept",
+		"coat": "vest", "weapon": "fists", "build": 1.22, "height": 1.07},
+	"nine": {"skin": Color(1.0, 0.88, 0.78), "hair": Color(0.98, 0.82, 0.5), "top": Color(1.0, 0.6, 0.28),
+		"inner": Color(1.0, 0.96, 0.86), "pants": Color(1.0, 0.96, 0.86), "boots": Color(0.75, 0.42, 0.26),
+		"trim": Color(1.0, 0.96, 0.86), "eye": Color(0.25, 0.55, 0.85), "hair_style": "twin",
+		"coat": "dress", "weapon": "", "build": 0.8, "height": 0.75},
+}
+
+var look: Dictionary
+var id := ""
+var anim := "idle"
+var anim_t := 0.0
+var anim_len := 0.0
+var t := 0.0
+var run := 0.0          # 0..1 走りの強さ
+var flash := 0.0
+var stance := false     # 戦闘の構え
+
+var pelvis: Node3D
+var spine: Node3D
+var chest: Node3D
+var neck: Node3D
+var j := {}             # 関節名 -> Node3D
+var weapon: Node3D
+var weapon_l: Node3D
+var skirt: Node3D
+var _mats: Array = []
+var _hip_y := 0.95
+
+func setup(char_id: String) -> Humanoid:
+	id = char_id
+	look = LOOKS.get(char_id, LOOKS["ren"])
+	_build()
+	scale = Vector3.ONE * float(look.height)
+	return self
+
+func _m(c: Color, ol := 0.012) -> ShaderMaterial:
+	var m := Toon.mat(c, ol)
+	_mats.append(m)
+	return m
+
+func _limb(parent: Node3D, pos: Vector3, upper: float, lower: float, r1: float, r2: float, m1: Material, m2: Material, key: String) -> Node3D:
+	var a := Toon.pivot(parent, pos, key + "1")
+	Toon.part(a, Toon.capsule(r1, upper + r1), m1, Vector3(0, -upper * 0.5, 0))
+	var b := Toon.pivot(a, Vector3(0, -upper, 0), key + "2")
+	Toon.part(b, Toon.capsule(r2, lower + r2), m2, Vector3(0, -lower * 0.5, 0))
+	j[key + "1"] = a
+	j[key + "2"] = b
+	return b
+
+func _build() -> void:
+	var bw: float = look.build
+	var skin := _m(look.skin)
+	var hair := _m(look.hair, 0.01)
+	var top := _m(look.top)
+	var inner := _m(look.inner)
+	var pants := _m(look.pants)
+	var boots := _m(look.boots)
+	var trim := _m(look.trim, 0.006)
+	pelvis = Toon.pivot(self, Vector3(0, _hip_y, 0), "pelvis")
+	Toon.part(pelvis, Toon.sphere(0.15, 8, 14), pants, Vector3(0, 0, 0), Vector3.ZERO, Vector3(1.05 * bw, 0.7, 0.75 * bw))
+	# 脚
+	for s in [-1, 1]:
+		var key := "leg_l" if s < 0 else "leg_r"
+		var shin := _limb(pelvis, Vector3(0.095 * s * bw, -0.04, 0), 0.43, 0.42, 0.072 * bw, 0.058 * bw, pants, boots, key)
+		Toon.part(shin, Toon.box(Vector3(0.1 * bw, 0.07, 0.24)), boots, Vector3(0, -0.44, -0.05))
+		Toon.part(shin, Toon.cyl(0.068 * bw, 0.062 * bw, 0.06, 10), trim, Vector3(0, -0.12, 0))
+	# 胴
+	spine = Toon.pivot(pelvis, Vector3(0, 0.08, 0), "spine")
+	Toon.part(spine, Toon.capsule(0.12 * bw, 0.32), inner, Vector3(0, 0.1, 0), Vector3.ZERO, Vector3(1.15, 1, 0.8))
+	chest = Toon.pivot(spine, Vector3(0, 0.2, 0), "chest")
+	var torso := Toon.part(chest, Toon.capsule(0.15 * bw, 0.4), top, Vector3(0, 0.1, 0), Vector3.ZERO, Vector3(1.18, 1, 0.72))
+	torso.name = "torso"
+	if look.coat == "vest":
+		Toon.part(chest, Toon.box(Vector3(0.16 * bw, 0.3, 0.02)), inner, Vector3(0, 0.08, -0.115))
+	else:
+		Toon.part(chest, Toon.box(Vector3(0.05, 0.34, 0.02)), trim, Vector3(0.05, 0.08, -0.112))
+	Toon.part(chest, Toon.cyl(0.085, 0.12 * bw, 0.07, 12), (skin if look.coat == "vest" else top), Vector3(0, 0.29, 0))  # 襟
+	# 腰から下の上着
+	match look.coat:
+		"long":
+			skirt = Toon.pivot(pelvis, Vector3(0, 0.05, 0), "skirt")
+			Toon.part(skirt, Toon.cyl(0.17 * bw, 0.3 * bw, 0.62, 16), top, Vector3(0, -0.3, 0.03), Vector3.ZERO, Vector3(1, 1, 0.85))
+			Toon.part(skirt, Toon.cyl(0.3 * bw, 0.305 * bw, 0.04, 16), trim, Vector3(0, -0.6, 0.03), Vector3.ZERO, Vector3(1, 1, 0.85))
+			Toon.part(pelvis, Toon.cyl(0.165 * bw, 0.165 * bw, 0.05, 16), _m(Color(0.25, 0.17, 0.13)), Vector3(0, 0.07, 0))
+		"robe":
+			skirt = Toon.pivot(pelvis, Vector3(0, 0.05, 0), "skirt")
+			Toon.part(skirt, Toon.cyl(0.16, 0.36, 0.78, 18), top, Vector3(0, -0.38, 0))
+			Toon.part(skirt, Toon.cyl(0.36, 0.365, 0.05, 18), trim, Vector3(0, -0.77, 0))
+		"dress":
+			skirt = Toon.pivot(pelvis, Vector3(0, 0.05, 0), "skirt")
+			Toon.part(skirt, Toon.cyl(0.15, 0.3, 0.4, 18), top, Vector3(0, -0.2, 0))
+		"short":
+			skirt = Toon.pivot(pelvis, Vector3(0, 0.05, 0), "skirt")
+			Toon.part(skirt, Toon.cyl(0.16 * bw, 0.22 * bw, 0.28, 16), top, Vector3(0, -0.12, 0.02), Vector3.ZERO, Vector3(1, 1, 0.85))
+		"vest":
+			Toon.part(pelvis, Toon.cyl(0.17 * bw, 0.17 * bw, 0.08, 16), _m(Color(0.5, 0.15, 0.12)), Vector3(0, 0.07, 0))
+	# 腕
+	var sleeve: Material = skin if look.coat == "vest" else top
+	for s in [-1, 1]:
+		var key := "arm_l" if s < 0 else "arm_r"
+		Toon.part(chest, Toon.sphere(0.075 * bw), top, Vector3(0.19 * s * bw, 0.24, 0))   # 肩
+		var fore := _limb(chest, Vector3(0.2 * s * bw, 0.22, 0), 0.27, 0.25, 0.052 * bw, 0.045 * bw, sleeve, sleeve, key)
+		var hand_m: Material = skin
+		if look.weapon == "fists":
+			hand_m = trim
+			Toon.part(fore, Toon.cyl(0.06 * bw, 0.055 * bw, 0.14, 10), trim, Vector3(0, -0.17, 0))
+		else:
+			Toon.part(fore, Toon.cyl(0.05 * bw, 0.05 * bw, 0.04, 10), trim, Vector3(0, -0.2, 0))
+		var hand := Toon.pivot(fore, Vector3(0, -0.28, 0), key + "_hand")
+		Toon.part(hand, Toon.sphere(0.05 * bw, 6, 10), hand_m, Vector3.ZERO, Vector3.ZERO, Vector3(0.8, 1.1, 0.9))
+		j[key + "_hand"] = hand
+	# 頭
+	neck = Toon.pivot(chest, Vector3(0, 0.31, 0), "neck")
+	Toon.part(neck, Toon.capsule(0.045, 0.1), skin, Vector3(0, 0.03, 0))
+	var head := Toon.pivot(neck, Vector3(0, 0.07, 0), "head")
+	j["head"] = head
+	Toon.part(head, Toon.sphere(0.105, 12, 18), skin, Vector3(0, 0.115, 0), Vector3.ZERO, Vector3(0.93, 1.12, 1.0))
+	Toon.part(head, Toon.sphere(0.06, 8, 10), skin, Vector3(0, 0.05, -0.04), Vector3.ZERO, Vector3(1.1, 0.8, 1.0))  # 顎
+	_face(head)
+	_hair(head, hair)
+	if look.get("hat", false):
+		var hat := _m(Color(0.32, 0.18, 0.45), 0.01)
+		Toon.part(head, Toon.cyl(0.26, 0.26, 0.015, 20), hat, Vector3(0, 0.215, 0.0), Vector3(-6, 0, 0))
+		Toon.part(head, Toon.cyl(0.0, 0.12, 0.32, 12), hat, Vector3(0, 0.37, 0.05), Vector3(-18, 0, 0))
+		Toon.part(head, Toon.cyl(0.122, 0.122, 0.035, 14), trim, Vector3(0, 0.235, 0.0), Vector3(-6, 0, 0))
+	_weapon()
+
+func _face(head: Node3D) -> void:
+	var dark := Toon.mat(Color(0.1, 0.07, 0.1), 0.0)
+	var iris := Toon.mat(look.eye, 0.0, 0.25)
+	var white := Toon.mat(Color(1, 1, 1), 0.0, 0.8)
+	for s in [-1, 1]:
+		Toon.part(head, Toon.sphere(0.022, 6, 10), white, Vector3(0.037 * s, 0.115, -0.093), Vector3(0, 20 * s, 0), Vector3(1.2, 0.9, 0.35))
+		Toon.part(head, Toon.sphere(0.016, 6, 10), iris, Vector3(0.036 * s, 0.113, -0.099), Vector3(0, 20 * s, 0), Vector3(0.9, 1.05, 0.3))
+		Toon.part(head, Toon.box(Vector3(0.045, 0.006, 0.006)), dark, Vector3(0.037 * s, 0.134, -0.096), Vector3(0, 20 * s, -6 * s))  # まつげ
+		Toon.part(head, Toon.box(Vector3(0.04, 0.007, 0.006)), dark, Vector3(0.038 * s, 0.158, -0.094), Vector3(0, 20 * s, 8 * s))   # 眉
+	Toon.part(head, Toon.box(Vector3(0.02, 0.004, 0.004)), dark, Vector3(0, 0.055, -0.1))  # 口
+
+func _hair(head: Node3D, hair: Material) -> void:
+	Toon.part(head, Toon.sphere(0.114, 12, 18), hair, Vector3(0, 0.145, 0.018), Vector3.ZERO, Vector3(0.98, 1.05, 1.02))
+	# 前髪
+	for i in 5:
+		var x := -0.06 + i * 0.03
+		Toon.part(head, Toon.cyl(0.0, 0.028, 0.09, 5), hair, Vector3(x, 0.185, -0.088), Vector3(-158 + abs(x) * 150, 0, x * 260), Vector3(1, 1, 0.5))
+	for s in [-1, 1]:
+		Toon.part(head, Toon.cyl(0.0, 0.03, 0.13, 5), hair, Vector3(0.088 * s, 0.1, -0.035), Vector3(180, 0, -8 * s), Vector3(0.6, 1, 1))
+	match look.hair_style:
+		"short_spiky":
+			var ps := [Vector3(0, 0.25, 0.04), Vector3(0.06, 0.23, 0.07), Vector3(-0.06, 0.23, 0.07), Vector3(0.05, 0.18, 0.11), Vector3(-0.05, 0.18, 0.11), Vector3(0, 0.12, 0.12), Vector3(0.09, 0.2, 0.0), Vector3(-0.09, 0.2, 0.0)]
+			var rs := [Vector3(-20, 0, 0), Vector3(-45, 0, -35), Vector3(-45, 0, 35), Vector3(-80, 0, -20), Vector3(-80, 0, 20), Vector3(-115, 0, 0), Vector3(-10, 0, -60), Vector3(-10, 0, 60)]
+			for i in ps.size():
+				Toon.part(head, Toon.cyl(0.0, 0.035, 0.12, 5), hair, ps[i], rs[i])
+		"long":
+			Toon.part(head, Toon.capsule(0.1, 0.45), hair, Vector3(0, -0.06, 0.06), Vector3(8, 0, 0), Vector3(1.15, 1, 0.6))
+			for s in [-1, 1]:
+				Toon.part(head, Toon.capsule(0.03, 0.3), hair, Vector3(0.09 * s, -0.02, -0.03), Vector3(0, 0, 4 * s))
+		"bob":
+			Toon.part(head, Toon.sphere(0.12, 10, 16), hair, Vector3(0, 0.08, 0.025), Vector3.ZERO, Vector3(1.05, 0.9, 1.0))
+		"swept":
+			Toon.part(head, Toon.cyl(0.0, 0.05, 0.16, 6), hair, Vector3(0, 0.22, 0.06), Vector3(-75, 0, 0))
+			Toon.part(head, Toon.cyl(0.0, 0.04, 0.14, 6), hair, Vector3(0.05, 0.2, 0.09), Vector3(-90, 0, -15))
+			Toon.part(head, Toon.cyl(0.0, 0.04, 0.14, 6), hair, Vector3(-0.05, 0.2, 0.09), Vector3(-90, 0, 15))
+			Toon.part(head, Toon.capsule(0.03, 0.12), hair, Vector3(0, 0.05, 0.1), Vector3(20, 0, 0))
+		"twin":
+			for s in [-1, 1]:
+				Toon.part(head, Toon.capsule(0.04, 0.3), hair, Vector3(0.12 * s, 0.06, 0.04), Vector3(0, 0, 14 * s))
+
+func _weapon() -> void:
+	match look.weapon:
+		"sword":
+			weapon = Toon.pivot(j["arm_r_hand"], Vector3.ZERO, "sword")
+			weapon.rotation_degrees = Vector3(-90, 0, 0)
+			var steel := _m(Color(0.86, 0.9, 1.0), 0.006)
+			steel.set_shader_parameter("rim", 0.9)
+			Toon.part(weapon, Toon.box(Vector3(0.045, 0.9, 0.012)), steel, Vector3(0, -0.53, 0))
+			Toon.part(weapon, Toon.box(Vector3(0.18, 0.03, 0.04)), _m(Color(0.85, 0.7, 0.3), 0.006), Vector3(0, -0.07, 0))
+			Toon.part(weapon, Toon.cyl(0.016, 0.016, 0.14, 8), _m(Color(0.25, 0.14, 0.12), 0.006), Vector3(0, 0.0, 0))
+		"rod":
+			weapon = Toon.pivot(j["arm_r_hand"], Vector3.ZERO, "rod")
+			weapon.rotation_degrees = Vector3(-90, 0, 0)
+			Toon.part(weapon, Toon.cyl(0.014, 0.018, 1.2, 8), _m(Color(0.45, 0.3, 0.2), 0.006), Vector3(0, -0.2, 0))
+			var gem := Toon.mat(Color(1.0, 0.5, 0.8), 0.008, 1.0)
+			Toon.part(weapon, Toon.sphere(0.05), gem, Vector3(0, -0.82, 0))
+			Toon.part(weapon, Toon.cyl(0.07, 0.0, 0.12, 6), _m(Color(0.95, 0.8, 0.4), 0.006), Vector3(0, -0.75, 0))
+		"gun":
+			for key in ["arm_r_hand", "arm_l_hand"]:
+				var g := Toon.pivot(j[key], Vector3.ZERO, "gun")
+				g.rotation_degrees = Vector3(-90, 0, 0)
+				Toon.part(g, Toon.box(Vector3(0.04, 0.26, 0.06)), _m(Color(0.25, 0.27, 0.3), 0.006), Vector3(0, -0.12, 0.01))
+				Toon.part(g, Toon.box(Vector3(0.035, 0.06, 0.12)), _m(Color(0.4, 0.3, 0.25), 0.006), Vector3(0, 0.0, 0.05))
+				if key == "arm_r_hand": weapon = g
+				else: weapon_l = g
+
+# ---------------- アニメーション
+func play(a: String, length := 0.0) -> void:
+	anim = a
+	anim_t = 0.0
+	anim_len = length
+
+func hit_flash(c := Color(1, 1, 1)) -> void:
+	flash = 1.0
+	for m in _mats:
+		m.set_shader_parameter("flash_color", c)
+
+func _process(delta: float) -> void:
+	t += delta
+	anim_t += delta
+	if anim_len > 0.0 and anim_t >= anim_len:
+		anim_len = 0.0
+		anim = "idle"
+	if flash > 0.0:
+		flash = max(0.0, flash - delta * 7.0)
+		for m in _mats:
+			m.set_shader_parameter("flash", flash * 0.4)
+	_pose(delta)
+
+static func _eo(x: float) -> float:
+	return 1.0 - pow(1.0 - clamp(x, 0.0, 1.0), 3.0)
+
+func _pose(delta: float) -> void:
+	var p := 0.0 if anim_len <= 0.0 else clamp(anim_t / anim_len, 0.0, 1.0)
+	var k := 1.0 - exp(-delta * 20.0)
+	var w: String = look.weapon
+	var hy := _hip_y
+	# 目標角度（度）。腕：x+ で前へ、z で横へ。肘・膝は曲げる量。
+	var P := {
+		"pelvis": Vector3.ZERO, "spine": Vector3.ZERO, "chest": Vector3.ZERO, "neck": Vector3.ZERO,
+		"arm_l1": Vector3(0, 0, -6), "arm_l2": Vector3(12, 0, 0), "arm_r1": Vector3(0, 0, 6), "arm_r2": Vector3(12, 0, 0),
+		"leg_l1": Vector3.ZERO, "leg_l2": Vector3.ZERO, "leg_r1": Vector3.ZERO, "leg_r2": Vector3.ZERO,
+		"wpn": Vector3(-90, 0, 0),
+	}
+	var b := sin(t * 2.0)
+	match anim:
+		"idle":
+			hy += b * 0.006
+			P.chest = Vector3(b * 1.2, 0, 0)
+			if stance:
+				hy -= 0.05
+				P.pelvis = Vector3(0, 20, 0); P.chest = Vector3(4, -15, 0); P.neck = Vector3(0, -8, 0)
+				P.leg_l1 = Vector3(22, 0, -6); P.leg_l2 = Vector3(-24, 0, 0)
+				P.leg_r1 = Vector3(-14, 0, 6); P.leg_r2 = Vector3(-18, 0, 0)
+				match w:
+					"sword":
+						P.arm_r1 = Vector3(40, 0, 18); P.arm_r2 = Vector3(55, 0, 0); P.wpn = Vector3(-120, 0, 0)
+						P.arm_l1 = Vector3(20, 0, -18); P.arm_l2 = Vector3(40, 0, 0)
+					"rod":
+						P.arm_r1 = Vector3(25, 0, 14); P.arm_r2 = Vector3(50, 0, 0); P.wpn = Vector3(-170, 0, 0)
+						P.arm_l1 = Vector3(30, 0, -14); P.arm_l2 = Vector3(70, 0, 0)
+					"gun":
+						P.arm_r1 = Vector3(30, 0, 14); P.arm_r2 = Vector3(70, 0, 0); P.wpn = Vector3(-150, 0, 0)
+						P.arm_l1 = Vector3(30, 0, -14); P.arm_l2 = Vector3(70, 0, 0)
+					"fists":
+						P.arm_r1 = Vector3(45, 0, 22); P.arm_r2 = Vector3(110, 0, 0)
+						P.arm_l1 = Vector3(55, 0, -18); P.arm_l2 = Vector3(115, 0, 0)
+			elif w == "rod":
+				P.arm_r1 = Vector3(10, 0, 10); P.arm_r2 = Vector3(35, 0, 0); P.wpn = Vector3(-180, 0, 0)
+		"run":
+			var ph := t * 12.5
+			var s := sin(ph) * run
+			hy += (abs(cos(ph)) * 0.05 - 0.03) * run
+			P.pelvis = Vector3(0, s * 6, 0)
+			P.spine = Vector3(-12 * run, 0, 0)
+			P.chest = Vector3(-4 * run, -s * 10, 0)
+			P.leg_l1 = Vector3(s * 45, 0, 0); P.leg_r1 = Vector3(-s * 45, 0, 0)
+			P.leg_l2 = Vector3(-(12 + 60 * max(0.0, -cos(ph))) * run, 0, 0)
+			P.leg_r2 = Vector3(-(12 + 60 * max(0.0, cos(ph))) * run, 0, 0)
+			P.arm_l1 = Vector3(-s * 45, 0, -10); P.arm_r1 = Vector3(s * 45, 0, 10)
+			P.arm_l2 = Vector3(55, 0, 0); P.arm_r2 = Vector3(55, 0, 0)
+			match w:
+				"sword": P.arm_r1 = Vector3(-35 + s * 10, 0, 20); P.arm_r2 = Vector3(30, 0, 0); P.wpn = Vector3(-60, 0, 0)
+				"rod": P.wpn = Vector3(-130, 0, 0)
+				"gun": P.wpn = Vector3(-90, 0, 0)
+		"atk1", "atk2", "atk3", "atk4":
+			_attack_pose(P, w, int(anim.substr(3)), p)
+			hy -= 0.06
+		"cast":
+			var s := sin(t * 8.0)
+			P.arm_r1 = Vector3(70, 0, 30); P.arm_r2 = Vector3(20, 0, 0); P.wpn = Vector3(-200, 0, 0)
+			P.arm_l1 = Vector3(80, 0, -35 + s * 6); P.arm_l2 = Vector3(10, 0, 0)
+			P.chest = Vector3(-8, 0, 0); P.neck = Vector3(-8, 0, 0)
+			P.leg_l1 = Vector3(10, 0, -5); P.leg_r1 = Vector3(-8, 0, 5)
+		"release":
+			var e := _eo(p * 2.5)
+			P.arm_r1 = Vector3(lerp(150.0, 80.0, e), 0, 10); P.arm_r2 = Vector3(10, 0, 0); P.wpn = Vector3(-200 + 90 * e, 0, 0)
+			P.arm_l1 = Vector3(85, 0, -20); P.arm_l2 = Vector3(0, 0, 0)
+			P.chest = Vector3(10 * e, 0, 0)
+			P.leg_l1 = Vector3(25, 0, 0); P.leg_l2 = Vector3(-20, 0, 0); P.leg_r1 = Vector3(-20, 0, 0)
+		"shoot":
+			var alt := int(anim_t * 12.0) % 2
+			P.arm_r1 = Vector3(88 + (6 if alt == 0 else 0), 0, -4); P.arm_r2 = Vector3(0, 0, 0); P.wpn = Vector3(-180, 0, 0)
+			P.arm_l1 = Vector3(88 + (6 if alt == 1 else 0), 0, 4); P.arm_l2 = Vector3(0, 0, 0)
+			P.chest = Vector3(0, 0, 0)
+			P.leg_l1 = Vector3(18, 0, -5); P.leg_l2 = Vector3(-15, 0, 0); P.leg_r1 = Vector3(-15, 0, 5)
+		"wave":     # 魔神剣
+			var e := _eo(p * 2.2)
+			P.chest = Vector3(30 * e, 40 - 70 * e, 0)
+			P.arm_r1 = Vector3(lerp(160.0, 20.0, e), 0, 25); P.arm_r2 = Vector3(10, 0, 0)
+			P.leg_l1 = Vector3(40, 0, 0); P.leg_l2 = Vector3(-40, 0, 0); P.leg_r1 = Vector3(-30, 0, 0)
+			hy -= 0.18 * e
+		"rise":     # 虎牙破斬
+			var e := _eo(p * 1.8)
+			P.arm_r1 = Vector3(lerp(-20.0, 200.0, e), 0, 12); P.arm_r2 = Vector3(10, 0, 0)
+			P.arm_l1 = Vector3(lerp(20.0, -30.0, e), 0, -30)
+			P.spine = Vector3(lerp(20.0, -20.0, e), 0, 0)
+			P.leg_l1 = Vector3(60 * sin(p * PI), 0, 0); P.leg_l2 = Vector3(-90 * sin(p * PI), 0, 0)
+			P.leg_r1 = Vector3(10, 0, 0); P.leg_r2 = Vector3(-60 * sin(p * PI), 0, 0)
+			hy += sin(p * PI) * 1.3
+		"multi":    # 秋沙雨
+			var s := sin(anim_t * 45.0)
+			P.arm_r1 = Vector3(85 + s * 12, s * 10, 0); P.arm_r2 = Vector3(5, 0, 0); P.wpn = Vector3(-180, 0, 0)
+			P.chest = Vector3(8, s * 6 - 10, 0)
+			P.leg_l1 = Vector3(35, 0, 0); P.leg_l2 = Vector3(-35, 0, 0); P.leg_r1 = Vector3(-30, 0, 0)
+			hy -= 0.12
+		"burst":    # 獅子戦吼・掌底
+			var e := _eo(p * 3.0)
+			P.arm_r1 = Vector3(90, 0, 0); P.arm_r2 = Vector3(0, 0, 0)
+			P.arm_l1 = Vector3(90 * e, 0, 0); P.arm_l2 = Vector3(0, 0, 0)
+			P.chest = Vector3(12 * e, 0, 0)
+			P.leg_l1 = Vector3(45 * e, 0, 0); P.leg_l2 = Vector3(-40 * e, 0, 0); P.leg_r1 = Vector3(-35 * e, 0, 0)
+			hy -= 0.15 * e
+		"upper":    # 昇覇拳
+			var e := _eo(p * 1.8)
+			P.arm_r1 = Vector3(lerp(20.0, 175.0, e), 0, 10); P.arm_r2 = Vector3(lerp(100.0, 10.0, e), 0, 0)
+			P.spine = Vector3(-15 * e, 0, 0)
+			hy += sin(p * PI) * 1.0
+			P.leg_l1 = Vector3(70 * sin(p * PI), 0, 0); P.leg_l2 = Vector3(-100 * sin(p * PI), 0, 0)
+		"kick":
+			var e := sin(p * PI)
+			P.pelvis = Vector3(0, -360.0 * _eo(p), 0)
+			P.leg_r1 = Vector3(95 * e, 0, 30 * e); P.leg_r2 = Vector3(0, 0, 0)
+			P.leg_l2 = Vector3(-20, 0, 0)
+			P.arm_l1 = Vector3(30, 0, -60); P.arm_r1 = Vector3(30, 0, 60)
+			hy += e * 0.25
+		"dodge":
+			var e := sin(p * PI)
+			P.spine = Vector3(25 * e, 0, 0)
+			P.leg_l1 = Vector3(60 * e, 0, 0); P.leg_l2 = Vector3(-110 * e, 0, 0)
+			P.leg_r1 = Vector3(40 * e, 0, 0); P.leg_r2 = Vector3(-110 * e, 0, 0)
+			P.arm_l1 = Vector3(50, 0, -20); P.arm_r1 = Vector3(50, 0, 20)
+			hy -= 0.35 * e
+		"hurt":
+			var e = 1.0 - p
+			P.spine = Vector3(-22 * e, 0, 0); P.neck = Vector3(-18 * e, 0, 0)
+			P.arm_l1 = Vector3(-20, 0, -40 * e); P.arm_r1 = Vector3(-20, 0, 40 * e)
+			P.leg_l2 = Vector3(-15, 0, 0); P.leg_r2 = Vector3(-15, 0, 0)
+		"down":
+			P.pelvis = Vector3(-85, 0, 0)
+			P.leg_l2 = Vector3(-20, 0, 0); P.arm_l1 = Vector3(-30, 0, -50); P.arm_r1 = Vector3(-30, 0, 50)
+			hy = 0.15
+		"victory":
+			var e := _eo(p * 2.0)
+			P.pelvis = Vector3(0, 25, 0)
+			P.chest = Vector3(-6, -20, 0); P.neck = Vector3(-5, -10, 0)
+			match w:
+				"sword": P.arm_r1 = Vector3(lerp(0.0, 165.0, e), 0, 25); P.arm_r2 = Vector3(10, 0, 0); P.wpn = Vector3(-180, 0, 0)
+				"rod": P.arm_r1 = Vector3(160 * e, 0, 30); P.arm_r2 = Vector3(10, 0, 0); P.arm_l1 = Vector3(0, 0, -30)
+				"gun": P.arm_r1 = Vector3(150 * e, 0, 20); P.arm_r2 = Vector3(60, 0, 0); P.wpn = Vector3(-180, 0, 0)
+				"fists": P.arm_r1 = Vector3(170 * e, 0, 10); P.arm_r2 = Vector3(20, 0, 0); P.arm_l1 = Vector3(40, 0, -30); P.arm_l2 = Vector3(110, 0, 0)
+			P.leg_l1 = Vector3(8, 0, -6); P.leg_r1 = Vector3(-6, 0, 8)
+		"cheer":
+			var s := abs(sin(t * 7.0))
+			hy += s * 0.12
+			P.arm_l1 = Vector3(170, 0, -20 - s * 15); P.arm_r1 = Vector3(170, 0, 20 + s * 15)
+			P.arm_l2 = Vector3(10, 0, 0); P.arm_r2 = Vector3(10, 0, 0)
+			P.neck = Vector3(-10, 0, sin(t * 3.5) * 10)
+	pelvis.position.y = lerp(pelvis.position.y, hy, k)
+	var snap := anim == "kick"
+	_r(pelvis, P.pelvis, k, snap)
+	_r(spine, P.spine, k)
+	_r(chest, P.chest, k)
+	_r(neck, P.neck, k)
+	for key in ["arm_l1", "arm_l2", "arm_r1", "arm_r2", "leg_l1", "leg_l2", "leg_r1", "leg_r2"]:
+		_r(j[key], _conv(key, P[key]), k)
+	if weapon:
+		_r(weapon, P.wpn, k)
+	if weapon_l:
+		_r(weapon_l, P.wpn, k)
+	if skirt:
+		var sk := Vector3(-(P.leg_l1.x + P.leg_r1.x) * 0.15 + run * 14.0, 0, 0)
+		skirt.rotation_degrees = skirt.rotation_degrees.lerp(sk, k)
+		skirt.scale = Vector3.ONE.lerp(Vector3(1.0 + run * 0.12, 1.0, 1.0 + run * 0.12), 1.0)
+
+# 肘・膝：x を曲げ量として、肘は前（+x）、膝は後ろ（-x）に曲がる。腕の z は左右対称に符号を合わせる
+func _conv(key: String, v: Vector3) -> Vector3:
+	return v
+
+func _r(n: Node3D, deg: Vector3, k: float, snap := false) -> void:
+	if snap:
+		n.rotation_degrees = deg
+	else:
+		n.rotation_degrees = n.rotation_degrees.lerp(deg, k)
+
+func _attack_pose(P: Dictionary, w: String, n: int, p: float) -> void:
+	var e := _eo(p * 1.7)
+	P.leg_l1 = Vector3(35, 0, -4); P.leg_l2 = Vector3(-35, 0, 0); P.leg_r1 = Vector3(-28, 0, 4); P.leg_r2 = Vector3(-10, 0, 0)
+	match w:
+		"sword":
+			match n:
+				1:  # 右上から左下へ袈裟斬り
+					P.chest = Vector3(10 * e, lerp(45.0, -50.0, e), 0)
+					P.arm_r1 = Vector3(lerp(150.0, 50.0, e), 0, lerp(40.0, -10.0, e)); P.arm_r2 = Vector3(15, 0, 0); P.wpn = Vector3(-90, 0, 0)
+					P.arm_l1 = Vector3(20, 0, -30)
+				2:  # 左から右へ逆袈裟
+					P.chest = Vector3(5, lerp(-55.0, 45.0, e), 0)
+					P.arm_r1 = Vector3(lerp(60.0, 110.0, e), 0, lerp(-30.0, 60.0, e)); P.arm_r2 = Vector3(20, 0, 0); P.wpn = Vector3(-100, 0, 0)
+					P.arm_l1 = Vector3(30, 0, -40)
+				_:  # 突き
+					P.chest = Vector3(15 * e, -25, 0)
+					P.arm_r1 = Vector3(85, 0, lerp(30.0, 0.0, e)); P.arm_r2 = Vector3(lerp(90.0, 0.0, e), 0, 0); P.wpn = Vector3(-180, 0, 0)
+					P.arm_l1 = Vector3(-30, 0, -40)
+					P.leg_l1 = Vector3(55, 0, 0); P.leg_l2 = Vector3(-50, 0, 0)
+		"rod":
+			P.chest = Vector3(0, lerp(40.0, -40.0, e) * (1 if n % 2 == 1 else -1), 0)
+			P.arm_r1 = Vector3(lerp(130.0, 60.0, e), 0, 20); P.arm_r2 = Vector3(20, 0, 0); P.wpn = Vector3(-140, 0, 0)
+			P.arm_l1 = Vector3(40, 0, -30)
+		"gun":
+			var side := "arm_r1" if n % 2 == 1 else "arm_l1"
+			P.arm_r1 = Vector3(85, 0, -4); P.arm_l1 = Vector3(85, 0, 4)
+			P.arm_r2 = Vector3(0, 0, 0); P.arm_l2 = Vector3(0, 0, 0)
+			P[side] = P[side] + Vector3(18 * (1.0 - e), 0, 0)
+			P.wpn = Vector3(-180, 0, 0)
+			P.chest = Vector3(0, 8 if n % 2 == 1 else -8, 0)
+		"fists":
+			var right := n % 2 == 1
+			P.chest = Vector3(8, (-35.0 if right else 35.0) * e, 0)
+			if n == 4:
+				P.arm_r1 = Vector3(lerp(40.0, 160.0, e), 0, 10); P.arm_r2 = Vector3(lerp(110.0, 10.0, e), 0, 0)
+				P.arm_l1 = Vector3(50, 0, -20); P.arm_l2 = Vector3(110, 0, 0)
+			elif right:
+				P.arm_r1 = Vector3(88, 0, -6); P.arm_r2 = Vector3(lerp(110.0, 0.0, e), 0, 0)
+				P.arm_l1 = Vector3(55, 0, -18); P.arm_l2 = Vector3(115, 0, 0)
+			else:
+				P.arm_l1 = Vector3(88, 0, 6); P.arm_l2 = Vector3(lerp(110.0, 0.0, e), 0, 0)
+				P.arm_r1 = Vector3(55, 0, 18); P.arm_r2 = Vector3(115, 0, 0)
+
+# 武器先端のワールド座標（エフェクト用）
+func tip() -> Vector3:
+	if weapon and look.weapon == "sword":
+		return weapon.to_global(Vector3(0, -0.95, 0))
+	if weapon and look.weapon == "rod":
+		return weapon.to_global(Vector3(0, -0.82, 0))
+	if weapon:
+		return weapon.to_global(Vector3(0, -0.26, 0))
+	return j["arm_r_hand"].global_position
+
+func muzzle(left := false) -> Vector3:
+	var g: Node3D = weapon_l if left and weapon_l else weapon
+	if g:
+		return g.to_global(Vector3(0, -0.26, 0))
+	return global_position + Vector3(0, 1.3, 0)

@@ -1,0 +1,239 @@
+# ポッツと敵のモデル。基本形状で組み、手続きアニメで動かす。前方は -Z。
+class_name Creature
+extends Node3D
+
+var kind := "slime"
+var anim := "idle"
+var anim_t := 0.0
+var t := 0.0
+var moving := 0.0
+var flash := 0.0
+var _mats: Array = []
+var body: Node3D
+var head: Node3D
+var legs: Array = []
+var wings: Array = []
+var arm: Node3D        # ボスの掴み腕
+var eye_mat: ShaderMaterial
+var size := 1.0
+
+func setup(k: String) -> Creature:
+	kind = k
+	body = Toon.pivot(self, Vector3.ZERO, "body")
+	match k:
+		"pots": _pots()
+		"slime": _slime()
+		"wolf": _wolf()
+		"bat": _bat()
+		"beast": _beast()
+		"golem": _golem()
+	return self
+
+func _golem() -> void:
+	size = 1.4
+	var rock := _m(Color(0.56, 0.6, 0.52), 0.03)
+	var moss := _m(Color(0.35, 0.6, 0.3), 0.03)
+	var dark := _m(Color(0.36, 0.38, 0.34), 0.03)
+	Toon.part(body, Toon.box(Vector3(1.5, 1.2, 1.0)), rock, Vector3(0, 1.9, 0), Vector3(6, 0, 0))
+	Toon.part(body, Toon.box(Vector3(1.6, 0.35, 1.1)), moss, Vector3(0, 2.55, 0.05), Vector3(4, 0, 0))
+	Toon.part(body, Toon.box(Vector3(1.0, 0.7, 0.8)), dark, Vector3(0, 1.1, 0))
+	head = Toon.pivot(body, Vector3(0, 2.7, -0.25))
+	Toon.part(head, Toon.box(Vector3(0.6, 0.5, 0.55)), rock, Vector3(0, 0.15, 0))
+	_eyes(head, Vector3(0, 0.18, -0.28), 0.14, 0.06, Color(1.0, 0.85, 0.3))
+	for s in [-1, 1]:
+		var a := Toon.pivot(body, Vector3(0.95 * s, 2.3, 0))
+		Toon.part(a, Toon.box(Vector3(0.5, 1.3, 0.55)), rock, Vector3(0, -0.6, 0))
+		Toon.part(a, Toon.box(Vector3(0.7, 0.6, 0.7)), dark, Vector3(0, -1.4, -0.05))
+		wings.append(a)
+		var l := Toon.pivot(body, Vector3(0.4 * s, 0.85, 0))
+		Toon.part(l, Toon.box(Vector3(0.5, 0.85, 0.55)), dark, Vector3(0, -0.42, 0))
+		legs.append(l)
+
+func _m(c: Color, ol := 0.02, glow := 0.0) -> ShaderMaterial:
+	var m := Toon.mat(c, ol, glow)
+	_mats.append(m)
+	return m
+
+func _eyes(parent: Node3D, pos: Vector3, gap: float, r: float, c: Color) -> void:
+	eye_mat = _m(c, 0.0, 1.2)
+	for s in [-1, 1]:
+		Toon.part(parent, Toon.sphere(r, 6, 10), eye_mat, pos + Vector3(gap * s, 0, 0), Vector3.ZERO, Vector3(1, 1.2, 0.6))
+
+func _pots() -> void:
+	size = 0.5
+	body.position.y = 1.35
+	var shell := _m(Color(0.88, 0.92, 0.96), 0.014)
+	Toon.part(body, Toon.sphere(0.2, 12, 18), shell, Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.9, 1))
+	Toon.part(body, Toon.cyl(0.2, 0.2, 0.05, 18), _m(Color(0.45, 0.7, 0.85), 0.01), Vector3(0, -0.02, 0))
+	var visor := Toon.part(body, Toon.sphere(0.12, 8, 14), _m(Color(0.1, 0.15, 0.22), 0.0), Vector3(0, 0.03, -0.12), Vector3.ZERO, Vector3(1.2, 0.7, 0.6))
+	visor.name = "visor"
+	eye_mat = _m(Color(0.3, 1.0, 0.9), 0.0, 1.6)
+	Toon.part(body, Toon.sphere(0.035, 6, 8), eye_mat, Vector3(0, 0.035, -0.19), Vector3.ZERO, Vector3(1.6, 1, 0.5))
+	Toon.part(body, Toon.cyl(0.008, 0.008, 0.16, 6), shell, Vector3(0, 0.24, 0))
+	Toon.part(body, Toon.sphere(0.03), _m(Color(1.0, 0.75, 0.3), 0.0, 1.0), Vector3(0, 0.33, 0))
+	for s in [-1, 1]:
+		var w := Toon.pivot(body, Vector3(0.2 * s, 0, 0.02))
+		Toon.part(w, Toon.box(Vector3(0.14, 0.03, 0.09)), _m(Color(0.45, 0.7, 0.85), 0.01), Vector3(0.06 * s, 0, 0), Vector3(0, 0, 20 * s))
+		wings.append(w)
+
+func _slime() -> void:
+	size = 0.6
+	var c := Color(0.45, 0.85, 0.55)
+	var m := _m(c, 0.02)
+	m.set_shader_parameter("rim", 0.7)
+	Toon.part(body, Toon.sphere(0.5, 12, 20), m, Vector3(0, 0.42, 0), Vector3.ZERO, Vector3(1, 0.85, 1))
+	Toon.part(body, Toon.sphere(0.12, 6, 10), _m(Color(0.8, 1, 0.85), 0.0, 0.4), Vector3(-0.18, 0.7, -0.25))
+	_eyes(body, Vector3(0, 0.5, -0.43), 0.14, 0.06, Color(0.1, 0.15, 0.1))
+	head = body
+
+func _wolf() -> void:
+	size = 0.8
+	var fur := _m(Color(0.52, 0.55, 0.68))
+	var belly := _m(Color(0.85, 0.85, 0.9))
+	Toon.part(body, Toon.capsule(0.26, 1.1), fur, Vector3(0, 0.62, 0), Vector3(90, 0, 0))
+	Toon.part(body, Toon.capsule(0.2, 0.8), belly, Vector3(0, 0.55, -0.05), Vector3(90, 0, 0), Vector3(0.9, 1, 0.9))
+	head = Toon.pivot(body, Vector3(0, 0.85, -0.6))
+	Toon.part(head, Toon.sphere(0.24, 10, 14), fur, Vector3.ZERO, Vector3.ZERO, Vector3(0.9, 0.85, 1))
+	Toon.part(head, Toon.cyl(0.07, 0.12, 0.28, 8), belly, Vector3(0, -0.06, -0.24), Vector3(90, 0, 0))
+	Toon.part(head, Toon.sphere(0.04), _m(Color(0.1, 0.1, 0.12), 0.0), Vector3(0, -0.02, -0.38))
+	for s in [-1, 1]:
+		Toon.part(head, Toon.cyl(0.0, 0.08, 0.2, 4), fur, Vector3(0.13 * s, 0.22, 0.04), Vector3(-10, 0, -15 * s))
+	_eyes(head, Vector3(0, 0.06, -0.19), 0.1, 0.04, Color(1.0, 0.85, 0.2))
+	for p in [Vector3(-0.17, 0.45, -0.38), Vector3(0.17, 0.45, -0.38), Vector3(-0.17, 0.45, 0.38), Vector3(0.17, 0.45, 0.38)]:
+		var l := Toon.pivot(body, p)
+		Toon.part(l, Toon.capsule(0.07, 0.48), fur, Vector3(0, -0.2, 0))
+		legs.append(l)
+	var tail := Toon.part(body, Toon.cyl(0.02, 0.11, 0.55, 8), fur, Vector3(0, 0.78, 0.72), Vector3(-60, 0, 0))
+	tail.name = "tail"
+
+func _bat() -> void:
+	size = 0.6
+	body.position.y = 1.3
+	var fur := _m(Color(0.5, 0.32, 0.65))
+	var wing := _m(Color(0.32, 0.2, 0.45), 0.012)
+	Toon.part(body, Toon.sphere(0.28, 10, 14), fur, Vector3.ZERO)
+	for s in [-1, 1]:
+		Toon.part(body, Toon.cyl(0.0, 0.08, 0.2, 4), fur, Vector3(0.14 * s, 0.28, 0), Vector3(0, 0, -15 * s))
+		var w := Toon.pivot(body, Vector3(0.22 * s, 0.05, 0))
+		Toon.part(w, Toon.box(Vector3(0.6, 0.03, 0.36)), wing, Vector3(0.3 * s, 0, 0.05))
+		Toon.part(w, Toon.box(Vector3(0.35, 0.03, 0.28)), wing, Vector3(0.62 * s, -0.04, 0.12), Vector3(0, 0, -15 * s))
+		wings.append(w)
+	_eyes(body, Vector3(0, 0.05, -0.25), 0.09, 0.05, Color(1.0, 0.3, 0.3))
+	Toon.part(body, Toon.cyl(0.0, 0.025, 0.06, 4), _m(Color(1, 1, 1), 0.0), Vector3(0.05, -0.1, -0.24), Vector3(180, 0, 0))
+	head = body
+
+func _beast() -> void:
+	size = 2.6
+	var fur := _m(Color(0.5, 0.4, 0.33), 0.04)
+	var dark := _m(Color(0.3, 0.22, 0.2), 0.04)
+	var horn := _m(Color(0.92, 0.88, 0.75), 0.03)
+	Toon.part(body, Toon.sphere(1.5, 14, 20), fur, Vector3(0, 2.4, 0.3), Vector3.ZERO, Vector3(1.15, 0.95, 1.3))
+	Toon.part(body, Toon.sphere(1.1, 12, 18), dark, Vector3(0, 3.2, 0.9), Vector3.ZERO, Vector3(1.3, 0.6, 1.0))   # たてがみ
+	head = Toon.pivot(body, Vector3(0, 2.9, -1.5))
+	Toon.part(head, Toon.sphere(0.85, 12, 18), fur, Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 0.85, 1.05))
+	Toon.part(head, Toon.box(Vector3(0.9, 0.35, 0.5)), dark, Vector3(0, -0.4, -0.6))
+	for s in [-1, 1]:
+		Toon.part(head, Toon.cyl(0.0, 0.18, 0.9, 8), horn, Vector3(0.6 * s, 0.55, 0.1), Vector3(-30, 0, -40 * s))
+		Toon.part(head, Toon.cyl(0.0, 0.06, 0.25, 4), horn, Vector3(0.22 * s, -0.62, -0.82), Vector3(180, 0, 0))
+	_eyes(head, Vector3(0, 0.15, -0.78), 0.34, 0.12, Color(1.0, 0.55, 0.1))
+	for p in [Vector3(-1.1, 1.6, -0.6), Vector3(1.1, 1.6, -0.6), Vector3(-1.1, 1.6, 1.2), Vector3(1.1, 1.6, 1.2)]:
+		var l := Toon.pivot(body, p)
+		Toon.part(l, Toon.capsule(0.42, 1.8), fur, Vector3(0, -0.75, 0))
+		Toon.part(l, Toon.box(Vector3(0.7, 0.3, 0.8)), dark, Vector3(0, -1.5, -0.1))
+		legs.append(l)
+	# 掴み腕（右前脚の上から伸びる太い腕）
+	arm = Toon.pivot(body, Vector3(1.3, 2.6, -0.9))
+	Toon.part(arm, Toon.capsule(0.35, 1.6), fur, Vector3(0, -0.7, 0))
+	var claw := Toon.pivot(arm, Vector3(0, -1.5, 0), "claw")
+	for i in 3:
+		Toon.part(claw, Toon.cyl(0.0, 0.1, 0.4, 4), horn, Vector3(-0.15 + i * 0.15, -0.15, -0.15), Vector3(150, 0, 0))
+	Toon.part(body, Toon.cyl(0.1, 0.35, 1.6, 8), fur, Vector3(0, 2.4, 2.2), Vector3(-60, 0, 0))
+
+func play(a: String) -> void:
+	anim = a
+	anim_t = 0.0
+
+func hit_flash(c := Color(1, 1, 1)) -> void:
+	flash = 1.0
+	for m in _mats:
+		m.set_shader_parameter("flash_color", c)
+
+func _process(delta: float) -> void:
+	t += delta
+	anim_t += delta
+	if flash > 0.0:
+		flash = max(0.0, flash - delta * 6.0)
+		for m in _mats:
+			m.set_shader_parameter("flash", flash * 0.35)
+	var k := 1.0 - exp(-delta * 14.0)
+	match kind:
+		"pots":
+			body.position.y = 1.35 + sin(t * 2.4) * 0.06
+			body.rotation_degrees.z = sin(t * 1.7) * 6
+			for i in wings.size():
+				wings[i].rotation_degrees.z = sin(t * 9.0) * 12 * (1 if i == 0 else -1)
+		"slime":
+			var sq := sin(t * (10.0 if moving > 0.1 else 4.0))
+			var sy := 1.0 + sq * 0.08
+			if anim == "windup":
+				sy = 0.7
+			elif anim == "attack":
+				sy = 1.25
+			body.scale = body.scale.lerp(Vector3(1.0 / sqrt(sy), sy, 1.0 / sqrt(sy)), k)
+			body.position.y = max(0.0, sq) * 0.15 * moving
+		"wolf":
+			var s := sin(t * 14.0) * moving
+			for i in legs.size():
+				legs[i].rotation_degrees.x = s * 40 * (1 if i % 3 == 0 else -1)
+			var pitch := 0.0
+			if anim == "windup": pitch = -12.0
+			elif anim == "attack": pitch = 8.0
+			body.rotation_degrees.x = lerp(body.rotation_degrees.x, pitch, k)
+			body.position.y = abs(cos(t * 14.0)) * 0.06 * moving
+			var tl := body.get_node_or_null("tail")
+			if tl: tl.rotation_degrees.z = sin(t * 8.0) * 15
+		"bat":
+			var f := 16.0 if anim != "windup" else 26.0
+			for i in wings.size():
+				wings[i].rotation_degrees.z = sin(t * f) * 40 * (1 if i == 0 else -1)
+			var y := 1.3 + sin(t * 3.0) * 0.12
+			if anim == "attack": y = 0.7
+			body.position.y = lerp(body.position.y, y, k)
+		"golem":
+			var s := sin(t * 4.0) * moving
+			for i in legs.size():
+				legs[i].rotation_degrees.x = s * 20 * (1 if i == 0 else -1)
+			var ar := Vector3(s * 10, 0, 0)
+			if anim == "windup": ar = Vector3(-150, 0, 0)
+			elif anim == "attack": ar = Vector3(40, 0, 0)
+			for w in wings:
+				w.rotation_degrees = w.rotation_degrees.lerp(ar, k)
+			body.rotation_degrees.z = s * 3.0
+		"beast":
+			var s := sin(t * 5.0) * moving
+			for i in legs.size():
+				legs[i].rotation_degrees.x = s * 22 * (1 if i % 3 == 0 else -1)
+			var hp := sin(t * 1.4) * 3.0
+			if anim == "windup": hp = -18.0
+			elif anim == "attack": hp = 14.0
+			elif anim == "roar": hp = -28.0 + sin(t * 30.0) * 3.0
+			head.rotation_degrees.x = lerp(head.rotation_degrees.x, hp, k)
+			body.position.y = sin(t * 1.4) * 0.05
+			if arm:
+				var ar := Vector3(10, 0, 8)
+				if anim == "swipe_windup": ar = Vector3(-120, 0, -20)
+				elif anim == "swipe": ar = Vector3(70, 0, -10)
+				elif anim == "grab": ar = Vector3(60, 0, 0)
+				elif anim == "hold": ar = Vector3(120, 0, 10)
+				arm.rotation_degrees = arm.rotation_degrees.lerp(ar, k * 0.8)
+	if anim == "hurt" and anim_t > 0.25:
+		anim = "idle"
+	if anim == "hurt":
+		body.rotation_degrees.y = sin(anim_t * 60.0) * 4.0 * (1.0 - anim_t * 4.0)
+	if anim == "die":
+		scale = scale.lerp(Vector3(1.3, 0.05, 1.3), 1.0 - exp(-delta * 5.0))
+
+func claw_point() -> Vector3:
+	if arm:
+		return arm.get_node("claw").global_position
+	return global_position
