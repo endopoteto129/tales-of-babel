@@ -736,9 +736,9 @@ func _camera(dt: float) -> void:
 	cam.look_at(cam_focus, Vector3.UP)
 	cam.rotation.z += HitFeel.roll
 	# カメラの目の前にいる仲間は消して視界をふさがない
-	for f in party:
-		if f != ctrl:
-			f.body.visible = f.global_position.distance_to(cam.global_position - Vector3(0, 1.0, 0)) > 1.8
+	for pf in party:
+		if pf != ctrl:
+			pf.body.visible = pf.global_position.distance_to(cam.global_position - Vector3(0, 1.0, 0)) > 1.8
 
 func _physics_process(delta: float) -> void:
 	if paused_for_cut:
