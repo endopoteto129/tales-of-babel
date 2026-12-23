@@ -3,8 +3,8 @@ shader_type canvas_item;
 render_mode unshaded;
 
 uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_nearest;
-uniform vec4 line_color : source_color = vec4(1.0, 0.95, 0.55, 1.0);
-uniform float line_thickness : hint_range(0.0, 10.0) = 3.0;
+uniform vec4 line_color : source_color = vec4(1.0, 0.86, 0.1, 1.0);
+uniform float line_thickness : hint_range(0.0, 10.0) = 4.0;
 
 const vec2 DIRS[8] = {vec2(1, 0), vec2(-1, 0), vec2(0, 1), vec2(0, -1), vec2(0.7, 0.7), vec2(-0.7, 0.7), vec2(0.7, -0.7), vec2(-0.7, -0.7)};
 

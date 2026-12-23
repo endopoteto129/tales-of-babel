@@ -123,14 +123,13 @@ static func _draw_windup(f: Fighter, k: float, top: float, a: float) -> void:
 		var r := Rect2(minf(lo, hi), f.h - 8.0, absf(hi - lo), 16.0)
 		var tlf: Texture2D = PixelArt.fx("tl_floor")
 		if tlf:
-			f.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			PixelArt.pattern_rect(f, tlf, int(f.anim_t * (8.0 + 10.0 * k)) % PixelArt.strip_frames(tlf), r)
-			var tfill: Texture2D = PixelArt.fx("tl_fill")
-			if tfill:
-				var fl := Rect2(r.position, Vector2(r.size.x * k, r.size.y))
-				if f.facing < 0:
-					fl.position.x = r.end.x - r.size.x * k
-				PixelArt.pattern_rect(f, tfill, 0, fl)
+			# 12-23：半透明の面＋縁（主張しすぎない）
+			var fl := Rect2(r.position, Vector2(r.size.x * k, r.size.y))
+			if f.facing < 0:
+				fl.position.x = r.end.x - r.size.x * k
+			f.draw_rect(r, Color(red.r, red.g, red.b, 0.16 * a))
+			f.draw_rect(fl, Color(red.r, red.g, red.b, 0.3 * a))
+			f.draw_rect(r, Color(1.0, 0.4, 0.3, 0.75 * a), false, 3.0)
 		else:
 			f.draw_rect(r, Color(0.1, 0.0, 0.0, 0.5 * a))
 		if tlf == null:
@@ -430,8 +429,6 @@ static func _draw_sheet(f: Fighter, sheet: Texture2D, a: float) -> void:
 			var sil: Texture2D = PixelArt.silhouette(sheet)
 			for off in [Vector2(-4, 0), Vector2(4, 0), Vector2(0, -4), Vector2(0, 4)]:
 				PixelArt.draw_cell(f, sil, 8, rows, fr.x, min(fr.y, rows - 1), off, f.facing < 0, oc)
-		elif f.flash_t <= 0.0:
-			mod = Color(mod.r * 0.82, mod.g * 0.82, mod.b * 0.86, mod.a)
 	PixelArt.draw_cell(f, PixelArt.silhouette(sheet) if white else sheet, 8, rows, fr.x, min(fr.y, rows - 1), Vector2.ZERO, f.facing < 0, mod)
 
 
@@ -447,7 +444,7 @@ static func _draw_pose(f: Fighter, pose: Dictionary, a: float) -> void:
 	var sc: Vector2 = pose["scale"]
 	var xf := Vector2(sc.x * (-1.0 if pose["flip"] else 1.0), sc.y)
 	f.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	if f.is_player and f.in_chain():
+	if false and f.is_player and f.in_chain():
 		var gc: Color = f.act.get("color", Color(0.6, 0.9, 1.0)) if not f.act.is_empty() else Color(0.6, 0.9, 1.0)
 		var pulse: float = 0.75 + sin(f.anim_t * 16.0) * 0.25
 		var glow := Color(gc.r * 2.0 + 0.4, gc.g * 2.0 + 0.4, gc.b * 2.0 + 0.4, 0.85 * a * pulse)

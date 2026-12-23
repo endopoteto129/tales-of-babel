@@ -267,38 +267,57 @@ func _tl_frame(tex: Texture2D, p: float) -> int:
 
 
 func _draw_floor_marker_pix(p: float, active: float) -> void:
-	if active > 0.0 and active < 0.5:
+	# 12-23：予告は半透明の赤い面＋はっきりした縁。中が満ちていき、満ちたら当たる（技が出たら消す）
+	if active > 0.0:
 		return
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var tf: Texture2D = PixelArt.fx("tl_floor")
-	var tfill: Texture2D = PixelArt.fx("tl_fill")
 	var tsafe: Texture2D = PixelArt.fx("tl_safe")
-	var f0: int = _tl_frame(tf, p)
-	var pp: float = clampf(p, 0.0, 1.0) if active <= 0.0 else 1.0
+	var pp: float = clampf(p, 0.0, 1.0)
 	var z0: float = 0.0 if full_depth else max(0.0, z - dz)
 	var z1: float = battle.Z_MAX if full_depth else min(battle.Z_MAX, z + dz)
+	var red := Color(1.0, 0.22, 0.16)
+	var base := Color(red.r, red.g, red.b, 0.16)
+	var fillc := Color(red.r, red.g, red.b, 0.26)
+	# 当たる直前だけ縁が明るく点滅して「今！」を伝える
+	var edge_a: float = 0.7 if pp < 0.8 else 0.75 + 0.25 * sin(t * 40.0)
+	var edge := Color(1.0, 0.35 + 0.4 * maxf(0.0, (pp - 0.8) / 0.2), 0.25, edge_a)
 	if _ellipse():
 		var rx: float = w / 2.0
 		var ry: float = dz * battle.Z_TO_Y
 		var hole: float = inner if shape == "ring" else 0.0
-		PixelArt.pattern_ellipse(self, tf, f0, Vector2.ZERO, rx, ry, Color.WHITE, hole)
-		if tfill:
-			if shape == "ring":
-				var fr: float = 1.0 - (1.0 - inner) * pp
-				PixelArt.pattern_ellipse(self, tfill, 0, Vector2.ZERO, rx, ry, Color.WHITE, fr)
-			else:
-				PixelArt.pattern_ellipse(self, tfill, 0, Vector2.ZERO, rx * pp, ry * pp)
-		if hole > 0.0 and tsafe:
-			PixelArt.pattern_ellipse(self, tsafe, 0, Vector2.ZERO, rx * inner, ry * inner)
+		var outer := PackedVector2Array()
+		var holep := PackedVector2Array()
+		var fill := PackedVector2Array()
+		var fr: float = (1.0 - (1.0 - inner) * pp) if shape == "ring" else pp
+		for i in range(49):
+			var ang := TAU * i / 48.0
+			var u := Vector2(cos(ang) * rx, sin(ang) * ry)
+			outer.append(u)
+			holep.append(u * hole)
+			fill.append(u * fr)
+		if hole > 0.0:
+			for i in range(48):
+				UI.poly(self, PackedVector2Array([outer[i], outer[i + 1], holep[i + 1], holep[i]]), base)
+				UI.poly(self, PackedVector2Array([outer[i], outer[i + 1], fill[i + 1], fill[i]]), fillc)
+			draw_polyline(holep, Color(0.55, 1.0, 0.65, 0.8), 3.0)
+		else:
+			UI.poly(self, outer, base)
+			if pp > 0.02:
+				UI.poly(self, fill, fillc)
+		draw_polyline(outer, edge, 4.0)
 		return
 	var top: float = _floor_y(z1)
 	var r := Rect2(-w / 2.0, top, w, _floor_y(z0) - top)
-	PixelArt.pattern_rect(self, tf, f0, r)
-	if tfill and active <= 0.0:
-		if shape == "column":
-			PixelArt.pattern_rect(self, tfill, 0, Rect2(r.position, Vector2(r.size.x, r.size.y * pp)))
-		else:
-			PixelArt.pattern_rect(self, tfill, 0, Rect2(-w / 2.0 * pp, top, w * pp, r.size.y))
+	draw_rect(r, base)
+	var fl: Rect2
+	if shape == "column":
+		fl = Rect2(r.position, Vector2(r.size.x, r.size.y * pp))
+	else:
+		fl = Rect2(-w / 2.0 * pp, top, w * pp, r.size.y)
+	draw_rect(fl, fillc)
+	draw_rect(r, edge, false, 4.0)
+	if tsafe == null:
+		pass
 
 
 func _draw_mark_pix(at: Vector2, p: float) -> void:
@@ -313,12 +332,10 @@ func _draw_hazard_pix(p: float) -> void:
 	var x0: float = -w / 2.0
 	var hh: float = 14.0 if shape == "quake" else hgt
 	if shape != "quake" and shape != "wave" and shape != "meteor":
-		draw_rect(Rect2(PixelArt._snap(Vector2(x0, -hh)), PixelArt._snap(Vector2(w, hh))), red, false, PixelArt.SCALE)
-	var tf: Texture2D = PixelArt.fx("tl_floor")
-	PixelArt.pattern_rect(self, tf, _tl_frame(tf, p), Rect2(x0, -12, w, 20))
-	var tfill: Texture2D = PixelArt.fx("tl_fill")
-	if tfill:
-		PixelArt.pattern_rect(self, tfill, 0, Rect2(x0, -12, w * p, 20))
+		draw_rect(Rect2(PixelArt._snap(Vector2(x0, -hh)), PixelArt._snap(Vector2(w, hh))), Color(red.r, red.g, red.b, 0.5), false, 3.0)
+	draw_rect(Rect2(x0, -12, w, 20), Color(red.r, red.g, red.b, 0.16))
+	draw_rect(Rect2(x0, -12, w * clampf(p, 0.0, 1.0), 20), Color(red.r, red.g, red.b, 0.28))
+	draw_rect(Rect2(x0, -12, w, 20), Color(1.0, 0.4, 0.3, 0.75), false, 3.0)
 	_draw_mark_pix(Vector2(0, -hh - 36.0 if shape != "quake" else -60.0), p)
 
 
@@ -361,7 +378,9 @@ func _draw() -> void:
 		if t < delay and tsafe:
 			texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			var top: float = _floor_y(min(battle.Z_MAX, z + dz))
-			PixelArt.pattern_rect(self, tsafe, 0, Rect2(-w / 2.0, top, w, _floor_y(max(0.0, z - dz)) - top))
+			var rs := Rect2(-w / 2.0, top, w, _floor_y(max(0.0, z - dz)) - top)
+			draw_rect(rs, Color(0.4, 1.0, 0.55, 0.14))
+			draw_rect(rs, Color(0.55, 1.0, 0.65, 0.7), false, 3.0)
 			return
 		if t < delay:
 			var q := _floor_quad(-w / 2.0, w / 2.0, max(0.0, z - dz), min(battle.Z_MAX, z + dz))
