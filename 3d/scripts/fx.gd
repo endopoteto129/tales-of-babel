@@ -84,10 +84,11 @@ static func ring(pos: Vector3, color: Color, size := 2.0, dur := 0.35, flat := t
 	tw.tween_callback(mi.queue_free)
 
 static func pillar(pos: Vector3, color: Color, radius := 1.0, height := 6.0, dur := 0.6) -> void:
+	radius *= 0.6
 	var mi := MeshInstance3D.new()
 	var c := CylinderMesh.new(); c.top_radius = radius; c.bottom_radius = radius; c.height = height; c.cap_top = false; c.cap_bottom = false; c.radial_segments = 20
 	mi.mesh = c
-	var m := Toon.add_mat(color, 3)
+	var m := Toon.add_mat(color, 3, 0.45)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_add(mi)
@@ -95,7 +96,7 @@ static func pillar(pos: Vector3, color: Color, radius := 1.0, height := 6.0, dur
 	mi.scale = Vector3(0.2, 1, 0.2)
 	var tw := mi.create_tween()
 	tw.tween_property(mi, "scale", Vector3(1, 1, 1), dur * 0.3).set_ease(Tween.EASE_OUT)
-	tw.tween_method(func(v): m.set_shader_parameter("alpha", v), 1.0, 0.0, dur * 0.7)
+	tw.tween_method(func(v): m.set_shader_parameter("alpha", v), 0.45, 0.0, dur * 0.7)
 	tw.tween_callback(mi.queue_free)
 
 static func sparks(pos: Vector3, color: Color, n := 8, spd := 6.0) -> void:

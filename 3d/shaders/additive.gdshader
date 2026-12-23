@@ -21,5 +21,5 @@ void fragment() {
 	} else if (shape == 4) {
 		a = smoothstep(0.0, 0.5, uv.y) * (1.0 - smoothstep(0.7, 1.0, uv.y)) * smoothstep(progress - 0.6, progress, uv.x) * (1.0 - step(progress, uv.x));
 	}
-	ALBEDO = color.rgb * a * alpha * 2.0;
+	ALBEDO = color.rgb * a * alpha * 1.3;
 }

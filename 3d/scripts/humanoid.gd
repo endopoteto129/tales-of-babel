@@ -45,7 +45,7 @@ var weapon: Node3D
 var weapon_l: Node3D
 var skirt: Node3D
 var _mats: Array = []
-var _hip_y := 0.95
+var _hip_y := 1.0
 
 func setup(char_id: String) -> Humanoid:
 	id = char_id
@@ -82,8 +82,8 @@ func _build() -> void:
 	# 脚
 	for s in [-1, 1]:
 		var key := "leg_l" if s < 0 else "leg_r"
-		var shin := _limb(pelvis, Vector3(0.095 * s * bw, -0.04, 0), 0.43, 0.42, 0.072 * bw, 0.058 * bw, pants, boots, key)
-		Toon.part(shin, Toon.box(Vector3(0.1 * bw, 0.07, 0.24)), boots, Vector3(0, -0.44, -0.05))
+		var shin := _limb(pelvis, Vector3(0.095 * s * bw, -0.04, 0), 0.46, 0.45, 0.072 * bw, 0.058 * bw, pants, boots, key)
+		Toon.part(shin, Toon.box(Vector3(0.1 * bw, 0.07, 0.24)), boots, Vector3(0, -0.47, -0.05))
 		Toon.part(shin, Toon.cyl(0.068 * bw, 0.062 * bw, 0.06, 10), trim, Vector3(0, -0.12, 0))
 	# 胴
 	spine = Toon.pivot(pelvis, Vector3(0, 0.08, 0), "spine")
@@ -100,8 +100,11 @@ func _build() -> void:
 	match look.coat:
 		"long":
 			skirt = Toon.pivot(pelvis, Vector3(0, 0.05, 0), "skirt")
-			Toon.part(skirt, Toon.cyl(0.17 * bw, 0.3 * bw, 0.62, 16), top, Vector3(0, -0.3, 0.03), Vector3.ZERO, Vector3(1, 1, 0.85))
-			Toon.part(skirt, Toon.cyl(0.3 * bw, 0.305 * bw, 0.04, 16), trim, Vector3(0, -0.6, 0.03), Vector3.ZERO, Vector3(1, 1, 0.85))
+			# 前の開いたロングコート：背中側の裾2枚＋脇の裾
+			for sd in [-1, 1]:
+				Toon.part(skirt, Toon.box(Vector3(0.17, 0.66, 0.03)), top, Vector3(0.09 * sd, -0.33, 0.13), Vector3(-8, 0, 4 * sd))
+				Toon.part(skirt, Toon.box(Vector3(0.03, 0.6, 0.2)), top, Vector3(0.17 * sd, -0.3, 0.02), Vector3(0, 0, 8 * sd))
+				Toon.part(skirt, Toon.box(Vector3(0.17, 0.03, 0.035)), trim, Vector3(0.09 * sd, -0.66, 0.16), Vector3(-8, 0, 4 * sd))
 			Toon.part(pelvis, Toon.cyl(0.165 * bw, 0.165 * bw, 0.05, 16), _m(Color(0.25, 0.17, 0.13)), Vector3(0, 0.07, 0))
 		"robe":
 			skirt = Toon.pivot(pelvis, Vector3(0, 0.05, 0), "skirt")
@@ -119,7 +122,7 @@ func _build() -> void:
 	var sleeve: Material = skin if look.coat == "vest" else top
 	for s in [-1, 1]:
 		var key := "arm_l" if s < 0 else "arm_r"
-		Toon.part(chest, Toon.sphere(0.075 * bw), top, Vector3(0.19 * s * bw, 0.24, 0))   # 肩
+		Toon.part(chest, Toon.sphere(0.058 * bw), top, Vector3(0.19 * s * bw, 0.24, 0))   # 肩
 		var fore := _limb(chest, Vector3(0.2 * s * bw, 0.22, 0), 0.27, 0.25, 0.052 * bw, 0.045 * bw, sleeve, sleeve, key)
 		var hand_m: Material = skin
 		if look.weapon == "fists":

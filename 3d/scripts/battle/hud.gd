@@ -83,8 +83,9 @@ func _build() -> void:
 		p.position = Vector2(-270, -86 - (D.PARTY.size() - 1 - i) * 68)
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(p)
-		var key := _lbl(str(i + 1), 18, Color(1, 1, 1, 0.9), 6)
-		key.position = Vector2(-26, 16)
+		var key := _lbl(str(i + 1), 22, Color(1, 1, 1, 0.9), 7)
+		key.position = Vector2(-30, 12)
+		key.pivot_offset = Vector2(8, 16)
 		p.add_child(key)
 		var nm := _lbl(c.name, 20, Color.WHITE, 6)
 		nm.position = Vector2(12, 2)
@@ -103,7 +104,7 @@ func _build() -> void:
 		var ready := _lbl("BOOST", 14, c.color.lerp(Color.WHITE, 0.4), 5)
 		ready.position = Vector2(176, -16)
 		p.add_child(ready)
-		panels[cid] = {"panel": p, "hp": hb, "hpn": hpn, "boost": bb, "ready": ready, "name": nm}
+		panels[cid] = {"panel": p, "hp": hb, "hpn": hpn, "boost": bb, "ready": ready, "name": nm, "key": key, "was_ready": false}
 	# 術技とAG（左下）
 	var ab := VBoxContainer.new()
 	ab.anchor_top = 1.0; ab.anchor_bottom = 1.0
@@ -140,6 +141,10 @@ func _build() -> void:
 	target_armor = _bar(Color(0.95, 0.8, 0.35), 520, 5)
 	target_armor.position = Vector2(0, 52)
 	target_box.add_child(target_armor)
+	var bl := _lbl("装甲（BREAKで崩せる）", 13, Color(0.95, 0.85, 0.5), 4)
+	bl.position = Vector2(0, 58)
+	bl.name = "armor_lbl"
+	target_box.add_child(bl)
 	# コンボ（左）
 	combo_lbl = _lbl("", 54, Color(1.0, 0.9, 0.5), 10)
 	combo_lbl.position = Vector2(40, 210)
@@ -229,7 +234,19 @@ func refresh() -> void:
 		p.boost.value = f.boost
 		var ready: bool = f.boost >= 100.0 and not f.dead and f != battle.ctrl
 		p.ready.visible = ready
+		p.ready.text = "BOOST OK"
 		p.ready.modulate.a = 0.6 + 0.4 * sin(battle.elapsed * 8.0)
+		var pulse: float = 0.5 + 0.5 * sin(battle.elapsed * 9.0)
+		p.key.scale = Vector2.ONE * (1.0 + (0.45 * pulse if ready else 0.0))
+		p.key.add_theme_color_override("font_color", f.data.color.lerp(Color.WHITE, 0.3) if ready else Color(1, 1, 1, 0.55))
+		var stb: StyleBoxFlat = p.panel.get_theme_stylebox("panel")
+		stb.border_width_left = 4
+		stb.set_border_width_all(3 if ready else 0)
+		stb.border_width_left = 4
+		stb.border_color = f.data.color.lerp(Color.WHITE, 0.35 * pulse) if ready else f.data.color
+		if ready and not p.was_ready:
+			Game.sfx("charge", -8, 1.4)
+		p.was_ready = ready
 		var sel: bool = f == battle.ctrl
 		p.panel.offset_left = lerp(p.panel.offset_left, -290.0 if sel else -270.0, 0.25)
 		p.panel.offset_right = p.panel.offset_left + 250.0
@@ -259,6 +276,7 @@ func refresh() -> void:
 		target_bar.max_value = t.max_hp
 		target_bar.value = t.hp
 		target_armor.visible = t.armor_max > 0.0
+		target_box.get_node("armor_lbl").visible = t.armor_max > 0.0
 		target_armor.max_value = max(t.armor_max, 1.0)
 		target_armor.value = t.armor if t.armor_broken <= 0.0 else 0.0
 	# コンボ
@@ -275,6 +293,7 @@ func refresh() -> void:
 		prompt_lbl.modulate.a = 0.7 + 0.3 * sin(battle.elapsed * 10.0)
 	else:
 		prompt_lbl.text = ""
+	help.modulate.a = clamp((9.0 - battle.elapsed) * 0.5, 0.0, 0.8) if not battle.finished else 0.0
 	hint_t -= dt
 	hint_lbl.modulate.a = clamp(hint_t * 2.0, 0.0, 1.0)
 	chat_t -= dt
@@ -356,6 +375,7 @@ func cutin(f: Node, nm: String) -> void:
 	tw.tween_callback(band.queue_free)
 
 func strike_cut(a: Node, p: Node, nm: String) -> void:
+	_hud_visible(false)
 	var tw := create_tween()
 	tw.tween_method(_set_letterbox, 0.0, 86.0, 0.25)
 	for i in 2:
@@ -388,7 +408,15 @@ func strike_cut(a: Node, p: Node, nm: String) -> void:
 	var t3 := create_tween()
 	t3.tween_property(l, "modulate:a", 1.0, 0.2).set_delay(0.3)
 
+func _hud_visible(v: bool) -> void:
+	for k in panels:
+		panels[k].panel.visible = v
+	for l in arte_lbls: l.visible = v
+	for pp in ag_pips: pp.get_parent().visible = v
+	combo_dmg_lbl.visible = v
+
 func strike_end() -> void:
+	_hud_visible(true)
 	var tw := create_tween()
 	tw.tween_method(_set_letterbox, 86.0, 0.0, 0.3)
 	var l := root.get_node_or_null("strike_name")

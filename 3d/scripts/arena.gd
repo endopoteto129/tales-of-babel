@@ -17,12 +17,12 @@ static func build(root: Node3D) -> void:
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.62, 0.68, 0.85)
-	e.ambient_light_energy = 0.45
+	e.ambient_light_energy = 0.3
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = 1.0
+	e.tonemap_exposure = 0.9
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.75, 0.84, 0.95)
-	e.fog_density = 0.0035
+	e.fog_density = 0.002
 	e.fog_sky_affect = 0.25
 	e.glow_enabled = true
 	e.glow_intensity = 0.6
@@ -34,7 +34,7 @@ static func build(root: Node3D) -> void:
 	root.add_child(env)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52, 35, 0)
-	sun.light_energy = 1.0
+	sun.light_energy = 1.3
 	sun.light_color = Color(1.0, 0.96, 0.88)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 45.0
@@ -173,6 +173,6 @@ static func _tower(root: Node3D) -> void:
 	var pc := CylinderMesh.new()
 	pc.top_radius = 3.0; pc.bottom_radius = 3.0; pc.height = 200.0; pc.cap_top = false; pc.cap_bottom = false
 	pillar.mesh = pc
-	pillar.material_override = Toon.add_mat(Color(0.6, 0.8, 1.0), 3, 0.35)
+	pillar.material_override = Toon.add_mat(Color(0.6, 0.8, 1.0), 3, 0.18)
 	pillar.position = Vector3(30, 100, -120)
 	root.add_child(pillar)

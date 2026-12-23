@@ -7,7 +7,7 @@ static var _outline: Shader = preload("res://shaders/outline.gdshader")
 static var _add: Shader = preload("res://shaders/additive.gdshader")
 static var _cache := {}
 
-static func mat(c: Color, outline := 0.018, glow := 0.0, rim := 0.28) -> ShaderMaterial:
+static func mat(c: Color, outline := 0.012, glow := 0.0, rim := 0.28) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _toon
 	m.set_shader_parameter("albedo", c)

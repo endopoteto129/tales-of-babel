@@ -1,9 +1,9 @@
 // 地面：ワールド座標のノイズで草の色むら、道は別色。トゥーン陰影
 shader_type spatial;
 
-uniform vec4 grass_a : source_color = vec4(0.27, 0.5, 0.22, 1.0);
+uniform vec4 grass_a : source_color = vec4(0.2, 0.4, 0.17, 1.0);
 uniform vec4 grass_b : source_color = vec4(0.4, 0.6, 0.26, 1.0);
-uniform vec4 path_col : source_color = vec4(0.62, 0.55, 0.4, 1.0);
+uniform vec4 path_col : source_color = vec4(0.5, 0.43, 0.32, 1.0);
 uniform vec4 shade : source_color = vec4(0.55, 0.6, 0.78, 1.0);
 varying vec3 wpos;
 

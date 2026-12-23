@@ -12,8 +12,8 @@ var target: Node3D          # 操作キャラのロック対象
 var hud: Node
 var cam: Camera3D
 var cam_yaw := 0.0
-var cam_pitch := -0.32
-var cam_dist := 7.2
+var cam_pitch := -0.22
+var cam_dist := 5.6
 var cam_focus := Vector3.ZERO
 var cam_manual_t := 0.0
 var paused_for_cut := false
@@ -69,6 +69,8 @@ func _ready() -> void:
 	spectators.append(pots)
 	cam_focus = ctrl.global_position
 	cam_yaw = 0.0
+	if _arg("camdist") != "":
+		cam_dist = float(_arg("camdist"))
 	Game.bgm("battle", -10)
 	_start_wave(int(_arg("wave", "0")))
 	chat_event("start")
@@ -208,6 +210,7 @@ func _process(delta: float) -> void:
 		_player_commands()
 	_auto_boost_for_tests()
 	_check_strike()
+	_strike_marker()
 	if strike_ready and (Input.is_action_just_pressed("strike") or (auto and _arg("strike") != "")):
 		_do_strike()
 
@@ -340,7 +343,8 @@ func resolve_hit(att: Fighter, e: Enemy, power: float, cls: String, kb: Vector3,
 		if f != att: f.boost = min(100.0, f.boost + 0.35)
 	var hp_pos := e.center() + Vector3(0, 0.4, 0)
 	var big := cls in ["heavy", "crit"]
-	Fx.number(hp_pos, str(dmg), Color(1, 0.95, 0.8) if not big else Color(1, 0.75, 0.3), 70 if big else 54)
+	var nsize := (70 if big else 54) if att == ctrl else (46 if big else 34)
+	Fx.number(hp_pos, str(dmg), Color(1, 0.95, 0.8) if not big else Color(1, 0.75, 0.3), nsize, 0.8 if att == ctrl else 0.5)
 	Fx.sparks(e.center(), col.lerp(Color.WHITE, 0.4), 6 if not big else 12, 7.0)
 	Fx.burst(e.center(), col, 0.6 if not big else 1.1, 0.12)
 	var kind := cls
@@ -352,8 +356,8 @@ func resolve_hit(att: Fighter, e: Enemy, power: float, cls: String, kb: Vector3,
 		HitFeel.hit_stop(0.05 if not big else 0.09, [att, e])
 		if big: HitFeel.add_trauma(0.25)
 	Game.sfx("crit" if cls == "crit" else ("hit_heavy" if big else "hit"), -6 if att == ctrl else -12, 1.0 + min(combo, 20) * 0.012)
-	if mult < 0.5 and randf() < 0.2:
-		popup("効きが悪い…", Color(0.8, 0.8, 0.9), e.center())
+	if mult < 0.5 and att == ctrl and randf() < 0.15:
+		hud.hint("飛んでいる敵には近接が効きにくい。3：ソナで撃ち落とせ", Color(0.7, 1.0, 0.95))
 
 func enemy_hits(e: Enemy, f: Fighter, power: float) -> void:
 	if f.dead:
@@ -627,6 +631,7 @@ func _do_strike() -> void:
 
 var cut_cam := {}
 var strike_cd := 0.0
+var strike_mark: Label3D
 
 func _strike_anim(f: Fighter, k: int) -> String:
 	match f.data.role:
@@ -725,11 +730,15 @@ func _camera(dt: float) -> void:
 		cam_yaw += dt * 0.25
 	cam_focus = cam_focus.lerp(focus, 1.0 - exp(-dt * 7.0))
 	var back := Vector3(sin(cam_yaw), 0, cos(cam_yaw))
-	var dist := cam_dist + (2.5 if wave == 2 else 0.0)
+	var dist := cam_dist + (3.0 if wave == 2 else 0.0)
 	var pos := cam_focus + back * dist * cos(cam_pitch) + Vector3(0, -sin(cam_pitch) * dist, 0)
 	cam.global_position = pos
 	cam.look_at(cam_focus, Vector3.UP)
 	cam.rotation.z += HitFeel.roll
+	# カメラの目の前にいる仲間は消して視界をふさがない
+	for f in party:
+		if f != ctrl:
+			f.body.visible = f.global_position.distance_to(cam.global_position - Vector3(0, 1.0, 0)) > 1.8
 
 func _physics_process(delta: float) -> void:
 	if paused_for_cut:
@@ -761,3 +770,21 @@ func _physics_process(delta: float) -> void:
 			var md: float = f.radius + e.radius
 			if off.length() < md and off.length() > 0.01:
 				f.position += off.normalized() * (md - off.length())
+
+func _strike_marker() -> void:
+	if strike_mark == null:
+		strike_mark = Label3D.new()
+		strike_mark.text = "F"
+		strike_mark.font = load("res://assets/fonts/NotoSansJP-Bold.ttf")
+		strike_mark.font_size = 120
+		strike_mark.outline_size = 24
+		strike_mark.modulate = Color(1.0, 0.85, 0.35)
+		strike_mark.outline_modulate = Color(0.3, 0.1, 0.05)
+		strike_mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		strike_mark.no_depth_test = true
+		strike_mark.pixel_size = 0.005
+		add_child(strike_mark)
+	strike_mark.visible = strike_ready != null and not paused_for_cut
+	if strike_mark.visible:
+		strike_mark.global_position = strike_ready.center() + Vector3(0, 1.4 + (strike_ready.radius * 0.8), 0)
+		strike_mark.scale = Vector3.ONE * (1.0 + 0.15 * sin(elapsed * 10.0))
