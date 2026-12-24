@@ -20,7 +20,7 @@ var size := 1.0
 # 無料(CC0)の動き付きモデル。コードの体は消し、body ピボットの下に置く（手続きの上下動・傾きはそのまま効く）
 # scale=全体の大きさ、yaw=前方(-Z)に向ける回転、clips=ゲームの動作名→モデルの動き名
 const MODELS := {
-	"wolf": {"path": "res://assets/enemies/Wolf.fbx", "scale": 0.22, "yaw": 90.0, "y": 0.0,
+	"wolf": {"path": "res://assets/enemies/Wolf.fbx", "scale": 0.22, "yaw": 90.0, "y": 0.0, "recolor": Color(0.52, 0.46, 0.36),
 		"clips": {"idle": "WolfArmature|Idle", "walk": "WolfArmature|Walking"}},
 	"bat": {"path": "res://assets/enemies/Bat.fbx", "scale": 0.3, "yaw": 180.0, "y": 0.0,
 		"clips": {"idle": "BatArmature|Bat_Flying", "walk": "BatArmature|Bat_Flying", "windup": "BatArmature|Bat_Attack",
@@ -66,6 +66,15 @@ func _use_model(k: String) -> void:
 	ov.shader = preload("res://shaders/flash_overlay.gdshader")
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).material_overlay = ov
+		# 単色モデルの塗り替え（草原ウルフは白だと浮くので枯れ草色に）
+		if d.has("recolor"):
+			var mesh0: Mesh = (mi as MeshInstance3D).mesh
+			for i in mesh0.get_surface_count():
+				var bm0 := mesh0.surface_get_material(i) as BaseMaterial3D
+				if bm0:
+					var nm0 := bm0.duplicate() as BaseMaterial3D
+					nm0.albedo_color = d.recolor
+					(mi as MeshInstance3D).set_surface_override_material(i, nm0)
 		# テクスチャの無い白い面は、苔むした石の色で塗る
 		if d.has("plain"):
 			var mesh: Mesh = (mi as MeshInstance3D).mesh

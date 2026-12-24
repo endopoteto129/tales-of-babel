@@ -56,6 +56,23 @@ func _ready() -> void:
 			h.rotation_degrees.y = 180.0
 			cam.position = Vector3(0, 2.4, 12.0)
 			cam.look_at(Vector3(0, 1.2, 0))
+		"clip":
+			# 1つの動きを6コマ並べる（当たりの瞬間を探す用）: --clip=ual1/Punch_Cross
+			var clip := "ual1/Idle"
+			for a2 in OS.get_cmdline_user_args():
+				if a2.begins_with("--clip="): clip = a2.substr(7)
+			for i in 6:
+				var h := Humanoid.new().setup(cid)
+				add_child(h)
+				h.position = Vector3(-3.75 + i * 1.5, 0, 0)
+				h.rotation_degrees.y = 180.0 + 90.0
+				if h.ap and h.ap.has_animation(clip):
+					h.ap.play(clip)
+					h.ap.seek(h.ap.get_animation(clip).length * i / 5.0, true)
+					h.ap.pause()
+					h.set_process(false)
+			cam.position = Vector3(0, 1.2, 8.5)
+			cam.look_at(Vector3(0, 1.0, 0))
 		"face":
 			var h := Humanoid.new().setup(cid)
 			add_child(h)

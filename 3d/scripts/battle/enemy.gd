@@ -27,6 +27,8 @@ var phase := 0
 var dash_left := 0.0
 var counter_ok := false   # 今カウンター可能か（突進中など）
 var strike_done := false
+var repeat_left := 0      # 連続突進などの残り回数
+var leap_from := Vector3.ZERO
 
 func setup(k: String, b: Node) -> Enemy:
 	kind = k
@@ -89,9 +91,10 @@ func _physics_process(delta: float) -> void:
 		"windup": _windup(delta)
 		"active": _active(delta)
 		"recover":
-			if st_t >= float(atk_cur.recovery):
+			if st_t >= float(atk_cur.recovery) * _tempo():
 				state = "idle"
 				body.play("idle")
+				_follow_up()
 
 func _idle(delta: float) -> void:
 	think -= delta
@@ -108,6 +111,7 @@ func _idle(delta: float) -> void:
 	var choice: Dictionary = {}
 	for a in data.attacks:
 		if cools[a.id] > 0.0: continue
+		if a.get("chain_only", false): continue
 		if a.has("phase") and phase < int(a.phase): continue
 		if d > float(a.range): continue
 		if d < float(a.get("min", 0.0)): continue
@@ -134,17 +138,32 @@ func _idle(delta: float) -> void:
 		if off.length() < md and off.length() > 0.01:
 			position += off.normalized() * (md - off.length()) * 0.5
 
-func _start_attack(a: Dictionary) -> void:
+func _start_attack(a: Dictionary, chained := false) -> void:
 	atk_cur = a
 	state = "windup"
 	st_t = 0.0
 	cools[a.id] = float(a.cool)
 	hit_done.clear()
+	if not chained:
+		repeat_left = int(a.get("repeat", [1, 1])[min(phase, 1)]) - 1 if a.has("repeat") else 0
 	atk_dir = forward()
+	if target == null or not is_instance_valid(target) or target.dead:
+		target = battle.enemy_pick_target(self)
+	if a.get("far_target", false):
+		var far := -1.0
+		for f in battle._alive_party():
+			var dd: float = global_position.distance_to(f.global_position)
+			if dd > far:
+				far = dd; target = f
 	if target:
 		atk_dir = flat_dir_to(target.global_position)
 		face_dir(atk_dir, 1.0)
 	atk_origin = global_position
+	if a.get("leap", false) and target:
+		# 跳躍：狙った仲間の足元に予兆を出し、そこへ飛び込む
+		leap_from = global_position
+		atk_origin = Vector3(target.global_position.x, global_position.y, target.global_position.z)
+		atk_dir = flat_dir_to(target.global_position)
 	body.play(a.get("anim", "windup") + ("_windup" if a.get("anim", "") == "swipe" else ""))
 	if a.get("anim", "") == "roar":
 		body.play("roar")
@@ -187,11 +206,24 @@ func _clear_tele() -> void:
 		tele.queue_free()
 	tele = null
 
+# 怒り状態のボスは予兆と硬直が短くなる
+func _tempo() -> float:
+	return 0.82 if data.get("boss", false) and phase >= 1 else 1.0
+
 func _windup(delta: float) -> void:
-	var w := float(atk_cur.windup)
+	var w := float(atk_cur.windup) * _tempo()
 	if tele_mat:
 		tele_mat.set_shader_parameter("fill", clamp(st_t / w, 0.0, 1.0))
+	if atk_cur.get("leap", false):
+		# 後半で跳び上がって着地点へ
+		var u: float = clamp((st_t / w - 0.45) / 0.55, 0.0, 1.0)
+		var p := leap_from.lerp(atk_origin, u * u * (3.0 - 2.0 * u))
+		position = Vector3(p.x, position.y, p.z)
+		body.position.y = sin(u * PI) * 5.0
 	if st_t >= w:
+		if atk_cur.get("leap", false):
+			position = Vector3(atk_origin.x, position.y, atk_origin.z)
+			body.position.y = 0.0
 		state = "active"
 		st_t = 0.0
 		body.play("attack" if atk_cur.get("anim", "") != "swipe" else "swipe")
@@ -264,7 +296,30 @@ func time_to_hit() -> float:
 		return 99.0
 	return float(atk_cur.windup) - st_t
 
+# 連携技：同じ攻撃をくり返す(連続突進)か、続けて別の技を出す(返し爪など)
+func _follow_up() -> void:
+	if dead or down > 0.0 or stun > 0.0:
+		repeat_left = 0
+		return
+	if repeat_left > 0:
+		repeat_left -= 1
+		_start_attack(atk_cur, true)
+		return
+	var nx: String = atk_cur.get("next", "")
+	var ch := float(atk_cur.get("next_chance", 1.0))
+	if phase >= 1:
+		ch = float(atk_cur.get("next_chance_rage", ch))
+	if nx == "" or randf() > ch:
+		return
+	for a in data.attacks:
+		if a.id == nx:
+			_start_attack(a, true)
+			return
+
 func _cancel_attack() -> void:
+	repeat_left = 0
+	if atk_cur.get("leap", false):
+		body.position.y = 0.0
 	if state in ["windup", "active"]:
 		state = "recover"
 		st_t = 0.0

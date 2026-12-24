@@ -97,9 +97,14 @@ const ENEMIES := {
 		]},
 	"beast": {"name": "巨獣グランバウロス", "model": "beast", "hp": 40000, "atk": 95, "speed": 3.4, "radius": 2.6, "type": "boss", "armor": 160.0, "boss": true,
 		"attacks": [
-			{"id": "swipe", "name": "爪撃", "range": 5.5, "windup": 0.85, "active": 0.2, "recovery": 0.9, "power": 1.3, "shape": "line", "size": 6.0, "length": 5.5, "cool": 1.6, "anim": "swipe"},
-			{"id": "charge", "name": "連続突進", "range": 22.0, "min": 6.0, "windup": 1.2, "active": 0.8, "recovery": 1.1, "power": 1.5, "shape": "line", "size": 4.0, "length": 18.0, "dash": 22.0, "cool": 6.0, "counterable": true},
+			# 爪撃→(怒り後は必ず)返し爪の2段。1段目を避けても2段目が来る
+			{"id": "swipe", "name": "爪撃", "range": 5.5, "windup": 0.85, "active": 0.2, "recovery": 0.5, "power": 1.3, "shape": "line", "size": 6.0, "length": 5.5, "cool": 1.6, "anim": "swipe", "next": "swipe2", "next_chance": 0.45, "next_chance_rage": 1.0},
+			{"id": "swipe2", "name": "返し爪", "range": 7.0, "windup": 0.5, "active": 0.2, "recovery": 1.0, "power": 1.1, "shape": "line", "size": 5.0, "length": 6.5, "cool": 0.0, "anim": "swipe", "chain_only": true},
+			# 突進は通常1回、怒り後は3連続（毎回狙い直す）。突進中はカウンターのチャンス
+			{"id": "charge", "name": "連続突進", "range": 22.0, "min": 6.0, "windup": 1.2, "active": 0.8, "recovery": 0.6, "power": 1.5, "shape": "line", "size": 4.0, "length": 18.0, "dash": 22.0, "cool": 6.0, "counterable": true, "repeat": [1, 3]},
 			{"id": "stomp", "name": "地鳴らし", "range": 6.0, "windup": 1.3, "active": 0.2, "recovery": 1.2, "power": 1.4, "shape": "circle", "size": 9.0, "offset": 0.0, "cool": 5.0, "phase": 0},
+			# 跳躍圧殺：遠くの仲間（後衛）を狙って飛び込む。着地点の赤丸から逃げる
+			{"id": "leap", "name": "跳躍圧殺", "range": 26.0, "min": 7.0, "windup": 1.6, "active": 0.2, "recovery": 1.3, "power": 1.6, "shape": "circle", "size": 7.0, "offset": 0.0, "cool": 9.0, "leap": true, "warn": "跳んでくるぞ！", "far_target": true},
 			{"id": "roar", "name": "大咆哮", "range": 30.0, "windup": 1.8, "active": 0.25, "recovery": 1.5, "power": 1.2, "shape": "circle", "size": 26.0, "offset": 0.0, "cool": 12.0, "phase": 1, "anim": "roar", "warn": "回避で避けろ！"},
 		]},
 }

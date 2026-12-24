@@ -69,6 +69,13 @@ const WEAPON_MODELS := {
 	"rod": {"path": "res://assets/weapons/staff.glb", "axis": Vector3(0, 1, 0), "side": Vector3(1, 0, 0), "len": 1.45, "grip": 0.38},
 	"gun": {"path": "res://assets/weapons/Pistol_5.fbx", "axis": Vector3(1, 0, 0), "side": Vector3(0, -1, 0), "len": 0.28, "grip": 0.25},
 }
+# 動きの使う区間 [開始秒, 終了秒]。構えや戻りが長い動きは、当たる瞬間がゲームの当たり判定と合うよう切り出す
+const CLIP_SEG := {
+	"ual1/Punch_Jab": [0.15, 0.7], "ual1/Punch_Cross": [0.3, 0.8], "ual2/Melee_Hook": [0.0, 0.47],
+	"ual1/Sword_Attack": [0.3, 1.2], "ual2/Sword_Regular_C": [0.0, 1.1], "ual2/Sword_Regular_A": [0.0, 0.43],
+	"ual2/Sword_Regular_B": [0.0, 0.53], "ual1/Spell_Simple_Shoot": [0.0, 0.5], "ual1/Pistol_Shoot": [0.0, 0.45],
+	"ual1/Roll": [0.0, 1.2],
+}
 static var _libs := {}
 static var WEAPON_POS := Vector3(0.07, -0.015, 0.0)   # 骨格空間：指の方向へ7cm、少し下
 static var WEAPON_ROT := Vector3.ZERO
@@ -204,13 +211,20 @@ func _vrm_anim() -> void:
 		if look.weapon == "gun" and anim.begins_with("atk"): c = "ual1/Pistol_Shoot"
 		if look.weapon == "fists" and anim.begins_with("atk"): c = ["ual1/Punch_Jab", "ual1/Punch_Cross", "ual2/Melee_Hook", "ual1/Punch_Cross"][clamp(n - 1, 0, 3)]
 		if look.weapon == "rod" and anim.begins_with("atk"): c = "ual1/Spell_Simple_Shoot"
+		if look.weapon == "fists":
+			if anim == "upper": c = "ual2/Melee_Hook"
+			elif anim == "burst": c = "ual1/Punch_Cross"
+			elif anim == "kick": c = "ual2/Melee_Hook"
 		if anim_len > 0.0 and ap.has_animation(c):
-			speed = clamp(ap.get_animation(c).length / anim_len, 0.7, 2.2)
+			var seg: Array = CLIP_SEG.get(c, [0.0, ap.get_animation(c).length])
+			speed = clamp((seg[1] - seg[0]) / anim_len, 0.6, 3.5)
 	if not ap.has_animation(c):
 		return
 	if c != _clip or (anim != "idle" and anim_t < 0.02):
 		_clip = c
-		ap.play(c, 0.1, speed)
+		ap.play(c, 0.06 if anim != "idle" else 0.12, speed)
+		if anim != "idle" and CLIP_SEG.has(c):
+			ap.seek(CLIP_SEG[c][0], true)
 
 func _m(c: Color, ol := 0.012) -> ShaderMaterial:
 	var m := Toon.mat(c, ol)
