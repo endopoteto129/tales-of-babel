@@ -30,6 +30,19 @@ static func build(root: Node3D) -> void:
 	e.glow_hdr_threshold = 1.25
 	e.adjustment_enabled = true
 	e.adjustment_saturation = 1.08
+	if RenderingServer.get_current_rendering_method() != "gl_compatibility":
+		# PC版(Forward+)だけの上乗せ：接地の陰り・やわらかい影・空気の奥行き
+		e.ssao_enabled = true
+		e.ssao_radius = 1.2
+		e.ssao_intensity = 1.6
+		e.ssil_enabled = true
+		e.fog_density = 0.0035
+		e.volumetric_fog_enabled = true
+		e.volumetric_fog_density = 0.008
+		e.volumetric_fog_albedo = Color(0.85, 0.9, 1.0)
+		e.volumetric_fog_length = 80.0
+		e.glow_intensity = 0.8
+		e.adjustment_contrast = 1.05
 	env.environment = e
 	root.add_child(env)
 	var sun := DirectionalLight3D.new()
@@ -39,6 +52,10 @@ static func build(root: Node3D) -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 45.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	if RenderingServer.get_current_rendering_method() != "gl_compatibility":
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		sun.light_angular_distance = 1.5
+		sun.directional_shadow_max_distance = 80.0
 	root.add_child(sun)
 	_ground(root)
 	_grass(root)
@@ -91,59 +108,58 @@ static func _grass(root: Node3D) -> void:
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mmi)
 
+const NAT := "res://assets/nature/"
+
+static func _place(root: Node3D, name: String, pos: Vector3, yaw: float, sc: float) -> Node3D:
+	var path := NAT + name + ".gltf"
+	if not ResourceLoader.exists(path):
+		return null
+	var n := (load(path) as PackedScene).instantiate() as Node3D
+	n.position = pos
+	n.rotation.y = yaw
+	n.scale = Vector3.ONE * sc
+	root.add_child(n)
+	return n
+
+# 石の輪（戦闘場の外周）と、まわりの岩・小石
 static func _stones(root: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
-	var mat := Toon.mat(Color(0.66, 0.66, 0.62), 0.03)
-	var moss := Toon.mat(Color(0.42, 0.58, 0.32), 0.02)
+	var rocks := ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]
 	for i in 14:
 		var a := TAU * i / 14.0 + 0.1
-		var s := MeshInstance3D.new()
-		var h := rng.randf_range(2.0, 3.6)
-		s.mesh = Toon.box(Vector3(1.1, h, 0.7))
-		s.material_override = mat
-		s.position = Vector3(cos(a) * 23.5, h * 0.5 - 0.1, sin(a) * 23.5)
-		s.rotation = Vector3(rng.randf_range(-0.08, 0.08), -a + PI * 0.5, rng.randf_range(-0.06, 0.06))
-		root.add_child(s)
-		var top := MeshInstance3D.new()
-		top.mesh = Toon.box(Vector3(1.2, 0.25, 0.8))
-		top.material_override = moss
-		top.position = Vector3(0, h * 0.5, 0)
-		s.add_child(top)
-	for i in 30:
-		var r := MeshInstance3D.new()
-		r.mesh = Toon.sphere(rng.randf_range(0.3, 0.9), 6, 8)
-		r.material_override = mat
+		_place(root, rocks[i % 3], Vector3(cos(a) * 23.5, -0.15, sin(a) * 23.5), rng.randf() * TAU, rng.randf_range(0.9, 1.4))
+	for i in 26:
 		var a := rng.randf() * TAU
-		var d := rng.randf_range(24.0, 45.0)
-		r.position = Vector3(cos(a) * d, 0.1, sin(a) * d)
-		r.scale = Vector3(1.3, 0.7, 1.0)
-		root.add_child(r)
+		var d := rng.randf_range(26.0, 50.0)
+		_place(root, rocks[rng.randi() % 3], Vector3(cos(a) * d, -0.2, sin(a) * d), rng.randf() * TAU, rng.randf_range(0.5, 1.8))
+	var pebbles := ["Pebble_Round_1", "Pebble_Round_2", "Pebble_Square_1"]
+	for i in 40:
+		var a := rng.randf() * TAU
+		var d := rng.randf_range(9.0, 30.0)
+		_place(root, pebbles[rng.randi() % 3], Vector3(cos(a) * d, 0, sin(a) * d), rng.randf() * TAU, rng.randf_range(0.8, 1.6))
 
+# 木・茂み・草花。戦闘場の外側ほど背が高いものを置く
 static func _trees(root: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
-	var trunk := Toon.mat(Color(0.45, 0.32, 0.22), 0.03)
-	var leaves := [Toon.mat(Color(0.3, 0.55, 0.28), 0.04), Toon.mat(Color(0.38, 0.62, 0.3), 0.04), Toon.mat(Color(0.26, 0.48, 0.3), 0.04)]
-	for i in 46:
+	var trees := ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "CommonTree_5", "CommonTree_1", "CommonTree_3", "TwistedTree_1", "Pine_1", "Pine_2", "Pine_3"]
+	for i in 70:
 		var a := rng.randf() * TAU
-		var d := rng.randf_range(30.0, 75.0)
-		var t := Node3D.new()
-		t.position = Vector3(cos(a) * d, 0, sin(a) * d)
-		var s := rng.randf_range(0.8, 1.6)
-		t.scale = Vector3.ONE * s
-		var tr := MeshInstance3D.new()
-		tr.mesh = Toon.cyl(0.25, 0.35, 3.0, 8)
-		tr.material_override = trunk
-		tr.position.y = 1.5
-		t.add_child(tr)
-		for k in 3:
-			var l := MeshInstance3D.new()
-			l.mesh = Toon.sphere(1.6 - k * 0.3, 8, 12)
-			l.material_override = leaves[rng.randi() % 3]
-			l.position = Vector3(rng.randf_range(-0.5, 0.5), 3.6 + k * 1.0, rng.randf_range(-0.5, 0.5))
-			t.add_child(l)
-		root.add_child(t)
+		var d := rng.randf_range(30.0, 80.0)
+		_place(root, trees[rng.randi() % trees.size()], Vector3(cos(a) * d, -0.2, sin(a) * d), rng.randf() * TAU, rng.randf_range(1.1, 1.9))
+	var bushes := ["Bush_Common", "Bush_Common_Flowers", "Fern_1", "Plant_1_Big"]
+	for i in 60:
+		var a := rng.randf() * TAU
+		var d := rng.randf_range(22.0, 40.0)
+		_place(root, bushes[rng.randi() % bushes.size()], Vector3(cos(a) * d, -0.1, sin(a) * d), rng.randf() * TAU, rng.randf_range(0.9, 1.6))
+	var flowers := ["Flower_3_Group", "Flower_4_Group", "Grass_Common_Tall", "Grass_Wispy_Tall", "Clover_1", "Mushroom_Common"]
+	for i in 140:
+		var a := rng.randf() * TAU
+		var k := rng.randi() % flowers.size()
+		# 背の高い草はカメラの前をふさがないよう外側だけ
+		var d := rng.randf_range(24.0, 36.0) if k == 2 or k == 3 else rng.randf_range(14.0, 34.0)
+		_place(root, flowers[k], Vector3(cos(a) * d, 0, sin(a) * d), rng.randf() * TAU, rng.randf_range(0.8, 1.4))
 
 # 塔の中の草原：遠くに円筒の内壁がうっすら見え、天井の開口部から光が落ちる
 static func _tower(root: Node3D) -> void:
