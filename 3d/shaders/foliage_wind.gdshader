@@ -1,12 +1,16 @@
-// 木の葉・草花用：元のテクスチャ＋切り抜きのまま、風で揺らす（高い所ほど大きく）
+// 木の葉・草花用：元のテクスチャ＋切り抜き（縁はMSAAでなめらか）、風で揺らす（高い所ほど大きく）
+// 木の葉は法線を樹冠の球に寄せ、絵画的なひとかたまりの陰影にする。影色は青紫、逆光で透ける
 shader_type spatial;
 render_mode cull_disabled;
 
-uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float cutoff = 0.2;
 uniform float wind = 0.06;       // 揺れ幅（モデル高さ1mあたり）
 uniform float speed = 1.3;
+uniform float sphere = 0.0;      // 樹冠の球状法線の強さ（木だけ）
+uniform float canopy_y = 3.0;    // 樹冠の中心の高さ（モデル座標）
+uniform vec4 shade : source_color = vec4(0.48, 0.52, 0.72, 1.0);
 
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
@@ -14,14 +18,27 @@ void vertex() {
 	float ph = w.x * 0.21 + w.z * 0.17;
 	float s = sin(TIME * speed + ph) + 0.35 * sin(TIME * speed * 2.7 + ph * 3.0 + VERTEX.x * 2.0);
 	float flutter = 0.25 * sin(TIME * 6.0 + VERTEX.x * 7.0 + VERTEX.z * 5.0);
+	if (sphere > 0.0) {
+		vec3 sn = normalize(VERTEX - vec3(0.0, canopy_y, 0.0));
+		NORMAL = normalize(mix(NORMAL, sn, sphere));
+	}
 	VERTEX.x += (s * wind + flutter * wind * 0.3) * hgt;
 	VERTEX.z += (s * wind * 0.5) * hgt;
 }
 
 void fragment() {
 	vec4 c = texture(albedo_tex, UV) * tint;
-	if (c.a < cutoff) discard;
 	ALBEDO = c.rgb;
-	ROUGHNESS = 0.9;
-	SPECULAR = 0.2;
+	if (c.a < cutoff) discard;
+	ROUGHNESS = 0.97;   // 画面仕上げの輪郭線を植物には引かない目印
+	SPECULAR = 0.0;
+	if (!FRONT_FACING) { NORMAL = -NORMAL; }
+}
+
+void light() {
+	float ndl = dot(NORMAL, LIGHT);
+	float lit = smoothstep(-0.1, 0.35, ndl) * ATTENUATION;
+	vec3 band = mix(shade.rgb, vec3(1.0), lit);
+	float back = pow(clamp(dot(VIEW, -LIGHT), 0.0, 1.0), 4.0) * ATTENUATION * 0.5;
+	DIFFUSE_LIGHT += (band + back * vec3(1.0, 0.95, 0.6)) * LIGHT_COLOR / PI;
 }
