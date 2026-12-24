@@ -37,7 +37,10 @@ var wave_list: Array = D.WAVES   # フィールドから来た戦闘では、触
 var boss_wave := false
 var tut: Node = null   # フィールド最初の2戦の操作ガイド
 var tut_solo := false  # ガイドの途中は仲間が見守る（レンだけで練習）
-var stats := {"strikes": 0, "boosts": 0, "counters": 0, "perfect": 0}
+var stats := {"strikes": 0, "boosts": 0, "counters": 0, "perfect": 0, "chains": 0, "switches": 0, "just_guard": 0}
+var chain_max := 3           # ためでつなげる術技の数（第1層は2、以降3。体験版は3）
+var switch_cd := 0.0
+var cam_lock := false        # R3 でロック中だけカメラが敵へ向く
 
 func _ready() -> void:
 	Fx.root = self
@@ -45,8 +48,10 @@ func _ready() -> void:
 	force_attack = _arg("bossatk")
 	if not Game.encounter.is_empty():
 		wave_list = Game.encounter.waves
+		chain_max = 2 if Game.floor_no <= 1 else 3
 	Arena.height = Callable()   # フィールドの起伏を戦闘場に持ち込まない
 	Arena.steep = Callable()
+	Arena.battle_ring = true
 	Arena.build(self)
 	cam = Camera3D.new()
 	cam.fov = 62.0
@@ -205,7 +210,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif ev is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		cam_yaw -= ev.relative.x * 0.004
-		cam_pitch = clamp(cam_pitch - ev.relative.y * 0.003, -0.8, -0.05)
+		cam_pitch = clamp(cam_pitch - ev.relative.y * 0.003, -1.0, 0.15)
+		cam_lock = false
 		cam_manual_t = 1.5
 	elif ev.is_action_pressed("pause"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -250,33 +256,76 @@ func _process(delta: float) -> void:
 		ctrl.controlled = false
 		ctrl._ai(delta)
 		ctrl.controlled = true
+		_chain_test(delta)
 	else:
 		_player_commands()
-	_auto_boost_for_tests()
 	_check_strike()
 	_strike_marker()
 	if strike_ready and (Input.is_action_just_pressed("strike") or (auto and _arg("strike") != "")):
 		_do_strike()
 
 func _player_commands() -> void:
-	if Input.is_action_just_pressed("switch"):
-		var nx := _next_alive(ctrl)
-		if nx and nx != ctrl:
-			_set_controlled(nx)
+	switch_cd -= get_process_delta_time()
+	if Input.is_action_just_pressed("switch") and switch_cd <= 0.0:
+		switch_next()
 	if Input.is_action_just_pressed("lock"):
-		_cycle_target()
-	for i in 4:
-		if Input.is_action_just_pressed("boost%d" % (i + 1)):
-			try_boost(party[i])
+		if not cam_lock or _alive_enemies().size() > 1:
+			_cycle_target()
+		cam_lock = true
 	if Input.is_action_pressed("cam_left"):
 		cam_yaw += 2.0 * get_process_delta_time() / max(Engine.time_scale, 0.001); cam_manual_t = 1.5
 	if Input.is_action_pressed("cam_right"):
 		cam_yaw -= 2.0 * get_process_delta_time() / max(Engine.time_scale, 0.001); cam_manual_t = 1.5
 	var rs := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
-	if rs.length() > 0.2:
-		cam_yaw -= rs.x * 2.5 * get_process_delta_time()
-		cam_pitch = clamp(cam_pitch - rs.y * 1.2 * get_process_delta_time(), -0.8, -0.05)
+	if rs.length() > 0.15:
+		# 右スティック：自由にカメラを回す（動かしたらロックのカメラ追従は外れる）
+		var dt: float = get_process_delta_time() / max(Engine.time_scale, 0.001)
+		cam_yaw -= rs.x * 3.0 * dt
+		cam_pitch = clamp(cam_pitch + rs.y * 1.6 * dt, -1.0, 0.15)
 		cam_manual_t = 1.5
+		cam_lock = false
+
+# 交代（ゼンレスゾーンゼロ風）：次の仲間が敵の前へ飛び込み、交代攻撃を出してそのまま操作キャラになる
+# 交代攻撃は各自のブースト技（突進止め・詠唱止め・撃ち落とし・装甲割り）。ゲージがたまっていれば出る
+func switch_next() -> void:
+	var nx := _next_alive(ctrl)
+	if nx == null or nx == ctrl or nx.state == "boost":
+		return
+	var prev := ctrl
+	switch_cd = 0.35
+	stats.switches += 1
+	var tg: Node3D = target if target and is_instance_valid(target) and not target.dead else pick_target(prev)
+	# 回避の直後に交代すると「援護」：入ってくる仲間の交代攻撃が強くなる
+	var assist: bool = prev.state == "dodge" or prev.counter_bonus > 0.0
+	_set_controlled(nx)
+	if auto: print("SWITCH %s->%s boost=%d t=%.1f" % [prev.cid, nx.cid, nx.boost, elapsed])
+	nx.chain_left = 0
+	prev.chain_left = 0
+	if tg and nx.boost >= 100.0 and tg.global_position.distance_to(nx.global_position) < 30.0:
+		_assist_attack(nx, tg, false, assist)
+	# 抜けた仲間は少し下がって構え直す
+	prev.state = "free" if prev.state != "dodge" else prev.state
+
+# テスト：--chaintest で「ガードでため→□連打で術技チェーン→交代」を繰り返す
+var _ct := 0.0
+func _chain_test(delta: float) -> void:
+	if not "--chaintest" in OS.get_cmdline_user_args() or _alive_enemies().is_empty():
+		return
+	var prev := _ct
+	_ct += delta
+	var ph := fmod(_ct, 5.0)
+	var pp := fmod(prev, 5.0)
+	ctrl.guard_held = ph < 1.4 and ph > 0.05
+	if ph < pp or (pp < 0.05 and ph >= 0.05):
+		ctrl.guard_from = elapsed
+	for at in [1.45, 1.95, 2.45, 2.95]:
+		if pp < at and ph >= at:
+			ctrl.press("attack")
+	if pp < 3.3 and ph >= 3.3:
+		ctrl.move_in = -ctrl.forward()
+		ctrl.press("dodge")
+	if pp < 3.75 and ph >= 3.75:
+		switch_next()
 
 func _auto_boost_for_tests() -> void:
 	if not auto:
@@ -395,7 +444,9 @@ func resolve_hit(att: Fighter, e: Enemy, power: float, cls: String, kb: Vector3,
 	var hp_pos := e.center() + Vector3(0, 0.4, 0)
 	var big := cls in ["heavy", "crit"]
 	var nsize := (70 if big else 54) if att == ctrl else (46 if big else 34)
-	Fx.number(hp_pos, str(dmg), Color(1, 1, 1) if not big else Color(1, 0.86, 0.3), nsize, 0.8 if att == ctrl else 0.5)
+	# ダメージ数字は操作キャラの分だけ（仲間の分まで出すと誰の攻撃か分からなくなる）
+	if att == ctrl or att.state == "boost":
+		Fx.number(hp_pos, str(dmg), Color(1, 1, 1) if not big else Color(1, 0.86, 0.3), nsize, 0.8)
 	Fx.sparks(e.center(), col.lerp(Color.WHITE, 0.4), 6 if not big else 12, 7.0)
 	Fx.burst(e.center(), col, 0.6 if not big else 1.1, 0.12)
 	var kind := cls
@@ -417,7 +468,28 @@ func resolve_hit(att: Fighter, e: Enemy, power: float, cls: String, kb: Vector3,
 	if cls == "crit":
 		Game.sfx("crit", -8 if att == ctrl else -14)
 	if mult < 0.5 and att == ctrl and randf() < 0.15:
-		hud.hint("飛んでいる敵には近接が効きにくい。3：ソナで撃ち落とせ", Color(0.7, 1.0, 0.95))
+		hud.hint("飛んでいる敵には近接が効きにくい。R1 でソナに交代して撃ち落とせ", Color(0.7, 1.0, 0.95))
+
+# ため段階が上がった
+func on_charge(f: Fighter, n: int, just: bool) -> void:
+	if f != ctrl:
+		return
+	var col: Color = f.data.color.lerp(Color.WHITE, 0.3)
+	Fx.ring(f.global_position, col, 1.6 + n * 0.5, 0.25)
+	Fx.burst(f.center(), col, 0.6 + n * 0.2, 0.15)
+	Game.sfx("charge", -10, 0.9 + n * 0.15)
+	hud.charge_pulse(n, just)
+	tut_note("charge")
+
+# ため撃ちの何発目か
+func on_chain(f: Fighter, i: int, n: int) -> void:
+	if auto: print("CHAIN %s %d/%d t=%.1f" % [f.cid, i, n, elapsed])
+	if i == 1:
+		stats.chains += 1
+		tut_note("chain")
+	if i == n and n > 1:
+		Fx.number(f.center() + Vector3(0, 1.4, 0), "フィニッシュ！", Color(1.0, 0.85, 0.4), 44, 0.8)
+		HitFeel.add_trauma(0.3)
 
 func tut_note(key: String) -> void:
 	if tut:
@@ -439,6 +511,24 @@ func enemy_hits(e: Enemy, f: Fighter, power: float) -> void:
 	var dmg := int(e.atk * power * randf_range(0.9, 1.1))
 	var kb := f.global_position - e.global_position
 	kb.y = 0
+	if f.guarding:
+		# ガード：押した直後(0.2秒以内)ならジャストガード。ためが最大に
+		if elapsed - f.guard_from < 0.2:
+			stats.just_guard += 1
+			f.just_guard()
+			tut_note("just_guard")
+			popup("ジャストガード！", Color(1.0, 0.9, 0.5), f.center() + Vector3(0, 0.6, 0))
+			HitFeel.hit("perfect", [e], 0)
+			Game.sfx("just", -2)
+			Fx.ring(f.center(), Color(1.0, 0.9, 0.5), 2.4, 0.3, false)
+			return
+		dmg = int(dmg * 0.25)
+		f.hp = max(1, f.hp - dmg)
+		f.vel = kb.normalized() * 2.5
+		Fx.number(f.center() + Vector3(0, 0.5, 0), str(dmg), Color(0.75, 0.8, 0.9), 44)
+		Fx.sparks(f.center() + kb.normalized() * -0.4, Color(0.8, 0.9, 1.0), 8, 5.0)
+		Game.sfx("hit", -10, 1.5)
+		return
 	f.on_hit(dmg, kb.normalized() * (1.6 if power > 1.2 else 0.8), "heavy" if power >= 1.3 else "light")
 	Fx.number(f.center() + Vector3(0, 0.5, 0), str(dmg), Color(1.0, 0.45, 0.4), 56)
 	Fx.sparks(f.center(), Color(1, 0.5, 0.4), 6, 5.0)
@@ -451,7 +541,7 @@ func on_enemy_windup(e: Enemy, a: Dictionary) -> void:
 	if a.get("counterable", false):
 		var ren: Fighter = party[0]
 		if not ren.dead and ren.boost >= 100.0 and ren != ctrl:
-			hud.hint("1：レンの蒼破刃で突進を止められる！", ren.data.color)
+			hud.hint("突進はレンの交代攻撃(蒼破刃)で止められる！", ren.data.color)
 
 # ---------------- 飛び道具・範囲術
 func spawn_projectile(att: Fighter, from: Vector3, dir: Vector3, pj: Dictionary, power: float, cls: String, col: Color, tg: Node3D) -> void:
@@ -506,12 +596,23 @@ func try_boost(f: Fighter) -> void:
 	var tg: Node3D = target if target and is_instance_valid(target) and not target.dead else pick_target(ctrl)
 	if tg == null:
 		return
+	_assist_attack(f, tg, true, false)
+
+func _assist_attack(f: Fighter, tg: Node3D, cut: bool, assist: bool) -> void:
 	f.boost = 0.0
 	stats.boosts += 1
 	tut_note("boost")
 	var b: Dictionary = f.data.boost
-	hud.cutin(f, b.name)
-	Game.sfx("cutin", -4)
+	if cut:
+		hud.cutin(f, b.name)
+		Game.sfx("cutin", -4)
+	else:
+		hud.arte_name(f, ("援護・" if assist else "") + b.name, b.color)
+		Game.sfx("cutin", -8, 1.2)
+	if assist:
+		popup("援護！", b.color, tg.center() + Vector3(0, 1.2, 0))
+		HitFeel.add_trauma(0.35)
+	f.assist_mul = 1.6 if assist else 1.0
 	chat_char("boost", f.cid)
 	f.state = "boost"
 	f.st_t = 0.0
@@ -520,6 +621,11 @@ func try_boost(f: Fighter) -> void:
 	if f.data.role in ["caster", "gunner"]:
 		p = tg.global_position + (ctrl.global_position - tg.global_position).normalized() * (tg.radius + 6.0) + side * 2.0
 	Fx.burst(f.center(), b.color, 1.2, 0.2)
+	# 戦闘の輪の外（背の高い草むら）へは飛び込まない
+	var flat := Vector2(p.x, p.z)
+	if flat.length() > arena_radius - 5.0:
+		flat = flat.normalized() * (arena_radius - 5.0)
+		p = Vector3(flat.x, 0, flat.y)
 	f.global_position = Vector3(p.x, 0, p.z)
 	f.face_dir(f.flat_dir_to(tg.global_position), 1.0)
 	Fx.burst(f.center(), b.color, 1.4, 0.25)
@@ -534,8 +640,8 @@ func try_boost(f: Fighter) -> void:
 			f.body.play("release", 0.6)
 			tw.tween_interval(0.2)
 			tw.tween_callback(func():
-				Fx.pillar(tg.global_position, b.color, 2.2, 9.0, 0.7)
-				Fx.ring(tg.global_position, b.color, 8.0, 0.4)
+				Fx.fire_pillar(tg.global_position, 2.4, 5.5, 0.9)
+				Fx.ring(tg.global_position, b.color, 6.0, 0.35)
 				Game.sfx("explode", -4)
 				for e in _alive_enemies():
 					if e.global_position.distance_to(tg.global_position) < 4.5 + e.radius:
@@ -584,11 +690,12 @@ func _boost_hit(f: Fighter, e: Enemy, power: float, counter: String) -> void:
 				e.break_armor(true)
 	var kb := (e.global_position - f.global_position)
 	kb.y = 0
+	power *= f.assist_mul
 	resolve_hit(f, e, power * (1.5 if hit_counter else 1.0), "crit" if hit_counter else "heavy", kb.normalized() * 2.0, 0.0, f.data.boost.color, true)
 	HitFeel.hit("crit" if hit_counter else "heavy", [e], 0)
 	if hit_counter:
 		stats.counters += 1
-		var word: String = {"charger": "COUNTER!", "windup": "INTERRUPT!", "flier": "SHOT DOWN!", "armor": "ARMOR BREAK!"}[counter]
+		var word: String = {"charger": "突進つぶし！", "windup": "詠唱つぶし！", "flier": "撃墜！", "armor": "装甲破壊！"}[counter]
 		popup(word, f.data.boost.color, e.center() + Vector3(0, 1.0, 0))
 		if randf() < 0.6:
 			chat_event("counter")
@@ -800,7 +907,7 @@ func _camera(dt: float) -> void:
 		var mid: Vector3 = tg.global_position
 		var d := f.distance_to(mid)
 		focus = focus.lerp(Vector3(mid.x, 1.3, mid.z), clamp(0.35 - d * 0.01, 0.1, 0.35))
-		if cam_manual_t <= 0.0:
+		if cam_lock and cam_manual_t <= 0.0:
 			var to := mid - f
 			to.y = 0
 			if to.length() > 1.0:
@@ -810,7 +917,7 @@ func _camera(dt: float) -> void:
 		cam_yaw += dt * 0.25
 	cam_focus = cam_focus.lerp(focus, 1.0 - exp(-dt * 7.0))
 	var back := Vector3(sin(cam_yaw), 0, cos(cam_yaw))
-	var dist := cam_dist + (3.0 if boss_wave else 0.0)
+	var dist := cam_dist + (3.0 if boss_wave else 0.0) + (0.6 if party.size() >= 3 else 0.0)
 	var pos := cam_focus + back * dist * cos(cam_pitch) + Vector3(0, -sin(cam_pitch) * dist, 0)
 	cam.global_position = pos
 	cam.look_at(cam_focus, Vector3.UP)
@@ -824,7 +931,12 @@ func _camera(dt: float) -> void:
 	# カメラの目の前にいる仲間は消して視界をふさがない
 	for pf in party:
 		if pf != ctrl:
-			pf.body.visible = pf.global_position.distance_to(cam.global_position - Vector3(0, 1.0, 0)) > 1.8
+			# カメラと操作キャラの間（画面の手前）にいる仲間も消す
+			var near_cam: bool = pf.global_position.distance_to(cam.global_position - Vector3(0, 1.0, 0)) < 2.6
+			var to_c: Vector3 = (cam.global_position - ctrl.global_position) * Vector3(1, 0, 1)
+			var to_p: Vector3 = (pf.global_position - ctrl.global_position) * Vector3(1, 0, 1)
+			var between: bool = to_p.length() < to_c.length() and to_c.length() > 0.1 and to_p.normalized().dot(to_c.normalized()) > 0.85
+			pf.body.visible = not (near_cam or between)
 
 func _physics_process(delta: float) -> void:
 	if paused_for_cut:

@@ -55,7 +55,7 @@ const CLIPS := {
 	"wave": "ual2/Sword_Regular_Combo", "multi": "ual2/Sword_Regular_Combo", "rise": "ual1/Sword_Attack", "upper": "ual2/Sword_Regular_C",
 	"kick": "ual2/Melee_Hook", "cast": "ual1/Spell_Simple_Idle", "release": "ual1/Spell_Simple_Shoot", "burst": "ual1/Spell_Simple_Shoot",
 	"shoot": "ual1/Pistol_Shoot", "dodge": "ual1/Roll", "hurt": "ual1/Hit_Chest", "down": "ual1/Death01",
-	"victory": "ual2/Yes", "cheer": "ual2/Yes",
+	"victory": "ual2/Yes", "cheer": "ual2/Yes", "guard": "ual2/Idle_Shield", "dash": "ual1/Sprint",
 	"sit": "ual1/Sitting_Idle", "sit_talk": "ual1/Sitting_Talking", "talk": "ual1/Idle_Talking",
 }
 # 服の下から肌が突き抜けるキャラ用：体テクスチャのUV矩形(0〜1)を透明にして肌ポリゴンを消す

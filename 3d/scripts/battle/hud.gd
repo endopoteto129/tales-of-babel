@@ -102,28 +102,40 @@ func _build() -> void:
 		var bb := _bar(c.color, 226, 6)
 		bb.position = Vector2(12, 48)
 		p.add_child(bb)
-		var ready := _lbl("BOOST", 14, c.color.lerp(Color.WHITE, 0.4), 5)
-		ready.position = Vector2(176, -16)
+		var ready := _lbl("", 15, c.color.lerp(Color.WHITE, 0.4), 4)
+		ready.position = Vector2(-212, 40)
+		ready.custom_minimum_size = Vector2(176, 0)
+		ready.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		p.add_child(ready)
 		panels[cid] = {"panel": p, "hp": hb, "hpn": hpn, "boost": bb, "ready": ready, "name": nm, "key": key, "was_ready": false}
-	# 術技とAG（左下）
+	# ため段階と操作（左下）。表示は PS4 コントローラーのボタン
 	var ab := VBoxContainer.new()
 	ab.anchor_top = 1.0; ab.anchor_bottom = 1.0
-	ab.position = Vector2(24, -190)
+	ab.position = Vector2(24, -128)
+	ab.add_theme_constant_override("separation", 2)
 	ab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(ab)
 	var agrow := HBoxContainer.new()
 	agrow.add_theme_constant_override("separation", 6)
-	var agl := _lbl("AG", 18, Color(0.7, 0.9, 1.0), 6)
+	var agl := _lbl("ため", 18, Color(1.0, 0.88, 0.55), 6)
 	agrow.add_child(agl)
-	for k in 5:
+	for k in 3:
 		var pip := Panel.new()
-		pip.custom_minimum_size = Vector2(26, 12)
+		pip.custom_minimum_size = Vector2(34, 12)
 		agrow.add_child(pip)
 		ag_pips.append(pip)
 	ab.add_child(agrow)
-	for k in 3:
-		var l := _lbl("", 20, Color.WHITE, 6)
+	for k in 2:
+		var l := RichTextLabel.new()
+		l.bbcode_enabled = true
+		l.fit_content = true
+		l.scroll_active = false
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.custom_minimum_size = Vector2(520, 0)
+		l.add_theme_font_size_override("normal_font_size", 18)
+		l.add_theme_constant_override("outline_size", 6)
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ab.add_child(l)
 		arte_lbls.append(l)
 	# ロック対象（上）
@@ -188,7 +200,7 @@ func _build() -> void:
 	prompt_lbl = _lbl("", 34, Color(1.0, 0.85, 0.4), 10)
 	# 画面下に固定し、黒い帯を敷いてエフェクトの上でも読めるように
 	prompt_lbl.anchor_left = 0.5; prompt_lbl.anchor_right = 0.5; prompt_lbl.anchor_top = 1.0; prompt_lbl.anchor_bottom = 1.0
-	prompt_lbl.position = Vector2(-340, -150)
+	prompt_lbl.position = Vector2(-340, -205)
 	prompt_lbl.custom_minimum_size = Vector2(680, 0)
 	var plate := StyleBoxFlat.new()
 	plate.bg_color = Color(0.04, 0.03, 0.08, 0.62)
@@ -212,7 +224,7 @@ func _build() -> void:
 	wave_lbl.modulate.a = 0.0
 	root.add_child(wave_lbl)
 	# 操作説明（下中央）
-	help = _lbl("移動 WASD　攻撃 J　術技 K/L/U　回避 Space　仲間ブースト 1-4　キャラ交代 C　ロック Tab　カメラ マウス/Q・E　連携 F", 15, Color(1, 1, 1, 0.75), 5)
+	help = _lbl("キーボード：移動 WASD　攻撃 J　ガード＆ため Shift/K　回避 Space　交代 C/L　連携 F/U　ロック Tab　カメラ マウス", 15, Color(1, 1, 1, 0.75), 5)
 	help.anchor_left = 0.5; help.anchor_right = 0.5; help.anchor_top = 1.0; help.anchor_bottom = 1.0
 	help.position = Vector2(-450, -30)
 	help.custom_minimum_size = Vector2(900, 0)
@@ -248,8 +260,9 @@ func refresh() -> void:
 		p.hpn.text = "%d / %d" % [f.hp, f.max_hp] if not f.dead else "戦闘不能"
 		p.boost.value = f.boost
 		var ready: bool = f.boost >= 100.0 and not f.dead and f != battle.ctrl
-		p.ready.visible = ready
-		p.ready.text = "BOOST OK"
+		var is_next: bool = f == battle._next_alive(battle.ctrl) and f != battle.ctrl
+		p.ready.visible = is_next
+		p.ready.text = "R1で交代 → 交代攻撃" if ready else "R1で交代"
 		p.ready.modulate.a = 0.6 + 0.4 * sin(battle.elapsed * 8.0)
 		var pulse: float = 0.5 + 0.5 * sin(battle.elapsed * 9.0)
 		p.key.scale = Vector2.ONE * (1.0 + (0.45 * pulse if ready else 0.0))
@@ -268,17 +281,30 @@ func refresh() -> void:
 		p.panel.modulate = Color(1, 1, 1, 1) if not f.dead else Color(0.6, 0.5, 0.5, 0.8)
 		p.name.text = ("▶ " if sel else "") + f.disp_name
 	var c: Fighter = battle.ctrl
-	for k in 5:
+	var cm: int = c.chain_max()
+	var cs: int = c.charge_stage()
+	for k in 3:
+		ag_pips[k].visible = k < cm
 		var st := StyleBoxFlat.new()
 		st.set_corner_radius_all(3)
-		var fill: float = clamp(c.ag - k, 0.0, 1.0)
-		st.bg_color = Color(0.4, 0.85, 1.0).lerp(Color(0.12, 0.14, 0.22), 1.0 - fill) if fill < 1.0 else Color(0.5, 0.9, 1.0)
+		var lit: bool = k < cs
+		st.bg_color = c.data.color.lerp(Color.WHITE, 0.35) if lit else Color(0.12, 0.12, 0.18, 0.85)
+		st.border_color = Color(1, 1, 1, 0.5)
+		st.set_border_width_all(1)
 		ag_pips[k].add_theme_stylebox_override("panel", st)
-	var keys := ["K", "L", "U"]
-	for k in 3:
-		var ar: Dictionary = c.data.artes[k]
-		arte_lbls[k].text = "%s  %s  (AG%d)" % [keys[k], ar.name, ar.ag]
-		arte_lbls[k].modulate = Color(1, 1, 1, 1.0 if c.ag >= float(ar.ag) else 0.45)
+	var names := []
+	for k in cm:
+		names.append(c.data.artes[k].name)
+	var nx: Fighter = battle._next_alive(c)
+	var lines := [
+		"%s ため → %s 連打：[color=#ffe6a0]%s[/color]" % [btn("L1"), btn("□"), "　→　".join(names)],
+		"%s 攻撃　%s 回避　%s 交代%s　%s 連携" % [btn("□"), btn("×"), btn("R1"), ("（%s）" % nx.disp_name) if nx and nx != c else "", btn("△")],
+	]
+	for k in 2:
+		arte_lbls[k].text = lines[k]
+	# ため段階の光り（上がった瞬間に大きく）
+	charge_flash = max(0.0, charge_flash - dt * 3.0)
+	ag_pips[0].get_parent().scale = Vector2.ONE * (1.0 + charge_flash * 0.25)
 	# ロック対象
 	var t: Node3D = battle.target if battle.target and is_instance_valid(battle.target) and not battle.target.dead else null
 	if t == null:
@@ -304,19 +330,38 @@ func refresh() -> void:
 		combo_dmg_lbl.text = ""
 	# 連携フィニッシュの案内
 	if battle.strike_ready and not battle.paused_for_cut:
-		prompt_lbl.text = "F：連携フィニッシュ　%s" % battle.strike_name(battle.ctrl.cid, battle.strike_partner.cid)
+		prompt_lbl.text = "△：連携フィニッシュ　%s" % battle.strike_name(battle.ctrl.cid, battle.strike_partner.cid)
 		prompt_lbl.modulate.a = 0.85 + 0.15 * sin(battle.elapsed * 10.0)
 		prompt_lbl.visible = true
 	else:
 		prompt_lbl.text = ""
 		prompt_lbl.visible = false
 	help.modulate.a = clamp((9.0 - battle.elapsed) * 0.5, 0.0, 0.8) if not battle.finished else 0.0
+	if not Input.get_connected_joypads().is_empty():
+		help.visible = false
+	# 連携フィニッシュの案内が出ている間は、ほかの案内文を消して重ねない
+	if prompt_lbl.visible:
+		hint_t = min(hint_t, 0.0)
 	hint_t -= dt
 	hint_lbl.modulate.a = clamp(hint_t * 2.0, 0.0, 1.0)
 	chat_t -= dt
 	chat_box.modulate.a = clamp(chat_t * 3.0, 0.0, 1.0)
 	arte_t -= dt
 	arte_lbl.modulate.a = clamp(arte_t * 4.0, 0.0, 1.0)
+
+var charge_flash := 0.0
+func charge_pulse(n: int, just: bool) -> void:
+	charge_flash = 1.0
+	if just:
+		hint("ジャストガード！　ため最大　□ 連打で術技をつなげ", Color(1.0, 0.9, 0.5))
+
+# PS4 のボタン表示（△緑・○赤・×青・□桃、L1/R1 などは白枠の文字）
+static func btn(b: String) -> String:
+	var f: String = {"□": "square", "×": "cross", "○": "circle", "△": "triangle", "L1": "l1", "R1": "r1", "R3": "r3", "右スティック": "rstick"}.get(b, "")
+	if f == "":
+		return "[b]%s[/b]" % b
+	var w := 26 if b.length() == 1 or f == "rstick" else 39
+	return "[img width=%d height=26]res://assets/ui/btn_%s.png[/img]" % [w, f]
 
 func hint(text: String, col: Color) -> void:
 	hint_lbl.text = text
@@ -449,17 +494,20 @@ func victory() -> void:
 	result = Panel.new()
 	result.add_theme_stylebox_override("panel", _panel_style(Color(1, 0.85, 0.4), 0.78))
 	result.anchor_left = 1.0; result.anchor_right = 1.0; result.anchor_top = 0.5; result.anchor_bottom = 0.5
-	result.position = Vector2(-430, -150)
+	# 右下の仲間パネル・右上の操作ガイドと重ならない高さ
+	result.position = Vector2(-430, -236)
 	result.size = Vector2(400, 260)
+	if battle.tut:
+		battle.tut.panel.visible = false
 	root.add_child(result)
 	var t := _lbl("VICTORY", 48, Color(1, 0.9, 0.5), 10)
 	t.position = Vector2(20, 6)
 	result.add_child(t)
 	var s: Dictionary = battle.stats
-	var body := _lbl("戦闘時間　%d秒\n最大コンボ　%d HITS\nブースト攻撃　%d回（弱点を突いた %d回）\n連携フィニッシュ　%d回\nジャスト回避　%d回" % [int(battle.elapsed), battle.max_combo, s.boosts, s.counters, s.strikes, s.perfect], 20, Color.WHITE, 6)
+	var body := _lbl("戦闘時間　%d秒\n最大コンボ　%d HITS\n術技チェーン　%d回　交代　%d回（弱点 %d回）\n連携フィニッシュ　%d回\nジャストガード %d回　ジャスト回避 %d回" % [int(battle.elapsed), battle.max_combo, s.chains, s.switches, s.counters, s.strikes, s.just_guard, s.perfect], 20, Color.WHITE, 6)
 	body.position = Vector2(24, 78)
 	result.add_child(body)
-	var r := _lbl("R / Enter：もう一度", 16, Color(1, 1, 1, 0.8), 5)
+	var r := _lbl("× / ○ / Enter：つづける", 16, Color(1, 1, 1, 0.8), 5)
 	r.position = Vector2(24, 226)
 	result.add_child(r)
 	help.visible = false

@@ -44,7 +44,10 @@ void fragment() {
 		float inner = step(uv.y, fill) * 0.06 * ins;
 		float front = smoothstep(0.1, 0.0, abs((uv.y - fill) * band_size.y)) * 0.8 * ins;
 		float scan_l = smoothstep(0.9, 1.0, fract(uv.y * band_size.y * 0.5 - TIME * 1.5)) * 0.06 * step(uv.y, fill) * ins;
-		a = max(max(core, halo + 0.025 * ins + inner + scan_l), front);
+		// 中は薄く塗り、進む向きへ流れる山形の矢印で「ここを突っ込んでくる」と分かるように
+		float v = uv.y * band_size.y * 0.55 - abs(p.x) * 0.55 - TIME * 2.2;
+		float chev = smoothstep(0.62, 0.72, fract(v)) * (1.0 - smoothstep(0.86, 0.96, fract(v))) * 0.22 * ins * step(abs(p.x), hs.x - 0.25);
+		a = max(max(core, halo + 0.09 * ins + inner * 2.0 + scan_l + chev), front);
 		glow_e = max(core, front);
 	}
 	// 当たる直前は縁が白く点滅する

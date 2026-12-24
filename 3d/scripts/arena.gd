@@ -10,6 +10,7 @@ static var grass_clear: Array = []
 # フィールドの起伏：(x, z) -> 高さ。空なら平地（戦闘場）
 # 小物（草花も含む）を一切置かない円 [Vector2, 半径]。草は生える（高台の上など）
 static var prop_clear: Array = []
+static var battle_ring := false   # 戦闘場：輪の中の草を短くして足元を見せる
 static var height: Callable = Callable()
 # 層ごとの空気（環境・太陽の色）を上書きする関数 (Environment, DirectionalLight3D)。戦闘場にも引き継ぐ
 static var mood: Callable = Callable()
@@ -267,6 +268,8 @@ static func _grass_pc(root: Node3D) -> void:
 					continue
 				var cl := (fn.get_noise_2d(p.x, p.y) + 1.0) * 0.5
 				var hs: float = lerp(0.75, 1.45, smoothstep(0.25, 0.75, cl)) * (0.85 if r < 21.0 else 1.0) * lerp(0.35, 1.0, edge)
+				if battle_ring:
+					hs *= lerp(0.38, 1.0, smoothstep(15.0, 21.0, r))
 				var sc := rng.randf_range(0.8, 1.25)
 				var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * hs * rng.randf_range(0.85, 1.2), sc))
 				xs.append([Transform3D(b, Vector3(p.x, h(p.x, p.y), p.y)), Color(rng.randf(), rng.randf(), 0)])

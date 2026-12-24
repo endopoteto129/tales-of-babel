@@ -57,6 +57,7 @@ var cam_yaw := 0.0
 var cam_pitch := -0.3
 var cam_dist := 6.2
 var cam_focus := Vector3.ZERO
+var cam_free_t := 0.0
 var party: Array = []          # Humanoid（先頭がレン）
 var roster: Array = []         # party と同じ順のキャラid
 var pots: Creature
@@ -100,6 +101,7 @@ func _ready() -> void:
 		Arena.clear_zones.append([Vector2(gp.x, gp.z), 9.0 if id == "g_boss" else 6.0])
 	Game.floor_no = FLOOR
 	_terrain_setup()
+	Arena.battle_ring = false
 	Arena.build(self)
 	Arena.grass_clear = []
 	Arena.prop_clear = []
@@ -505,7 +507,7 @@ func _check_spots() -> void:
 	if not (near_chest or near_view):
 		return
 	prompt.visible = true
-	prompt.text = "Enter：宝箱を開ける" if near_chest else "Enter：景色を眺める"
+	prompt.text = "○：宝箱を開ける" if near_chest else "○：景色を眺める"
 	var go := Input.is_action_just_pressed("confirm") or (auto and auto_goal == "hill")
 	if not go:
 		return
@@ -606,7 +608,7 @@ func _ui() -> void:
 	goal.position = Vector2(30, 58)
 	goal.name = "goal"
 	root.add_child(goal)
-	var help := _lbl("移動 WASD　カメラ Q・E　調べる・休む Enter", 15, Color(1, 1, 1, 0.75), 5)
+	var help := _lbl("左スティック 移動　右スティック カメラ　○ 調べる・休む　（キーボード：WASD・Q/E・Enter）", 15, Color(1, 1, 1, 0.75), 5)
 	help.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	help.position = Vector2(-220, -34)
 	help.name = "help"
@@ -745,6 +747,13 @@ func _walk(delta: float) -> void:
 		var right := Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
 		mv = right * v.x - fwd * v.y
 		if mv.length() > 1.0: mv = mv.normalized()
+	var rs := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	if rs.length() > 0.15:
+		# 右スティック：自由にカメラ（左右と上下）。触っている間とその後しばらくは自動で回り込まない
+		cam_yaw -= rs.x * 2.8 * delta
+		cam_pitch = clamp(cam_pitch + rs.y * 1.5 * delta, -1.1, 0.1)
+		cam_free_t = 2.5
+	cam_free_t -= delta
 	if Input.is_action_pressed("cam_left"): cam_yaw += delta * 2.0
 	if Input.is_action_pressed("cam_right"): cam_yaw -= delta * 2.0
 	var speed := 6.5
@@ -755,7 +764,7 @@ func _walk(delta: float) -> void:
 	if mv.length() > 0.05:
 		ren.rotation.y = lerp_angle(ren.rotation.y, atan2(-mv.x, -mv.z), 1.0 - exp(-delta * 12.0))
 		# カメラは歩く向きへゆっくり回り込む
-		if not (Input.is_action_pressed("cam_left") or Input.is_action_pressed("cam_right")):
+		if cam_free_t <= 0.0 and not (Input.is_action_pressed("cam_left") or Input.is_action_pressed("cam_right")):
 			cam_yaw = lerp_angle(cam_yaw, atan2(-mv.x, -mv.z), 1.0 - exp(-delta * 0.8 * mv.length()))
 		if trail.is_empty() or trail[0].distance_to(ren.position) > 0.25:
 			trail.push_front(ren.position)
@@ -901,7 +910,7 @@ func _check_camp() -> void:
 	var near: bool = (party[0] as Node3D).global_position.distance_to(CAMP) < 3.6
 	prompt.visible = near
 	if near:
-		prompt.text = "Enter：焚き火で休む"
+		prompt.text = "○：焚き火で休む"
 		var go := Input.is_action_just_pressed("confirm")
 		if auto and auto_goal == "camp" and (party[0] as Node3D).global_position.distance_to(CAMP) < 2.4:
 			go = true

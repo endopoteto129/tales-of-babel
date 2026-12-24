@@ -18,7 +18,7 @@ var hit_i := 0
 var buffer := ""
 var buffer_t := 0.0
 var ag := AG_MAX
-var boost := 40.0
+var boost := 100.0
 var target: Node3D
 var move_in := Vector3.ZERO
 var speed := 6.0
@@ -33,6 +33,17 @@ var ai_strafe := 1.0
 var ai_dodge_cd := 0.0
 var ai_plan := ""
 var low_said := false
+# ガードでため → □連打で術技をつなぐ（2D版のため撃ち）
+const CHARGE_STEPS := [0.4, 0.85, 1.3, 1.75]
+var guard_held := false
+var guarding := false
+var guard_from := 0.0       # ガードを押した時刻（ジャストガード判定）
+var charge_t := 0.0
+var charge_keep := 0.0      # ガードを離した直後も少しだけため段階を残す
+var charge_shown := 0
+var chain_left := 0         # まだつなげられる術技の数
+var chain_idx := 0
+var assist_mul := 1.0
 
 func setup(id: String, b: Node) -> Fighter:
 	cid = id
@@ -73,7 +84,8 @@ func _physics_process(delta: float) -> void:
 	perfect_window = max(0.0, perfect_window - delta)
 	counter_bonus = max(0.0, counter_bonus - delta)
 	ag = min(AG_MAX, ag + delta * (1.3 if state == "free" else 0.35))
-	boost = min(100.0, boost + delta * 4.0)
+	# 交代攻撃のゲージ：約4.5秒でたまる（どんどん入れ替えて戦えるように）
+	boost = min(100.0, boost + delta * 22.0)
 	if controlled:
 		# 自動テストでは操作キャラの移動も AI（battle._process）が決めるので、入力で上書きしない
 		if not battle.auto:
@@ -102,12 +114,85 @@ func _physics_process(delta: float) -> void:
 func _read_input() -> void:
 	var v: Vector2 = Game.move_vector()
 	move_in = battle.cam_relative(v)
-	for a in ["attack", "arte1", "arte2", "arte3", "dodge"]:
+	guard_held = Input.is_action_pressed("guard")
+	if Input.is_action_just_pressed("guard"):
+		guard_from = battle.elapsed
+	for a in ["attack", "dodge"]:
 		if Input.is_action_just_pressed(a):
 			press(a)
 
+# ---------------- ため撃ち
+func chain_max() -> int:
+	return mini(battle.chain_max, data.artes.size())
+
+func charge_stage() -> int:
+	var n := 0
+	for i in chain_max():
+		if charge_t >= CHARGE_STEPS[i]:
+			n = i + 1
+	return n
+
+# ジャストガード：ためが最大まで一気にたまる
+func just_guard() -> void:
+	charge_t = CHARGE_STEPS[chain_max() - 1] + 0.01
+	charge_keep = 1.2
+	charge_shown = chain_max()
+	battle.on_charge(self, charge_shown, true)
+
+# ためた段階の数だけ術技をつなぐ。1つ目はすぐ出し、残りは□を押すたびに次へ
+func fire_chain(n: int) -> bool:
+	if n <= 0:
+		return false
+	chain_idx = 0
+	chain_left = n - 1
+	charge_t = 0.0
+	charge_keep = 0.0
+	charge_shown = 0
+	guarding = false
+	_start_arte(data.artes[0], true)
+	battle.on_chain(self, 1, n)
+	return true
+
+func _guard(delta: float) -> void:
+	guarding = true
+	charge_t += delta
+	charge_keep = 0.3
+	var cs := charge_stage()
+	if cs > charge_shown:
+		charge_shown = cs
+		battle.on_charge(self, cs, false)
+	var mv := move_in
+	if mv.length() > 1.0:
+		mv = mv.normalized()
+	position += mv * speed * 0.22 * delta
+	body.run = 0.0
+	_set_anim("guard")
+	if target and is_instance_valid(target):
+		face_dir(flat_dir_to(target.global_position), 0.2)
+
 func _free(delta: float) -> void:
 	arte_chain = 0
+	if controlled and guard_held:
+		if buffer == "dodge":
+			guarding = false
+			buffer = ""
+			_start_dodge()
+			return
+		_guard(delta)
+		if buffer == "attack" and charge_stage() >= 1:
+			buffer = ""
+			fire_chain(charge_stage())
+		return
+	guarding = false
+	if charge_t > 0.0:
+		charge_keep -= delta
+		if buffer == "attack" and charge_stage() >= 1:
+			buffer = ""
+			fire_chain(charge_stage())
+			return
+		if charge_keep <= 0.0:
+			charge_t = 0.0
+			charge_shown = 0
 	if buffer != "":
 		if _try_action(buffer):
 			buffer = ""
@@ -174,8 +259,9 @@ func _start_combo(i: int) -> void:
 	else:
 		Game.sfx("swing%d" % (1 + i % 3), -8, randf_range(0.95, 1.1) * (1.25 if data.role == "brawler" else 1.0))
 
-func _start_arte(ar: Dictionary) -> void:
-	ag -= float(ar.ag)
+func _start_arte(ar: Dictionary, free := false) -> void:
+	if not free:
+		ag -= float(ar.ag)
 	if controlled:
 		battle.tut_note("arte")
 	cur = ar
@@ -229,11 +315,24 @@ func _move(delta: float) -> void:
 	while hit_i < hits.size() and st_t >= float(hits[hit_i]):
 		_do_hit(hit_i)
 		hit_i += 1
+	# ため撃ちの続き：□を押すたびに次の術技へ
+	if cur_is_arte and chain_left > 0 and buffer == "attack" and _can_cancel():
+		buffer = ""
+		chain_left -= 1
+		chain_idx += 1
+		_start_arte(data.artes[chain_idx], true)
+		battle.on_chain(self, chain_idx + 1, chain_idx + 1 + chain_left)
+		return
 	# コンボ・術技のつなぎ
 	if buffer != "" and _try_action(buffer):
 		buffer = ""
 		return
 	if st_t >= float(cur.len):
+		# つなぎの受付：術技のあと少しだけ待つ
+		if cur_is_arte and chain_left > 0 and st_t < float(cur.len) + 0.35:
+			return
+		if cur_is_arte and chain_left > 0:
+			chain_left = 0
 		state = "free"
 		combo_i = -1 if st_t > float(cur.len) + 0.25 else combo_i
 		cur = {}
@@ -245,14 +344,24 @@ func _start_dodge() -> void:
 	st_t = 0.0
 	var d := move_in if move_in.length() > 0.2 else -forward()
 	dodge_dir = d.normalized()
-	invuln = 0.32
+	invuln = 0.34
 	perfect_window = 0.22
-	body.play("dodge", 0.4)
+	chain_left = 0
+	guarding = false
+	face_dir(dodge_dir, 1.0)
+	body.play("dash", 0.42)
 	Game.sfx("jump", -12, 1.3)
+	Fx.dust(global_position, 1.1)
 
+# 回避：一瞬で大きく滑り込むダッシュ（約5m）。残像を残す
+const DODGE_T := 0.38
+const DODGE_SPEED := 27.0
 func _dodge(delta: float) -> void:
-	position += dodge_dir * 11.0 * (1.0 - st_t / 0.4) * delta
-	if st_t >= 0.4:
+	var k := 1.0 - st_t / DODGE_T
+	position += dodge_dir * DODGE_SPEED * k * k * delta * 1.6
+	if int(st_t / 0.035) != int((st_t - delta) / 0.035) and st_t < DODGE_T * 0.8:
+		Fx.streak(center(), data.color, dodge_dir)
+	if st_t >= DODGE_T:
 		state = "free"
 
 func _set_anim(a: String, len := 0.0) -> void:

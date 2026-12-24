@@ -65,6 +65,23 @@ static func _billboard(mi: MeshInstance3D) -> void:
 	if cam:
 		mi.look_at(cam.global_position, Vector3.UP, true)
 
+# 回避の残像：体の大きさの光の帯が、進む向きの後ろに一瞬残る
+static func streak(pos: Vector3, color: Color, dir: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _quad(Vector2(0.9, 1.7))
+	var m := Toon.add_mat(color.lerp(Color.WHITE, 0.35), 3)
+	m.set_shader_parameter("alpha", 0.55)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.layers = 2
+	_add(mi)
+	mi.global_position = pos
+	_billboard(mi)
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale", Vector3(0.4, 1.0, 1.0), 0.22)
+	tw.parallel().tween_method(func(v): m.set_shader_parameter("alpha", v), 0.55, 0.0, 0.22)
+	tw.tween_callback(mi.queue_free)
+
 static func ring(pos: Vector3, color: Color, size := 2.0, dur := 0.35, flat := true) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _quad(Vector2.ONE * size)
@@ -98,6 +115,40 @@ static func pillar(pos: Vector3, color: Color, radius := 1.0, height := 6.0, dur
 	tw.tween_property(mi, "scale", Vector3(1, 1, 1), dur * 0.3).set_ease(Tween.EASE_OUT)
 	tw.tween_method(func(v): m.set_shader_parameter("alpha", v), 0.45, 0.0, dur * 0.7)
 	tw.tween_callback(mi.queue_free)
+
+# 火柱：揺らめく炎の板を輪に並べて噴き上げる（焚き火と同じ炎シェーダー）
+const _FLAME := preload("res://shaders/flame.gdshader")
+static func fire_pillar(pos: Vector3, radius := 2.0, height := 6.0, dur := 0.8) -> void:
+	var root := Node3D.new()
+	_add(root)
+	root.global_position = pos
+	var n := 7
+	for k in n + 1:
+		var f := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		var inner := k >= n
+		var w := radius * (1.1 if inner else 0.8)
+		q.size = Vector2(w, height * (1.0 if inner else randf_range(0.55, 0.8)))
+		q.center_offset = Vector3(0, q.size.y * 0.5, 0)
+		f.mesh = q
+		var m := ShaderMaterial.new()
+		m.shader = _FLAME
+		m.set_shader_parameter("seed", randf() * 10.0)
+		m.set_shader_parameter("strength", 0.75 if inner else 0.55)
+		f.material_override = m
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		f.layers = 2
+		var a := TAU * k / n
+		f.position = Vector3.ZERO if inner else Vector3(cos(a), 0, sin(a)) * radius * 0.55
+		root.add_child(f)
+	root.scale = Vector3(1, 0.05, 1)
+	var tw := root.create_tween()
+	tw.tween_property(root, "scale", Vector3(1, 1.15, 1), dur * 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(root, "scale", Vector3(1, 0.9, 1), dur * 0.4)
+	tw.tween_property(root, "scale", Vector3(0.6, 0.0, 0.6), dur * 0.35).set_ease(Tween.EASE_IN)
+	tw.tween_callback(root.queue_free)
+	rise_sparks(pos, Color(1.0, 0.6, 0.25), 14)
+	dust(pos, radius * 0.8)
 
 static func sparks(pos: Vector3, color: Color, n := 8, spd := 6.0) -> void:
 	for i in n:
