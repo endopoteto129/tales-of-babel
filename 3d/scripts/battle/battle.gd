@@ -59,13 +59,16 @@ func _ready() -> void:
 		post = Look.attach_post(cam)
 	HitFeel.camera = cam
 	HitFeel.base_fov = 62.0
+	# 単体のバトルサンプルは4人。フィールドから来た戦闘は、加入している仲間だけ
+	var roster: Array = D.PARTY if Game.encounter.is_empty() else Game.party()
 	hud = preload("res://scripts/battle/hud.gd").new()
+	hud.roster = roster
 	add_child(hud)
 	hud.battle = self
 	# 仲間
 	var starts := [Vector3(0, 0, 6), Vector3(-2.2, 0, 7.5), Vector3(2.2, 0, 7.5), Vector3(0.5, 0, 9)]
-	for i in D.PARTY.size():
-		var f := Fighter.new().setup(D.PARTY[i], self)
+	for i in roster.size():
+		var f := Fighter.new().setup(roster[i], self)
 		add_child(f)
 		f.position = starts[i]
 		f.died.connect(_on_party_died)
@@ -120,6 +123,12 @@ func _start_wave(i: int) -> void:
 		e.rotation.y = 0.0
 		if _arg("weak") != "":
 			e.hp = int(e.max_hp * 0.12)
+		# 仲間が少ないうちは敵を弱める（第1層はレン1人）
+		var n_party: int = clamp(party.size(), 1, 4)
+		var hp_k: float = [0.42, 0.68, 0.85, 1.0][n_party - 1]
+		var atk_k: float = [0.72, 0.85, 0.95, 1.0][n_party - 1]
+		e.max_hp = int(e.max_hp * hp_k); e.hp = e.max_hp
+		e.atk = int(e.atk * atk_k)
 		if int(Game.encounter.get("tutorial", 0)) > 0:
 			# 練習の相手は少し柔らかく、痛くない
 			e.max_hp = int(e.max_hp * 0.8); e.hp = e.max_hp
@@ -724,7 +733,7 @@ func _back_to_field() -> void:
 	set_meta("leaving", true)
 	Engine.time_scale = 1.0
 	Game.encounter = {}
-	get_tree().change_scene_to_file("res://scenes/field.tscn")
+	get_tree().change_scene_to_file(Game.field_scene())
 
 # ---------------- 掛け合い
 func chat_event(key: String) -> void:

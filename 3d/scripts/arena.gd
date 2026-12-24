@@ -11,13 +11,21 @@ static var grass_clear: Array = []
 # 小物（草花も含む）を一切置かない円 [Vector2, 半径]。草は生える（高台の上など）
 static var prop_clear: Array = []
 static var height: Callable = Callable()
+# 層ごとの空気（環境・太陽の色）を上書きする関数 (Environment, DirectionalLight3D)。戦闘場にも引き継ぐ
+static var mood: Callable = Callable()
 static var steep: Callable = Callable()   # (x, z) -> 傾き。草や小物を崖・水に置かないため
 
 static func h(x: float, z: float) -> float:
 	return height.call(x, z) if height.is_valid() else 0.0
 
 # 草や小物を置いてよいか（水の中・崖の面はだめ）
+# 草も小物も置かない四角（街の石畳の中など）
+static var bare_rects: Array = []
+
 static func placeable(x: float, z: float) -> bool:
+	for r in bare_rects:
+		if (r as Rect2).has_point(Vector2(x, z)):
+			return false
 	if not height.is_valid():
 		return true
 	if h(x, z) < -0.3:
@@ -81,6 +89,8 @@ static func build(root: Node3D) -> void:
 		sun.directional_shadow_max_distance = 80.0
 	if Look.is_pc():
 		Look.setup_env(e, sun)
+	if mood.is_valid():
+		mood.call(e, sun)
 	root.add_child(sun)
 	_ground(root)
 	_grass(root)

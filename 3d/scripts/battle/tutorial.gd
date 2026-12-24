@@ -9,7 +9,12 @@ const STEPS := {
 		{"key": "win", "n": 1, "text": "残りの敵を倒そう"},
 	],
 	2: [
-		{"key": "dodge", "n": 1, "text": "Space：回避　攻撃に合わせるとジャスト回避"},
+		{"key": "dodge", "n": 2, "text": "Space：回避　攻撃に合わせるとジャスト回避"},
+		{"key": "arte", "n": 2, "text": "攻撃のあとに術技を続けると、つながる"},
+		{"key": "win", "n": 1, "text": "残りの敵を倒そう"},
+	],
+	# 第2層、アンジーとソナが加わった最初の戦闘
+	3: [
 		{"key": "boost", "n": 1, "text": "1〜4：ゲージが溜まった仲間のブースト攻撃", "fill": true},
 		{"key": "switch", "n": 1, "text": "C：操作するキャラを入れ替える"},
 		{"key": "strike", "n": 1, "text": "弱った敵に ▼ が出たら F：連携フィニッシュ"},
@@ -77,10 +82,11 @@ func _show() -> void:
 	step_t = 0.0
 	var was_solo: bool = battle.tut_solo
 	battle.tut_solo = s.get("solo", false)
-	if i == 0 and battle.tut_solo:
+	var many: bool = battle.party.size() > 1
+	if many and i == 0 and battle.tut_solo:
 		battle.hud.chat("angie", "まずはレンだけでやってみて。あたしたちは見てるから！")
-	elif was_solo and not battle.tut_solo:
-		battle.hud.chat("john", "よし、ここからは全員でいくぞ！")
+	elif many and was_solo and not battle.tut_solo:
+		battle.hud.chat("angie", "よし、ここからは全員でいくわよ！")
 	head.text = "操作ガイド　%d / %d" % [i + 1, steps.size()]
 	body.text = s.text + ("（0 / %d）" % int(s.n) if int(s.n) > 1 else "")
 	body.add_theme_color_override("font_color", Color.WHITE)
