@@ -18,6 +18,9 @@ var opened_chests := {}
 var defeated := {}             # フィールドのシンボルid -> true
 var field_pos := Vector3.ZERO
 var has_field_pos := false
+var encounter := {}            # フィールドで触れた群れ {id, waves}。空なら単体のバトルサンプル
+var field_yaw := 0.0
+var camped := false
 var test_mode := ""            # コマンドライン引数で自動テスト
 
 var _bgm: AudioStreamPlayer

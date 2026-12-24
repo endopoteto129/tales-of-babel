@@ -33,12 +33,16 @@ var chat_cd := 0.0
 var spectators: Array = []
 var auto := false            # テスト：操作キャラもAIで動かす
 var force_attack := ""       # テスト：--bossatk=技id で敵がその技を優先する
+var wave_list: Array = D.WAVES   # フィールドから来た戦闘では、触れた群れの編成だけ
+var boss_wave := false
 var stats := {"strikes": 0, "boosts": 0, "counters": 0, "perfect": 0}
 
 func _ready() -> void:
 	Fx.root = self
 	auto = Game.test_mode != "" and Game.test_mode != "play"
 	force_attack = _arg("bossatk")
+	if not Game.encounter.is_empty():
+		wave_list = Game.encounter.waves
 	Arena.build(self)
 	cam = Camera3D.new()
 	cam.fov = 62.0
@@ -79,7 +83,9 @@ func _ready() -> void:
 	if _arg("camdist") != "":
 		cam_dist = float(_arg("camdist"))
 	Game.bgm("battle", -10)
-	_start_wave(int(_arg("wave", "0")))
+	_start_wave(int(_arg("wave", "0")) if Game.encounter.is_empty() else 0)
+	if not Game.encounter.is_empty():
+		Fx.flash_in()
 	chat_event("start")
 
 func _arg(key: String, def := "") -> String:
@@ -93,7 +99,8 @@ func _arg(key: String, def := "") -> String:
 # ---------------- ウェーブ
 func _start_wave(i: int) -> void:
 	wave = i
-	var w: Dictionary = D.WAVES[i]
+	var w: Dictionary = wave_list[i]
+	boss_wave = w.label == "BOSS"
 	var n: int = w.enemies.size()
 	for j in n:
 		var e := Enemy.new().setup(w.enemies[j], self)
@@ -109,7 +116,7 @@ func _start_wave(i: int) -> void:
 	hud.wave_banner(w.label)
 	print("WAVE %d start t=%.1f" % [i, elapsed])
 	if i == 1: chat_event("wave2")
-	if i == 2:
+	if boss_wave:
 		chat_event("boss")
 		Game.bgm("boss", -9)
 		HitFeel.add_trauma(0.8)
@@ -188,7 +195,10 @@ func _process(delta: float) -> void:
 	if finished:
 		if Input.is_action_just_pressed("restart") or Input.is_action_just_pressed("confirm"):
 			Engine.time_scale = 1.0
-			get_tree().reload_current_scene()
+			if not Game.encounter.is_empty():
+				_back_to_field()
+			else:
+				get_tree().reload_current_scene()
 		return
 	enemies = enemies.filter(func(e): return is_instance_valid(e))
 	if paused_for_cut:
@@ -204,7 +214,7 @@ func _process(delta: float) -> void:
 			for e in enemies:
 				if is_instance_valid(e): e.queue_free()
 			enemies.clear()
-			if wave + 1 < D.WAVES.size():
+			if wave + 1 < wave_list.size():
 				_start_wave(wave + 1)
 			else:
 				_victory()
@@ -670,11 +680,23 @@ func _victory() -> void:
 		f.face_dir(f.flat_dir_to(cam.global_position), 1.0)
 		f.set_physics_process(false)
 	hud.victory()
+	if not Game.encounter.is_empty():
+		# フィールドから来た戦闘：勝ったら少し余韻を見せて元の場所へ戻る
+		Game.defeated[Game.encounter.id] = true
+		get_tree().create_timer(5.5, true, false, true).timeout.connect(_back_to_field)
 	var lines: Array = D.CHATS.victory[0]
 	var tw := create_tween()
 	for l in lines:
 		tw.tween_callback(func(): hud.chat(l[0], l[1]))
 		tw.tween_interval(1.8)
+
+func _back_to_field() -> void:
+	if not is_inside_tree() or get_meta("leaving", false):
+		return
+	set_meta("leaving", true)
+	Engine.time_scale = 1.0
+	Game.encounter = {}
+	get_tree().change_scene_to_file("res://scenes/field.tscn")
 
 # ---------------- 掛け合い
 func chat_event(key: String) -> void:
@@ -747,7 +769,7 @@ func _camera(dt: float) -> void:
 		cam_yaw += dt * 0.25
 	cam_focus = cam_focus.lerp(focus, 1.0 - exp(-dt * 7.0))
 	var back := Vector3(sin(cam_yaw), 0, cos(cam_yaw))
-	var dist := cam_dist + (3.0 if wave == 2 else 0.0)
+	var dist := cam_dist + (3.0 if boss_wave else 0.0)
 	var pos := cam_focus + back * dist * cos(cam_pitch) + Vector3(0, -sin(cam_pitch) * dist, 0)
 	cam.global_position = pos
 	cam.look_at(cam_focus, Vector3.UP)
@@ -755,7 +777,7 @@ func _camera(dt: float) -> void:
 	if post:
 		var ca := cam.attributes as CameraAttributesPractical
 		var fd := cam.global_position.distance_to(cam_focus)
-		ca.dof_blur_far_distance = fd + (24.0 if wave == 2 else 18.0)
+		ca.dof_blur_far_distance = fd + (24.0 if boss_wave else 18.0)
 		post_pulse = max(0.0, post_pulse - dt * 6.0)
 		post.set_shader_parameter("pulse", post_pulse)
 	# カメラの目の前にいる仲間は消して視界をふさがない
