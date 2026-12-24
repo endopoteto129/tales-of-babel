@@ -589,6 +589,47 @@ func _chest(parent: Node3D, id: String) -> void:
 	# ふたの下半分は箱に埋まるので、上半分だけ見える
 	if opened:
 		chest_lid.rotation.x = 1.9
+	else:
+		# 遠くからでも宝箱と分かるよう、金色のきらめきを立ちのぼらせる（開けたら消す）
+		var sp := CPUParticles3D.new()
+		sp.name = "glint"
+		sp.amount = 14
+		sp.lifetime = 1.6
+		sp.position = Vector3(0, 0.6, 0)
+		sp.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		sp.emission_sphere_radius = 0.45
+		sp.direction = Vector3.UP
+		sp.spread = 12.0
+		sp.gravity = Vector3(0, 0.4, 0)
+		sp.initial_velocity_min = 0.2
+		sp.initial_velocity_max = 0.5
+		sp.scale_amount_min = 0.5
+		sp.scale_amount_max = 1.0
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.07, 0.07)
+		var mm := StandardMaterial3D.new()
+		mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mm.albedo_color = Color(1.0, 0.85, 0.4)
+		mm.emission_enabled = true
+		mm.emission = Color(1.0, 0.8, 0.35)
+		mm.emission_energy_multiplier = 3.0
+		qm.material = mm
+		sp.mesh = qm
+		var grad := Gradient.new()
+		grad.set_color(0, Color(1, 1, 1, 0))
+		grad.add_point(0.2, Color(1, 1, 1, 1))
+		grad.set_color(grad.get_point_count() - 1, Color(1, 1, 1, 0))
+		sp.color_ramp = grad
+		c.add_child(sp)
+		var gl := OmniLight3D.new()
+		gl.name = "glow"
+		gl.light_color = Color(1.0, 0.8, 0.45)
+		gl.light_energy = 0.45
+		gl.omni_range = 2.6
+		gl.position = Vector3(0, 0.8, 0)
+		c.add_child(gl)
 	_layer2(c)
 	Arena.obstacles.append([Vector2(cp.x, cp.z), 0.75])
 
@@ -613,6 +654,10 @@ func _check_spots() -> void:
 		var cp: Vector3 = CHESTS[near_id].pos
 		var tw := create_tween()
 		tw.tween_property(chest_lids[near_id], "rotation:x", 1.9, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		var cnode: Node = (chest_lids[near_id] as Node).get_parent()
+		for nm in ["glint", "glow"]:
+			if cnode.has_node(nm):
+				cnode.get_node(nm).queue_free()
 		Fx.burst(cp + Vector3(0, Terrain.ground(cp.x, cp.z) + 0.7, 0), Color(1.0, 0.9, 0.5), 1.0, 0.25)
 		Game.sfx("select", -4, 1.2)
 		_toast("%s を手に入れた" % CHESTS[near_id].item)

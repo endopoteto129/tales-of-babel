@@ -138,6 +138,9 @@ func _start_wave(i: int) -> void:
 		var n_party: int = clamp(party.size(), 1, 4)
 		var hp_k: float = [0.42, 0.68, 0.85, 1.0][n_party - 1]
 		var atk_k: float = [0.72, 0.85, 0.95, 1.0][n_party - 1]
+		# 1人で挑む巨獣は、通常攻撃の弱体化（v3）のぶん長引くので体力を控えめに（目安2分）
+		if n_party == 1 and e.data.get("boss", false):
+			hp_k *= 0.62
 		e.max_hp = int(e.max_hp * hp_k); e.hp = e.max_hp
 		e.atk = int(e.atk * atk_k)
 		e.armor_max *= hp_k; e.armor = e.armor_max
