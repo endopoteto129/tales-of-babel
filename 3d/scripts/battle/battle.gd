@@ -37,8 +37,11 @@ var wave_list: Array = D.WAVES   # フィールドから来た戦闘では、触
 var boss_wave := false
 var tut: Node = null   # フィールド最初の2戦の操作ガイド
 var tut_solo := false  # ガイドの途中は仲間が見守る（レンだけで練習）
-var stats := {"strikes": 0, "boosts": 0, "counters": 0, "perfect": 0, "chains": 0, "switches": 0, "just_guard": 0}
-var chain_max := 3           # ためでつなげる術技の数（第1層は2、以降3。体験版は3）
+var stats := {"strikes": 0, "boosts": 0, "counters": 0, "perfect": 0, "chains": 0, "switches": 0, "links": 0, "follows": 0, "breaks": 0}
+var chain_max := 3           # AG の段数＝つなげる術技の数（第1層は2、以降3。体験版は3）
+var link_t := 0.0            # 連携交代の受付（術技チェーンを撃ち切った直後に R1）
+var lock_flick := 0.0
+var assist_word := "援護"     # 交代攻撃の名前の前につく言葉        # ロック中に右スティックで対象を切り替えたあとの間
 var switch_cd := 0.0
 var cam_lock := false        # R3 でロック中だけカメラが敵へ向く
 
@@ -255,6 +258,12 @@ func _process(delta: float) -> void:
 	if auto and "--dbg" in OS.get_cmdline_user_args() and int(elapsed) % 10 == 0 and int(elapsed) != int(elapsed - real):
 		for e in _alive_enemies():
 			print("DBG t=%d %s hp=%d/%d armor=%.1f ren hp=%d state=%s dist=%.1f" % [elapsed, e.kind if "kind" in e else "?", e.hp, e.max_hp, e.armor, ctrl.hp, ctrl.state, ctrl.global_position.distance_to(e.global_position)])
+	# テスト：--breakat=秒 で装甲のある敵をその時刻にブレイクさせる（演出の確認用）
+	if auto and _arg("breakat") != "" and elapsed >= float(_arg("breakat")) and elapsed - real < float(_arg("breakat")):
+		for e in _alive_enemies():
+			if e.armor_max > 0.0:
+				e.break_armor(false)
+				break
 	if auto:
 		ctrl.controlled = false
 		ctrl._ai(delta)
@@ -271,22 +280,39 @@ func _player_commands() -> void:
 	switch_cd -= get_process_delta_time()
 	if Input.is_action_just_pressed("switch") and switch_cd <= 0.0:
 		switch_next()
+	link_t -= get_process_delta_time()
+	if link_t <= 0.0 and hud.link_on:
+		hud.link_prompt(null)
+	# R3：ロックオンの入り切り。ロック中は右スティックを倒した向きの敵へ切り替える
 	if Input.is_action_just_pressed("lock"):
-		if not cam_lock or _alive_enemies().size() > 1:
-			_cycle_target()
-		cam_lock = true
+		if cam_lock:
+			cam_lock = false
+			Game.sfx("select", -14, 0.8)
+		else:
+			if target == null or not is_instance_valid(target) or target.dead:
+				_cycle_target()
+			cam_lock = true
+			tut_note("lock")
+			Game.sfx("select", -12, 1.3)
 	if Input.is_action_pressed("cam_left"):
 		cam_yaw += 2.0 * get_process_delta_time() / max(Engine.time_scale, 0.001); cam_manual_t = 1.5
 	if Input.is_action_pressed("cam_right"):
 		cam_yaw -= 2.0 * get_process_delta_time() / max(Engine.time_scale, 0.001); cam_manual_t = 1.5
 	var rs := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
-	if rs.length() > 0.15:
-		# 右スティック：自由にカメラを回す（動かしたらロックのカメラ追従は外れる）
-		var dt: float = get_process_delta_time() / max(Engine.time_scale, 0.001)
+	var dt: float = get_process_delta_time() / max(Engine.time_scale, 0.001)
+	lock_flick -= dt
+	if cam_lock:
+		# ロック中：右スティックを倒すと、その向き（画面の左右）の敵へロックを移す
+		if rs.length() > 0.6 and lock_flick <= 0.0:
+			_flick_target(rs)
+			lock_flick = 0.35
+		elif rs.length() < 0.3:
+			lock_flick = min(lock_flick, 0.0)
+	elif rs.length() > 0.15:
+		# 右スティック：自由にカメラ。前に倒すと見上げる
 		cam_yaw -= rs.x * 3.0 * dt
-		cam_pitch = clamp(cam_pitch + rs.y * 1.6 * dt, -1.0, 0.15)
+		cam_pitch = clamp(cam_pitch - rs.y * 1.6 * dt, -1.0, 0.15)
 		cam_manual_t = 1.5
-		cam_lock = false
 
 # 交代（ゼンレスゾーンゼロ風）：次の仲間が敵の前へ飛び込み、交代攻撃を出してそのまま操作キャラになる
 # 交代攻撃は各自のブースト技（突進止め・詠唱止め・撃ち落とし・装甲割り）。ゲージがたまっていれば出る
@@ -300,16 +326,23 @@ func switch_next() -> void:
 	var tg: Node3D = target if target and is_instance_valid(target) and not target.dead else pick_target(prev)
 	# 回避の直後に交代すると「援護」：入ってくる仲間の交代攻撃が強くなる
 	var assist: bool = prev.state == "dodge" or prev.counter_bonus > 0.0
+	# 術技チェーンを撃ち切った直後なら「連携交代」：ゲージがなくても交代攻撃が出て、AG も1段もらえる
+	var link := link_t > 0.0
+	link_t = 0.0
+	hud.link_prompt(null)
 	_set_controlled(nx)
-	if auto: print("SWITCH %s->%s boost=%d t=%.1f" % [prev.cid, nx.cid, nx.boost, elapsed])
-	nx.chain_left = 0
-	prev.chain_left = 0
-	if tg and nx.boost >= 100.0 and tg.global_position.distance_to(nx.global_position) < 30.0:
-		_assist_attack(nx, tg, false, assist)
+	if auto: print("SWITCH %s->%s boost=%d link=%s t=%.1f" % [prev.cid, nx.cid, nx.boost, link, elapsed])
+	if link:
+		stats.links += 1
+		tut_note("link")
+		nx.gain_ag(1.0)
+	if tg and (nx.boost >= 100.0 or link) and tg.global_position.distance_to(nx.global_position) < 30.0:
+		assist_word = "連携交代" if link else "援護"
+		_assist_attack(nx, tg, false, assist or link)
 	# 抜けた仲間は少し下がって構え直す
 	prev.state = "free" if prev.state != "dodge" else prev.state
 
-# テスト：--chaintest で「ガードでため→□連打で術技チェーン→交代」を繰り返す
+# テスト：--chaintest で「□でAGをためる→△で術技チェーン→連携交代」を繰り返す
 var _ct := 0.0
 func _chain_test(delta: float) -> void:
 	if not "--chaintest" in OS.get_cmdline_user_args() or _alive_enemies().is_empty():
@@ -318,16 +351,13 @@ func _chain_test(delta: float) -> void:
 	_ct += delta
 	var ph := fmod(_ct, 5.0)
 	var pp := fmod(prev, 5.0)
-	ctrl.guard_held = ph < 1.4 and ph > 0.05
-	if ph < pp or (pp < 0.05 and ph >= 0.05):
-		ctrl.guard_from = elapsed
-	for at in [1.45, 1.95, 2.45, 2.95]:
+	for at in [0.1, 0.45, 0.8, 1.15, 1.5]:
 		if pp < at and ph >= at:
 			ctrl.press("attack")
-	if pp < 3.3 and ph >= 3.3:
-		ctrl.move_in = -ctrl.forward()
-		ctrl.press("dodge")
-	if pp < 3.75 and ph >= 3.75:
+	for at in [2.0, 2.6, 3.2]:
+		if pp < at and ph >= at:
+			ctrl.press("arte")
+	if pp < 4.2 and ph >= 4.2 and link_t > 0.0:
 		switch_next()
 
 func _auto_boost_for_tests() -> void:
@@ -346,6 +376,24 @@ func _cycle_target() -> void:
 	var i := list.find(target)
 	target = list[(i + 1) % list.size()]
 	Game.sfx("select", -12, 1.3)
+
+# ロック中の切り替え：画面上でスティックを倒した向きにいちばん近い敵
+func _flick_target(rs: Vector2) -> void:
+	var best: Node3D = null
+	var bs := -1e9
+	var cur_sp: Vector2 = cam.unproject_position(target.center()) if target and is_instance_valid(target) else Vector2(640, 360)
+	for e in _alive_enemies():
+		if e == target or cam.is_position_behind(e.center()):
+			continue
+		var d: Vector2 = cam.unproject_position(e.center()) - cur_sp
+		if d.length() < 1.0:
+			continue
+		var score: float = d.normalized().dot(rs.normalized()) * 2.0 - d.length() / 900.0
+		if score > bs and d.normalized().dot(rs.normalized()) > 0.2:
+			bs = score; best = e
+	if best:
+		target = best
+		Game.sfx("select", -12, 1.5)
 
 func pick_target(f: Fighter) -> Node3D:
 	if f == ctrl and target and is_instance_valid(target) and not target.dead:
@@ -371,6 +419,10 @@ func ai_target(f: Fighter) -> Node3D:
 	var list := _alive_enemies()
 	if list.is_empty():
 		return null
+	# ブレイクした敵がいれば、みんなで畳みかける
+	for e in list:
+		if e.armor_broken > 0.0:
+			return e
 	if f.target and is_instance_valid(f.target) and not f.target.dead and randf() > 0.01:
 		return f.target
 	if target and is_instance_valid(target) and not target.dead and randf() < 0.5:
@@ -432,9 +484,18 @@ func resolve_hit(att: Fighter, e: Enemy, power: float, cls: String, kb: Vector3,
 		mult *= 1.6
 	if e.armor > 0.0 and e.armor_broken <= 0.0:
 		mult *= 0.55
+	# 通常攻撃は AG をためるためのもの：ダメージは控えめ（術技の 1/3 程度）で、ブレイクゲージは削れない
+	var normal: bool = not att.cur_is_arte and att.state != "boost"
+	if normal:
+		mult *= 0.34
+		att.gain_ag(0.25 if att == ctrl else 0.12)
+	# ブレイク中はチャンス：ダメージ 1.5 倍
+	if e.armor_broken > 0.0:
+		mult *= 1.5
 	var dmg := int(att.atk * power * 1.5 * mult * randf_range(0.92, 1.08))
 	if cls == "heavy": dmg = int(dmg * 1.15)
-	e.on_hit(dmg, kb, launch, cls)
+	var brk := 0.0 if normal else ((4.0 if cls in ["heavy", "crit"] else 1.2) / 3.0)
+	e.on_hit(dmg, kb, launch, cls, brk)
 	if att == ctrl:
 		tut_note("hit")
 	combo += 1
@@ -455,12 +516,14 @@ func resolve_hit(att: Fighter, e: Enemy, power: float, cls: String, kb: Vector3,
 	var kind := cls
 	if e.dead:
 		kind = "kill" if _alive_enemies().is_empty() else "heavy"
-	if att == ctrl:
-		HitFeel.hit(kind if kind in HitFeel.BUDGET else "light", [att, e], combo)
+	# ヒットストップはしない（敵の予兆の時間がずれて、ジャスト回避の手応えが狂うため）。揺れと振動だけ
+	if kind == "kill":
+		HitFeel.hit("kill", [e], combo)
+	elif att == ctrl:
+		HitFeel.impact(kind if kind in HitFeel.BUDGET else "light")
 		if big: post_pulse = 1.0
-	else:
-		HitFeel.hit_stop(0.05 if not big else 0.09, [att, e])
-		if big: HitFeel.add_trauma(0.25)
+	elif big:
+		HitFeel.add_trauma(0.2)
 	# 打撃音は武器で分ける（剣＝斬撃、拳＝打撃、弾と術は従来の音）
 	var snd := "hit_heavy" if big else "hit"
 	if not from_proj and att.data.role in ["melee", "caster"]:
@@ -473,26 +536,83 @@ func resolve_hit(att: Fighter, e: Enemy, power: float, cls: String, kb: Vector3,
 	if mult < 0.5 and att == ctrl and randf() < 0.15:
 		hud.hint("飛んでいる敵には近接が効きにくい。R1 でソナに交代して撃ち落とせ", Color(0.7, 1.0, 0.95))
 
-# ため段階が上がった
-func on_charge(f: Fighter, n: int, just: bool) -> void:
+# AG が1段たまった（満タンなら強く光る）
+func on_ag_step(f: Fighter, n: int, full: bool) -> void:
 	if f != ctrl:
 		return
 	var col: Color = f.data.color.lerp(Color.WHITE, 0.3)
-	Fx.ring(f.global_position, col, 1.6 + n * 0.5, 0.25)
-	Fx.burst(f.center(), col, 0.6 + n * 0.2, 0.15)
-	Game.sfx("charge", -10, 0.9 + n * 0.15)
-	hud.charge_pulse(n, just)
-	tut_note("charge")
+	Fx.ring(f.global_position, col, 1.4 + n * 0.4, 0.22)
+	Game.sfx("charge", -12 if not full else -7, 0.9 + n * 0.15)
+	hud.charge_pulse(n, full)
+	tut_note("ag")
 
-# ため撃ちの何発目か
-func on_chain(f: Fighter, i: int, n: int) -> void:
-	if auto: print("CHAIN %s %d/%d t=%.1f" % [f.cid, i, n, elapsed])
-	if i == 1:
-		stats.chains += 1
+# 術技チェーンの n 発目（last=AG を使い切った）
+func on_chain(f: Fighter, n: int, last: bool) -> void:
+	if auto: print("CHAIN %s %d%s t=%.1f" % [f.cid, n, " last" if last else "", elapsed])
+	if n == 1:
+		if f == ctrl:
+			stats.chains += 1
+			tut_note("arte")
+		# 共闘：操作キャラが術技を出すと、AG の残っている仲間が同じ敵へ追撃する
+		if f == ctrl:
+			_ally_follow(f)
+	if n >= 2 and f == ctrl:
 		tut_note("chain")
-	if i == n and n > 1:
+	if last and n >= 2 and f == ctrl:
 		Fx.number(f.center() + Vector3(0, 1.4, 0), "フィニッシュ！", Color(1.0, 0.85, 0.4), 44, 0.8)
 		HitFeel.add_trauma(0.3)
+
+# 術技チェーンを撃ち切った：すぐ R1 で「連携交代」（次の仲間が強化された交代攻撃で入る）
+func on_chain_end(f: Fighter, n: int) -> void:
+	if f != ctrl or f.ag >= 1.0 or n < 1 or _next_alive(f) == null or _next_alive(f) == f:
+		return
+	link_t = 1.6
+	hud.link_prompt(_next_alive(f))
+	if auto: print("LINK window %s n=%d t=%.1f" % [f.cid, n, elapsed])
+
+# 共闘の追撃：仲間の1人が、操作キャラの狙う敵へ術技を重ねる
+func _ally_follow(f: Fighter) -> void:
+	var tg: Node3D = target if target and is_instance_valid(target) and not target.dead else pick_target(f)
+	if tg == null:
+		return
+	var best: Fighter = null
+	for a in _alive_party():
+		if a == f or a.state != "free" or a.ag < 1.0 or tut_solo:
+			continue
+		if best == null or a.global_position.distance_to(tg.global_position) < best.global_position.distance_to(tg.global_position):
+			best = a
+	if best == null:
+		return
+	var who := best
+	get_tree().create_timer(0.35).timeout.connect(func():
+		if who.dead or who.state != "free" or tg == null or not is_instance_valid(tg) or tg.dead:
+			return
+		who.target = tg
+		var idx: int = randi() % who.data.artes.size()
+		if who.cid == "sona" and idx == 1:
+			idx = 0
+		if who._try_action("arte%d" % (idx + 1)):
+			stats.follows += 1
+			popup("%s 追撃！" % who.disp_name, who.data.color.lerp(Color.WHITE, 0.3), who.center() + Vector3(0, 1.2, 0))
+			if randf() < 0.3: chat_char("boost", who.cid))
+
+# ブレイク：大きなチャンス。画面全体で知らせ、仲間も集まって畳みかける
+func on_break(e: Enemy) -> void:
+	stats.breaks += 1
+	if auto: print("BREAK %s t=%.1f" % [e.kind, elapsed])
+	HitFeel.slow_mo(0.25, 0.5)
+	HitFeel.add_trauma(0.8)
+	post_pulse = 1.0
+	Fx.ring(e.global_position, Color(1.0, 0.85, 0.3), 9.0, 0.5)
+	Fx.burst(e.center(), Color(1.0, 0.95, 0.6), 3.0, 0.35)
+	Fx.sparks(e.center(), Color(1.0, 0.85, 0.3), 30, 10.0)
+	Game.sfx("shatter", -2)
+	Game.sfx("link", -6, 1.2)
+	hud.break_banner(e)
+	for a in _alive_party():
+		if a != ctrl:
+			a.target = e
+	chat_event("counter")
 
 func tut_note(key: String) -> void:
 	if tut:
@@ -505,38 +625,21 @@ func enemy_hits(e: Enemy, f: Fighter, power: float) -> void:
 		if f.perfect_window > 0.0 and f == ctrl:
 			f.perfect_window = 0.0
 			f.counter_bonus = 1.6
-			f.ag = min(Fighter.AG_MAX, f.ag + 1.0)
+			f.fill_ag()
 			stats.perfect += 1
-			popup("ジャスト回避！", Color(0.6, 0.95, 1.0), f.center() + Vector3(0, 0.6, 0))
+			tut_note("just_dodge")
+			popup("ジャスト回避！ AG MAX", Color(0.6, 0.95, 1.0), f.center() + Vector3(0, 0.6, 0))
 			HitFeel.hit("perfect", [e], 0)
 			Game.sfx("just", -2)
 		return
 	var dmg := int(e.atk * power * randf_range(0.9, 1.1))
 	var kb := f.global_position - e.global_position
 	kb.y = 0
-	if f.guarding:
-		# ガード：押した直後(0.2秒以内)ならジャストガード。ためが最大に
-		if elapsed - f.guard_from < 0.2:
-			stats.just_guard += 1
-			f.just_guard()
-			tut_note("just_guard")
-			popup("ジャストガード！", Color(1.0, 0.9, 0.5), f.center() + Vector3(0, 0.6, 0))
-			HitFeel.hit("perfect", [e], 0)
-			Game.sfx("just", -2)
-			Fx.ring(f.center(), Color(1.0, 0.9, 0.5), 2.4, 0.3, false)
-			return
-		dmg = int(dmg * 0.25)
-		f.hp = max(1, f.hp - dmg)
-		f.vel = kb.normalized() * 2.5
-		Fx.number(f.center() + Vector3(0, 0.5, 0), str(dmg), Color(0.75, 0.8, 0.9), 44)
-		Fx.sparks(f.center() + kb.normalized() * -0.4, Color(0.8, 0.9, 1.0), 8, 5.0)
-		Game.sfx("hit", -10, 1.5)
-		return
 	f.on_hit(dmg, kb.normalized() * (1.6 if power > 1.2 else 0.8), "heavy" if power >= 1.3 else "light")
 	Fx.number(f.center() + Vector3(0, 0.5, 0), str(dmg), Color(1.0, 0.45, 0.4), 56)
 	Fx.sparks(f.center(), Color(1, 0.5, 0.4), 6, 5.0)
 	if f == ctrl:
-		HitFeel.hit("heavy" if power >= 1.3 else "light", [e, f], 0)
+		HitFeel.impact("heavy" if power >= 1.3 else "light")
 		HitFeel.add_trauma(0.7)
 	Game.sfx("hit_heavy" if power >= 1.3 else "hit", -8, 0.85)
 
@@ -610,11 +713,11 @@ func _assist_attack(f: Fighter, tg: Node3D, cut: bool, assist: bool) -> void:
 		hud.cutin(f, b.name)
 		Game.sfx("cutin", -4)
 	else:
-		hud.arte_name(f, ("援護・" if assist else "") + b.name, b.color)
+		hud.arte_name(f, ((assist_word + "・") if assist else "") + b.name, b.color)
 		Game.sfx("cutin", -8, 1.2)
 	if assist:
-		popup("援護！", b.color, tg.center() + Vector3(0, 1.2, 0))
 		HitFeel.add_trauma(0.35)
+	assist_word = "援護"
 	f.assist_mul = 1.6 if assist else 1.0
 	chat_char("boost", f.cid)
 	f.state = "boost"
@@ -695,7 +798,7 @@ func _boost_hit(f: Fighter, e: Enemy, power: float, counter: String) -> void:
 	kb.y = 0
 	power *= f.assist_mul
 	resolve_hit(f, e, power * (1.5 if hit_counter else 1.0), "crit" if hit_counter else "heavy", kb.normalized() * 2.0, 0.0, f.data.boost.color, true)
-	HitFeel.hit("crit" if hit_counter else "heavy", [e], 0)
+	HitFeel.impact("crit" if hit_counter else "heavy")
 	if hit_counter:
 		stats.counters += 1
 		var word: String = {"charger": "突進つぶし！", "windup": "詠唱つぶし！", "flier": "撃墜！", "armor": "装甲破壊！"}[counter]
@@ -719,9 +822,9 @@ func _check_strike() -> void:
 		if e.strike_done and not e.data.get("boss", false):
 			continue
 		var ok := false
-		if e.data.get("boss", false):
-			ok = e.armor_broken > 0.0 and e.down > 0.0
-		else:
+		if e.armor_broken > 0.0 and e.down > 0.0:
+			ok = true
+		elif not e.data.get("boss", false):
 			ok = e.hp <= e.max_hp * 0.3 and e.combo_taken >= 10
 		if ok and e.global_position.distance_to(ctrl.global_position) < 14.0:
 			strike_ready = e

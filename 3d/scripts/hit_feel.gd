@@ -72,6 +72,17 @@ func hit(kind: String, targets: Array, combo := 0, pan := 0.0) -> void:
 	feel_event.emit(kind, {"stop": stop, "combo": combo, "pan": pan})
 
 
+## Same feel as hit() but with no hit-stop and no slow-mo: shake, FOV kick and rumble only.
+## Used for the party's own hits so enemy telegraph timing never shifts.
+func impact(kind: String, pan := 0.0) -> void:
+	var b: Dictionary = BUDGET[kind]
+	add_trauma(b.shake * 0.7)
+	fov_kick(b.fov * 0.6)
+	var r: Array = b.rumble
+	rumble(r[0], r[1], r[2], pan)
+	feel_event.emit(kind, {"stop": 0.0, "combo": 0, "pan": pan})
+
+
 func hit_stop(seconds: float, targets: Array) -> void:
 	var end := _clock + seconds
 	for n in targets:

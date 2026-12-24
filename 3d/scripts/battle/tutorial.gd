@@ -3,22 +3,23 @@ extends Node
 
 const STEPS := {
 	1: [
-		{"key": "hit", "n": 3, "text": "□：通常攻撃　敵に3回当てよう", "solo": true},
-		{"key": "charge", "n": 1, "text": "L1 長押し：ガードしながら、ためる", "solo": true},
-		{"key": "chain", "n": 1, "text": "ためたら □ 連打：術技がつながる", "solo": true},
+		{"key": "hit", "n": 3, "text": "□：通常攻撃　当てると AG（左下のゲージ）がたまる", "solo": true},
+		{"key": "ag", "n": 1, "text": "□ を当て続けて AG を1段ためよう", "solo": true},
+		{"key": "arte", "n": 1, "text": "△：術技　AG 1段で1つ出せる", "solo": true},
 		{"key": "win", "n": 1, "text": "残りの敵を倒そう"},
 	],
 	2: [
-		{"key": "dodge", "n": 2, "text": "×：回避（大きく動く）　攻撃に合わせるとジャスト回避"},
-		{"key": "just_guard", "n": 1, "text": "攻撃が当たる直前に L1：ジャストガードで、ためが最大に"},
-		{"key": "chain", "n": 1, "text": "ため最大から □ 連打：術技を最後までつなぐ"},
+		{"key": "dodge", "n": 2, "text": "×：回避（大きく動く）"},
+		{"key": "just_dodge", "n": 1, "text": "攻撃が当たる直前に ×：ジャスト回避で AG が一気に最大"},
+		{"key": "chain", "n": 1, "text": "AG が2段あれば △ 連打：術技がつながる"},
 		{"key": "win", "n": 1, "text": "残りの敵を倒そう"},
 	],
 	# 第2層、アンジーとソナが加わった最初の戦闘
 	3: [
 		{"key": "switch", "n": 2, "text": "R1：仲間と交代　入ってくる仲間が交代攻撃を出す"},
 		{"key": "boost", "n": 1, "text": "交代攻撃で敵の弱点を突こう（突進・詠唱・飛行・装甲）"},
-		{"key": "strike", "n": 1, "text": "弱った敵に ▼ が出たら △：連携フィニッシュ"},
+		{"key": "link", "n": 1, "text": "術技チェーンを撃ち切った直後に R1：連携交代"},
+		{"key": "strike", "n": 1, "text": "ブレイクした敵や弱った敵に ▼ が出たら L1：連携フィニッシュ"},
 	],
 }
 
@@ -119,7 +120,7 @@ func note(key: String) -> void:
 func _process(delta: float) -> void:
 	step_t += delta
 	# 自動テスト：ボタン操作でしか進まない手順は、少し待って進めたことにする
-	if battle.auto and i < steps.size() and next_t <= 0.0 and steps[i].key in ["arte", "lock", "switch", "dodge", "strike", "charge", "chain", "just_guard", "boost"] and step_t > 1.5:
+	if battle.auto and i < steps.size() and next_t <= 0.0 and steps[i].key in ["arte", "lock", "switch", "dodge", "strike", "ag", "chain", "just_dodge", "boost", "link"] and step_t > 1.5:
 		note(steps[i].key)
 	if next_t > 0.0:
 		next_t -= delta / max(Engine.time_scale, 0.001)

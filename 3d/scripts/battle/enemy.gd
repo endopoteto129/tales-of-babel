@@ -362,15 +362,16 @@ func _cancel_attack() -> void:
 		_clear_tele()
 
 # 被弾
-func on_hit(dmg: int, kb: Vector3, launch: float, cls: String) -> void:
+func on_hit(dmg: int, kb: Vector3, launch: float, cls: String, brk := 0.0) -> void:
 	hp = max(0, hp - dmg)
 	combo_taken += 1
 	combo_timer = 1.6
 	body.hit_flash(Color(1.0, 0.92, 0.85))
 	var heavy := cls == "heavy"
 	if armor > 0.0 and armor_broken <= 0.0:
-		armor = max(0.0, armor - (4.0 if heavy else 1.2))
-		if data.get("boss", false) and armor <= 0.0:
+		# ブレイクゲージ：術技・交代攻撃だけが削る（通常攻撃は 0）
+		armor = max(0.0, armor - brk)
+		if armor <= 0.0:
 			break_armor(false)
 		vel += kb * 0.15
 	else:
@@ -392,9 +393,7 @@ func break_armor(by_boost: bool) -> void:
 	armor_broken = 10.0 if not data.get("boss", false) else 7.0
 	down = 2.5 if not data.get("boss", false) else 3.5
 	_cancel_attack()
-	battle.popup("BREAK!", Color(1.0, 0.8, 0.3), center())
-	Game.sfx("shatter", -4)
-	HitFeel.hit("crit", [self], 0)
+	battle.on_break(self)
 
 func shoot_down() -> void:
 	shot_down = 6.0

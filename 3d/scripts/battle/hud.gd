@@ -117,11 +117,10 @@ func _build() -> void:
 	root.add_child(ab)
 	var agrow := HBoxContainer.new()
 	agrow.add_theme_constant_override("separation", 6)
-	var agl := _lbl("ため", 18, Color(1.0, 0.88, 0.55), 6)
+	var agl := _lbl("AG", 20, Color(1.0, 0.88, 0.55), 6)
 	agrow.add_child(agl)
 	for k in 3:
-		var pip := Panel.new()
-		pip.custom_minimum_size = Vector2(34, 12)
+		var pip := _bar(Color(1, 1, 1), 54, 14)
 		agrow.add_child(pip)
 		ag_pips.append(pip)
 	ab.add_child(agrow)
@@ -151,11 +150,11 @@ func _build() -> void:
 	target_bar = _bar(Color(0.95, 0.35, 0.3), 520, 12)
 	target_bar.position = Vector2(0, 36)
 	target_box.add_child(target_bar)
-	target_armor = _bar(Color(0.95, 0.8, 0.35), 520, 5)
+	target_armor = _bar(Color(0.95, 0.8, 0.35), 520, 9)
 	target_armor.position = Vector2(0, 52)
 	target_box.add_child(target_armor)
-	var bl := _lbl("装甲（BREAKで崩せる）", 13, Color(0.95, 0.85, 0.5), 4)
-	bl.position = Vector2(0, 58)
+	var bl := _lbl("ブレイクゲージ（術技・交代攻撃で削れる）", 14, Color(0.95, 0.85, 0.5), 4)
+	bl.position = Vector2(0, 63)
 	bl.name = "armor_lbl"
 	target_box.add_child(bl)
 	# コンボ（左）
@@ -224,7 +223,7 @@ func _build() -> void:
 	wave_lbl.modulate.a = 0.0
 	root.add_child(wave_lbl)
 	# 操作説明（下中央）
-	help = _lbl("キーボード：移動 WASD　攻撃 J　ガード＆ため Shift/K　回避 Space　交代 C/L　連携 F/U　ロック Tab　カメラ マウス", 15, Color(1, 1, 1, 0.75), 5)
+	help = _lbl("キーボード：移動 WASD　攻撃 J　術技 K　回避 Space　交代 C　連携 F　ロック Tab　カメラ マウス", 15, Color(1, 1, 1, 0.75), 5)
 	help.anchor_left = 0.5; help.anchor_right = 0.5; help.anchor_top = 1.0; help.anchor_bottom = 1.0
 	help.position = Vector2(-450, -30)
 	help.custom_minimum_size = Vector2(900, 0)
@@ -236,6 +235,43 @@ func _build() -> void:
 	hb.content_margin_top = 2; hb.content_margin_bottom = 3
 	help.add_theme_stylebox_override("normal", hb)
 	root.add_child(help)
+	# ブレイクの大きな知らせ（中央）と、ブレイク中の敵の頭上の札
+	break_lbl = _lbl("BREAK!", 96, Color(1.0, 0.85, 0.3), 16)
+	break_lbl.anchor_left = 0.5; break_lbl.anchor_right = 0.5; break_lbl.anchor_top = 0.5; break_lbl.anchor_bottom = 0.5
+	break_lbl.position = Vector2(-400, -190)
+	break_lbl.custom_minimum_size = Vector2(800, 0)
+	break_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	break_lbl.pivot_offset = Vector2(400, 60)
+	break_lbl.modulate.a = 0.0
+	root.add_child(break_lbl)
+	break_sub = _lbl("チャンス！　△ 術技と L1 連携で畳みかけろ", 30, Color.WHITE, 9)
+	break_sub.anchor_left = 0.5; break_sub.anchor_right = 0.5; break_sub.anchor_top = 0.5; break_sub.anchor_bottom = 0.5
+	break_sub.position = Vector2(-450, -70)
+	break_sub.custom_minimum_size = Vector2(900, 0)
+	break_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	break_sub.modulate.a = 0.0
+	root.add_child(break_sub)
+	break_tag = _lbl("", 26, Color(1.0, 0.88, 0.35), 9)
+	break_tag.custom_minimum_size = Vector2(240, 0)
+	break_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	break_tag.visible = false
+	root.add_child(break_tag)
+	# 連携交代の受付（左下の操作欄の上）
+	link_lbl = RichTextLabel.new()
+	link_lbl.bbcode_enabled = true
+	link_lbl.fit_content = true
+	link_lbl.scroll_active = false
+	link_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	link_lbl.custom_minimum_size = Vector2(520, 0)
+	link_lbl.add_theme_font_size_override("normal_font_size", 28)
+	link_lbl.add_theme_font_override("normal_font", font_b)
+	link_lbl.add_theme_constant_override("outline_size", 9)
+	link_lbl.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.0, 0.95))
+	link_lbl.anchor_top = 1.0; link_lbl.anchor_bottom = 1.0
+	link_lbl.position = Vector2(24, -178)
+	link_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	link_lbl.visible = false
+	root.add_child(link_lbl)
 	# レターボックス
 	letter_top = ColorRect.new(); letter_top.color = Color.BLACK
 	letter_top.anchor_right = 1.0; letter_top.size = Vector2(0, 0); letter_top.custom_minimum_size = Vector2(0, 0)
@@ -261,7 +297,7 @@ func refresh() -> void:
 		p.boost.value = f.boost
 		var ready: bool = f.boost >= 100.0 and not f.dead and f != battle.ctrl
 		var is_next: bool = f == battle._next_alive(battle.ctrl) and f != battle.ctrl
-		p.ready.visible = is_next
+		p.ready.visible = is_next and not prompt_lbl.visible and not link_on
 		p.ready.text = "R1で交代 → 交代攻撃" if ready else "R1で交代"
 		p.ready.modulate.a = 0.6 + 0.4 * sin(battle.elapsed * 8.0)
 		var pulse: float = 0.5 + 0.5 * sin(battle.elapsed * 9.0)
@@ -281,24 +317,22 @@ func refresh() -> void:
 		p.panel.modulate = Color(1, 1, 1, 1) if not f.dead else Color(0.6, 0.5, 0.5, 0.8)
 		p.name.text = ("▶ " if sel else "") + f.disp_name
 	var c: Fighter = battle.ctrl
-	var cm: int = c.chain_max()
-	var cs: int = c.charge_stage()
+	var cm: int = int(c.ag_max())
 	for k in 3:
-		ag_pips[k].visible = k < cm
-		var st := StyleBoxFlat.new()
-		st.set_corner_radius_all(3)
-		var lit: bool = k < cs
-		st.bg_color = c.data.color.lerp(Color.WHITE, 0.35) if lit else Color(0.12, 0.12, 0.18, 0.85)
-		st.border_color = Color(1, 1, 1, 0.5)
-		st.set_border_width_all(1)
-		ag_pips[k].add_theme_stylebox_override("panel", st)
+		var pb: ProgressBar = ag_pips[k]
+		pb.visible = k < cm
+		pb.max_value = 1.0
+		pb.value = clamp(c.ag - k, 0.0, 1.0)
+		var full: bool = c.ag >= k + 1.0
+		var fg: StyleBoxFlat = pb.get_theme_stylebox("fill")
+		fg.bg_color = c.data.color.lerp(Color.WHITE, 0.45) if full else c.data.color.lerp(Color(0.3, 0.3, 0.4), 0.55)
 	var names := []
 	for k in cm:
-		names.append(c.data.artes[k].name)
+		names.append(c.data.artes[k % c.data.artes.size()].name)
 	var nx: Fighter = battle._next_alive(c)
 	var lines := [
-		"%s ため → %s 連打：[color=#ffe6a0]%s[/color]" % [btn("L1"), btn("□"), "　→　".join(names)],
-		"%s 攻撃　%s 回避　%s 交代%s　%s 連携" % [btn("□"), btn("×"), btn("R1"), ("（%s）" % nx.disp_name) if nx and nx != c else "", btn("△")],
+		"%s 攻撃でAGをためる → %s 連打：[color=#ffe6a0]%s[/color]" % [btn("□"), btn("△"), "→".join(names)],
+		"%s 回避（ジャストでAG最大）　%s 交代%s　%s 連携" % [btn("×"), btn("R1"), ("（%s）" % nx.disp_name) if nx and nx != c else "", btn("L1")],
 	]
 	for k in 2:
 		arte_lbls[k].text = lines[k]
@@ -313,13 +347,15 @@ func refresh() -> void:
 				t = e
 	target_box.visible = t != null
 	if t:
-		target_name.text = t.disp_name + ("　［装甲破壊］" if t.armor_broken > 0.0 else "") + ("　［撃墜］" if t.shot_down > 0.0 else "")
+		target_name.text = t.disp_name + ("　［ブレイク中］" if t.armor_broken > 0.0 else "") + ("　［撃墜］" if t.shot_down > 0.0 else "")
 		target_bar.max_value = t.max_hp
 		target_bar.value = t.hp
 		target_armor.visible = t.armor_max > 0.0
 		target_box.get_node("armor_lbl").visible = t.armor_max > 0.0
 		target_armor.max_value = max(t.armor_max, 1.0)
-		target_armor.value = t.armor if t.armor_broken <= 0.0 else 0.0
+		target_armor.value = t.armor if t.armor_broken <= 0.0 else t.armor_max
+		var afg: StyleBoxFlat = target_armor.get_theme_stylebox("fill")
+		afg.bg_color = Color(0.95, 0.8, 0.35) if t.armor_broken <= 0.0 else Color(1.0, 0.95, 0.6).lerp(Color(1.0, 0.5, 0.2), 0.5 + 0.5 * sin(battle.elapsed * 14.0))
 	# コンボ
 	if battle.combo >= 2:
 		combo_lbl.text = "%d HITS" % battle.combo
@@ -330,7 +366,7 @@ func refresh() -> void:
 		combo_dmg_lbl.text = ""
 	# 連携フィニッシュの案内
 	if battle.strike_ready and not battle.paused_for_cut:
-		prompt_lbl.text = "△：連携フィニッシュ　%s" % battle.strike_name(battle.ctrl.cid, battle.strike_partner.cid)
+		prompt_lbl.text = "L1：連携フィニッシュ　%s" % battle.strike_name(battle.ctrl.cid, battle.strike_partner.cid)
 		prompt_lbl.modulate.a = 0.85 + 0.15 * sin(battle.elapsed * 10.0)
 		prompt_lbl.visible = true
 	else:
@@ -348,12 +384,49 @@ func refresh() -> void:
 	chat_box.modulate.a = clamp(chat_t * 3.0, 0.0, 1.0)
 	arte_t -= dt
 	arte_lbl.modulate.a = clamp(arte_t * 4.0, 0.0, 1.0)
+	# ブレイクの知らせ
+	break_t -= dt
+	break_lbl.modulate.a = clamp(break_t * 2.5, 0.0, 1.0)
+	break_sub.modulate.a = break_lbl.modulate.a
+	break_lbl.scale = Vector2.ONE * (1.0 + max(0.0, break_t - 1.6) * 1.5)
+	# ブレイク中の敵の頭上に札（残り時間つき）
+	var be: Node3D = null
+	for e in battle.enemies:
+		if is_instance_valid(e) and not e.dead and e.armor_broken > 0.0:
+			be = e
+	break_tag.visible = be != null and not battle.paused_for_cut and not battle.cam.is_position_behind(be.center())
+	if break_tag.visible:
+		var sp: Vector2 = battle.cam.unproject_position(be.center() + Vector3(0, be.radius + 1.3, 0))
+		break_tag.text = "BREAK  %.1f" % be.armor_broken
+		break_tag.position = sp - Vector2(120, 20)
+		break_tag.position.y = max(break_tag.position.y, 100.0)   # 上の体力バーと重ねない
+		break_tag.scale = Vector2.ONE * (1.0 + 0.08 * sin(battle.elapsed * 12.0))
+	# 連携交代の受付
+	if link_lbl.visible:
+		link_lbl.modulate.a = 0.75 + 0.25 * sin(battle.elapsed * 14.0)
 
 var charge_flash := 0.0
-func charge_pulse(n: int, just: bool) -> void:
+var break_lbl: Label
+var break_sub: Label
+var break_tag: Label
+var break_t := 0.0
+var link_lbl: RichTextLabel
+var link_on := false
+func charge_pulse(n: int, full: bool) -> void:
 	charge_flash = 1.0
-	if just:
-		hint("ジャストガード！　ため最大　□ 連打で術技をつなげ", Color(1.0, 0.9, 0.5))
+	if full and not prompt_lbl.visible:
+		hint("AG MAX！　△ 連打で術技をつなげ", Color(1.0, 0.9, 0.5))
+
+func break_banner(e: Node3D) -> void:
+	break_t = 2.2
+	hint_t = 0.0
+
+# 連携交代の受付を出す（f=入ってくる仲間。null で消す）
+func link_prompt(f: Node) -> void:
+	link_on = f != null
+	link_lbl.visible = link_on
+	if f:
+		link_lbl.text = "%s [color=#ffd870]連携交代[/color] → %s" % [btn("R1"), f.disp_name]
 
 # PS4 のボタン表示（△緑・○赤・×青・□桃、L1/R1 などは白枠の文字）
 static func btn(b: String) -> String:
@@ -504,7 +577,7 @@ func victory() -> void:
 	t.position = Vector2(20, 6)
 	result.add_child(t)
 	var s: Dictionary = battle.stats
-	var body := _lbl("戦闘時間　%d秒\n最大コンボ　%d HITS\n術技チェーン　%d回　交代　%d回（弱点 %d回）\n連携フィニッシュ　%d回\nジャストガード %d回　ジャスト回避 %d回" % [int(battle.elapsed), battle.max_combo, s.chains, s.switches, s.counters, s.strikes, s.just_guard, s.perfect], 20, Color.WHITE, 6)
+	var body := _lbl("戦闘時間　%d秒\n最大コンボ　%d HITS\n術技チェーン　%d回　ブレイク　%d回\n交代　%d回（連携交代 %d回・弱点 %d回）\n仲間の追撃　%d回　連携フィニッシュ　%d回\nジャスト回避　%d回" % [int(battle.elapsed), battle.max_combo, s.chains, s.breaks, s.switches, s.links, s.counters, s.follows, s.strikes, s.perfect], 20, Color.WHITE, 6)
 	body.position = Vector2(24, 78)
 	result.add_child(body)
 	var r := _lbl("× / ○ / Enter：つづける", 16, Color(1, 1, 1, 0.8), 5)

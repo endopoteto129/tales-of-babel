@@ -2,7 +2,7 @@
 extends Node
 
 func _ready() -> void:
-	if Game.test_mode != "":
+	if Game.test_mode != "" and not "--title" in OS.get_cmdline_user_args():
 		var args := OS.get_cmdline_user_args()
 		var to := "res://scenes/field2.tscn" if "--field2" in args else ("res://scenes/field.tscn" if "--field" in args else "res://scenes/battle.tscn")
 		get_tree().change_scene_to_file.call_deferred(to)

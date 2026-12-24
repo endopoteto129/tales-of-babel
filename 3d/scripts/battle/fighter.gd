@@ -3,7 +3,7 @@ class_name Fighter
 extends Actor
 
 const D := preload("res://data/battle_data.gd")
-const AG_MAX := 5.0
+const AG_MAX := 5.0          # 旧仕様の名残（AI の判定用）。いまの AG は ag_max() 段
 
 var cid := ""
 var data: Dictionary
@@ -17,7 +17,7 @@ var combo_i := -1
 var hit_i := 0
 var buffer := ""
 var buffer_t := 0.0
-var ag := AG_MAX
+var ag := 1.0                # AG：通常攻撃を当ててためる（1段で術技1つ）
 var boost := 100.0
 var target: Node3D
 var move_in := Vector3.ZERO
@@ -34,16 +34,10 @@ var ai_dodge_cd := 0.0
 var ai_plan := ""
 var low_said := false
 # ガードでため → □連打で術技をつなぐ（2D版のため撃ち）
-const CHARGE_STEPS := [0.4, 0.85, 1.3, 1.75]
-var guard_held := false
-var guarding := false
-var guard_from := 0.0       # ガードを押した時刻（ジャストガード判定）
-var charge_t := 0.0
-var charge_keep := 0.0      # ガードを離した直後も少しだけため段階を残す
-var charge_shown := 0
-var chain_left := 0         # まだつなげられる術技の数
-var chain_idx := 0
+var chain_idx := 0          # 術技チェーンの何番目か（△を押すたびに次の術技）
+var chain_n := 0
 var assist_mul := 1.0
+var ag_flash := 0.0         # AG が満タンになった瞬間の光（HUD 用）
 
 func setup(id: String, b: Node) -> Fighter:
 	cid = id
@@ -83,7 +77,10 @@ func _physics_process(delta: float) -> void:
 		buffer = ""
 	perfect_window = max(0.0, perfect_window - delta)
 	counter_bonus = max(0.0, counter_bonus - delta)
-	ag = min(AG_MAX, ag + delta * (1.3 if state == "free" else 0.35))
+	ag_flash = max(0.0, ag_flash - delta)
+	# AG は自然には増えない（仲間のAIだけ、術技を出せるよう少しずつ）
+	if not controlled:
+		ag = min(ag_max(), ag + delta * 0.12)
 	# 交代攻撃のゲージ：約4.5秒でたまる（どんどん入れ替えて戦えるように）
 	boost = min(100.0, boost + delta * 22.0)
 	if controlled:
@@ -114,85 +111,46 @@ func _physics_process(delta: float) -> void:
 func _read_input() -> void:
 	var v: Vector2 = Game.move_vector()
 	move_in = battle.cam_relative(v)
-	guard_held = Input.is_action_pressed("guard")
-	if Input.is_action_just_pressed("guard"):
-		guard_from = battle.elapsed
-	for a in ["attack", "dodge"]:
+	for a in ["attack", "arte", "dodge"]:
 		if Input.is_action_just_pressed(a):
 			press(a)
 
-# ---------------- ため撃ち
-func chain_max() -> int:
-	return mini(battle.chain_max, data.artes.size())
+# ---------------- AG（術技ゲージ）
+func ag_max() -> float:
+	return float(battle.chain_max)
 
-func charge_stage() -> int:
-	var n := 0
-	for i in chain_max():
-		if charge_t >= CHARGE_STEPS[i]:
-			n = i + 1
-	return n
+# 通常攻撃が当たった：AG がたまる
+func gain_ag(x: float) -> void:
+	var before := int(ag)
+	ag = min(ag_max(), ag + x)
+	if int(ag) > before:
+		battle.on_ag_step(self, int(ag), ag >= ag_max())
 
-# ジャストガード：ためが最大まで一気にたまる
-func just_guard() -> void:
-	charge_t = CHARGE_STEPS[chain_max() - 1] + 0.01
-	charge_keep = 1.2
-	charge_shown = chain_max()
-	battle.on_charge(self, charge_shown, true)
+# ジャスト回避：AG が一気に最大
+func fill_ag() -> void:
+	ag = ag_max()
+	ag_flash = 1.0
+	battle.on_ag_step(self, int(ag), true)
 
-# ためた段階の数だけ術技をつなぐ。1つ目はすぐ出し、残りは□を押すたびに次へ
-func fire_chain(n: int) -> bool:
-	if n <= 0:
+# △：AG 1段で術技を1つ。術技中に△を押すたびに次の術技へつなぐ
+func _chain_arte() -> bool:
+	if ag < 1.0:
+		if controlled:
+			battle.toast_small(self, "AGが足りない（□でためる）")
 		return false
-	chain_idx = 0
-	chain_left = n - 1
-	charge_t = 0.0
-	charge_keep = 0.0
-	charge_shown = 0
-	guarding = false
-	_start_arte(data.artes[0], true)
-	battle.on_chain(self, 1, n)
+	if state != "move" or not cur_is_arte:
+		chain_idx = 0
+		chain_n = 0
+	ag -= 1.0
+	var ar: Dictionary = data.artes[chain_idx % data.artes.size()]
+	chain_idx += 1
+	chain_n += 1
+	_start_arte(ar, true)
+	battle.on_chain(self, chain_n, ag < 1.0)
 	return true
-
-func _guard(delta: float) -> void:
-	guarding = true
-	charge_t += delta
-	charge_keep = 0.3
-	var cs := charge_stage()
-	if cs > charge_shown:
-		charge_shown = cs
-		battle.on_charge(self, cs, false)
-	var mv := move_in
-	if mv.length() > 1.0:
-		mv = mv.normalized()
-	position += mv * speed * 0.22 * delta
-	body.run = 0.0
-	_set_anim("guard")
-	if target and is_instance_valid(target):
-		face_dir(flat_dir_to(target.global_position), 0.2)
 
 func _free(delta: float) -> void:
 	arte_chain = 0
-	if controlled and guard_held:
-		if buffer == "dodge":
-			guarding = false
-			buffer = ""
-			_start_dodge()
-			return
-		_guard(delta)
-		if buffer == "attack" and charge_stage() >= 1:
-			buffer = ""
-			fire_chain(charge_stage())
-		return
-	guarding = false
-	if charge_t > 0.0:
-		charge_keep -= delta
-		if buffer == "attack" and charge_stage() >= 1:
-			buffer = ""
-			fire_chain(charge_stage())
-			return
-		if charge_keep <= 0.0:
-			charge_t = 0.0
-			charge_shown = 0
 	if buffer != "":
 		if _try_action(buffer):
 			buffer = ""
@@ -221,14 +179,19 @@ func _try_action(a: String) -> bool:
 			if state == "move" and not cur_is_arte and combo_i >= 0 and combo_i + 1 < data.combo.size() and _can_cancel():
 				_start_combo(combo_i + 1)
 				return true
+		"arte":
+			if state == "free" or (state == "move" and _can_cancel()):
+				return _chain_arte()
 		"arte1", "arte2", "arte3":
 			var idx := int(a.substr(4)) - 1
 			var ar: Dictionary = data.artes[idx]
-			if ag < float(ar.ag):
-				battle.toast_small(self, "AGが足りない")
+			# 仲間のAI用：AG 1段で好きな術技を1つ
+			if ag < 1.0:
 				return false
 			if state == "free" or (state == "move" and _can_cancel() and cur.get("id", "") != ar.id):
-				_start_arte(ar)
+				ag -= 1.0
+				chain_n = 0
+				_start_arte(ar, true)
 				return true
 		"dodge":
 			if state == "free" or (state == "move" and _can_cancel()):
@@ -315,24 +278,16 @@ func _move(delta: float) -> void:
 	while hit_i < hits.size() and st_t >= float(hits[hit_i]):
 		_do_hit(hit_i)
 		hit_i += 1
-	# ため撃ちの続き：□を押すたびに次の術技へ
-	if cur_is_arte and chain_left > 0 and buffer == "attack" and _can_cancel():
-		buffer = ""
-		chain_left -= 1
-		chain_idx += 1
-		_start_arte(data.artes[chain_idx], true)
-		battle.on_chain(self, chain_idx + 1, chain_idx + 1 + chain_left)
-		return
 	# コンボ・術技のつなぎ
 	if buffer != "" and _try_action(buffer):
 		buffer = ""
 		return
 	if st_t >= float(cur.len):
-		# つなぎの受付：術技のあと少しだけ待つ
-		if cur_is_arte and chain_left > 0 and st_t < float(cur.len) + 0.35:
+		# つなぎの受付：術技のあと少しだけ待つ（△の押し遅れを拾う）
+		if cur_is_arte and ag >= 1.0 and st_t < float(cur.len) + 0.3:
 			return
-		if cur_is_arte and chain_left > 0:
-			chain_left = 0
+		if cur_is_arte:
+			battle.on_chain_end(self, chain_n)
 		state = "free"
 		combo_i = -1 if st_t > float(cur.len) + 0.25 else combo_i
 		cur = {}
@@ -346,8 +301,6 @@ func _start_dodge() -> void:
 	dodge_dir = d.normalized()
 	invuln = 0.34
 	perfect_window = 0.22
-	chain_left = 0
-	guarding = false
 	face_dir(dodge_dir, 1.0)
 	body.play("dash", 0.42)
 	Game.sfx("jump", -12, 1.3)
@@ -532,13 +485,13 @@ func _ai(delta: float) -> void:
 		return
 	ai_t = randf_range(0.12, 0.3)
 	# 回復
-	if cid == "sona" and ag >= 2.0 and battle.party_needs_heal():
+	if cid == "sona" and ag >= 1.0 and battle.party_needs_heal():
 		_try_action("arte2")
 		return
 	var in_range = d <= keep + 0.8
 	if not in_range:
 		return
-	if randf() < float(cfg.arte_rate) and ag >= 2.0:
+	if randf() < float(cfg.arte_rate) and ag >= 1.0:
 		var idx := randi() % 3
 		if cid == "sona" and idx == 1:
 			idx = 0

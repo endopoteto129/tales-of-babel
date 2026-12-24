@@ -90,12 +90,12 @@ func _key(action: String, keys: Array, pads: Array = []) -> void:
 
 func _setup_inputs() -> void:
 	# PS4コントローラー（Godot のボタン名：X=□ A=× B=○ Y=△）
-	_key("attack", [KEY_J], [JOY_BUTTON_X])                 # □ 攻撃／ため後は連打で術技をつなぐ
-	_key("dodge", [KEY_SPACE], [JOY_BUTTON_A])              # × 回避
-	_key("guard", [KEY_SHIFT, KEY_K], [JOY_BUTTON_LEFT_SHOULDER])   # L1 長押しでガード＆ため
+	_key("attack", [KEY_J], [JOY_BUTTON_X])                 # □ 通常攻撃（当てると AG がたまる）
+	_key("arte", [KEY_K, KEY_I], [JOY_BUTTON_Y])            # △ 術技（AG 1段で1つ。連打でつなぐ）
+	_key("dodge", [KEY_SPACE], [JOY_BUTTON_A])              # × 回避（ジャスト回避で AG 最大）
 	_key("switch", [KEY_C, KEY_L], [JOY_BUTTON_RIGHT_SHOULDER])     # R1 仲間と交代（交代攻撃）
-	_key("strike", [KEY_F, KEY_U], [JOY_BUTTON_Y])          # △ 連携フィニッシュ
-	_key("lock", [KEY_TAB], [JOY_BUTTON_RIGHT_STICK, JOY_BUTTON_B])  # R3／○ ロックオン
+	_key("strike", [KEY_F, KEY_U], [JOY_BUTTON_LEFT_SHOULDER])      # L1 連携フィニッシュ
+	_key("lock", [KEY_TAB], [JOY_BUTTON_RIGHT_STICK])       # R3 ロックオン
 	# 以前の操作（AI の内部用。プレイヤーには割り当てない）
 	for a in ["arte1", "arte2", "arte3", "boost1", "boost2", "boost3", "boost4"]:
 		if not InputMap.has_action(a):

@@ -91,6 +91,9 @@ var t := 0.0
 var auto := false
 var auto_goal := ""            # テスト：camp → g_wolves の順に歩く
 var auto_step := 0
+var auto_stuck := 0.0
+var auto_last := Vector3.ZERO
+var auto_side_t := 0.0
 var chest_lids := {}           # 宝箱id -> ふたのノード
 var viewed := false
 var font_b: Font = preload("res://assets/fonts/NotoSansJP-Bold.ttf")
@@ -108,6 +111,13 @@ func _ready() -> void:
 				Game.defeated[id] = true
 	if test_rescue:
 		Game.defeated["g_boss"] = true
+	if "--fromhill" in OS.get_cmdline_user_args() and FLOOR == 1 and not Game.defeated.has("chest_hill"):
+		# テスト：高台の見晴らしの後から（巨獣までの道のりだけ確かめる）
+		for id in ["g_tut1", "g_wolves", "g_ramp", "chest_hill"]:
+			Game.defeated[id] = true
+		Game.camped = true
+		Game.field_pos = VIEW + Vector3(0, 4.5, 0.5)
+		Game.has_field_pos = true
 	Arena.clear_zones = [[Vector2(START.x, START.z), 6.0], [Vector2(CAMP.x, CAMP.z), 6.5]]
 	for id in GROUPS:
 		var gp: Vector3 = GROUPS[id].pos
@@ -201,7 +211,7 @@ func _terrain_setup() -> void:
 	Arena.prop_clear = [[Terrain.HILL, Terrain.HILL_R + 2.0]]
 	# 木・岩・茂みは道の上に置かない（道の外の斜面だけ）
 	Arena.solid_ok = func(x: float, z: float) -> bool:
-		return Level1.off(x, z) > 1.2
+		return Level1.off(x, z) > 2.0   # 当たり判定の半径ぶん、道の縁から離す
 	Arena.trail = Level1.trail
 	Arena.trail_tex = Level1.trail_texture()
 
@@ -239,8 +249,12 @@ func _auto_route(goal: Vector3, from: Vector3) -> Vector3:
 	# 道の点の網をたどる：今いる区間の先の点へ
 	var path := Level1.route(Vector2(from.x, from.z), Vector2(goal.x, goal.z))
 	var p := Vector2(from.x, from.z)
-	while path.size() >= 2 and (p.distance_to(path[0]) < 1.0 or p.distance_to(path[1]) < (path[0] as Vector2).distance_to(path[1])):
-		path.pop_front()
+	# 道の点のうち、まっすぐ歩いて行ける（途中がすべて歩ける）いちばん先の点を目指す
+	var pick := 0
+	for k in mini(path.size(), 5):
+		if _clear_line(p, path[k]):
+			pick = k
+	path = path.slice(pick)
 	var w: Vector2 = path[0]
 	return Vector3(w.x, 0, w.y)
 
@@ -249,6 +263,17 @@ func _walkable(x: float, z: float) -> bool:
 
 func _walk_y(x: float, z: float) -> float:
 	return Terrain.walk_y(x, z)
+
+func _clear_line(a: Vector2, b: Vector2) -> bool:
+	var n := int(a.distance_to(b) / 0.5) + 1
+	for i in n + 1:
+		var q := a.lerp(b, float(i) / n)
+		if not _walkable(q.x, q.y):
+			return false
+		for o in Arena.obstacles:
+			if q.distance_to(o[0]) < float(o[1]) + 0.4:
+				return false
+	return true
 
 # ---------------- 舞台
 func _camp() -> void:
@@ -759,7 +784,7 @@ func _process(delta: float) -> void:
 	var t0 := t
 	t += delta
 	if "--dbg" in OS.get_cmdline_user_args() and int(t0 / 3.0) != int(t / 3.0):
-		print("DBG t=%.0f state=%s goal=%s ren=%s" % [t, state, auto_goal, party[0].global_position])
+		print("DBG t=%.0f state=%s goal=%s ren=%s wp=%s walk=%s obs=%s" % [t, state, auto_goal, party[0].global_position, _auto_route(_goal_pos(auto_goal), party[0].global_position), _walkable(party[0].global_position.x, party[0].global_position.z + 0.3), Arena.obstacles.filter(func(o): return (o[0] as Vector2).distance_to(Vector2(party[0].global_position.x, party[0].global_position.z)) < 3.0)])
 	_fire(delta)
 	_symbols_step(delta)
 	match state:
@@ -821,6 +846,15 @@ func _walk(delta: float) -> void:
 		to.y = 0
 		if to.length() > 0.3:
 			mv = to.normalized()
+		# 自動テスト：木や岩に引っかかったら、しばらく横へずれて回り込む
+		auto_stuck = auto_stuck + delta if ren.global_position.distance_to(auto_last) < 0.05 * 60.0 * delta else 0.0
+		auto_last = ren.global_position
+		if auto_stuck > 0.6:
+			auto_side_t = 0.8
+			auto_stuck = 0.0
+		if auto_side_t > 0.0:
+			auto_side_t -= delta
+			mv = (mv + mv.cross(Vector3.UP) * 1.4).normalized()
 	else:
 		var v := _input_vec()
 		var fwd := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
@@ -831,7 +865,7 @@ func _walk(delta: float) -> void:
 	if rs.length() > 0.15:
 		# 右スティック：自由にカメラ（左右と上下）。触っている間とその後しばらくは自動で回り込まない
 		cam_yaw -= rs.x * 2.8 * delta
-		cam_pitch = clamp(cam_pitch + rs.y * 1.5 * delta, -1.1, 0.1)
+		cam_pitch = clamp(cam_pitch - rs.y * 1.5 * delta, -1.1, 0.1)   # 前に倒すと見上げる
 		cam_free_t = 2.5
 	cam_free_t -= delta
 	if Input.is_action_pressed("cam_left"): cam_yaw += delta * 2.0
@@ -843,8 +877,8 @@ func _walk(delta: float) -> void:
 	ren.run = move_toward(ren.run, mv.length() * 0.6 if mv.length() > 0.05 else 0.0, delta * 4.0)
 	if mv.length() > 0.05:
 		ren.rotation.y = lerp_angle(ren.rotation.y, atan2(-mv.x, -mv.z), 1.0 - exp(-delta * 12.0))
-		# カメラは歩く向きへゆっくり回り込む
-		if cam_free_t <= 0.0 and not (Input.is_action_pressed("cam_left") or Input.is_action_pressed("cam_right")):
+		# カメラは勝手に回らない（右スティックだけで動かす）。自動テストだけ歩く向きへ回す
+		if auto:
 			cam_yaw = lerp_angle(cam_yaw, atan2(-mv.x, -mv.z), 1.0 - exp(-delta * 0.8 * mv.length()))
 		if trail.is_empty() or trail[0].distance_to(ren.position) > 0.25:
 			trail.push_front(ren.position)
