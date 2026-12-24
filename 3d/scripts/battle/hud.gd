@@ -120,7 +120,7 @@ func _build() -> void:
 	var agl := _lbl("AG", 20, Color(1.0, 0.88, 0.55), 6)
 	agrow.add_child(agl)
 	for k in 3:
-		var pip := _bar(Color(1, 1, 1), 54, 14)
+		var pip := _bar(Color(1, 1, 1), 64, 16)
 		agrow.add_child(pip)
 		ag_pips.append(pip)
 	ab.add_child(agrow)
@@ -378,6 +378,9 @@ func refresh() -> void:
 	# 連携フィニッシュの案内が出ている間は、ほかの案内文を消して重ねない
 	if prompt_lbl.visible:
 		hint_t = min(hint_t, 0.0)
+	if prompt_lbl.visible or link_on:
+		for cid in panels:
+			panels[cid].ready.visible = false
 	hint_t -= dt
 	hint_lbl.modulate.a = clamp(hint_t * 2.0, 0.0, 1.0)
 	chat_t -= dt
