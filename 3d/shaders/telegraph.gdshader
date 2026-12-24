@@ -22,19 +22,21 @@ void fragment() {
 	if (shape == 0) {
 		float d = length(uv - 0.5) * 2.0;
 		if (d > 1.0) discard;
-		float edge = smoothstep(0.9, 0.96, d);
-		float inner = step(d, fill) * 0.2;
+		float edge = smoothstep(0.93, 0.965, d) * (1.0 - smoothstep(0.985, 1.0, d));
+		float inner = step(d, fill) * 0.12;
 		// 溜まっていく先端の線：ここが縁に届いた瞬間に当たる
 		float front = smoothstep(0.035, 0.0, abs(d - fill)) * 0.7;
 		float scan = smoothstep(0.9, 1.0, fract(d * 5.0 - TIME * 1.5)) * 0.18 * step(d, 0.9);
 		a = max(max(edge, 0.07 + inner + scan), front);
 		glow_e = max(edge, front);
 	} else {
-		float e = max(smoothstep(0.92, 0.98, abs(uv.x - 0.5) * 2.0), smoothstep(0.96, 0.995, uv.y) + smoothstep(0.04, 0.005, uv.y));
-		float inner = step(uv.y, fill) * 0.2;
-		float front = smoothstep(0.02, 0.0, abs(uv.y - fill)) * 0.7;
-		float scan_l = smoothstep(0.85, 1.0, fract(uv.y * 8.0 - TIME * 1.5)) * 0.15;
-		a = max(max(e, 0.07 + inner + scan_l), front);
+		// 帯は長く画面を覆いやすいので、中身はごく薄く、縁の光る線と走る前縁で読ませる
+		float sx = abs(uv.x - 0.5) * 2.0;
+		float e = max(smoothstep(0.95, 0.975, sx) * (1.0 - smoothstep(0.99, 1.0, sx)), smoothstep(0.97, 0.995, uv.y) + smoothstep(0.03, 0.005, uv.y));
+		float inner = step(uv.y, fill) * 0.07 * (0.6 + 0.4 * sx);
+		float front = smoothstep(0.012, 0.0, abs(uv.y - fill)) * 0.8;
+		float scan_l = smoothstep(0.9, 1.0, fract(uv.y * 8.0 - TIME * 1.5)) * 0.08 * step(uv.y, fill);
+		a = max(max(e, 0.03 + inner + scan_l), front);
 		glow_e = max(e, front);
 	}
 	// 当たる直前は縁が白く点滅する
@@ -51,6 +53,8 @@ void fragment() {
 	float my_z = -VERTEX.z;
 	float plant = step(abs(texture(nr_tex, SCREEN_UV).w - 0.97), 0.008);
 	float occl = step(scene_z, my_z - 0.15) * (1.0 - plant);
-	ALPHA = a * alpha * (1.0 - occl * 0.85);
+	// カメラ直前は大きく映るので薄める（帯がレンを埋めないように）
+	float near_fade = mix(0.35, 1.0, smoothstep(2.0, 9.0, my_z));
+	ALPHA = a * alpha * (1.0 - occl * 0.85) * mix(near_fade, 1.0, glow_e * 0.5);
 #endif
 }

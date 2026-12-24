@@ -251,13 +251,14 @@ static func _mountains(root: Node3D) -> void:
 
 # バベルの塔の上層：山の奥に霞んで立つ段々の尖塔
 static func _spire(root: Node3D) -> void:
-	var base := Vector3(30, 0, -175)
-	var m := Toon.mat(Color(0.62, 0.64, 0.8), 0.0)
+	# 山の二層の間に立て、山より一段濃い色で浮かせる。細く高く、画面上端を突き抜ける
+	var base := Vector3(28, 0, -142)
+	var m := Toon.mat(Color(0.34, 0.36, 0.52), 0.0)
 	m.set_shader_parameter("rim", 0.0)
 	var y := 0.0
-	var r := 16.0
-	for k in 7:
-		var h := 34.0 - k * 2.0
+	var r := 9.0
+	for k in 8:
+		var h := 40.0 - k * 2.0
 		var c := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
 		cm.top_radius = r * 0.86; cm.bottom_radius = r; cm.height = h; cm.radial_segments = 24
@@ -275,7 +276,7 @@ static func _spire(root: Node3D) -> void:
 		ring.position = base + Vector3(0, y + h, 0)
 		root.add_child(ring)
 		y += h
-		r *= 0.8
+		r *= 0.88
 	var tip := MeshInstance3D.new()
 	var tm := CylinderMesh.new()
 	tm.top_radius = 0.0; tm.bottom_radius = r; tm.height = 40.0; tm.radial_segments = 16
@@ -311,8 +312,8 @@ static func _tower(root: Node3D) -> void:
 	var pc := CylinderMesh.new()
 	pc.top_radius = 3.0; pc.bottom_radius = 3.0; pc.height = 200.0; pc.cap_top = false; pc.cap_bottom = false
 	pillar.mesh = pc
-	pillar.material_override = Toon.add_mat(Color(0.6, 0.8, 1.0), 3, 0.18)
-	pillar.position = Vector3(30, 100, -120)
+	pillar.material_override = Toon.add_mat(Color(0.6, 0.8, 1.0), 6, 0.22)
+	pillar.position = Vector3(-55, 100, -125)
 	root.add_child(pillar)
 
 # 空中を漂う光の粒（塔の上から落ちる光の名残）。CPUParticlesなのでブラウザ版でも動く
@@ -340,6 +341,18 @@ static func _motes(root: Node3D) -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2(0.06, 0.06)
 	var m := StandardMaterial3D.new()
+	# 丸い粒にし、カメラ直前の粒は消す（白い四角に見えていた）
+	var gt := GradientTexture2D.new()
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1.0, 0.5)
+	var gg := Gradient.new()
+	gg.set_color(0, Color(1, 1, 1, 1)); gg.set_color(1, Color(1, 1, 1, 0))
+	gt.gradient = gg
+	gt.width = 32; gt.height = 32
+	m.albedo_texture = gt
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	m.distance_fade_min_distance = 1.5
+	m.distance_fade_max_distance = 4.0
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
