@@ -5,6 +5,8 @@ extends RefCounted
 # フィールドで使う：木や岩を置かない場所 [Vector2中心, 半径] と、歩きでぶつかる障害物 [Vector2, 半径]
 static var clear_zones: Array = []
 static var obstacles: Array = []
+# 草を生やさない円 [Vector2中心, 半径]（焚き火のまわりなど）
+static var grass_clear: Array = []
 
 static func build(root: Node3D) -> void:
 	obstacles.clear()
@@ -172,6 +174,13 @@ static func _grass_pc(root: Node3D) -> void:
 				var r := p.length()
 				if r > 64.0:
 					continue
+				var skip := false
+				for z in grass_clear:
+					var dz: float = p.distance_to(z[0])
+					if dz < z[1] and rng.randf() > smoothstep(z[1] - 1.0, z[1], dz):
+						skip = true
+				if skip:
+					continue
 				# 土の広場(半径約7m)の縁は確率で薄くする
 				if r < 9.5 and rng.randf() > smoothstep(6.3, 9.5, r):
 					continue
@@ -244,6 +253,9 @@ static func _place(root: Node3D, name: String, pos: Vector3, yaw: float, sc: flo
 	var path := NAT + name + ".gltf"
 	if not ResourceLoader.exists(path):
 		return null
+	for z in grass_clear:
+		if Vector2(pos.x, pos.z).distance_to(z[0]) < z[1] + 1.0:
+			return null
 	var solid := name.contains("Tree") or name.begins_with("Pine") or name.begins_with("Rock") or name.begins_with("Bush")
 	if solid:
 		for z in clear_zones:

@@ -13,6 +13,16 @@ const GROUPS := {
 	"g_golem": {"pos": Vector3(24, 0, -17), "waves": [{"label": "ENCOUNTER", "enemies": ["golem", "wolf", "bat"]}], "aggro": 8.0},
 	"g_boss": {"pos": Vector3(-5, 0, -35), "waves": [{"label": "BOSS", "enemies": ["beast"]}], "aggro": 11.0},
 }
+# 焚き火の座席：丸太(2人がけ/1人がけ)と、ナインの切り株。a=火から見た角度、top=座面の高さ
+const SEAT_R := 2.4
+const SEATS := [
+	{"who": ["ren", "angie"], "a": PI * 0.62, "top": 0.5},
+	{"who": ["john"], "a": PI * 0.98, "top": 0.56},
+	{"who": ["sona"], "a": PI * 0.26, "top": 0.44},
+	{"who": ["nine"], "a": PI * 1.32, "top": 0.33, "stump": true},
+]
+# 座りモーション(UAL Sitting_Idle)で、足元から腰までの高さ(m)
+const HIPS := {"ren": 0.6, "angie": 0.59, "john": 0.66, "sona": 0.54, "nine": 0.43}
 const SKIT := {
 	"title": "塔の中の空",
 	"lines": [
@@ -36,6 +46,9 @@ var cam_dist := 6.2
 var cam_focus := Vector3.ZERO
 var party: Array = []          # Humanoid（先頭がレン）
 var pots: Creature
+var nine: Humanoid
+var beast: Creature            # ナイン救出の場面だけに出る、弱った巨獣
+var nine_held := false
 var trail: Array = []          # レンの足跡（ついてくる仲間用）
 var symbols := {}              # id -> {node, home, members:[Creature]}
 var state := "walk"            # walk / skit / leaving
@@ -56,11 +69,18 @@ var font_b: Font = preload("res://assets/fonts/NotoSansJP-Bold.ttf")
 func _ready() -> void:
 	Fx.root = self
 	auto = Game.test_mode != "" and Game.test_mode != "play"
+	var test_rescue := "--rescue" in OS.get_cmdline_user_args()
+	if test_rescue:
+		Game.defeated["g_boss"] = true
 	Arena.clear_zones = [[Vector2(START.x, START.z), 6.0], [Vector2(CAMP.x, CAMP.z), 6.5]]
 	for id in GROUPS:
 		var gp: Vector3 = GROUPS[id].pos
 		Arena.clear_zones.append([Vector2(gp.x, gp.z), 9.0 if id == "g_boss" else 6.0])
+	# 草を生やさない所：焚き火のまわりと、巨獣の踏み荒らした寝床（救出の芝居の舞台）
+	var bp0: Vector3 = GROUPS.g_boss.pos
+	Arena.grass_clear = [[Vector2(CAMP.x, CAMP.z), 4.2], [Vector2(bp0.x, bp0.z + 4.0), 7.5]]
 	Arena.build(self)
+	Arena.grass_clear = []
 	cam = Camera3D.new()
 	cam.fov = 62.0
 	cam.near = 0.1
@@ -83,12 +103,22 @@ func _ready() -> void:
 		h.position = start + Vector3(0, 0, 1.4 * i).rotated(Vector3.UP, cam_yaw)
 		h.rotation.y = cam_yaw
 		party.append(h)
+	nine = Humanoid.new().setup("nine")
+	add_child(nine)
+	nine.position = start + Vector3(-0.8, 0, 3.2).rotated(Vector3.UP, cam_yaw)
 	pots = Creature.new().setup("pots")
 	add_child(pots)
 	pots.position = start + Vector3(1.0, 0, 2.0).rotated(Vector3.UP, cam_yaw)
 	for i in 30:
 		trail.append(start + Vector3(0, 0, 0.25 * i).rotated(Vector3.UP, cam_yaw))
+	# キャラは別レイヤーへ：地面に落とす土や影のデカールがキャラに映り込まないように（戦闘の actor.gd と同じ）
+	for n in party + [nine, pots]:
+		_layer2(n)
 	_camp()
+	var lair := Node3D.new()
+	lair.position = GROUPS.g_boss.pos + Vector3(0, 0, 4.0)
+	add_child(lair)
+	_dirt(lair, 17.0)
 	_symbols()
 	_ui()
 	cam_focus = party[0].global_position + Vector3(0, 1.4, 0)
@@ -96,11 +126,12 @@ func _ready() -> void:
 	if Game.has_field_pos:
 		Fx.flash_in(0.5)
 		_toast("戦闘に勝利した")
-		if Game.defeated.get("g_boss", false):
-			_banner("巨獣を倒した　第1層クリア")
-			(ui.get_child(0).get_node("goal") as Label).text = "目的：達成（光の柱から上層へ… は次の試作で）"
-	else:
+		if Game.defeated.get("g_boss", false) and not Game.flags.get("f1_clear", false):
+			_rescue.call_deferred()
+	elif not test_rescue:
 		_banner("第1層　塔の草原")
+	if test_rescue:
+		_rescue.call_deferred()
 	if auto:
 		var g := ""
 		for a in OS.get_cmdline_user_args():
@@ -122,18 +153,27 @@ func _camp() -> void:
 		log.rotation = Vector3(PI * 0.5 - 0.35, k * PI * 0.5, 0)
 		log.position = Vector3(0, 0.18, 0)
 		root.add_child(log)
-	# 座る丸太
-	for k in 3:
+	# 座る丸太と切り株。高さは座りモーションの腰の高さに合わせて座る人ごとに変える（tools/sit_probe で測定）
+	for st in SEATS:
 		var seat := MeshInstance3D.new()
-		var sm := CylinderMesh.new(); sm.top_radius = 0.22; sm.bottom_radius = 0.24; sm.height = 1.6
-		seat.mesh = sm
+		var top: float = st.top
+		var a: float = st.a
+		var sm := CylinderMesh.new()
+		if st.get("stump", false):
+			sm.top_radius = 0.26; sm.bottom_radius = 0.3; sm.height = top
+			seat.mesh = sm
+			seat.position = Vector3(cos(a), 0, sin(a)) * SEAT_R + Vector3(0, top * 0.5, 0)
+		else:
+			var r := top * 0.5
+			sm.top_radius = r * 0.95; sm.bottom_radius = r; sm.height = 1.0 + 0.7 * (st.who.size() - 1)
+			seat.mesh = sm
+			seat.position = Vector3(cos(a), 0, sin(a)) * SEAT_R + Vector3(0, r, 0)
+			# 丸太は火を囲む円の接線方向に寝かせる（円柱の軸Yを接線へ）
+			var tang := Vector3(-sin(a), 0, cos(a))
+			seat.basis = Basis.looking_at(tang) * Basis(Vector3.RIGHT, PI * 0.5)
 		seat.material_override = wood
-		var a := PI * 0.15 + k * PI * 0.62
-		seat.position = Vector3(cos(a) * 2.3, 0.2, sin(a) * 2.3)
-		# 丸太は火を囲む円の接線方向に寝かせる（円柱の軸Yを接線へ）
-		var tang := Vector3(-sin(a), 0, cos(a))
-		seat.basis = Basis.looking_at(tang) * Basis(Vector3.RIGHT, PI * 0.5)
 		root.add_child(seat)
+	_dirt(root, 8.0)
 	# 炎：加算の板を重ねてゆらす
 	for k in 3:
 		var f := MeshInstance3D.new()
@@ -172,6 +212,32 @@ func _camp() -> void:
 	fire_light.position = Vector3(0, 0.8, 0)
 	root.add_child(fire_light)
 
+func _weapons(h: Humanoid, on: bool) -> void:
+	for w in [h.weapon, h.weapon_l]:
+		if w and is_instance_valid(w):
+			(w as Node3D).visible = on
+
+func _layer2(n: Node) -> void:
+	for gi in n.find_children("*", "GeometryInstance3D", true, false):
+		(gi as GeometryInstance3D).layers = 2
+
+# 草を生やさない輪に、土の色をやわらかく落とす（キャラはレイヤー2なので映り込まない）
+func _dirt(parent: Node3D, size: float) -> void:
+	var dirt := Decal.new()
+	dirt.size = Vector3(size, 2.0, size)
+	var gt := GradientTexture2D.new()
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1.0, 0.5)
+	var gg := Gradient.new()
+	gg.set_color(0, Color(0.42, 0.33, 0.24, 1.0))
+	gg.add_point(0.6, Color(0.42, 0.33, 0.24, 0.9))
+	gg.set_color(gg.get_point_count() - 1, Color(0.42, 0.33, 0.24, 0.0))
+	gt.gradient = gg
+	gt.width = 128; gt.height = 128
+	dirt.texture_albedo = gt
+	dirt.cull_mask = 1
+	parent.add_child(dirt)
+
 func _symbols() -> void:
 	for id in GROUPS:
 		if Game.defeated.get(id, false):
@@ -190,6 +256,7 @@ func _symbols() -> void:
 			if kinds[j] == "bat":
 				c.position.y = 0.0
 			c.rotation.y = randf() * TAU
+			_layer2(c)
 			members.append(c)
 		symbols[id] = {"node": node, "home": g.pos, "members": members, "wander": randf() * TAU, "aggro": g.aggro}
 
@@ -223,6 +290,7 @@ func _ui() -> void:
 	ui.add_child(root)
 	var area := _lbl("第1層　塔の草原", 26, Color(1, 0.95, 0.85))
 	area.position = Vector2(28, 22)
+	area.name = "area"
 	root.add_child(area)
 	var goal := _lbl("目的：草原の北にいる巨獣を倒す", 18, Color(0.85, 0.9, 1.0), 6)
 	goal.position = Vector2(30, 58)
@@ -258,9 +326,9 @@ func _ui() -> void:
 	skit_name = _lbl("", 24, Color.WHITE, 6)
 	skit_name.position = Vector2(160, 14)
 	skit_box.add_child(skit_name)
-	skit_text = _lbl("", 28, Color.WHITE, 6)
+	skit_text = _lbl("", 26, Color.WHITE, 6)
 	skit_text.position = Vector2(160, 54)
-	skit_text.size = Vector2(850, 80)
+	skit_text.size = Vector2(860, 80)
 	skit_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	skit_box.add_child(skit_text)
 
@@ -304,6 +372,10 @@ func _process(delta: float) -> void:
 			_camera(delta)
 		"skit":
 			_skit_step(delta)
+		"cut":
+			if nine_held and beast:
+				# 胸のあたりを掴まれ、足は宙に浮く
+				nine.global_position = beast.claw_point() + Vector3(0, -1.15, 0)
 
 func _fire(_delta: float) -> void:
 	if fire_light:
@@ -361,6 +433,7 @@ func _push_out(n: Node3D) -> void:
 
 func _followers(delta: float) -> void:
 	var list: Array = party.slice(1)
+	list.append(nine)
 	list.append(pots)
 	for i in list.size():
 		var f: Node3D = list[i]
@@ -368,6 +441,8 @@ func _followers(delta: float) -> void:
 		var goal: Vector3 = trail[idx]
 		if f == pots:
 			goal += Vector3(0.6, 0, 0)
+		elif f == nine:
+			goal += Vector3(-0.5, 0, 0)
 		var to := goal - f.position
 		to.y = 0
 		var d := to.length()
@@ -403,9 +478,9 @@ func _symbols_step(delta: float) -> void:
 			var cr: Creature = c
 			cr.moving = clamp(mv.length() / 2.0, 0.0, 1.0)
 			if mv.length() > 0.05:
-				cr.rotation.y = lerp_angle(cr.rotation.y, atan2(mv.x, mv.z), 1.0 - exp(-delta * 6.0))
+				cr.rotation.y = lerp_angle(cr.rotation.y, atan2(-mv.x, -mv.z), 1.0 - exp(-delta * 6.0))
 			elif id == "g_boss":
-				cr.rotation.y = lerp_angle(cr.rotation.y, atan2(to_ren.x, to_ren.z), 1.0 - exp(-delta * 1.5))
+				cr.rotation.y = lerp_angle(cr.rotation.y, atan2(-to_ren.x, -to_ren.z), 1.0 - exp(-delta * 1.5))
 
 func _camera(delta: float) -> void:
 	var ren: Node3D = party[0]
@@ -476,23 +551,32 @@ func _start_skit() -> void:
 	tw.tween_callback(func(): skit_i = -1; _skit_next())
 
 func _seat_party() -> void:
-	ui.get_child(0).get_node("help").visible = false
-	# 丸太に2人ずつ、焚き火を囲んで座る。ポッツは火のそばに浮く
-	var seats := [PI * 0.15 - 0.22, PI * 0.15 + 0.22, PI * 0.15 + PI * 0.62, PI * 0.15 + PI * 1.24]
-	for i in party.size():
-		var h: Humanoid = party[i]
-		var a: float = seats[i]
-		h.position = CAMP + Vector3(cos(a) * 2.3, 0.0, sin(a) * 2.3)
-		var to := CAMP - h.position
-		h.rotation.y = atan2(-to.x, -to.z)
-		h.run = 0.0
-		h.play("sit")
-	pots.position = CAMP + Vector3(cos(PI * 1.85) * 1.7, 0, sin(PI * 1.85) * 1.7)
+	for nm in ["help", "area", "goal"]:
+		ui.get_child(0).get_node(nm).visible = false
+	# 腰が丸太の真上に来るよう、足元(原点)は丸太から火の側へ0.37m。高さは腰の高さの差だけ上下させる
+	for st in SEATS:
+		var a: float = st.a
+		var center := CAMP + Vector3(cos(a), 0, sin(a)) * SEAT_R
+		var inward := (CAMP - center).normalized()
+		var tang := Vector3(-sin(a), 0, cos(a))
+		var n: int = st.who.size()
+		for j in n:
+			var cid: String = st.who[j]
+			var h: Humanoid = nine if cid == "nine" else party[D.PARTY.find(cid)]
+			var off := (j - (n - 1) * 0.5) * 0.8
+			h.position = center + inward * 0.37 + tang * off
+			h.position.y = float(st.top) - (float(HIPS[cid]) - 0.1)
+			h.rotation.y = atan2(-inward.x, -inward.z)
+			h.run = 0.0
+			h.play("sit")
+			_weapons(h, false)   # 座る間は武器をしまう（杖が火に刺さる等を防ぐ）
+	pots.position = CAMP + Vector3(cos(PI * 1.95), 0, sin(PI * 1.95)) * 1.6
 	pots.moving = 0.0
 	# 固定のカメラ：焚き火を手前に、仲間の輪を見下ろす
-	var a2 := PI * 0.15 + PI * 1.55
-	cam.global_position = CAMP + Vector3(cos(a2) * 5.2, 2.1, sin(a2) * 5.2)
-	cam.look_at(CAMP + Vector3(0, 0.7, 0), Vector3.UP)
+	# 少し高めから見下ろし、炎が奥の人に重ならないようにする
+	var a2 := PI * 1.66
+	cam.global_position = CAMP + Vector3(cos(a2) * 5.6, 2.9, sin(a2) * 5.6)
+	cam.look_at(CAMP + Vector3(0, 0.55, 0), Vector3.UP)
 	if post:
 		(cam.attributes as CameraAttributesPractical).dof_blur_far_distance = 12.0
 	Game.bgm("camp", -12)
@@ -540,6 +624,7 @@ func _end_skit() -> void:
 	tw.tween_callback(func():
 		for h in party:
 			(h as Humanoid).play("idle")
+			_weapons(h, true)
 		var ren: Humanoid = party[0]
 		ren.position = CAMP + Vector3(0, 0, 3.0)
 		ren.rotation.y = 0.0
@@ -549,13 +634,193 @@ func _end_skit() -> void:
 		for i in range(1, party.size()):
 			party[i].position = ren.position + Vector3(0, 0, 1.4 * i)
 		pots.position = ren.position + Vector3(1.0, 0, 2.0)
+		nine.position = ren.position + Vector3(-0.8, 0, 3.2)
+		nine.play("idle")
 		cam_yaw = 0.0
 		cam_focus = ren.position + Vector3(0, 1.4, 0)
 		Game.bgm("field1", -10)
-		ui.get_child(0).get_node("help").visible = true
+		for nm in ["help", "area", "goal"]:
+			ui.get_child(0).get_node(nm).visible = true
 		state = "walk"
 		if auto:
 			auto_goal = "g_wolves")
 	tw.tween_property(fade, "color:a", 0.0, 0.45)
 	tw.tween_callback(fade.queue_free)
 	tw.tween_callback(func(): _toast("体力が回復した"))
+
+# ---------------- 第1層の締め：ナイン救出（2D版 f1_boss_post の台詞をそのまま3Dの芝居に）
+func _say(cid: String, text: String) -> void:
+	skit_box.visible = true
+	if cid == "":
+		skit_name.text = ""
+		skit_face.texture = null
+		(skit_box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = Color(1, 1, 1, 0.4)
+	else:
+		var c: Dictionary = D.CHARS.get(cid, {"name": {"pots": "ポッツ", "nine": "ナイン"}.get(cid, cid), "color": Color(1.0, 0.62, 0.3) if cid == "nine" else Color(0.45, 0.75, 0.9)})
+		skit_name.text = c.name
+		skit_name.add_theme_color_override("font_color", c.color.lerp(Color.WHITE, 0.3))
+		skit_face.texture = Game.portrait(cid, "normal")
+		(skit_box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = c.color
+		Game.sfx("chat", -14)
+	skit_text.text = text
+	var tt := 0.0
+	while true:
+		await get_tree().process_frame
+		tt += get_process_delta_time()
+		if tt > 0.25 and (Input.is_action_just_pressed("confirm") or (auto and tt > 1.6)):
+			break
+	skit_box.visible = false
+
+func _shot(pos: Vector3, look: Vector3, dur := 0.0) -> void:
+	if dur <= 0.0:
+		cam.global_position = pos
+		cam.look_at(look, Vector3.UP)
+		return
+	var from := cam.global_transform
+	var to := Transform3D(Basis.looking_at(look - pos, Vector3.UP), pos)
+	var tw := create_tween()
+	tw.tween_method(func(u: float): cam.global_transform = from.interpolate_with(to, u), 0.0, 1.0, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await tw.finished
+
+func _wait(sec: float) -> void:
+	await get_tree().create_timer(sec).timeout
+
+func _rescue() -> void:
+	state = "cut"
+	prompt.visible = false
+	for nm in ["help", "area", "goal"]:
+		ui.get_child(0).get_node(nm).visible = false
+	var bp: Vector3 = GROUPS.g_boss.pos
+	var ren: Humanoid = party[0]
+	# 立ち位置：南から巨獣を囲む。ナインは少し前に出てしまっている
+	var face := func(n: Node3D, at: Vector3):
+		var d := at - n.global_position
+		n.rotation.y = atan2(-d.x, -d.z)
+	beast = Creature.new().setup("beast")
+	add_child(beast)
+	beast.position = bp
+	_layer2(beast)
+	beast.rotation.y = PI   # 巨獣のモデルは -Z が正面。南にいる一行の方を向かせる
+	ren.position = bp + Vector3(0, 0, 8.5)
+	for i in range(1, party.size()):
+		party[i].position = bp + Vector3(-3.0 + i * 1.6, 0, 10.0)
+	nine.position = bp + Vector3(1.2, 0, 4.6)
+	pots.position = bp + Vector3(2.4, 0, 9.0)
+	for n in party + [nine, pots]:
+		face.call(n, bp)
+		if n is Humanoid:
+			(n as Humanoid).run = 0.0
+			(n as Humanoid).play("idle")
+	beast.anim = "idle"
+	Game.bgm("boss", -14)
+	_shot(bp + Vector3(-3.5, 3.0, 15.0), bp + Vector3(0, 1.8, 3.0))
+	await _say("", "弱りきった巨獣が、最後の力で腕を振るった。")
+	beast.anim = "swipe_windup"
+	Game.sfx("roar", -6)
+	HitFeel.add_trauma(0.4)
+	await _wait(0.5)
+	beast.anim = "grab"
+	var claw := beast.claw_point() + Vector3(0, -1.3, 0)
+	var tw := create_tween()
+	tw.tween_property(nine, "global_position", claw, 0.25).set_ease(Tween.EASE_OUT)
+	nine.play("hurt", 0.5)
+	await tw.finished
+	nine_held = true
+	beast.anim = "hold"
+	HitFeel.add_trauma(0.7)
+	Game.sfx("impact_big", -8)
+	await _say("nine", "きゃああっ！？")
+	# 掴み腕は巨獣の右前（南を向いているので世界の -X 側）。そちらの斜め前から、宙づりのナインを見上げる
+	_shot(bp + Vector3(-5.0, 1.4, 6.0), beast.claw_point() + Vector3(0, -0.8, 0), 0.0)
+	await _say("pots", "警告。ナインが捕獲されました。")
+	# レンの寄り
+	_shot(ren.global_position + Vector3(-1.4, 1.7, 2.2), ren.global_position + Vector3(0, 1.5, 0), 0.0)
+	await _say("ren", "――ナインを、離せ！！")
+	# 一閃：踏み込み → 赤い閃光 → 腕が落ちる
+	ren.play("atk4", 0.6)
+	var hit_at := beast.claw_point() + Vector3(0, -2.0, 1.4)
+	hit_at.y = 0.0
+	var tw2 := create_tween()
+	tw2.tween_property(ren, "global_position", hit_at, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_shot(bp + Vector3(-6.5, 2.0, 6.5), bp + Vector3(0, 2.0, 2.0), 0.0)
+	await tw2.finished
+	Fx.flash_in(0.5, Color(1.0, 0.3, 0.25))
+	Fx.slash(Transform3D(Basis.looking_at(Vector3(0, 0, -1)), beast.claw_point()), Color(1.0, 0.5, 0.4), 2.4, 2.6, 0.9)
+	Fx.sparks(beast.claw_point(), Color(1.0, 0.7, 0.5), 14, 8.0)
+	Game.sfx("hit_slash_heavy", -2)
+	Game.sfx("impact_big", -4)
+	HitFeel.add_trauma(1.0)
+	Engine.time_scale = 0.25
+	await _wait(0.12)
+	Engine.time_scale = 1.0
+	nine_held = false
+	beast.anim = "die"
+	Game.sfx("roar", -10, 0.7)
+	# ナインを抱きとめる
+	var catch_at := ren.global_position + Vector3(0.9, 0, 0.3)
+	var tw3 := create_tween()
+	tw3.tween_property(nine, "global_position", catch_at, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await tw3.finished
+	Fx.dust(beast.global_position, 2.5)
+	nine.play("idle")
+	_weapons(ren, false)   # 救い出したあとは剣をしまって向き合う
+	face.call(ren, nine.global_position)
+	face.call(nine, ren.global_position)
+	await _wait(0.6)
+	beast.visible = false
+	Game.bgm("field1", -12)
+	var mid := (ren.global_position + nine.global_position) * 0.5
+	var side := (nine.global_position - ren.global_position).cross(Vector3.UP).normalized()
+	_shot(mid + side * 3.4 + Vector3(0, 2.0, 0), mid + Vector3(0, 1.0, 0), 0.0)
+	await _say("ren", "……怪我は。")
+	await _say("nine", "……レン。")
+	nine.play("cheer")
+	await _say("nine", "レン、レッドマンみたい……！　ほんとに、ほんとに来てくれた！")
+	await _say("ren", "……大げさだ。")
+	await _say("nine", "レッドマンだよ！　ナインのレッドマン！")
+	_banner("称号「ナインのレッドマン」を手に入れた")
+	await _wait(1.2)
+	# 光の柱が降りてきて、上層へのエレベーターになる
+	var lift := MeshInstance3D.new()
+	var cm := CylinderMesh.new(); cm.top_radius = 2.6; cm.bottom_radius = 2.6; cm.height = 60.0; cm.cap_top = false; cm.cap_bottom = false
+	lift.mesh = cm
+	lift.material_override = Toon.add_mat(Color(1.0, 1.4, 2.0), 6, 0.8)
+	lift.position = bp + Vector3(0, 90, 0)
+	add_child(lift)
+	_shot(bp + Vector3(0, 3.0, 16.0), bp + Vector3(0, 6.0, 0), 1.5)
+	var tw4 := create_tween()
+	tw4.tween_property(lift, "position:y", 30.0, 1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	Game.sfx("charge", -6, 0.7)
+	await tw4.finished
+	Fx.ring(bp, Color(0.8, 0.9, 1.0), 6.0, 0.8)
+	await _say("", "一行を乗せて、エレベーターが光の中を昇っていく。")
+	# 皆が光へ歩き、白く溶ける
+	for n in party + [nine, pots]:
+		var spot: Vector3 = bp + Vector3(randf_range(-1.2, 1.2), 0, randf_range(-1.2, 1.2))
+		face.call(n, spot)
+		if n is Humanoid:
+			(n as Humanoid).run = 0.25
+		create_tween().tween_property(n, "global_position", spot, 2.2)
+	var fade := ColorRect.new()
+	fade.color = Color(1, 1, 1, 0)
+	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.add_child(fade)
+	var tw5 := create_tween()
+	tw5.tween_interval(1.4)
+	tw5.tween_property(fade, "color:a", 1.0, 1.4)
+	await tw5.finished
+	Game.flags["f1_clear"] = true
+	var card := _lbl("第1層　塔の草原　クリア\n\n― つづく ―", 46, Color(0.2, 0.18, 0.3), 0)
+	card.set_anchors_preset(Control.PRESET_CENTER)
+	card.position = Vector2(-400, -80)
+	card.custom_minimum_size = Vector2(800, 0)
+	card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ui.add_child(card)
+	Game.bgm("victory", -8)
+	print("F1 CLEAR t=%.1f" % t)
+	await _wait(5.0)
+	Game.defeated.clear()
+	Game.has_field_pos = false
+	Game.flags.erase("f1_clear")
+	Game.camped = false
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
