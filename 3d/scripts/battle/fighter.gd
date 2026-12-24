@@ -75,7 +75,9 @@ func _physics_process(delta: float) -> void:
 	ag = min(AG_MAX, ag + delta * (1.3 if state == "free" else 0.35))
 	boost = min(100.0, boost + delta * 4.0)
 	if controlled:
-		_read_input()
+		# 自動テストでは操作キャラの移動も AI（battle._process）が決めるので、入力で上書きしない
+		if not battle.auto:
+			_read_input()
 	else:
 		_ai(delta)
 	if down > 0.0:

@@ -129,6 +129,7 @@ func _start_wave(i: int) -> void:
 		var atk_k: float = [0.72, 0.85, 0.95, 1.0][n_party - 1]
 		e.max_hp = int(e.max_hp * hp_k); e.hp = e.max_hp
 		e.atk = int(e.atk * atk_k)
+		e.armor_max *= hp_k; e.armor = e.armor_max
 		if int(Game.encounter.get("tutorial", 0)) > 0:
 			# 練習の相手は少し柔らかく、痛くない
 			e.max_hp = int(e.max_hp * 0.8); e.hp = e.max_hp
@@ -242,6 +243,9 @@ func _process(delta: float) -> void:
 			else:
 				_victory()
 				return
+	if auto and "--dbg" in OS.get_cmdline_user_args() and int(elapsed) % 10 == 0 and int(elapsed) != int(elapsed - real):
+		for e in _alive_enemies():
+			print("DBG t=%d %s hp=%d/%d armor=%.1f ren hp=%d state=%s dist=%.1f" % [elapsed, e.kind if "kind" in e else "?", e.hp, e.max_hp, e.armor, ctrl.hp, ctrl.state, ctrl.global_position.distance_to(e.global_position)])
 	if auto:
 		ctrl.controlled = false
 		ctrl._ai(delta)
