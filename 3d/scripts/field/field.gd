@@ -86,7 +86,7 @@ var font_b: Font = preload("res://assets/fonts/NotoSansJP-Bold.ttf")
 func _ready() -> void:
 	Fx.root = self
 	auto = Game.test_mode != "" and Game.test_mode != "play"
-	var test_rescue := "--rescue" in OS.get_cmdline_user_args()
+	var test_rescue := "--rescue" in OS.get_cmdline_user_args() and FLOOR == 1
 	for k in AUTO_PATHS:
 		if ("--fieldgo=" + k) in OS.get_cmdline_user_args():
 			# 道順のテストでは群れを片付けた状態にする
@@ -1197,4 +1197,5 @@ func _rescue() -> void:
 	Game.has_field_pos = false
 	Game.flags.erase("f1_clear")
 	Game.camped = false
-	get_tree().change_scene_to_file("res://scenes/main.tscn")
+	# 物語はそのまま第2層へ
+	get_tree().change_scene_to_file("res://scenes/field2.tscn")
