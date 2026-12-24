@@ -43,6 +43,19 @@ func _ready() -> void:
 			cam.fov = 30
 			cam.position = Vector3(0, 0.7, 2.4)
 			cam.look_at(Vector3(0, 0.6, 0))
+		"enemies":
+			var ids := ["wolf", "bat", "golem", "beast"]
+			for i in ids.size():
+				var c := Creature.new().setup(ids[i])
+				add_child(c)
+				c.position = Vector3(-4.5 + i * 3.0, 0, 0)
+				c.rotation_degrees.y = 180.0
+			var h := Humanoid.new().setup("ren")
+			add_child(h)
+			h.position = Vector3(-6.2, 0, 0.5)
+			h.rotation_degrees.y = 180.0
+			cam.position = Vector3(0, 2.4, 12.0)
+			cam.look_at(Vector3(0, 1.2, 0))
 		"face":
 			var h := Humanoid.new().setup(cid)
 			add_child(h)

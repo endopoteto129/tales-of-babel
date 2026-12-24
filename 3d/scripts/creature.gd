@@ -17,6 +17,22 @@ var arm: Node3D        # ボスの掴み腕
 var eye_mat: ShaderMaterial
 var size := 1.0
 
+# 無料(CC0)の動き付きモデル。コードの体は消し、body ピボットの下に置く（手続きの上下動・傾きはそのまま効く）
+# scale=全体の大きさ、yaw=前方(-Z)に向ける回転、clips=ゲームの動作名→モデルの動き名
+const MODELS := {
+	"wolf": {"path": "res://assets/enemies/Wolf.fbx", "scale": 0.22, "yaw": 90.0, "y": 0.0,
+		"clips": {"idle": "WolfArmature|Idle", "walk": "WolfArmature|Walking"}},
+	"bat": {"path": "res://assets/enemies/Bat.fbx", "scale": 0.3, "yaw": 180.0, "y": 0.0,
+		"clips": {"idle": "BatArmature|Bat_Flying", "walk": "BatArmature|Bat_Flying", "windup": "BatArmature|Bat_Attack",
+			"attack": "BatArmature|Bat_Attack2", "hurt": "BatArmature|Bat_Hit", "die": "BatArmature|Bat_Death"}},
+	"golem": {"path": "res://assets/enemies/golem.gltf", "scale": 1.9, "yaw": 180.0, "y": -1.1, "plain": Color(0.44, 0.52, 0.4),
+		"clips": {"idle": "walk", "walk": "walk", "windup": "heavy_hit", "attack": "heavy_hit", "hurt": "hurt"}},
+}
+static var model_scale_override := {}
+var model: Node3D
+var ap: AnimationPlayer
+var _clip := ""
+
 func setup(k: String) -> Creature:
 	kind = k
 	body = Toon.pivot(self, Vector3.ZERO, "body")
@@ -27,7 +43,60 @@ func setup(k: String) -> Creature:
 		"bat": _bat()
 		"beast": _beast()
 		"golem": _golem()
+	if MODELS.has(k) and ResourceLoader.exists(MODELS[k].path):
+		_use_model(k)
 	return self
+
+func _use_model(k: String) -> void:
+	var d: Dictionary = MODELS[k]
+	for mi in body.find_children("*", "MeshInstance3D", true, false):
+		mi.queue_free()
+	model = (load(d.path) as PackedScene).instantiate() as Node3D
+	var sc: float = model_scale_override.get(k, d.scale)
+	var holder := Node3D.new()
+	holder.rotation_degrees.y = d.yaw
+	holder.scale = Vector3.ONE * sc
+	holder.position.y = d.y
+	body.add_child(holder)
+	holder.add_child(model)
+	var aps := model.find_children("*", "AnimationPlayer", true, false)
+	if aps.size() > 0:
+		ap = aps[0]
+	var ov := ShaderMaterial.new()
+	ov.shader = preload("res://shaders/flash_overlay.gdshader")
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_overlay = ov
+		# テクスチャの無い白い面は、苔むした石の色で塗る
+		if d.has("plain"):
+			var mesh: Mesh = (mi as MeshInstance3D).mesh
+			for i in mesh.get_surface_count():
+				var bm := mesh.surface_get_material(i) as BaseMaterial3D
+				if bm and bm.albedo_texture == null:
+					var nm := bm.duplicate() as BaseMaterial3D
+					nm.albedo_color = d.plain
+					(mi as MeshInstance3D).set_surface_override_material(i, nm)
+	_mats.append(ov)
+
+func _model_anim() -> void:
+	if ap == null:
+		return
+	var clips: Dictionary = MODELS[kind].clips
+	var key := anim
+	if not clips.has(key):
+		key = "walk" if moving > 0.3 else "idle"
+	var c: String = clips.get(key, clips.idle)
+	var spd := 1.0
+	if key == "windup": spd = 0.5
+	if kind == "golem" and key == "idle": spd = 0.0
+	if not ap.has_animation(c):
+		return
+	if c != _clip or (key in ["windup", "attack", "hurt"] and anim_t < 0.02):
+		_clip = c
+		var loop := key in ["idle", "walk"]
+		ap.get_animation(c).loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
+		ap.play(c, 0.12, max(spd, 0.001))
+	if spd == 0.0:
+		ap.seek(0.0, true)
 
 func _golem() -> void:
 	size = 1.4
@@ -166,6 +235,8 @@ func _process(delta: float) -> void:
 		for m in _mats:
 			m.set_shader_parameter("flash", flash * 0.35)
 	var k := 1.0 - exp(-delta * 14.0)
+	if model:
+		_model_anim()
 	match kind:
 		"pots":
 			body.position.y = 1.35 + sin(t * 2.4) * 0.06
