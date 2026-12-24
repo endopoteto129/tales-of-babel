@@ -29,8 +29,10 @@ func _ready() -> void:
 			cam.fov = 22
 			cam.position = Vector3(0, 1.72, 1.15)
 			cam.look_at(Vector3(0, 1.66, 0))
-		"pose":
+		"pose", "seq":
 			var anims := [["run", 0.0], ["atk2", 0.5], ["cast", 0.8], ["dodge", 0.5]]
+			if view == "seq":
+				anims = [["atk1", 0.15], ["atk1", 0.35], ["atk1", 0.55], ["atk1", 0.8]]
 			for i in anims.size():
 				var h := Humanoid.new().setup(cid)
 				add_child(h)
@@ -40,7 +42,14 @@ func _ready() -> void:
 				if anims[i][0] == "run":
 					h.run = 1.0
 				else:
-					h.play(anims[i][0], 60.0)
-					h.anim_t = anims[i][1] * 0.6
+					h.play(anims[i][0], 1.0)
+					h.anim_t = 0.05
+					if h.ap:
+						h._vrm_anim()
+						h.ap.seek(h.ap.current_animation_length * anims[i][1], true)
+						h.ap.pause()
+						h.set_process(false)
+					else:
+						h.anim_t = anims[i][1]
 			cam.position = Vector3(0, 1.3, 6.8)
 			cam.look_at(Vector3(0, 0.9, 0))

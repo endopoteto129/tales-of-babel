@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://b2du5qg2yxgnj"
-path="res://.godot/imported/ren.glb-2bca2b1d141ca356b1b553f6427e828a.scn"
+uid="uid://rrr4w8hywgmn"
+path="res://.godot/imported/ren.vrm-2a37e0b82564ddc8d31218bb92e1f6eb.scn"
 
 [deps]
 
-source_file="res://assets/models/ren.glb"
-dest_files=["res://.godot/imported/ren.glb-2bca2b1d141ca356b1b553f6427e828a.scn"]
+source_file="res://assets/models/ren.vrm"
+dest_files=["res://.godot/imported/ren.vrm-2a37e0b82564ddc8d31218bb92e1f6eb.scn"]
 
 [params]
 
@@ -38,5 +38,6 @@ materials/extract=0
 materials/extract_format=0
 materials/extract_path=""
 _subresources={}
-gltf/naming_version=2
-gltf/embedded_image_handling=1
+vrm/head_hiding_method=0
+vrm/only_if_head_hiding_uses_layers/first_person_layers=2
+vrm/only_if_head_hiding_uses_layers/third_person_layers=4

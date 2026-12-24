@@ -47,93 +47,99 @@ var skirt: Node3D
 var _mats: Array = []
 var _hip_y := 1.0
 
-# 本番モデル（Blenderで作ったスキンメッシュ）。無いキャラは従来のコード製モデル
-const MODELS := {"ren": "res://assets/models/ren.glb"}
-const FACES := {"ren": "res://assets/models/ren_face.png"}
-var skel: Skeleton3D
-var _bind: Array = []      # [bone, pivot, rest_inv, parent_bone]
-var _skel_rel: Transform3D
-var _skel_rel_inv: Transform3D
-var _bone_g: Array = []
+# 本番モデル（VRoid製VRM）。無いキャラは従来のコード製モデル
+const VRMS := {"ren": "res://assets/models/ren.vrm"}
+# ゲーム側の動き名 -> モーション集のクリップ（Quaternius Universal Animation Library, CC0）
+const CLIPS := {
+	"atk1": "ual2/Sword_Regular_A", "atk2": "ual2/Sword_Regular_B", "atk3": "ual2/Sword_Regular_C", "atk4": "ual1/Sword_Attack",
+	"wave": "ual2/Sword_Regular_Combo", "multi": "ual2/Sword_Regular_Combo", "rise": "ual1/Sword_Attack", "upper": "ual2/Sword_Regular_C",
+	"kick": "ual2/Melee_Hook", "cast": "ual1/Spell_Simple_Idle", "release": "ual1/Spell_Simple_Shoot", "burst": "ual1/Spell_Simple_Shoot",
+	"shoot": "ual1/Pistol_Shoot", "dodge": "ual1/Roll", "hurt": "ual1/Hit_Chest", "down": "ual1/Death01",
+	"victory": "ual2/Yes", "cheer": "ual2/Yes",
+}
+static var _libs := {}
+static var WEAPON_POS := Vector3(0.07, -0.015, 0.0)   # 骨格空間：指の方向へ7cm、少し下
+static var WEAPON_ROT := Vector3.ZERO
+var vrm: Node3D
+var ap: AnimationPlayer
+var _clip := ""
+var _overlay: ShaderMaterial
+
 
 func setup(char_id: String) -> Humanoid:
 	id = char_id
 	look = LOOKS.get(char_id, LOOKS["ren"])
 	_build()
-	if MODELS.has(char_id) and ResourceLoader.exists(MODELS[char_id]):
-		_use_model(char_id)
+	if VRMS.has(char_id) and ResourceLoader.exists(VRMS[char_id]):
+		_use_vrm(char_id)
+		return self
 	scale = Vector3.ONE * float(look.height)
 	return self
 
-func _use_model(char_id: String) -> void:
-	# コード製の体パーツは消して、関節（ピボット）だけを残す。武器はそのまま
-	var keep: Array = [weapon, weapon_l]
+func _use_vrm(char_id: String) -> void:
+	# コード製の体は隠し、関節（ピボット）と武器だけ残す。武器はVRMの手の骨に付け替える
 	for mi in find_children("*", "MeshInstance3D", true, false):
-		var under_weapon := false
-		for w in keep:
-			if w and (w == mi or w.is_ancestor_of(mi)):
-				under_weapon = true
-		if not under_weapon:
+		var keep := false
+		for w in [weapon, weapon_l]:
+			if w and w.is_ancestor_of(mi):
+				keep = true
+		if not keep:
 			mi.queue_free()
-	var inst: Node3D = (load(MODELS[char_id]) as PackedScene).instantiate()
-	add_child(inst)
-	skel = inst.find_children("*", "Skeleton3D", true, false)[0]
-	var trim_c: Color = look.trim
-	var cols := {"skin": (look.skin as Color) * Color(0.86, 0.76, 0.72), "hair": look.hair, "coat": look.top, "inner": look.inner, "pants": look.pants,
-		"boots": look.boots, "trim": trim_c, "belt": Color(0.2, 0.14, 0.12), "glove": Color(0.13, 0.12, 0.15)}
-	for mi in inst.find_children("*", "MeshInstance3D", true, false):
-		var mesh: Mesh = mi.mesh
-		for i in mesh.get_surface_count():
-			var nm := mesh.surface_get_material(i).resource_name
-			if nm == "face":
-				var fm := ShaderMaterial.new()
-				fm.shader = preload("res://shaders/toon_face.gdshader")
-				fm.set_shader_parameter("tex", load(FACES[char_id]))
-				_mats.append(fm)
-				mi.set_surface_override_material(i, fm)
-			else:
-				var c: Color = cols.get(nm, Color.MAGENTA)
-				var ol := 0.008 if nm == "hair" else (0.006 if nm == "trim" else 0.011)
-				mi.set_surface_override_material(i, _m(c, ol))
-	# 骨とピボットの対応（同じ名前）
-	_skel_rel = _rel_to_self(skel)
-	_skel_rel_inv = _skel_rel.affine_inverse()
-	var piv := {"pelvis": pelvis, "spine": spine, "chest": chest, "neck": neck, "skirt": skirt}
-	for k in j: piv[k] = j[k]
-	_bone_g.resize(skel.get_bone_count())
-	for b in skel.get_bone_count():
-		var nm := skel.get_bone_name(b)
-		var pv: Node3D = piv.get(nm)
-		_bind.append([b, pv, (_rel_to_self(pv).affine_inverse() if pv else Transform3D()), skel.get_bone_parent(b)])
-	_bind.sort_custom(func(a, c): return _depth(a[0]) < _depth(c[0]))
+	vrm = (load(VRMS[char_id]) as PackedScene).instantiate()
+	add_child(vrm)
+	vrm.rotation_degrees.y = 180.0   # VRMは+Z向き、ゲームは-Z向き
+	var sk: Skeleton3D = vrm.find_children("*", "Skeleton3D", true, false)[0]
+	for side in [["RightHand", weapon], ["LeftHand", weapon_l]]:
+		if side[1] == null:
+			continue
+		var ba := BoneAttachment3D.new()
+		ba.bone_name = side[0]
+		sk.add_child(ba)
+		var w: Node3D = side[1]
+		w.get_parent().remove_child(w)
+		ba.add_child(w)
+		# 休止姿勢（Tポーズ・手のひら下）で刃が体の前方を向き、拳の中に柄が来るように合わせる
+		var bi := sk.find_bone(side[0])
+		var B := sk.get_bone_global_rest(bi).basis.orthonormalized()
+		var D := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
+		var sx := -1.0 if side[0] == "RightHand" else 1.0
+		w.transform = Transform3D(B.inverse() * D * Basis.from_euler(WEAPON_ROT * PI / 180.0), B.inverse() * (WEAPON_POS * Vector3(sx, 1, 1)))
+	ap = AnimationPlayer.new()
+	vrm.add_child(ap)
+	ap.root_node = ap.get_path_to(vrm)
+	for lib in ["ual1", "ual2"]:
+		if not _libs.has(lib):
+			var src: Node = (load("res://assets/anim/%s.glb" % lib) as PackedScene).instantiate()
+			_libs[lib] = (src.get_node("AnimationPlayer") as AnimationPlayer).get_animation_library("")
+			src.free()
+		ap.add_animation_library(lib, _libs[lib])
+	_overlay = ShaderMaterial.new()
+	_overlay.shader = preload("res://shaders/flash_overlay.gdshader")
+	for mi in vrm.find_children("*", "MeshInstance3D", true, false):
+		mi.material_overlay = _overlay
+	_mats.append(_overlay)
 
-func _depth(b: int) -> int:
-	var d := 0
-	while skel.get_bone_parent(b) >= 0:
-		b = skel.get_bone_parent(b); d += 1
-	return d
-
-func _rel_to_self(n: Node3D) -> Transform3D:
-	var tr := Transform3D()
-	while n and n != self:
-		tr = n.transform * tr
-		n = n.get_parent() as Node3D
-	return tr
-
-func _sync_skel() -> void:
-	for e in _bind:
-		var b: int = e[0]
-		var g: Transform3D = skel.get_bone_global_rest(b)
-		if e[1]:
-			var d: Transform3D = _rel_to_self(e[1]) * e[2]
-			g = _skel_rel_inv * d * _skel_rel * g
-		elif e[3] >= 0:
-			g = _bone_g[e[3]] * skel.get_bone_rest(b)
-		_bone_g[b] = g
-		var lp: Transform3D = g if e[3] < 0 else _bone_g[e[3]].affine_inverse() * g
-		skel.set_bone_pose_position(b, lp.origin)
-		skel.set_bone_pose_rotation(b, lp.basis.get_rotation_quaternion())
-		skel.set_bone_pose_scale(b, lp.basis.get_scale())
+func _vrm_anim() -> void:
+	var c := ""
+	var speed := 1.0
+	if anim == "idle" or not CLIPS.has(anim):
+		if run > 0.65: c = "ual1/Sprint"
+		elif run > 0.1: c = "ual1/Jog_Fwd"
+		elif stance: c = "ual1/Sword_Idle" if look.weapon == "sword" else "ual1/Idle"
+		else: c = "ual1/Idle"
+	else:
+		c = CLIPS[anim]
+		var n := int(anim.right(1)) if anim.right(1).is_valid_int() else 1
+		if look.weapon == "gun" and anim.begins_with("atk"): c = "ual1/Pistol_Shoot"
+		if look.weapon == "fists" and anim.begins_with("atk"): c = ["ual1/Punch_Jab", "ual1/Punch_Cross", "ual2/Melee_Hook", "ual1/Punch_Cross"][clamp(n - 1, 0, 3)]
+		if look.weapon == "rod" and anim.begins_with("atk"): c = "ual1/Spell_Simple_Shoot"
+		if anim_len > 0.0 and ap.has_animation(c):
+			speed = clamp(ap.get_animation(c).length / anim_len, 0.7, 2.2)
+	if not ap.has_animation(c):
+		return
+	if c != _clip or (anim != "idle" and anim_t < 0.02):
+		_clip = c
+		ap.play(c, 0.1, speed)
 
 func _m(c: Color, ol := 0.012) -> ShaderMaterial:
 	var m := Toon.mat(c, ol)
@@ -317,9 +323,10 @@ func _process(delta: float) -> void:
 		flash = max(0.0, flash - delta * 7.0)
 		for m in _mats:
 			m.set_shader_parameter("flash", flash * 0.4)
-	_pose(delta)
-	if skel:
-		_sync_skel()
+	if vrm:
+		_vrm_anim()
+	else:
+		_pose(delta)
 
 static func _eo(x: float) -> float:
 	return 1.0 - pow(1.0 - clamp(x, 0.0, 1.0), 3.0)
