@@ -167,7 +167,10 @@ func _start_combo(i: int) -> void:
 	cur = data.combo[i]
 	cur_is_arte = false
 	_begin_move()
-	Game.sfx("slash" if data.role in ["melee", "caster"] else ("shot" if data.role == "gunner" else "hit"), -10, randf_range(0.95, 1.1))
+	if data.role == "gunner":
+		Game.sfx("shot", -10, randf_range(0.95, 1.1))
+	else:
+		Game.sfx("swing%d" % (1 + i % 3), -8, randf_range(0.95, 1.1) * (1.25 if data.role == "brawler" else 1.0))
 
 func _start_arte(ar: Dictionary) -> void:
 	ag -= float(ar.ag)
@@ -188,6 +191,11 @@ func _start_arte(ar: Dictionary) -> void:
 	battle.arte_name(self, ar.name, ar.color)
 	_begin_move()
 	Game.sfx("charge", -10, 1.2)
+	if data.role != "gunner":
+		Game.sfx("swing3", -6, 0.9)
+	# 術技の発動：足元に技の色の輪と光
+	Fx.ring(global_position, ar.color, 3.0, 0.3)
+	Fx.burst(center(), ar.color, 0.9, 0.14)
 
 func _begin_move() -> void:
 	_face_target_now()
@@ -271,7 +279,11 @@ func _do_hit(i: int) -> void:
 		if tg and pj.get("shape", "") != "wave":
 			dir = (tg.center() - from).normalized()
 		battle.spawn_projectile(self, from, dir, pj, float(cur.power), cls, col, tg)
-		Game.sfx("shot" if pj.shape == "bullet" else "magic", -9, randf_range(0.95, 1.1))
+		var snd := "shot" if pj.shape == "bullet" else ("fire" if pj.shape == "fire" else "magic")
+		Game.sfx(snd, -9 if snd != "fire" else -5, randf_range(0.95, 1.1))
+		if pj.shape == "wave":
+			Fx.slash(Transform3D(global_basis, global_position + Vector3(0, 0.7, 0)), col, 1.8, 2.2, PI * 0.5 - 0.3, 0.7, 0.2)
+			Fx.dust(global_position + forward() * 1.0, 1.2)
 		return
 	if cur.has("at_target"):
 		var tg = target if target and is_instance_valid(target) and target.alive() else battle.pick_target(self)
@@ -305,13 +317,22 @@ func _melee_fx(i: int, col: Color, any: bool) -> void:
 			Fx.slash(xf, col, reach * 0.8, 2.4, float(cur.get("roll", 0.0)), 0.6)
 		"thrust", "stab":
 			Fx.slash(xf.translated_local(Vector3(randf_range(-0.2, 0.2), randf_range(-0.2, 0.2), 0)), col, reach, 0.25, PI * 0.5, reach * 0.8, 0.14)
+			if cur_is_arte and i == (cur.hit as Array).size() - 1:
+				Fx.ring(global_position + forward() * reach * 0.8 + Vector3(0, 1.1, 0), col, 2.6, 0.25, false)
 		"rise":
 			Fx.slash(xf, col, reach * 0.8, 2.6, PI * 0.5 + 0.2, 0.7, 0.3)
+			# 打ち上げ：上へ噴き上がる火の粉と足元の衝撃
+			Fx.rise_sparks(global_position + forward() * 1.2, col, 10)
+			if i == 0:
+				Fx.dust(global_position + forward() * 1.0, 1.4)
 		"punch", "punch_big":
 			var big: bool = cur.get("fx", "") == "punch_big"
 			Fx.burst(global_position + forward() * 1.2 + Vector3(0, 1.2, 0), col, 0.9 if big else 0.5, 0.15)
 			if big:
 				Fx.ring(global_position + forward() * 1.2 + Vector3(0, 1.2, 0), col, 2.0, 0.25, false)
+				Fx.dust(global_position + forward() * 1.0, 1.0)
+			elif cur_is_arte:
+				Fx.ring(global_position + forward() * 1.2 + Vector3(0, 1.2, 0), col, 1.1, 0.15, false)
 
 # 被弾（battle から呼ばれる）
 func on_hit(dmg: int, kb: Vector3, cls: String) -> void:

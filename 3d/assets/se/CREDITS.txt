@@ -31,3 +31,9 @@ shatter    | Glass Break / glass_breaking.wav + Ice breaking/shattering + 512 SF
 charge     | synthesized riser (no source sample)                           | (made for this game)           | CC0       | -
 just       | 20 Sword Sound Effects / sword_clash.1.ogg + synthesized bell  | StarNinjas                     | CC0       | https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
 cutin      | synthesized whoosh + ping (no source sample)                   | (made for this game)           | CC0       | -
+swing1-3   | Swishes Sound Pack / swish-3,7,9.wav                          | Iwan Gabovitch (qubodup)       | CC0       | https://opengameart.org/content/swishes-sound-pack
+hit_slash* | 80 CC0 RPG SFX / blade_01,03 + synthesized low thump          | rubberduck / ToBa              | CC0       | https://opengameart.org/content/80-cc0-rpg-sfx
+hit_punch* | synthesized thump + 80 CC0 RPG SFX stones_01,04               | ToBa / rubberduck              | CC0       | https://opengameart.org/content/80-cc0-rpg-sfx
+fire       | 80 CC0 RPG SFX / spell_fire_06.ogg                             | rubberduck                     | CC0       | https://opengameart.org/content/80-cc0-rpg-sfx
+roar       | 80 CC0 RPG SFX / creature_roar_03.ogg                          | rubberduck                     | CC0       | https://opengameart.org/content/80-cc0-rpg-sfx
+impact_big | synthesized thump + 80 CC0 RPG SFX stones_01                   | ToBa / rubberduck              | CC0       | https://opengameart.org/content/80-cc0-rpg-sfx

@@ -4,7 +4,7 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 
 uniform vec4 color : source_color = vec4(1.0, 0.8, 0.4, 1.0);
 uniform float alpha = 1.0;
-uniform int shape = 0;    // 0=全面 1=円(中心が明るい) 2=リング 3=帯(縦グラデ) 4=斬撃弧
+uniform int shape = 0;    // 0=全面 1=円(中心が明るい) 2=リング 3=帯(縦グラデ) 4=斬撃弧 5=横方向に中心が明るい帯
 uniform float progress = 0.0;
 
 void fragment() {
@@ -20,6 +20,8 @@ void fragment() {
 		a = (1.0 - uv.y) * smoothstep(0.0, 0.25, uv.x) * (1.0 - smoothstep(0.75, 1.0, uv.x));
 	} else if (shape == 4) {
 		a = smoothstep(0.0, 0.5, uv.y) * (1.0 - smoothstep(0.7, 1.0, uv.y)) * smoothstep(progress - 0.6, progress, uv.x) * (1.0 - step(progress, uv.x));
+	} else if (shape == 5) {
+		a = pow(clamp(1.0 - abs(uv.x - 0.5) * 2.0, 0.0, 1.0), 0.8);
 	}
 	ALBEDO = color.rgb * a * alpha * 1.3;
 }
