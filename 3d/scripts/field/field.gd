@@ -168,7 +168,7 @@ func _ready() -> void:
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--fieldgo="):
 				g = a.substr(10)
-		auto_goal = g if g != "" else ("g_tut1" if not Game.defeated.has("g_tut1") else ("camp" if not Game.camped else "g_wolves"))
+		auto_goal = g if g != "" else _auto_next()
 
 # ---------------- 舞台
 func _camp() -> void:
@@ -420,6 +420,7 @@ func _hill() -> void:
 		n.rotation.y = rng.randf() * TAU
 		n.scale = Vector3(1.7, rng.randf_range(1.1, 1.5), 1.7)
 		root.add_child(n)
+		Arena._warm_rock(n)
 	# 高台の上の草花と木
 	for f in [["Clover_1", Vector2(-3, 3)], ["Clover_1", Vector2(2, 4.5)], ["Mushroom_Common", Vector2(4.5, 1.0)], ["Bush_Common_Flowers", Vector2(5.0, -3.0)]]:
 		var p: Vector2 = Terrain.HILL + f[1]
@@ -511,6 +512,17 @@ func _view_cut() -> void:
 	for nm in ["help", "area", "goal"]:
 		ui.get_child(0).get_node(nm).visible = true
 	state = "walk"
+	if auto and auto_goal == "hill":
+		auto_goal = _auto_next()
+		auto_step = 0
+
+# 自動テストの通し：チュートリアル1 → 焚き火 → チュートリアル2 → 高台 → 橋を渡って巨獣
+func _auto_next() -> String:
+	if not Game.defeated.has("g_tut1"): return "g_tut1"
+	if not Game.camped: return "camp"
+	if not Game.defeated.has("g_wolves"): return "g_wolves"
+	if not Game.defeated.has("chest_hill"): return "hill"
+	return "g_boss"
 
 # ---------------- UI
 func _lbl(text: String, size: int, col := Color.WHITE, outline := 8) -> Label:
@@ -659,6 +671,15 @@ func _walk(delta: float) -> void:
 			print("PATH %s end at %s" % [auto_goal, ren.global_position])
 	elif auto and auto_goal != "":
 		var goal: Vector3 = CAMP if auto_goal == "camp" else (symbols[auto_goal].node.global_position if symbols.has(auto_goal) else ren.global_position)
+		# 高台の上からは坂を下り、川の向こうへは橋を通る
+		var bc := Terrain.river_c(Terrain.BRIDGE_X)
+		if ren.global_position.y > 0.8 and Vector2(goal.x, goal.z).distance_to(Terrain.HILL) > Terrain.HILL_R:
+			goal = Vector3(23, 0, 5) if ren.global_position.x > 23.5 else Vector3(8, 0, 5)
+		elif goal.z < bc and ren.global_position.z > bc:
+			if ren.global_position.z > bc + Terrain.BRIDGE_HALF - 0.3 and abs(ren.global_position.x - Terrain.BRIDGE_X) > 0.4:
+				goal = Vector3(Terrain.BRIDGE_X, 0, bc + Terrain.BRIDGE_HALF + 1.0)
+			else:
+				goal = Vector3(Terrain.BRIDGE_X, 0, bc - Terrain.BRIDGE_HALF - 1.5)
 		var to := goal - ren.global_position
 		to.y = 0
 		if to.length() > 0.3:
@@ -938,7 +959,7 @@ func _end_skit() -> void:
 			ui.get_child(0).get_node(nm).visible = true
 		state = "walk"
 		if auto:
-			auto_goal = "g_wolves")
+			auto_goal = _auto_next())
 	tw.tween_property(fade, "color:a", 0.0, 0.45)
 	tw.tween_callback(fade.queue_free)
 	tw.tween_callback(func(): _toast("体力が回復した"))
