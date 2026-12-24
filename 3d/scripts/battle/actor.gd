@@ -24,6 +24,36 @@ var fly_height := 0.0
 var combo_taken := 0         # 受けた連続ヒット
 var combo_timer := 0.0
 
+# 足元の接地影（PC版）：やわらかい円のデカールで地面に落とす
+static var _blob_tex: Texture2D
+func _ready() -> void:
+	if not Look.is_pc():
+		return
+	if _blob_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(0, 0, 0, 0.55))
+		g.set_color(1, Color(0, 0, 0, 0))
+		var gt := GradientTexture2D.new()
+		gt.gradient = g
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(1.0, 0.5)
+		gt.width = 64; gt.height = 64
+		_blob_tex = gt
+	var dc := Decal.new()
+	dc.texture_albedo = _blob_tex
+	var r := radius * 2.4
+	dc.size = Vector3(r, 3.0, r)
+	dc.position = Vector3(0, 0.5, 0)
+	dc.upper_fade = 0.2
+	dc.lower_fade = 0.2
+	dc.albedo_mix = 1.0
+	# 影はキャラ自身には落とさない：体のメッシュを描画レイヤー2へ移し、デカールはレイヤー1だけに投影
+	dc.cull_mask = 1
+	for mi in find_children("*", "GeometryInstance3D", true, false):
+		(mi as GeometryInstance3D).layers = 2
+	add_child(dc)
+
 func set_hitstop(on: bool) -> void:
 	frozen = on
 	if model:

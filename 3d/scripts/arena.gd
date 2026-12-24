@@ -56,12 +56,17 @@ static func build(root: Node3D) -> void:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 		sun.light_angular_distance = 1.5
 		sun.directional_shadow_max_distance = 80.0
+	if Look.is_pc():
+		Look.setup_env(e, sun)
 	root.add_child(sun)
 	_ground(root)
 	_grass(root)
 	_stones(root)
 	_trees(root)
 	_tower(root)
+	if Look.is_pc():
+		_mountains(root)
+		_spire(root)
 	_motes(root)
 
 static func _ground(root: Node3D) -> void:
@@ -77,30 +82,45 @@ static func _ground(root: Node3D) -> void:
 	root.add_child(mi)
 
 static func _grass(root: Node3D) -> void:
-	var blade := ArrayMesh.new()
+	var pc := Look.is_pc()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var w := 0.07
-	var h := 0.55
-	for v in [[Vector3(-w, 0, 0), Vector2(0, 0)], [Vector3(w, 0, 0), Vector2(1, 0)], [Vector3(0, h, 0), Vector2(0.5, 1)]]:
-		st.set_uv(v[1]); st.set_normal(Vector3.UP); st.add_vertex(v[0])
-	blade = st.commit()
+	# 少し前へ反った2節の葉。UV.y が根元0→先端1
+	var w := 0.045 if pc else 0.07
+	var pts := [[-w, 0.0, 0.0, 0.0], [w, 0.0, 0.0, 0.0], [-w * 0.7, 0.3, 0.05, 0.5], [w * 0.7, 0.3, 0.05, 0.5], [0.0, 0.58, 0.16, 1.0]]
+	var vs := []
+	for p in pts:
+		vs.append([Vector3(p[0], p[1], p[2]), Vector2(0.5 + p[0] / (2.0 * w), p[3])])
+	for tri in [[0, 1, 3], [0, 3, 2], [2, 3, 4]]:
+		for k in tri:
+			st.set_uv(vs[k][1]); st.set_normal(Vector3(0, 0.6, 0.8).normalized()); st.add_vertex(vs[k][0])
+	var blade := st.commit()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.mesh = blade
-	var n := 9000
+	var n := 36000 if pc else 9000
 	mm.instance_count = n
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
+	var fn := FastNoiseLite.new()
+	fn.seed = 5
+	fn.frequency = 0.06
 	for i in n:
-		var r := rng.randf_range(17.0, 60.0) if i > 1500 else rng.randf_range(6.5, 21.0)
+		var r := rng.randf_range(17.0, 60.0) if i > n / 6 else rng.randf_range(6.5, 21.0)
+		if pc and i > n / 6:
+			r = 17.0 + pow(rng.randf(), 1.4) * 43.0
 		var a := rng.randf() * TAU
 		var s := rng.randf_range(0.6, 1.5) * (0.6 if r < 21.0 else 1.0)
-		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.6), s))
+		var hs := 1.0
+		if pc:
+			# 群落：ノイズで背丈の高い塊と低い塊を作る
+			var cl := (fn.get_noise_2d(cos(a) * r, sin(a) * r) + 1.0) * 0.5
+			hs = lerp(0.45, 1.7, smoothstep(0.25, 0.75, cl))
+		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.6) * hs, s))
 		b = b.rotated(Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(), rng.randf_range(0, 0.3))
 		mm.set_instance_transform(i, Transform3D(b, Vector3(cos(a) * r, 0, sin(a) * r)))
-		mm.set_instance_color(i, Color(rng.randf(), 0, 0))
+		mm.set_instance_color(i, Color(rng.randf(), rng.randf(), 0))
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	var m := ShaderMaterial.new()
@@ -127,7 +147,7 @@ static func _windify(n: Node, amp: float) -> void:
 					hit = true
 			if not hit:
 				continue
-			var key := "%s:%.3f" % [m.resource_name, amp]
+			var key := "%s:%.3f:%d" % [m.resource_name, amp, int((mi as MeshInstance3D).get_aabb().size.y * 4.0)]
 			if not _wind_cache.has(key):
 				var sm := ShaderMaterial.new()
 				sm.shader = preload("res://shaders/foliage_wind.gdshader")
@@ -135,6 +155,11 @@ static func _windify(n: Node, amp: float) -> void:
 				sm.set_shader_parameter("tint", m.albedo_color)
 				sm.set_shader_parameter("cutoff", m.alpha_scissor_threshold if m.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR else 0.2)
 				sm.set_shader_parameter("wind", amp)
+				if amp < 0.05 and Look.is_pc():
+					# 木：樹冠をひとかたまりの球として陰影をつける
+					var aabb := (mi as MeshInstance3D).get_aabb()
+					sm.set_shader_parameter("sphere", 0.75)
+					sm.set_shader_parameter("canopy_y", aabb.position.y + aabb.size.y * 0.62)
 				_wind_cache[key] = sm
 			(mi as MeshInstance3D).set_surface_override_material(i, _wind_cache[key])
 
@@ -194,6 +219,71 @@ static func _trees(root: Node3D) -> void:
 		_place(root, flowers[k], Vector3(cos(a) * d, 0, sin(a) * d), rng.randf() * TAU, rng.randf_range(0.8, 1.4))
 
 # 塔の中の草原：遠くに円筒の内壁がうっすら見え、天井の開口部から光が落ちる
+# 遠景の山並み：塔の内壁の手前に、霞む稜線を二重に置く
+static func _mountains(root: Node3D) -> void:
+	var fn := FastNoiseLite.new()
+	fn.seed = 21
+	fn.frequency = 0.9
+	for layer in 2:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var rad := 120.0 + layer * 40.0
+		var segs := 160
+		var prev_top := Vector3.ZERO
+		var prev_bot := Vector3.ZERO
+		for i in segs + 1:
+			var a := TAU * i / segs
+			var h := 10.0 + layer * 14.0 + (fn.get_noise_2d(cos(a) * 3.0 + layer * 10.0, sin(a) * 3.0) + 0.5) * (22.0 + layer * 20.0)
+			h += abs(fn.get_noise_2d(cos(a) * 9.0, sin(a) * 9.0 + layer)) * 8.0
+			var top := Vector3(cos(a) * rad, h, sin(a) * rad)
+			var bot := Vector3(cos(a) * (rad + 10.0), -2.0, sin(a) * (rad + 10.0))
+			if i > 0:
+				for v in [prev_bot, prev_top, top, prev_bot, top, bot]:
+					st.set_normal(Vector3(-v.x, 0, -v.z).normalized()); st.set_uv(Vector2(0, v.y / 60.0)); st.add_vertex(v)
+			prev_top = top; prev_bot = bot
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		var m := Toon.mat(Color(0.3, 0.37, 0.48) if layer == 0 else Color(0.5, 0.55, 0.74), 0.0)
+		m.set_shader_parameter("rim", 0.0)
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+
+# バベルの塔の上層：山の奥に霞んで立つ段々の尖塔
+static func _spire(root: Node3D) -> void:
+	var base := Vector3(30, 0, -175)
+	var m := Toon.mat(Color(0.62, 0.64, 0.8), 0.0)
+	m.set_shader_parameter("rim", 0.0)
+	var y := 0.0
+	var r := 16.0
+	for k in 7:
+		var h := 34.0 - k * 2.0
+		var c := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = r * 0.86; cm.bottom_radius = r; cm.height = h; cm.radial_segments = 24
+		c.mesh = cm
+		c.material_override = m
+		c.position = base + Vector3(0, y + h * 0.5, 0)
+		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(c)
+		# 段の張り出し
+		var ring := MeshInstance3D.new()
+		var rm := CylinderMesh.new()
+		rm.top_radius = r * 0.95; rm.bottom_radius = r * 1.05; rm.height = 1.6; rm.radial_segments = 24
+		ring.mesh = rm
+		ring.material_override = m
+		ring.position = base + Vector3(0, y + h, 0)
+		root.add_child(ring)
+		y += h
+		r *= 0.8
+	var tip := MeshInstance3D.new()
+	var tm := CylinderMesh.new()
+	tm.top_radius = 0.0; tm.bottom_radius = r; tm.height = 40.0; tm.radial_segments = 16
+	tip.mesh = tm
+	tip.material_override = m
+	tip.position = base + Vector3(0, y + 20.0, 0)
+	root.add_child(tip)
+
 static func _tower(root: Node3D) -> void:
 	var wall := MeshInstance3D.new()
 	var cm := CylinderMesh.new()

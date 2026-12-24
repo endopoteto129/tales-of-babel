@@ -13,9 +13,11 @@ var hud: Node
 var cam: Camera3D
 var cam_yaw := 0.0
 var cam_pitch := -0.22
-var cam_dist := 5.6
+var cam_dist := 4.8
 var cam_focus := Vector3.ZERO
 var cam_manual_t := 0.0
+var post: ShaderMaterial      # PC版の画面仕上げ
+var post_pulse := 0.0
 var paused_for_cut := false
 var wave := -1
 var wave_clear_t := -1.0
@@ -44,6 +46,9 @@ func _ready() -> void:
 	cam.far = 600.0
 	add_child(cam)
 	cam.current = true
+	if Look.is_pc():
+		cam.attributes = Look.camera_attrs()
+		post = Look.attach_post(cam)
 	HitFeel.camera = cam
 	HitFeel.base_fov = 62.0
 	hud = preload("res://scripts/battle/hud.gd").new()
@@ -354,6 +359,7 @@ func resolve_hit(att: Fighter, e: Enemy, power: float, cls: String, kb: Vector3,
 		kind = "kill" if _alive_enemies().is_empty() else "heavy"
 	if att == ctrl:
 		HitFeel.hit(kind if kind in HitFeel.BUDGET else "light", [att, e], combo)
+		if big: post_pulse = 1.0
 	else:
 		HitFeel.hit_stop(0.05 if not big else 0.09, [att, e])
 		if big: HitFeel.add_trauma(0.25)
@@ -746,6 +752,12 @@ func _camera(dt: float) -> void:
 	cam.global_position = pos
 	cam.look_at(cam_focus, Vector3.UP)
 	cam.rotation.z += HitFeel.roll
+	if post:
+		var ca := cam.attributes as CameraAttributesPractical
+		var fd := cam.global_position.distance_to(cam_focus)
+		ca.dof_blur_far_distance = fd + (24.0 if wave == 2 else 18.0)
+		post_pulse = max(0.0, post_pulse - dt * 6.0)
+		post.set_shader_parameter("pulse", post_pulse)
 	# カメラの目の前にいる仲間は消して視界をふさがない
 	for pf in party:
 		if pf != ctrl:

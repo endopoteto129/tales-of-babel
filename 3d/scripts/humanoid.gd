@@ -143,6 +143,33 @@ func _use_vrm(char_id: String) -> void:
 	for mi in vrm.find_children("*", "MeshInstance3D", true, false):
 		mi.material_overlay = _overlay
 	_mats.append(_overlay)
+	_tune_mtoon()
+
+# MToonの見た目をアライズ寄りに：やわらかい影の境目、暖色のリムライト、輪郭線を細く濃い影色に
+static var _tuned := {}
+func _tune_mtoon() -> void:
+	for mi in vrm.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		if mesh == null:
+			continue
+		for i in mesh.get_surface_count():
+			var m := mesh.surface_get_material(i) as ShaderMaterial
+			if m == null or _tuned.has(m) or m.get_shader_parameter("_RimColor") == null:
+				continue
+			_tuned[m] = true
+			m.set_shader_parameter("_RimColor", Color(0.55, 0.47, 0.38))
+			m.set_shader_parameter("_RimFresnelPower", 6.0)
+			m.set_shader_parameter("_RimLift", 0.0)
+			m.set_shader_parameter("_RimLightingMix", 1.0)
+			m.set_shader_parameter("_ShadeToony", 0.72)
+			m.set_shader_parameter("_IndirectLightIntensity", 0.35)
+			var np := m.next_pass as ShaderMaterial
+			if np and np.get_shader_parameter("_OutlineWidth") != null:
+				np.set_shader_parameter("_OutlineWidthMode", 1.0)
+				np.set_shader_parameter("_OutlineWidth", 0.12)
+				np.set_shader_parameter("_OutlineColorMode", 1.0)
+				np.set_shader_parameter("_OutlineColor", Color(0.22, 0.14, 0.18))
+				np.set_shader_parameter("_OutlineLightingMix", 0.6)
 
 func _model_weapon(w: Node3D, d: Dictionary) -> void:
 	if not ResourceLoader.exists(d.path):
