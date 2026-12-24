@@ -191,6 +191,14 @@ func _stage() -> void:
 func _after_battle() -> void:
 	pass
 
+# 物語の途中で仲間が加わる：フィールドの一行に足す（戦闘は次から一緒）
+func _join(h: Humanoid, cid: String) -> void:
+	Game.flags["join_" + cid] = true
+	if not roster.has(cid):
+		roster.append(cid)
+		party.append(h)
+	_layer2(h)
+
 # 層に入った時点の加入状況など（第2層は入口でアンジー、広場でソナ）
 func _floor_flags() -> void:
 	pass
@@ -667,7 +675,10 @@ func _toast(text: String) -> void:
 
 # ---------------- 毎フレーム
 func _process(delta: float) -> void:
+	var t0 := t
 	t += delta
+	if "--dbg" in OS.get_cmdline_user_args() and int(t0 / 3.0) != int(t / 3.0):
+		print("DBG t=%.0f state=%s goal=%s ren=%s" % [t, state, auto_goal, party[0].global_position])
 	_fire(delta)
 	_symbols_step(delta)
 	match state:
@@ -689,6 +700,11 @@ func _fire(_delta: float) -> void:
 	if fire_light:
 		fire_light.light_energy = 2.0 + sin(t * 13.0) * 0.25 + sin(t * 7.3) * 0.3
 
+func _goal_pos(g: String) -> Vector3:
+	if g == "camp": return CAMP
+	if symbols.has(g): return symbols[g].node.global_position
+	return party[0].global_position
+
 func _input_vec() -> Vector2:
 	return Input.get_vector("move_left", "move_right", "move_up", "move_down")
 
@@ -708,7 +724,7 @@ func _walk(delta: float) -> void:
 			auto_step += 1
 			print("PATH %s end at %s" % [auto_goal, ren.global_position])
 	elif auto and auto_goal != "":
-		var goal: Vector3 = CAMP if auto_goal == "camp" else (symbols[auto_goal].node.global_position if symbols.has(auto_goal) else ren.global_position)
+		var goal: Vector3 = _goal_pos(auto_goal)
 		# 高台の上からは坂を下り、川の向こうへは橋を通る
 		var bc := Terrain.river_c(Terrain.BRIDGE_X) if FLOOR == 1 else -999.0
 		if FLOOR == 1 and ren.global_position.y > 0.8 and Vector2(goal.x, goal.z).distance_to(Terrain.HILL) > Terrain.HILL_R:
@@ -1014,7 +1030,7 @@ func _say(cid: String, text: String) -> void:
 		skit_face.texture = null
 		(skit_box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = Color(1, 1, 1, 0.4)
 	else:
-		var c: Dictionary = D.CHARS.get(cid, {"name": {"pots": "ポッツ", "nine": "ナイン"}.get(cid, cid), "color": Color(1.0, 0.62, 0.3) if cid == "nine" else Color(0.45, 0.75, 0.9)})
+		var c: Dictionary = D.CHARS.get(cid, {"name": {"pots": "ポッツ", "nine": "ナイン", "maria": "マリア（通信）", "towner": "街の住人"}.get(cid, cid), "color": Color(1.0, 0.62, 0.3) if cid == "nine" else (Color(0.75, 0.6, 1.0) if cid == "maria" else Color(0.45, 0.75, 0.9))})
 		skit_name.text = c.name
 		skit_name.add_theme_color_override("font_color", c.color.lerp(Color.WHITE, 0.3))
 		skit_face.texture = Game.portrait(cid, "normal")
