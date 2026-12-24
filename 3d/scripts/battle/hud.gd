@@ -216,6 +216,12 @@ func _build() -> void:
 	help.position = Vector2(-450, -30)
 	help.custom_minimum_size = Vector2(900, 0)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# 地面の岩や草の上でも読めるよう、うすい帯を敷く
+	var hb := StyleBoxFlat.new()
+	hb.bg_color = Color(0.03, 0.03, 0.08, 0.5)
+	hb.set_corner_radius_all(8)
+	hb.content_margin_top = 2; hb.content_margin_bottom = 3
+	help.add_theme_stylebox_override("normal", hb)
 	root.add_child(help)
 	# レターボックス
 	letter_top = ColorRect.new(); letter_top.color = Color.BLACK

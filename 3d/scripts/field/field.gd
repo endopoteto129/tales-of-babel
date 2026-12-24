@@ -416,7 +416,7 @@ func _hill() -> void:
 		var pos := Vector3(Terrain.HILL.x + cos(a) * r, 0, Terrain.HILL.y + sin(a) * r)
 		var path: String = Arena.NAT + rocks[i % 3] + ".gltf"
 		var n := (load(path) as PackedScene).instantiate() as Node3D
-		n.position = pos + Vector3(0, Terrain.ground(pos.x, pos.z) - 0.6, 0)
+		n.position = pos + Vector3(0, min(Terrain.ground(pos.x, pos.z), Terrain.ground(pos.x + cos(a) * 1.5, pos.z + sin(a) * 1.5)) - 0.5, 0)   # 外側の低い地面に合わせて沈める
 		n.rotation.y = rng.randf() * TAU
 		n.scale = Vector3(1.7, rng.randf_range(1.1, 1.5), 1.7)
 		root.add_child(n)
@@ -552,6 +552,11 @@ func _ui() -> void:
 	help.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	help.position = Vector2(-220, -34)
 	help.name = "help"
+	var hb := StyleBoxFlat.new()   # 草の上でも読めるうすい帯
+	hb.bg_color = Color(0.03, 0.03, 0.08, 0.5)
+	hb.set_corner_radius_all(8)
+	hb.content_margin_left = 10; hb.content_margin_right = 10; hb.content_margin_top = 2; hb.content_margin_bottom = 3
+	help.add_theme_stylebox_override("normal", hb)
 	root.add_child(help)
 	prompt = _lbl("", 26, Color(1.0, 0.88, 0.45))
 	prompt.anchor_left = 0.5; prompt.anchor_right = 0.5; prompt.anchor_top = 1.0; prompt.anchor_bottom = 1.0
