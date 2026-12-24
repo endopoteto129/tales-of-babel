@@ -62,6 +62,7 @@ static func build(root: Node3D) -> void:
 	_stones(root)
 	_trees(root)
 	_tower(root)
+	_motes(root)
 
 static func _ground(root: Node3D) -> void:
 	var mi := MeshInstance3D.new()
@@ -109,6 +110,33 @@ static func _grass(root: Node3D) -> void:
 	root.add_child(mmi)
 
 const NAT := "res://assets/nature/"
+const WIND_MATS := ["Leaves", "Leaf", "Grass", "Flower", "Fern", "Plant", "Clover", "Bush"]
+static var _wind_cache := {}
+
+# 葉や草花のマテリアルを、風で揺れるシェーダーに差し替える（元テクスチャはそのまま使う）
+static func _windify(n: Node, amp: float) -> void:
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		for i in mesh.get_surface_count():
+			var m := mesh.surface_get_material(i) as BaseMaterial3D
+			if m == null:
+				continue
+			var hit := false
+			for k in WIND_MATS:
+				if m.resource_name.contains(k):
+					hit = true
+			if not hit:
+				continue
+			var key := "%s:%.3f" % [m.resource_name, amp]
+			if not _wind_cache.has(key):
+				var sm := ShaderMaterial.new()
+				sm.shader = preload("res://shaders/foliage_wind.gdshader")
+				sm.set_shader_parameter("albedo_tex", m.albedo_texture)
+				sm.set_shader_parameter("tint", m.albedo_color)
+				sm.set_shader_parameter("cutoff", m.alpha_scissor_threshold if m.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR else 0.2)
+				sm.set_shader_parameter("wind", amp)
+				_wind_cache[key] = sm
+			(mi as MeshInstance3D).set_surface_override_material(i, _wind_cache[key])
 
 static func _place(root: Node3D, name: String, pos: Vector3, yaw: float, sc: float) -> Node3D:
 	var path := NAT + name + ".gltf"
@@ -119,6 +147,10 @@ static func _place(root: Node3D, name: String, pos: Vector3, yaw: float, sc: flo
 	n.rotation.y = yaw
 	n.scale = Vector3.ONE * sc
 	root.add_child(n)
+	if name.begins_with("Rock") or name.begins_with("Pebble") or name.begins_with("Mushroom"):
+		return n
+	# 木は幹がしならないよう控えめ、草花は大きめに揺らす
+	_windify(n, 0.012 if name.contains("Tree") or name.begins_with("Pine") else 0.09)
 	return n
 
 # 石の輪（戦闘場の外周）と、まわりの岩・小石
@@ -192,3 +224,38 @@ static func _tower(root: Node3D) -> void:
 	pillar.material_override = Toon.add_mat(Color(0.6, 0.8, 1.0), 3, 0.18)
 	pillar.position = Vector3(30, 100, -120)
 	root.add_child(pillar)
+
+# 空中を漂う光の粒（塔の上から落ちる光の名残）。CPUParticlesなのでブラウザ版でも動く
+static func _motes(root: Node3D) -> void:
+	var p := CPUParticles3D.new()
+	p.amount = 160
+	p.lifetime = 9.0
+	p.preprocess = 9.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(30, 3, 30)
+	p.position = Vector3(0, 2.5, 0)
+	p.direction = Vector3(0.3, 1, 0.1)
+	p.spread = 40.0
+	p.gravity = Vector3(0, 0.02, 0)
+	p.initial_velocity_min = 0.08
+	p.initial_velocity_max = 0.3
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.2
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 0.95, 0.7, 0))
+	g.add_point(0.2, Color(1, 0.95, 0.7, 0.9))
+	g.add_point(0.8, Color(0.85, 1.0, 0.9, 0.7))
+	g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0))
+	p.color_ramp = g
+	var q := QuadMesh.new()
+	q.size = Vector2(0.06, 0.06)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = Color(1.6, 1.5, 1.1)
+	q.material = m
+	p.mesh = q
+	root.add_child(p)
