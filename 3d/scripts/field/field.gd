@@ -5,11 +5,15 @@ extends Node3D
 const D := preload("res://data/battle_data.gd")
 
 const LIMIT := 44.0
-const START := Vector3(0, 0, 17)
-const CAMP := Vector3(-12, 0, 9)
+# 層ごとに変わる値は var（第2層以降は field2.gd などが _init で上書きする）
+var START := Vector3(0, 0, 17)
+var CAMP := Vector3(-12, 0, 9)
+var FLOOR_NAME := "第1層　塔の草原"
+var FLOOR := 1
+var GOAL_TEXT := "目的：草原の北にいる巨獣を倒す"
 # 群れ：位置・編成（戦闘側の wave と同じ形）・見張りの半径
 # tutorial: 最初の2戦は操作ガイドつき（1=攻撃・術技・ロック、2=回避・ブースト・交代・連携）
-const GROUPS := {
+var GROUPS := {
 	"g_tut1": {"pos": Vector3(2, 0, 3), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "wolf"]}], "aggro": 6.0, "tutorial": 1},
 	"g_wolves": {"pos": Vector3(3, 0, -3), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "bat", "wolf"]}], "aggro": 8.0, "tutorial": 2},
 	"g_golem": {"pos": Vector3(20, 0, -9), "waves": [{"label": "ENCOUNTER", "enemies": ["golem", "wolf", "bat"]}], "aggro": 8.0},
@@ -33,16 +37,15 @@ const SEATS := [
 ]
 # 座りモーション(UAL Sitting_Idle)で、足元から腰までの高さ(m)
 const HIPS := {"ren": 0.6, "angie": 0.59, "john": 0.66, "sona": 0.54, "nine": 0.43}
-const SKIT := {
+var SKIT := {
 	"title": "塔の中の空",
 	"lines": [
-		["angie", "ねえ、ここって塔の中なんだよね？　なんで空があるの？"],
+		["nine", "ねえレン、ここって塔の中なんだよね？　なんで空があるの？"],
 		["pots", "当機の観測では、天井までおよそ四百メートル。あの青は光の層です"],
-		["sona", "つまり作り物の空ってこと。きれいなぶん、余計に気味が悪いわね"],
-		["john", "作り物でも風は気持ちいいぞ。休めるうちに休んでおけ"],
-		["angie", "レンはどう思う？"],
+		["nine", "作り物の空なんだ……。でも、きれい！"],
 		["ren", "……空が本物かどうかは、どうでもいい。上に行けば分かる"],
-		["angie", "もー、そういうとこ！"],
+		["nine", "レンって、いつもそういう言い方するよね"],
+		["ren", "……そうか"],
 		["pots", "補足。上層へ続く光の柱は、北にいる巨獣の縄張りの先です"],
 		["ren", "なら、そいつを片付けるまでだ"],
 	],
@@ -55,6 +58,7 @@ var cam_pitch := -0.3
 var cam_dist := 6.2
 var cam_focus := Vector3.ZERO
 var party: Array = []          # Humanoid（先頭がレン）
+var roster: Array = []         # party と同じ順のキャラid
 var pots: Creature
 var nine: Humanoid
 var beast: Creature            # ナイン救出の場面だけに出る、弱った巨獣
@@ -94,16 +98,8 @@ func _ready() -> void:
 	for id in GROUPS:
 		var gp: Vector3 = GROUPS[id].pos
 		Arena.clear_zones.append([Vector2(gp.x, gp.z), 9.0 if id == "g_boss" else 6.0])
-	# 草を生やさない所：焚き火のまわりと、巨獣の踏み荒らした寝床（救出の芝居の舞台）
-	var bp0: Vector3 = GROUPS.g_boss.pos
-	Arena.grass_clear = [[Vector2(CAMP.x, CAMP.z), 4.2], [Vector2(bp0.x, bp0.z + 4.0), 7.5]]
-	# 起伏：川と高台。坂・橋のたもと・高台の上には木や岩を置かない
-	Arena.height = Terrain.ground
-	Arena.steep = Terrain.slope
-	var bc := Terrain.river_c(Terrain.BRIDGE_X)
-	for c in [Vector2(11, 5), Vector2(14, 5), Vector2(18, 5), Vector2(22, 5), Terrain.HILL, Vector2(Terrain.BRIDGE_X, bc + 7.0), Vector2(Terrain.BRIDGE_X, bc - 7.0)]:
-		Arena.clear_zones.append([c, 4.0 if c != Terrain.HILL else 7.5])
-	Arena.prop_clear = [[Terrain.HILL, Terrain.HILL_R + 7.0]]
+	Game.floor_no = FLOOR
+	_terrain_setup()
 	Arena.build(self)
 	Arena.grass_clear = []
 	Arena.prop_clear = []
@@ -123,8 +119,10 @@ func _ready() -> void:
 	if Game.has_field_pos:
 		start = Game.field_pos
 		cam_yaw = Game.field_yaw
-	for i in D.PARTY.size():
-		var h := Humanoid.new().setup(D.PARTY[i])
+	_floor_flags()
+	roster = Game.party()
+	for i in roster.size():
+		var h := Humanoid.new().setup(roster[i])
 		add_child(h)
 		h.position = start + Vector3(0, 0, 1.4 * i).rotated(Vector3.UP, cam_yaw)
 		h.rotation.y = cam_yaw
@@ -138,18 +136,12 @@ func _ready() -> void:
 	for i in 30:
 		trail.append(start + Vector3(0, 0, 0.25 * i).rotated(Vector3.UP, cam_yaw))
 	for n in party + [nine, pots]:
-		(n as Node3D).position.y = Terrain.walk_y(n.position.x, n.position.z)
+		(n as Node3D).position.y = _walk_y(n.position.x, n.position.z)
 	# キャラは別レイヤーへ：地面に落とす土や影のデカールがキャラに映り込まないように（戦闘の actor.gd と同じ）
 	for n in party + [nine, pots]:
 		_layer2(n)
 	_camp()
-	_river()
-	_bridge()
-	_hill()
-	var lair := Node3D.new()
-	lair.position = GROUPS.g_boss.pos + Vector3(0, 0, 4.0)
-	add_child(lair)
-	_dirt(lair, 17.0)
+	_stage()
 	_symbols()
 	_ui()
 	cam_focus = party[0].global_position + Vector3(0, 1.4, 0)
@@ -157,10 +149,12 @@ func _ready() -> void:
 	if Game.has_field_pos:
 		Fx.flash_in(0.5)
 		_toast("戦闘に勝利した")
-		if Game.defeated.get("g_boss", false) and not Game.flags.get("f1_clear", false):
+		if FLOOR == 1 and Game.defeated.get("g_boss", false) and not Game.flags.get("f1_clear", false):
 			_rescue.call_deferred()
+		else:
+			_after_battle()
 	elif not test_rescue:
-		_banner("第1層　塔の草原")
+		_banner(FLOOR_NAME)
 	if test_rescue:
 		_rescue.call_deferred()
 	if auto:
@@ -169,6 +163,55 @@ func _ready() -> void:
 			if a.begins_with("--fieldgo="):
 				g = a.substr(10)
 		auto_goal = g if g != "" else _auto_next()
+
+# ---------------- 層ごとの差し替え口（第1層の中身）
+func _terrain_setup() -> void:
+	Arena.mood = Callable()
+	Arena.bare_rects = []
+	# 草を生やさない所：焚き火のまわりと、巨獣の踏み荒らした寝床（救出の芝居の舞台）
+	var bp0: Vector3 = GROUPS.g_boss.pos
+	Arena.grass_clear = [[Vector2(CAMP.x, CAMP.z), 4.2], [Vector2(bp0.x, bp0.z + 4.0), 7.5]]
+	# 起伏：川と高台。坂・橋のたもと・高台の上には木や岩を置かない
+	Arena.height = Terrain.ground
+	Arena.steep = Terrain.slope
+	var bc := Terrain.river_c(Terrain.BRIDGE_X)
+	for c in [Vector2(11, 5), Vector2(14, 5), Vector2(18, 5), Vector2(22, 5), Terrain.HILL, Vector2(Terrain.BRIDGE_X, bc + 7.0), Vector2(Terrain.BRIDGE_X, bc - 7.0)]:
+		Arena.clear_zones.append([c, 4.0 if c != Terrain.HILL else 7.5])
+	Arena.prop_clear = [[Terrain.HILL, Terrain.HILL_R + 7.0]]
+
+func _stage() -> void:
+	_river()
+	_bridge()
+	_hill()
+	var lair := Node3D.new()
+	lair.position = GROUPS.g_boss.pos + Vector3(0, 0, 4.0)
+	add_child(lair)
+	_dirt(lair, 17.0)
+
+func _after_battle() -> void:
+	pass
+
+# 物語の途中で仲間が加わる：フィールドの一行に足す（戦闘は次から一緒）
+func _join(h: Humanoid, cid: String) -> void:
+	Game.flags["join_" + cid] = true
+	if not roster.has(cid):
+		roster.append(cid)
+		party.append(h)
+	_layer2(h)
+
+# 層に入った時点の加入状況など（第2層は入口でアンジー、広場でソナ）
+func _floor_flags() -> void:
+	pass
+
+# 自動テストの道選び（層ごとに、壁や門を回り込む）
+func _auto_route(goal: Vector3, _from: Vector3) -> Vector3:
+	return goal
+
+func _walkable(x: float, z: float) -> bool:
+	return Terrain.walkable(x, z)
+
+func _walk_y(x: float, z: float) -> float:
+	return Terrain.walk_y(x, z)
 
 # ---------------- 舞台
 func _camp() -> void:
@@ -490,7 +533,10 @@ func _view_cut() -> void:
 	for f in party + [nine]:
 		(f as Humanoid).run = 0.0
 	# 一行を崖の縁に横一列で並べ、真後ろの少し上から背中ごしに見下ろす
-	var row := [[party[0], 0.0], [party[1], -1.1], [party[2], 1.1], [party[3], 2.2], [nine, -2.2], [pots, 3.2]]
+	var row := [[nine, -1.1], [pots, 1.2]]
+	var offs := [0.0, -2.2, 1.1, 2.2]
+	for i in party.size():
+		row.append([party[i], offs[i]])
 	for r in row:
 		var n: Node3D = r[0]
 		var px: float = VIEW.x + float(r[1])
@@ -504,10 +550,10 @@ func _view_cut() -> void:
 	var eye := Vector3(VIEW.x - 0.8, top + 3.8, VIEW.z + 7.2)
 	_shot(eye, Vector3(VIEW.x - 1.0, top - 1.0, VIEW.z - 16.0))
 	await _shot(eye + Vector3(-0.4, 0.3, 0.4), Vector3(VIEW.x - 5.0, top - 2.2, VIEW.z - 22.0), 2.6)
-	await _say("angie", "わあ……ここからだと、草原がぜんぶ見える！")
-	await _say("john", "北の川の向こうが、巨獣の寝床か。渡れるのは、あの橋だけだな")
+	await _say("nine", "わあ……ここからだと、草原がぜんぶ見える！")
+	await _say("pots", "北の川の向こうに、巨獣の反応。渡れるのは、あの橋だけです")
 	await _shot(eye + Vector3(0.0, 0.6, 0.8), Vector3(28.0, 26.0, -142.0), 2.2)
-	await _say("sona", "光の柱……近くで見るほど、遠く感じるのね")
+	await _say("nine", "光の柱……近くで見るほど、遠く感じるね")
 	await _say("ren", "……行くぞ")
 	for nm in ["help", "area", "goal"]:
 		ui.get_child(0).get_node(nm).visible = true
@@ -552,11 +598,11 @@ func _ui() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(root)
-	var area := _lbl("第1層　塔の草原", 26, Color(1, 0.95, 0.85))
+	var area := _lbl(FLOOR_NAME, 26, Color(1, 0.95, 0.85))
 	area.position = Vector2(28, 22)
 	area.name = "area"
 	root.add_child(area)
-	var goal := _lbl("目的：草原の北にいる巨獣を倒す", 18, Color(0.85, 0.9, 1.0), 6)
+	var goal := _lbl(GOAL_TEXT, 18, Color(0.85, 0.9, 1.0), 6)
 	goal.position = Vector2(30, 58)
 	goal.name = "goal"
 	root.add_child(goal)
@@ -629,7 +675,10 @@ func _toast(text: String) -> void:
 
 # ---------------- 毎フレーム
 func _process(delta: float) -> void:
+	var t0 := t
 	t += delta
+	if "--dbg" in OS.get_cmdline_user_args() and int(t0 / 3.0) != int(t / 3.0):
+		print("DBG t=%.0f state=%s goal=%s ren=%s" % [t, state, auto_goal, party[0].global_position])
 	_fire(delta)
 	_symbols_step(delta)
 	match state:
@@ -651,6 +700,11 @@ func _fire(_delta: float) -> void:
 	if fire_light:
 		fire_light.light_energy = 2.0 + sin(t * 13.0) * 0.25 + sin(t * 7.3) * 0.3
 
+func _goal_pos(g: String) -> Vector3:
+	if g == "camp": return CAMP
+	if symbols.has(g): return symbols[g].node.global_position
+	return party[0].global_position
+
 func _input_vec() -> Vector2:
 	return Input.get_vector("move_left", "move_right", "move_up", "move_down")
 
@@ -670,16 +724,17 @@ func _walk(delta: float) -> void:
 			auto_step += 1
 			print("PATH %s end at %s" % [auto_goal, ren.global_position])
 	elif auto and auto_goal != "":
-		var goal: Vector3 = CAMP if auto_goal == "camp" else (symbols[auto_goal].node.global_position if symbols.has(auto_goal) else ren.global_position)
+		var goal: Vector3 = _goal_pos(auto_goal)
 		# 高台の上からは坂を下り、川の向こうへは橋を通る
-		var bc := Terrain.river_c(Terrain.BRIDGE_X)
-		if ren.global_position.y > 0.8 and Vector2(goal.x, goal.z).distance_to(Terrain.HILL) > Terrain.HILL_R:
+		var bc := Terrain.river_c(Terrain.BRIDGE_X) if FLOOR == 1 else -999.0
+		if FLOOR == 1 and ren.global_position.y > 0.8 and Vector2(goal.x, goal.z).distance_to(Terrain.HILL) > Terrain.HILL_R:
 			goal = Vector3(23, 0, 5) if ren.global_position.x > 23.5 else Vector3(8, 0, 5)
 		elif goal.z < bc and ren.global_position.z > bc:
 			if ren.global_position.z > bc + Terrain.BRIDGE_HALF - 0.3 and abs(ren.global_position.x - Terrain.BRIDGE_X) > 0.4:
 				goal = Vector3(Terrain.BRIDGE_X, 0, bc + Terrain.BRIDGE_HALF + 1.0)
 			else:
 				goal = Vector3(Terrain.BRIDGE_X, 0, bc - Terrain.BRIDGE_HALF - 1.5)
+		goal = _auto_route(goal, ren.global_position)
 		var to := goal - ren.global_position
 		to.y = 0
 		if to.length() > 0.3:
@@ -720,15 +775,15 @@ func _push_out(n: Node3D, prev: Vector3) -> void:
 	if p.length() > LIMIT:
 		p = p.normalized() * LIMIT
 	# 川・崖は越えられない。軸ごとに試して、壁沿いには滑らせる
-	if not Terrain.walkable(p.x, p.y):
-		if Terrain.walkable(p.x, prev.z):
+	if not _walkable(p.x, p.y):
+		if _walkable(p.x, prev.z):
 			p.y = prev.z
-		elif Terrain.walkable(prev.x, p.y):
+		elif _walkable(prev.x, p.y):
 			p.x = prev.x
 		else:
 			p = Vector2(prev.x, prev.z)
 	n.position.x = p.x; n.position.z = p.y
-	n.position.y = Terrain.walk_y(p.x, p.y)
+	n.position.y = _walk_y(p.x, p.y)
 
 func _followers(delta: float) -> void:
 	var list: Array = party.slice(1)
@@ -777,9 +832,9 @@ func _symbols_step(delta: float) -> void:
 			if to.length() > 0.2:
 				mv = to.normalized() * 1.2
 		var np := node.position + mv * delta
-		if Terrain.walkable(np.x, np.z):
+		if _walkable(np.x, np.z):
 			node.position = np
-		node.position.y = Terrain.walk_y(node.position.x, node.position.z)
+		node.position.y = _walk_y(node.position.x, node.position.z)
 		for c in s.members:
 			var cr: Creature = c
 			cr.moving = clamp(mv.length() / 2.0, 0.0, 1.0)
@@ -820,6 +875,7 @@ func _check_encounter() -> void:
 func _encounter(id: String) -> void:
 	state = "leaving"
 	var ren: Node3D = party[0]
+	Game.floor_no = FLOOR
 	Game.encounter = {"id": id, "waves": GROUPS[id].waves, "tutorial": GROUPS[id].get("tutorial", 0)}
 	Game.field_pos = ren.global_position
 	Game.field_yaw = cam_yaw
@@ -878,7 +934,9 @@ func _seat_party() -> void:
 		var n: int = st.who.size()
 		for j in n:
 			var cid: String = st.who[j]
-			var h: Humanoid = nine if cid == "nine" else party[D.PARTY.find(cid)]
+			if cid != "nine" and not roster.has(cid):
+				continue   # まだ仲間になっていない人の席は空ける
+			var h: Humanoid = nine if cid == "nine" else party[roster.find(cid)]
 			var off := (j - (n - 1) * 0.5) * 0.8
 			h.position = center + inward * 0.37 + tang * off
 			h.position.y = float(st.top) - (float(HIPS[cid]) - 0.1)
@@ -914,7 +972,7 @@ func _skit_next() -> void:
 	skit_text.text = lines[skit_i][1]
 	skit_face.texture = Game.portrait(cid, "normal")
 	(skit_box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = c.color
-	var idx := D.PARTY.find(cid)
+	var idx := roster.find(cid)
 	if idx >= 0:
 		(party[idx] as Humanoid).play("sit_talk")
 	skit_wait = 0.0
@@ -972,7 +1030,7 @@ func _say(cid: String, text: String) -> void:
 		skit_face.texture = null
 		(skit_box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = Color(1, 1, 1, 0.4)
 	else:
-		var c: Dictionary = D.CHARS.get(cid, {"name": {"pots": "ポッツ", "nine": "ナイン"}.get(cid, cid), "color": Color(1.0, 0.62, 0.3) if cid == "nine" else Color(0.45, 0.75, 0.9)})
+		var c: Dictionary = D.CHARS.get(cid, {"name": {"pots": "ポッツ", "nine": "ナイン", "maria": "マリア（通信）", "towner": "街の住人"}.get(cid, cid), "color": Color(1.0, 0.62, 0.3) if cid == "nine" else (Color(0.75, 0.6, 1.0) if cid == "maria" else Color(0.45, 0.75, 0.9))})
 		skit_name.text = c.name
 		skit_name.add_theme_color_override("font_color", c.color.lerp(Color.WHITE, 0.3))
 		skit_face.texture = Game.portrait(cid, "normal")

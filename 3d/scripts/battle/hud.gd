@@ -2,6 +2,7 @@
 extends CanvasLayer
 
 var battle: Node
+var roster: Array = []   # 戦う仲間のid（加入している人だけ）
 var font_b: Font = preload("res://assets/fonts/NotoSansJP-Bold.ttf")
 var root: Control
 var panels := {}
@@ -73,14 +74,14 @@ func _panel_style(col: Color, alpha := 0.62) -> StyleBoxFlat:
 func _build() -> void:
 	var D := preload("res://data/battle_data.gd")
 	# 仲間パネル（右下）
-	for i in D.PARTY.size():
-		var cid: String = D.PARTY[i]
+	for i in roster.size():
+		var cid: String = roster[i]
 		var c: Dictionary = D.CHARS[cid]
 		var p := Panel.new()
 		p.add_theme_stylebox_override("panel", _panel_style(c.color))
 		p.size = Vector2(250, 62)
 		p.anchor_left = 1.0; p.anchor_right = 1.0; p.anchor_top = 1.0; p.anchor_bottom = 1.0
-		p.position = Vector2(-270, -86 - (D.PARTY.size() - 1 - i) * 68)
+		p.position = Vector2(-270, -86 - (roster.size() - 1 - i) * 68)
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(p)
 		var key := _lbl(str(i + 1), 22, Color(1, 1, 1, 0.9), 7)

@@ -21,6 +21,18 @@ var has_field_pos := false
 var encounter := {}            # フィールドで触れた群れ {id, waves}。空なら単体のバトルサンプル
 var field_yaw := 0.0
 var camped := false
+# 仲間の加入（2D版の物語の順）：レンは最初から。アンジー・ソナは第2層、ジョンはさらに後
+func party() -> Array:
+	var p := ["ren"]
+	for c in ["angie", "sona", "john"]:
+		if flags.get("join_" + c, false):
+			p.append(c)
+	return p
+
+var floor_no := 1             # いまいる層（戦闘から戻るフィールドを選ぶ）
+
+func field_scene() -> String:
+	return "res://scenes/field.tscn" if floor_no <= 1 else "res://scenes/field%d.tscn" % floor_no
 var test_mode := ""            # コマンドライン引数で自動テスト
 
 var _bgm: AudioStreamPlayer
