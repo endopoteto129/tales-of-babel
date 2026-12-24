@@ -7,6 +7,22 @@ static var clear_zones: Array = []
 static var obstacles: Array = []
 # 草を生やさない円 [Vector2中心, 半径]（焚き火のまわりなど）
 static var grass_clear: Array = []
+# フィールドの起伏：(x, z) -> 高さ。空なら平地（戦闘場）
+# 小物（草花も含む）を一切置かない円 [Vector2, 半径]。草は生える（高台の上など）
+static var prop_clear: Array = []
+static var height: Callable = Callable()
+static var steep: Callable = Callable()   # (x, z) -> 傾き。草や小物を崖・水に置かないため
+
+static func h(x: float, z: float) -> float:
+	return height.call(x, z) if height.is_valid() else 0.0
+
+# 草や小物を置いてよいか（水の中・崖の面はだめ）
+static func placeable(x: float, z: float) -> bool:
+	if not height.is_valid():
+		return true
+	if h(x, z) < -0.3:
+		return false
+	return not steep.is_valid() or steep.call(x, z) < 0.7
 
 static func build(root: Node3D) -> void:
 	obstacles.clear()
@@ -77,12 +93,60 @@ static func build(root: Node3D) -> void:
 	_motes(root)
 
 static func _ground(root: Node3D) -> void:
+	if height.is_valid():
+		_ground_hf(root)
+		return
 	var mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(400, 400)
 	pm.subdivide_width = 1
 	pm.subdivide_depth = 1
 	mi.mesh = pm
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/ground.gdshader")
+	mi.material_override = m
+	root.add_child(mi)
+
+# 起伏のある地面：中央 ±54m を 0.5m 格子の高さ場で、その外は平らな帯で囲む
+static func _ground_hf(root: Node3D) -> void:
+	var half := 54.0
+	var stp := 0.5
+	var n := int(half * 2.0 / stp)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hs := PackedFloat32Array()
+	hs.resize((n + 1) * (n + 1))
+	for j in n + 1:
+		for i in n + 1:
+			hs[j * (n + 1) + i] = h(-half + i * stp, -half + j * stp)
+	for j in n + 1:
+		for i in n + 1:
+			var x := -half + i * stp
+			var z := -half + j * stp
+			var hl: float = hs[j * (n + 1) + max(i - 1, 0)]
+			var hr: float = hs[j * (n + 1) + min(i + 1, n)]
+			var hd: float = hs[max(j - 1, 0) * (n + 1) + i]
+			var hu: float = hs[min(j + 1, n) * (n + 1) + i]
+			st.set_normal(Vector3(hl - hr, 2.0 * stp, hd - hu).normalized())
+			st.add_vertex(Vector3(x, hs[j * (n + 1) + i], z))
+	for j in n:
+		for i in n:
+			var a := j * (n + 1) + i
+			st.add_index(a); st.add_index(a + 1); st.add_index(a + n + 1)
+			st.add_index(a + 1); st.add_index(a + n + 2); st.add_index(a + n + 1)
+	# 外周：平らな帯4枚
+	var big := 200.0
+	var ring := [[-big, -big, big, -half], [-big, half, big, big], [-big, -half, -half, half], [half, -half, big, half]]
+	for r in ring:
+		var b := (n + 1) * (n + 1) + ring.find(r) * 4
+		st.set_normal(Vector3.UP); st.add_vertex(Vector3(r[0], 0, r[1]))
+		st.set_normal(Vector3.UP); st.add_vertex(Vector3(r[2], 0, r[1]))
+		st.set_normal(Vector3.UP); st.add_vertex(Vector3(r[2], 0, r[3]))
+		st.set_normal(Vector3.UP); st.add_vertex(Vector3(r[0], 0, r[3]))
+		st.add_index(b); st.add_index(b + 1); st.add_index(b + 2)
+		st.add_index(b); st.add_index(b + 2); st.add_index(b + 3)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/ground.gdshader")
 	mi.material_override = m
@@ -109,7 +173,11 @@ static func _grass(root: Node3D) -> void:
 		var sc := rng.randf_range(0.6, 1.5) * (0.6 if r < 21.0 else 1.0)
 		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.6), sc))
 		b = b.rotated(Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(), rng.randf_range(0, 0.3))
-		mm.set_instance_transform(i, Transform3D(b, Vector3(cos(a) * r, 0, sin(a) * r)))
+		var gx := cos(a) * r
+		var gz := sin(a) * r
+		if not placeable(gx, gz):
+			b = b.scaled(Vector3.ZERO)
+		mm.set_instance_transform(i, Transform3D(b, Vector3(gx, h(gx, gz), gz)))
 		mm.set_instance_color(i, Color(rng.randf(), rng.randf(), 0))
 	_grass_node(root, mm)
 
@@ -182,7 +250,7 @@ static func _grass_pc(root: Node3D) -> void:
 					if dz < z[1] and rng.randf() > smoothstep(z[1] - 1.0, z[1], dz):
 						skip = true
 					edge = min(edge, smoothstep(z[1] - 1.0, z[1] + 2.0, dz))
-				if skip:
+				if skip or not placeable(p.x, p.y):
 					continue
 				# 土の広場(半径約7m)の縁は確率で薄くする
 				if r < 9.5 and rng.randf() > smoothstep(6.3, 9.5, r):
@@ -191,7 +259,7 @@ static func _grass_pc(root: Node3D) -> void:
 				var hs: float = lerp(0.75, 1.45, smoothstep(0.25, 0.75, cl)) * (0.85 if r < 21.0 else 1.0) * lerp(0.35, 1.0, edge)
 				var sc := rng.randf_range(0.8, 1.25)
 				var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * hs * rng.randf_range(0.85, 1.2), sc))
-				xs.append([Transform3D(b, Vector3(p.x, 0, p.y)), Color(rng.randf(), rng.randf(), 0)])
+				xs.append([Transform3D(b, Vector3(p.x, h(p.x, p.y), p.y)), Color(rng.randf(), rng.randf(), 0)])
 			if xs.is_empty():
 				continue
 			for lod in 2:
@@ -259,6 +327,12 @@ static func _place(root: Node3D, name: String, pos: Vector3, yaw: float, sc: flo
 	for z in grass_clear:
 		if Vector2(pos.x, pos.z).distance_to(z[0]) < z[1] + 1.0:
 			return null
+	if not placeable(pos.x, pos.z):
+		return null
+	for z in prop_clear:
+		if Vector2(pos.x, pos.z).distance_to(z[0]) < z[1]:
+			return null
+	pos.y += h(pos.x, pos.z)
 	var solid := name.contains("Tree") or name.begins_with("Pine") or name.begins_with("Rock") or name.begins_with("Bush")
 	if solid:
 		for z in clear_zones:

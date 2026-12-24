@@ -174,6 +174,8 @@ func _start_combo(i: int) -> void:
 
 func _start_arte(ar: Dictionary) -> void:
 	ag -= float(ar.ag)
+	if controlled:
+		battle.tut_note("arte")
 	cur = ar
 	cur_is_arte = true
 	combo_i = -1
@@ -235,6 +237,8 @@ func _move(delta: float) -> void:
 		cur = {}
 
 func _start_dodge() -> void:
+	if controlled:
+		battle.tut_note("dodge")
 	state = "dodge"
 	st_t = 0.0
 	var d := move_in if move_in.length() > 0.2 else -forward()
@@ -375,6 +379,16 @@ func _ai(delta: float) -> void:
 	var tg: Node3D = battle.ai_target(self)
 	target = tg
 	if tg == null:
+		if battle.tut_solo:
+			# 操作ガイドの間は、その場で見守る（近い敵の方を向くだけ）
+			var en: Array = battle._alive_enemies()
+			if not en.is_empty():
+				face_dir(flat_dir_to(en[0].global_position), 0.05)
+			# 近すぎたら一歩さがって、レンの戦いをカメラからふさがない
+			var lead: Node3D = battle.leader()
+			if lead and global_position.distance_to(lead.global_position) < 4.5:
+				move_in = -flat_dir_to(lead.global_position) * 0.5
+			return
 		# 敵がいないときは操作キャラについていく
 		var lead: Node3D = battle.leader()
 		if lead and lead != self and global_position.distance_to(lead.global_position) > 3.0:

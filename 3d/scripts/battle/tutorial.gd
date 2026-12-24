@@ -1,0 +1,122 @@
+# フィールド最初の2戦で、操作を1つずつ案内する（できたら✓を出して次へ）
+extends Node
+
+const STEPS := {
+	1: [
+		{"key": "hit", "n": 3, "text": "J：通常攻撃　敵に3回当てよう", "solo": true},
+		{"key": "arte", "n": 1, "text": "K / L / U：術技　AGを使う強い技", "solo": true},
+		{"key": "lock", "n": 1, "text": "Tab：狙う敵を切り替える", "solo": true},
+		{"key": "win", "n": 1, "text": "残りの敵を倒そう"},
+	],
+	2: [
+		{"key": "dodge", "n": 1, "text": "Space：回避　攻撃に合わせるとジャスト回避"},
+		{"key": "boost", "n": 1, "text": "1〜4：ゲージが溜まった仲間のブースト攻撃", "fill": true},
+		{"key": "switch", "n": 1, "text": "C：操作するキャラを入れ替える"},
+		{"key": "strike", "n": 1, "text": "弱った敵に ▼ が出たら F：連携フィニッシュ"},
+	],
+}
+
+var battle: Node
+var steps: Array = []
+var i := 0
+var count := 0
+var next_t := -1.0
+var step_t := 0.0
+var panel: Panel
+var head: Label
+var body: Label
+var bar: ProgressBar
+
+func setup(b: Node, which: int) -> Node:
+	battle = b
+	steps = STEPS.get(which, [])
+	return self
+
+func _ready() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 6
+	add_child(layer)
+	panel = Panel.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.04, 0.05, 0.1, 0.72)
+	st.set_corner_radius_all(10)
+	st.border_color = Color(1.0, 0.85, 0.4, 0.6)
+	st.border_width_left = 4
+	panel.add_theme_stylebox_override("panel", st)
+	# 右上：中央上の敵の体力バー、左上のヒット数と重ならない位置
+	panel.anchor_left = 1.0; panel.anchor_right = 1.0
+	panel.position = Vector2(-560, 64)
+	panel.size = Vector2(540, 74)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(panel)
+	head = _lbl(17, Color(1.0, 0.85, 0.4))
+	head.position = Vector2(18, 6)
+	panel.add_child(head)
+	body = _lbl(24, Color.WHITE)
+	body.position = Vector2(18, 30)
+	panel.add_child(body)
+	_show()
+
+func _lbl(sz: int, col: Color) -> Label:
+	var l := Label.new()
+	l.add_theme_font_override("font", preload("res://assets/fonts/NotoSansJP-Bold.ttf"))
+	l.add_theme_font_size_override("font_size", sz)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_outline_color", Color(0.03, 0.03, 0.08))
+	l.add_theme_constant_override("outline_size", 6)
+	return l
+
+func _show() -> void:
+	if i >= steps.size():
+		battle.tut_solo = false
+		var tw := create_tween()
+		tw.tween_property(panel, "modulate:a", 0.0, 0.5)
+		return
+	var s: Dictionary = steps[i]
+	count = 0
+	step_t = 0.0
+	var was_solo: bool = battle.tut_solo
+	battle.tut_solo = s.get("solo", false)
+	if i == 0 and battle.tut_solo:
+		battle.hud.chat("angie", "まずはレンだけでやってみて。あたしたちは見てるから！")
+	elif was_solo and not battle.tut_solo:
+		battle.hud.chat("john", "よし、ここからは全員でいくぞ！")
+	head.text = "操作ガイド　%d / %d" % [i + 1, steps.size()]
+	body.text = s.text + ("（0 / %d）" % int(s.n) if int(s.n) > 1 else "")
+	body.add_theme_color_override("font_color", Color.WHITE)
+	panel.modulate.a = 1.0
+	panel.scale = Vector2(1, 1)
+	if s.get("fill", false):
+		# ブーストの練習：操作キャラ以外の1人のゲージを満タンにしておく
+		for f in battle._alive_party():
+			if f != battle.ctrl:
+				f.boost = 100.0
+				break
+
+func note(key: String) -> void:
+	if i >= steps.size() or next_t > 0.0:
+		return
+	var s: Dictionary = steps[i]
+	if key != s.key and key != "win":
+		return
+	count += 1
+	if int(s.n) > 1 and count < int(s.n):
+		body.text = "%s（%d / %d）" % [s.text, count, int(s.n)]
+	if count >= int(s.n) or key == "win":
+		print("TUT %d step %d done (%s)" % [steps.size(), i + 1, key])
+		body.text = "✓ " + s.text
+		body.add_theme_color_override("font_color", Color(0.6, 1.0, 0.65))
+		Game.sfx("select", -4, 1.4)
+		next_t = 0.9 if key != "win" else 99.0
+
+func _process(delta: float) -> void:
+	step_t += delta
+	# 自動テスト：ボタン操作でしか進まない手順は、少し待って進めたことにする
+	if battle.auto and i < steps.size() and next_t <= 0.0 and steps[i].key in ["arte", "lock", "switch", "dodge", "strike"] and step_t > 1.5:
+		note(steps[i].key)
+	if next_t > 0.0:
+		next_t -= delta / max(Engine.time_scale, 0.001)
+		if next_t <= 0.0:
+			next_t = -1.0
+			i += 1
+			_show()

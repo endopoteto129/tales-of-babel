@@ -5,7 +5,10 @@ uniform vec4 grass_a : source_color = vec4(0.24, 0.36, 0.16, 1.0);
 uniform vec4 grass_b : source_color = vec4(0.42, 0.52, 0.22, 1.0);
 uniform vec4 path_col : source_color = vec4(0.5, 0.43, 0.32, 1.0);
 uniform vec4 shade : source_color = vec4(0.55, 0.6, 0.78, 1.0);
+uniform vec4 rock_col : source_color = vec4(0.46, 0.43, 0.4, 1.0);
+uniform vec4 bed_col : source_color = vec4(0.36, 0.33, 0.27, 1.0);
 varying vec3 wpos;
+varying float wup;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -22,6 +25,7 @@ float cloud_shadow(vec2 xz, float t) {
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wup = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
 }
 
 void fragment() {
@@ -37,7 +41,14 @@ void fragment() {
 	float mott = noise(wpos.xz * 0.6) * 0.6 + noise(wpos.xz * 3.1) * 0.4;
 	vec3 dirt = path_col.rgb * (0.82 + mott * 0.3);
 	dirt = mix(dirt, g * 0.9, smoothstep(0.55, 0.85, noise(wpos.xz * 2.3)) * (1.0 - pathv) * 0.8);
-	ALBEDO = mix(g, dirt, p) * cloud_shadow(wpos.xz, TIME);
+	vec3 col = mix(g, dirt, p);
+	// 起伏のあるフィールド用：急な斜面は岩肌（横縞の地層）、水の下は川底の砂利
+	float strata = noise(vec2(wpos.x * 0.4 + wpos.z * 0.4, wpos.y * 3.5)) * 0.5 + noise(wpos.xz * 1.3) * 0.5;
+	vec3 rock = rock_col.rgb * (0.78 + strata * 0.4);
+	col = mix(col, rock, smoothstep(0.82, 0.62, wup));
+	vec3 bed = bed_col.rgb * (0.8 + mott * 0.35);
+	col = mix(col, bed, smoothstep(-0.15, -0.45, wpos.y));
+	ALBEDO = col * cloud_shadow(wpos.xz, TIME);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }
