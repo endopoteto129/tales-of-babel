@@ -43,6 +43,7 @@ func setup(k: String) -> Creature:
 		"bat": _bat()
 		"beast": _beast()
 		"golem": _golem()
+		"wisp": _wisp()
 	if MODELS.has(k) and ResourceLoader.exists(MODELS[k].path):
 		_use_model(k)
 	return self
@@ -229,6 +230,39 @@ func _bat() -> void:
 	Toon.part(body, Toon.cyl(0.0, 0.025, 0.06, 4), _m(Color(1, 1, 1), 0.0), Vector3(0.05, -0.1, -0.24), Vector3(180, 0, 0))
 	head = body
 
+# 第2層の光の玉（ウィスプ）：体のない光の現象。芯・輝き・まわりを回る小さな火の粉
+const _ORB := preload("res://shaders/glow_orb.gdshader")
+var orbs: Array = []
+
+func _orb(parent: Node3D, r: float, c: Color, sd: float) -> MeshInstance3D:
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	var m := ShaderMaterial.new()
+	m.shader = _ORB
+	m.set_shader_parameter("color", c)
+	m.set_shader_parameter("seed", sd)
+	var mi := Toon.part(parent, q, m, Vector3.ZERO, Vector3.ZERO, Vector3.ONE * r)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.layers = 2
+	return mi
+
+func _wisp() -> void:
+	size = 0.5
+	body.position.y = 1.5
+	var c := Color(0.55, 0.85, 1.0)
+	_orb(body, 1.9, c, randf() * 10.0)
+	# 芯：輪郭なしの光る球（ヒット時の白フラッシュ用に _mats へ）
+	var core := Toon.part(body, Toon.sphere(0.16, 8, 12), _m(Color(0.85, 0.97, 1.0), 0.0, 2.5), Vector3.ZERO)
+	core.layers = 2
+	for i in 3:
+		var sp := Toon.pivot(body, Vector3.ZERO)
+		sp.rotation_degrees = Vector3(randf_range(-50, 50), randf() * 360.0, 0)
+		var o := _orb(sp, 0.42, Color(0.75, 0.6, 1.0), float(i) * 3.1)
+		o.position = Vector3(0.55, 0, 0)
+		orbs.append(sp)
+	_eyes(body, Vector3(0, 0.03, -0.14), 0.07, 0.03, Color(0.15, 0.2, 0.5))
+	head = body
+
 func _beast() -> void:
 	size = 2.6
 	var fur := _m(Color(0.5, 0.4, 0.33), 0.04)
@@ -308,6 +342,16 @@ func _process(delta: float) -> void:
 			var y := 1.3 + sin(t * 3.0) * 0.12
 			if anim == "attack": y = 0.7
 			body.position.y = lerp(body.position.y, y, k)
+		"wisp":
+			var y := 1.5 + sin(t * 2.2) * 0.18
+			if anim == "windup": y = 1.9
+			elif anim == "attack": y = 1.2
+			body.position.y = lerp(body.position.y, y, k * 0.5)
+			var spin := 6.0 if anim == "windup" else 2.2
+			for i in orbs.size():
+				(orbs[i] as Node3D).rotate_y(delta * spin * (1.0 + i * 0.3))
+			var pulse := 1.0 + (0.35 * sin(anim_t * 30.0) if anim == "windup" else 0.06 * sin(t * 4.0))
+			body.scale = Vector3.ONE * pulse
 		"golem":
 			var s := sin(t * 4.0) * moving
 			for i in legs.size():
