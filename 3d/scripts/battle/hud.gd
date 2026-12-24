@@ -184,9 +184,16 @@ func _build() -> void:
 	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(hint_lbl)
 	prompt_lbl = _lbl("", 34, Color(1.0, 0.85, 0.4), 10)
-	prompt_lbl.anchor_left = 0.5; prompt_lbl.anchor_right = 0.5; prompt_lbl.anchor_top = 0.5; prompt_lbl.anchor_bottom = 0.5
-	prompt_lbl.position = Vector2(-450, 70)
-	prompt_lbl.custom_minimum_size = Vector2(900, 0)
+	# 画面下に固定し、黒い帯を敷いてエフェクトの上でも読めるように
+	prompt_lbl.anchor_left = 0.5; prompt_lbl.anchor_right = 0.5; prompt_lbl.anchor_top = 1.0; prompt_lbl.anchor_bottom = 1.0
+	prompt_lbl.position = Vector2(-340, -150)
+	prompt_lbl.custom_minimum_size = Vector2(680, 0)
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(0.04, 0.03, 0.08, 0.62)
+	plate.set_corner_radius_all(10)
+	plate.content_margin_top = 4; plate.content_margin_bottom = 6
+	plate.border_color = Color(1.0, 0.85, 0.4, 0.5); plate.border_width_top = 2; plate.border_width_bottom = 2
+	prompt_lbl.add_theme_stylebox_override("normal", plate)
 	prompt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(prompt_lbl)
 	arte_lbl = _lbl("", 30, Color.WHITE, 9)
@@ -290,9 +297,11 @@ func refresh() -> void:
 	# 連携フィニッシュの案内
 	if battle.strike_ready and not battle.paused_for_cut:
 		prompt_lbl.text = "F：連携フィニッシュ　%s" % battle.strike_name(battle.ctrl.cid, battle.strike_partner.cid)
-		prompt_lbl.modulate.a = 0.7 + 0.3 * sin(battle.elapsed * 10.0)
+		prompt_lbl.modulate.a = 0.85 + 0.15 * sin(battle.elapsed * 10.0)
+		prompt_lbl.visible = true
 	else:
 		prompt_lbl.text = ""
+		prompt_lbl.visible = false
 	help.modulate.a = clamp((9.0 - battle.elapsed) * 0.5, 0.0, 0.8) if not battle.finished else 0.0
 	hint_t -= dt
 	hint_lbl.modulate.a = clamp(hint_t * 2.0, 0.0, 1.0)
