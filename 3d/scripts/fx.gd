@@ -261,13 +261,13 @@ static func bolt(pos: Vector3, color: Color, height := 12.0) -> void:
 		tw.tween_callback(mi.queue_free)
 
 # 画面全体の白い閃光（フィールド→戦闘の切り替わりで、戦闘側の始まりに使う）
-static func flash_in(dur := 0.6) -> void:
+static func flash_in(dur := 0.6, col := Color(1, 0.98, 0.92)) -> void:
 	if root == null:
 		return
 	var cl := CanvasLayer.new()
 	cl.layer = 50
 	var r := ColorRect.new()
-	r.color = Color(1, 0.98, 0.92, 1)
+	r.color = Color(col.r, col.g, col.b, 1)
 	r.set_anchors_preset(Control.PRESET_FULL_RECT)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cl.add_child(r)
