@@ -1,0 +1,790 @@
+# バトルサンプルの進行役：カメラ、仲間の入れ替え、ブースト攻撃、連携フィニッシュ、当たり判定のまとめ
+extends Node3D
+
+const D := preload("res://data/battle_data.gd")
+
+var arena_radius := 21.0
+var party: Array = []
+var enemies: Array = []
+var projectiles: Array = []
+var ctrl: Fighter
+var target: Node3D          # 操作キャラのロック対象
+var hud: Node
+var cam: Camera3D
+var cam_yaw := 0.0
+var cam_pitch := -0.22
+var cam_dist := 5.6
+var cam_focus := Vector3.ZERO
+var cam_manual_t := 0.0
+var paused_for_cut := false
+var wave := -1
+var wave_clear_t := -1.0
+var combo := 0
+var combo_t := 0.0
+var combo_dmg := 0
+var max_combo := 0
+var elapsed := 0.0
+var finished := false
+var strike_ready: Node3D
+var strike_partner: Fighter
+var chat_cd := 0.0
+var spectators: Array = []
+var auto := false            # テスト：操作キャラもAIで動かす
+var stats := {"strikes": 0, "boosts": 0, "counters": 0, "perfect": 0}
+
+func _ready() -> void:
+	Fx.root = self
+	auto = Game.test_mode != "" and Game.test_mode != "play"
+	Arena.build(self)
+	cam = Camera3D.new()
+	cam.fov = 62.0
+	cam.near = 0.1
+	cam.far = 600.0
+	add_child(cam)
+	cam.current = true
+	HitFeel.camera = cam
+	HitFeel.base_fov = 62.0
+	hud = preload("res://scripts/battle/hud.gd").new()
+	add_child(hud)
+	hud.battle = self
+	# 仲間
+	var starts := [Vector3(0, 0, 6), Vector3(-2.2, 0, 7.5), Vector3(2.2, 0, 7.5), Vector3(0.5, 0, 9)]
+	for i in D.PARTY.size():
+		var f := Fighter.new().setup(D.PARTY[i], self)
+		add_child(f)
+		f.position = starts[i]
+		f.died.connect(_on_party_died)
+		party.append(f)
+	_set_controlled(party[0], false)
+	# 応援のナインとポッツ（戦闘には加わらない）
+	var nine := Humanoid.new().setup("nine")
+	add_child(nine)
+	nine.position = Vector3(-6, 0, 17.5)
+	nine.rotation.y = PI * 0.85
+	nine.play("cheer")
+	spectators.append(nine)
+	var pots := Creature.new().setup("pots")
+	add_child(pots)
+	pots.position = Vector3(-5.0, 0, 17.0)
+	spectators.append(pots)
+	cam_focus = ctrl.global_position
+	cam_yaw = 0.0
+	if _arg("camdist") != "":
+		cam_dist = float(_arg("camdist"))
+	Game.bgm("battle", -10)
+	_start_wave(int(_arg("wave", "0")))
+	chat_event("start")
+
+func _arg(key: String, def := "") -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--" + key + "="):
+			return a.split("=", true, 1)[1]
+		if a == "--" + key:
+			return "1"
+	return def
+
+# ---------------- ウェーブ
+func _start_wave(i: int) -> void:
+	wave = i
+	var w: Dictionary = D.WAVES[i]
+	var n: int = w.enemies.size()
+	for j in n:
+		var e := Enemy.new().setup(w.enemies[j], self)
+		add_child(e)
+		var ang := -PI * 0.5 + (float(j) - (n - 1) * 0.5) * 0.55
+		var r := 9.0 if w.enemies[j] != "beast" else 11.0
+		e.position = Vector3(cos(ang) * r * 0.9, 0, sin(ang) * r - 1.0)
+		e.rotation.y = 0.0
+		if _arg("weak") != "":
+			e.hp = int(e.max_hp * 0.12)
+		e.died.connect(_on_enemy_died)
+		enemies.append(e)
+	hud.wave_banner(w.label)
+	print("WAVE %d start t=%.1f" % [i, elapsed])
+	if i == 1: chat_event("wave2")
+	if i == 2:
+		chat_event("boss")
+		Game.bgm("boss", -9)
+		HitFeel.add_trauma(0.8)
+	target = null
+
+func _on_enemy_died(e) -> void:
+	if target == e:
+		target = null
+	for f in party:
+		f.boost = min(100.0, f.boost + 12.0)
+	if _alive_enemies().is_empty():
+		wave_clear_t = 1.6
+
+func _on_party_died(f) -> void:
+	if f == ctrl:
+		var nx := _next_alive(ctrl)
+		if nx:
+			_set_controlled(nx, true)
+	if _alive_party().is_empty():
+		finished = true
+		print("GAMEOVER t=%.1f wave=%d" % [elapsed, wave])
+		hud.game_over()
+
+func _alive_enemies() -> Array:
+	return enemies.filter(func(e): return is_instance_valid(e) and not e.dead)
+
+func _alive_party() -> Array:
+	return party.filter(func(f): return not f.dead)
+
+# ---------------- 操作キャラ
+func _set_controlled(f: Fighter, say := true) -> void:
+	if ctrl:
+		ctrl.controlled = false
+	ctrl = f
+	f.controlled = true
+	f.buffer = ""
+	if say:
+		chat_char("switch", f.cid)
+		Fx.ring(f.global_position, f.data.color, 2.4, 0.4)
+		Game.sfx("select", -6)
+		hud.switch_flash(f)
+
+func _next_alive(from: Fighter) -> Fighter:
+	var i := party.find(from)
+	for k in range(1, party.size() + 1):
+		var c: Fighter = party[(i + k) % party.size()]
+		if not c.dead:
+			return c
+	return null
+
+func leader() -> Fighter:
+	return ctrl
+
+func cam_relative(v: Vector2) -> Vector3:
+	var fwd := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
+	var right := Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
+	return right * v.x - fwd * v.y
+
+# ---------------- 毎フレーム
+func _unhandled_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseButton and ev.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not finished:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif ev is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		cam_yaw -= ev.relative.x * 0.004
+		cam_pitch = clamp(cam_pitch - ev.relative.y * 0.003, -0.8, -0.05)
+		cam_manual_t = 1.5
+	elif ev.is_action_pressed("pause"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func _process(delta: float) -> void:
+	var real: float = delta / max(Engine.time_scale, 0.001)
+	elapsed += real
+	chat_cd -= real
+	_camera(real)
+	hud.refresh()
+	if finished:
+		if Input.is_action_just_pressed("restart") or Input.is_action_just_pressed("confirm"):
+			Engine.time_scale = 1.0
+			get_tree().reload_current_scene()
+		return
+	enemies = enemies.filter(func(e): return is_instance_valid(e))
+	if paused_for_cut:
+		return
+	combo_t -= delta
+	if combo_t <= 0.0:
+		combo = 0
+		combo_dmg = 0
+	if wave_clear_t > 0.0:
+		wave_clear_t -= delta
+		if wave_clear_t <= 0.0:
+			wave_clear_t = -1.0
+			for e in enemies:
+				if is_instance_valid(e): e.queue_free()
+			enemies.clear()
+			if wave + 1 < D.WAVES.size():
+				_start_wave(wave + 1)
+			else:
+				_victory()
+				return
+	if auto:
+		ctrl.controlled = false
+		ctrl._ai(delta)
+		ctrl.controlled = true
+	else:
+		_player_commands()
+	_auto_boost_for_tests()
+	_check_strike()
+	_strike_marker()
+	if strike_ready and (Input.is_action_just_pressed("strike") or (auto and _arg("strike") != "")):
+		_do_strike()
+
+func _player_commands() -> void:
+	if Input.is_action_just_pressed("switch"):
+		var nx := _next_alive(ctrl)
+		if nx and nx != ctrl:
+			_set_controlled(nx)
+	if Input.is_action_just_pressed("lock"):
+		_cycle_target()
+	for i in 4:
+		if Input.is_action_just_pressed("boost%d" % (i + 1)):
+			try_boost(party[i])
+	if Input.is_action_pressed("cam_left"):
+		cam_yaw += 2.0 * get_process_delta_time() / max(Engine.time_scale, 0.001); cam_manual_t = 1.5
+	if Input.is_action_pressed("cam_right"):
+		cam_yaw -= 2.0 * get_process_delta_time() / max(Engine.time_scale, 0.001); cam_manual_t = 1.5
+	var rs := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	if rs.length() > 0.2:
+		cam_yaw -= rs.x * 2.5 * get_process_delta_time()
+		cam_pitch = clamp(cam_pitch - rs.y * 1.2 * get_process_delta_time(), -0.8, -0.05)
+		cam_manual_t = 1.5
+
+func _auto_boost_for_tests() -> void:
+	if not auto:
+		return
+	for f in party:
+		if f != ctrl and f.boost >= 100.0 and randf() < 0.01:
+			try_boost(f)
+
+func _cycle_target() -> void:
+	var list := _alive_enemies()
+	if list.is_empty():
+		return
+	list.sort_custom(func(a, b): return a.global_position.distance_to(ctrl.global_position) < b.global_position.distance_to(ctrl.global_position))
+	var i := list.find(target)
+	target = list[(i + 1) % list.size()]
+	Game.sfx("select", -12, 1.3)
+
+func pick_target(f: Fighter) -> Node3D:
+	if f == ctrl and target and is_instance_valid(target) and not target.dead:
+		return target
+	var best: Node3D = null
+	var bd := 1e9
+	for e in _alive_enemies():
+		var d := f.global_position.distance_to(e.global_position)
+		# 前方の敵を優先
+		var to: Vector3 = e.global_position - f.global_position
+		to.y = 0
+		if f.move_in.length() > 0.2 and to.length() > 0.1:
+			d *= 1.0 + 0.6 * (1.0 - f.move_in.normalized().dot(to.normalized()))
+		if d < bd:
+			bd = d; best = e
+	if f == ctrl:
+		target = best
+	return best
+
+func ai_target(f: Fighter) -> Node3D:
+	var list := _alive_enemies()
+	if list.is_empty():
+		return null
+	if f.target and is_instance_valid(f.target) and not f.target.dead and randf() > 0.01:
+		return f.target
+	if target and is_instance_valid(target) and not target.dead and randf() < 0.5:
+		return target
+	return list[randi() % list.size()]
+
+func enemy_pick_target(e: Enemy) -> Node3D:
+	var best: Node3D = null
+	var bd := 1e9
+	for f in _alive_party():
+		var d: float = e.global_position.distance_to(f.global_position) * randf_range(0.7, 1.3)
+		if f == ctrl: d *= 0.75
+		if d < bd:
+			bd = d; best = f
+	return best
+
+func enemy_can_attack(e: Enemy) -> bool:
+	var n := 0
+	for o in _alive_enemies():
+		if o != e and o.state in ["windup", "active"]:
+			n += 1
+	return n < (2 if wave < 2 else 1)
+
+func danger_escape(f: Fighter) -> Vector3:
+	var out := Vector3.ZERO
+	for e in _alive_enemies():
+		if e.danger_for(f.global_position):
+			var c: Vector3 = e.atk_origin + e.atk_dir * float(e.atk_cur.get("offset", 0.0))
+			var away := f.global_position - c
+			away.y = 0
+			if e.atk_cur.shape == "line":
+				away = e.atk_dir.cross(Vector3.UP) * sign(away.dot(e.atk_dir.cross(Vector3.UP)) + 0.001)
+			out += away.normalized()
+	return out.normalized() if out.length() > 0.01 else Vector3.ZERO
+
+func danger_soon(f: Fighter) -> bool:
+	for e in _alive_enemies():
+		if e.danger_for(f.global_position) and e.time_to_hit() < 0.35:
+			return true
+	return false
+
+func party_needs_heal() -> bool:
+	for f in _alive_party():
+		if f.hp < f.max_hp * 0.45:
+			return true
+	return false
+
+# ---------------- 当たりの解決（すべての手応えはここから出す：impact-hit-feedback の「ひとつの審判」）
+func resolve_hit(att: Fighter, e: Enemy, power: float, cls: String, kb: Vector3, launch: float, col: Color, from_proj := false) -> void:
+	if e.dead:
+		return
+	var mult := 1.0
+	if e.is_flying() and not from_proj and att.data.role in ["melee", "brawler"] and launch <= 0.0:
+		mult *= 0.45
+	if att.counter_bonus > 0.0:
+		cls = "crit"
+		mult *= 1.6
+	if e.armor > 0.0 and e.armor_broken <= 0.0:
+		mult *= 0.55
+	var dmg := int(att.atk * power * 1.5 * mult * randf_range(0.92, 1.08))
+	if cls == "heavy": dmg = int(dmg * 1.15)
+	e.on_hit(dmg, kb, launch, cls)
+	combo += 1
+	combo_t = 2.2
+	combo_dmg += dmg
+	max_combo = max(max_combo, combo)
+	att.boost = min(100.0, att.boost + 1.6)
+	for f in party:
+		if f != att: f.boost = min(100.0, f.boost + 0.35)
+	var hp_pos := e.center() + Vector3(0, 0.4, 0)
+	var big := cls in ["heavy", "crit"]
+	var nsize := (70 if big else 54) if att == ctrl else (46 if big else 34)
+	Fx.number(hp_pos, str(dmg), Color(1, 0.95, 0.8) if not big else Color(1, 0.75, 0.3), nsize, 0.8 if att == ctrl else 0.5)
+	Fx.sparks(e.center(), col.lerp(Color.WHITE, 0.4), 6 if not big else 12, 7.0)
+	Fx.burst(e.center(), col, 0.6 if not big else 1.1, 0.12)
+	var kind := cls
+	if e.dead:
+		kind = "kill" if _alive_enemies().is_empty() else "heavy"
+	if att == ctrl:
+		HitFeel.hit(kind if kind in HitFeel.BUDGET else "light", [att, e], combo)
+	else:
+		HitFeel.hit_stop(0.05 if not big else 0.09, [att, e])
+		if big: HitFeel.add_trauma(0.25)
+	Game.sfx("crit" if cls == "crit" else ("hit_heavy" if big else "hit"), -6 if att == ctrl else -12, 1.0 + min(combo, 20) * 0.012)
+	if mult < 0.5 and att == ctrl and randf() < 0.15:
+		hud.hint("飛んでいる敵には近接が効きにくい。3：ソナで撃ち落とせ", Color(0.7, 1.0, 0.95))
+
+func enemy_hits(e: Enemy, f: Fighter, power: float) -> void:
+	if f.dead:
+		return
+	if f.invuln > 0.0:
+		if f.perfect_window > 0.0 and f == ctrl:
+			f.perfect_window = 0.0
+			f.counter_bonus = 1.6
+			f.ag = min(Fighter.AG_MAX, f.ag + 1.0)
+			stats.perfect += 1
+			popup("ジャスト回避！", Color(0.6, 0.95, 1.0), f.center() + Vector3(0, 0.6, 0))
+			HitFeel.hit("perfect", [e], 0)
+			Game.sfx("just", -2)
+		return
+	var dmg := int(e.atk * power * randf_range(0.9, 1.1))
+	var kb := f.global_position - e.global_position
+	kb.y = 0
+	f.on_hit(dmg, kb.normalized() * (1.6 if power > 1.2 else 0.8), "heavy" if power >= 1.3 else "light")
+	Fx.number(f.center() + Vector3(0, 0.5, 0), str(dmg), Color(1.0, 0.45, 0.4), 56)
+	Fx.sparks(f.center(), Color(1, 0.5, 0.4), 6, 5.0)
+	if f == ctrl:
+		HitFeel.hit("heavy" if power >= 1.3 else "light", [e, f], 0)
+		HitFeel.add_trauma(0.7)
+	Game.sfx("hit_heavy" if power >= 1.3 else "hit", -8, 0.85)
+
+func on_enemy_windup(e: Enemy, a: Dictionary) -> void:
+	if a.get("counterable", false):
+		var ren: Fighter = party[0]
+		if not ren.dead and ren.boost >= 100.0 and ren != ctrl:
+			hud.hint("1：レンの蒼破刃で突進を止められる！", ren.data.color)
+
+# ---------------- 飛び道具・範囲術
+func spawn_projectile(att: Fighter, from: Vector3, dir: Vector3, pj: Dictionary, power: float, cls: String, col: Color, tg: Node3D) -> void:
+	var p := Projectile.new()
+	p.setup(att, from, dir, pj, power, cls, col, tg)
+	add_child(p)
+	projectiles.append(p)
+
+func area_attack(att: Fighter, pos: Vector3, at: Dictionary, power: float, cls: String, col: Color) -> void:
+	var r: float = at.radius
+	match at.shape:
+		"ice":
+			for k in 6:
+				var o := Vector3(randf_range(-r, r), 0, randf_range(-r, r)) * 0.6
+				_spike(pos + o, col)
+			Game.sfx("shatter", -8, 1.3)
+		"bolt":
+			Fx.pillar(pos, col, 0.6, 14.0, 0.35)
+			Fx.ring(pos, col, r * 2.5, 0.3)
+			Game.sfx("explode", -8, 1.5)
+			HitFeel.add_trauma(0.35)
+		_:
+			Fx.ring(pos, col, r * 2.0, 0.3)
+	Fx.ring(pos, col, r * 2.0, 0.3)
+	for e in _alive_enemies():
+		var d := Vector2(e.global_position.x - pos.x, e.global_position.z - pos.z).length()
+		if d <= r + e.radius:
+			var kb: Vector3 = (e.global_position - pos)
+			kb.y = 0
+			resolve_hit(att, e, power, cls, kb.normalized() * 0.6, 0.0, col, true)
+
+func _spike(p: Vector3, col: Color) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = Toon.cyl(0.0, 0.28, 1.8, 6)
+	mi.material_override = Toon.mat(Color(0.75, 0.92, 1.0), 0.01, 0.6, 0.9)
+	add_child(mi)
+	mi.global_position = p + Vector3(0, -1.0, 0)
+	mi.rotation_degrees = Vector3(randf_range(-15, 15), randf_range(0, 360), randf_range(-15, 15))
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "global_position:y", 0.8, 0.12).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.4)
+	tw.tween_property(mi, "scale", Vector3(0.01, 0.01, 0.01), 0.2)
+	tw.tween_callback(mi.queue_free)
+
+# ---------------- ブースト攻撃（仲間を呼んで弱点を突く）
+func try_boost(f: Fighter) -> void:
+	if f == ctrl or f.dead or f.boost < 100.0 or f.state == "boost":
+		if f != ctrl and not f.dead and f.boost < 100.0:
+			hud.hint("%sのブーストゲージがまだ溜まっていない" % f.disp_name, Color(0.8, 0.8, 0.8))
+		return
+	var tg: Node3D = target if target and is_instance_valid(target) and not target.dead else pick_target(ctrl)
+	if tg == null:
+		return
+	f.boost = 0.0
+	stats.boosts += 1
+	var b: Dictionary = f.data.boost
+	hud.cutin(f, b.name)
+	Game.sfx("cutin", -4)
+	chat_char("boost", f.cid)
+	f.state = "boost"
+	f.st_t = 0.0
+	var side := (tg.global_position - ctrl.global_position).normalized().cross(Vector3.UP)
+	var p: Vector3 = tg.global_position + side * (tg.radius + 2.0) * (1 if randf() < 0.5 else -1)
+	if f.data.role in ["caster", "gunner"]:
+		p = tg.global_position + (ctrl.global_position - tg.global_position).normalized() * (tg.radius + 6.0) + side * 2.0
+	Fx.burst(f.center(), b.color, 1.2, 0.2)
+	f.global_position = Vector3(p.x, 0, p.z)
+	f.face_dir(f.flat_dir_to(tg.global_position), 1.0)
+	Fx.burst(f.center(), b.color, 1.4, 0.25)
+	var tw := create_tween()
+	match f.cid:
+		"ren":
+			f.body.play("atk3", 0.5)
+			f.vel = f.forward() * 14.0
+			tw.tween_interval(0.14)
+			tw.tween_callback(func(): _boost_hit(f, tg, 2.2, "charger"))
+		"angie":
+			f.body.play("release", 0.6)
+			tw.tween_interval(0.2)
+			tw.tween_callback(func():
+				Fx.pillar(tg.global_position, b.color, 2.2, 9.0, 0.7)
+				Fx.ring(tg.global_position, b.color, 8.0, 0.4)
+				Game.sfx("explode", -4)
+				for e in _alive_enemies():
+					if e.global_position.distance_to(tg.global_position) < 4.5 + e.radius:
+						_boost_hit(f, e, 1.4, "windup"))
+		"sona":
+			f.body.play("shoot", 0.7)
+			for k in 4:
+				tw.tween_interval(0.08)
+				tw.tween_callback(func():
+					Fx.burst(f.body.muzzle(k % 2 == 1), b.color, 0.5, 0.1)
+					Fx.sparks(tg.center(), b.color, 5, 6.0)
+					Game.sfx("shot", -6))
+			tw.tween_callback(func(): _boost_hit(f, tg, 1.8, "flier"))
+		"john":
+			f.body.play("burst", 0.6)
+			f.vel = f.forward() * 10.0
+			tw.tween_interval(0.18)
+			tw.tween_callback(func():
+				Fx.ring(tg.center(), b.color, 4.0, 0.3, false)
+				_boost_hit(f, tg, 2.0, "armor"))
+	tw.tween_interval(0.5)
+	tw.tween_callback(func(): if f.state == "boost": f.state = "free")
+
+func _boost_hit(f: Fighter, e: Enemy, power: float, counter: String) -> void:
+	if e == null or not is_instance_valid(e) or e.dead:
+		return
+	var hit_counter := false
+	match counter:
+		"charger":
+			if e.counter_ok:
+				hit_counter = true
+				e.down = 3.0
+				e._cancel_attack()
+		"windup":
+			if e.state == "windup":
+				hit_counter = true
+				e._cancel_attack()
+				e.stun = 2.2
+		"flier":
+			if e.is_flying():
+				hit_counter = true
+				e.shoot_down()
+		"armor":
+			if e.armor > 0.0 and e.armor_broken <= 0.0:
+				hit_counter = true
+				e.break_armor(true)
+	var kb := (e.global_position - f.global_position)
+	kb.y = 0
+	resolve_hit(f, e, power * (1.5 if hit_counter else 1.0), "crit" if hit_counter else "heavy", kb.normalized() * 2.0, 0.0, f.data.boost.color, true)
+	HitFeel.hit("crit" if hit_counter else "heavy", [e], 0)
+	if hit_counter:
+		stats.counters += 1
+		var word: String = {"charger": "COUNTER!", "windup": "INTERRUPT!", "flier": "SHOT DOWN!", "armor": "ARMOR BREAK!"}[counter]
+		popup(word, f.data.boost.color, e.center() + Vector3(0, 1.0, 0))
+		if randf() < 0.6:
+			chat_event("counter")
+
+# ---------------- 連携フィニッシュ
+func _check_strike() -> void:
+	strike_ready = null
+	strike_cd -= get_physics_process_delta_time()
+	if ctrl.dead or strike_cd > 0.0:
+		return
+	var best: Fighter = null
+	for f in _alive_party():
+		if f != ctrl and (best == null or f.boost > best.boost):
+			best = f
+	if best == null:
+		return
+	for e in _alive_enemies():
+		if e.strike_done and not e.data.get("boss", false):
+			continue
+		var ok := false
+		if e.data.get("boss", false):
+			ok = e.armor_broken > 0.0 and e.down > 0.0
+		else:
+			ok = e.hp <= e.max_hp * 0.3 and e.combo_taken >= 10
+		if ok and e.global_position.distance_to(ctrl.global_position) < 14.0:
+			strike_ready = e
+			strike_partner = best
+			return
+
+func strike_name(a: String, b: String) -> String:
+	if D.STRIKES.has(a + "+" + b): return D.STRIKES[a + "+" + b]
+	if D.STRIKES.has(b + "+" + a): return D.STRIKES[b + "+" + a]
+	return "連携フィニッシュ"
+
+func _do_strike() -> void:
+	var e: Enemy = strike_ready
+	var p := strike_partner
+	var a := ctrl
+	strike_ready = null
+	strike_cd = 12.0
+	e.strike_done = true
+	stats.strikes += 1
+	paused_for_cut = true
+	Engine.time_scale = 1.0
+	var nm := strike_name(a.cid, p.cid)
+	hud.strike_cut(a, p, nm)
+	Game.sfx("link", -2)
+	var c := e.global_position
+	var dir := (a.global_position - c)
+	dir.y = 0
+	dir = dir.normalized() if dir.length() > 0.1 else Vector3.BACK
+	var side := dir.cross(Vector3.UP)
+	var reach := e.radius + 1.8
+	a.global_position = c + dir * reach + side * 1.2
+	p.global_position = c + dir * reach - side * 1.2
+	if p.data.role in ["caster", "gunner"]:
+		p.global_position = c + dir * (reach + 3.0) - side * 2.0
+	a.face_dir(a.flat_dir_to(c), 1.0)
+	p.face_dir(p.flat_dir_to(c), 1.0)
+	cut_cam = {"center": e.center(), "yaw": atan2(dir.x, dir.z) + 0.9, "dist": 6.5 + e.radius, "t": 0.0}
+	var tw := create_tween()
+	tw.set_process_mode(Tween.TWEEN_PROCESS_IDLE)
+	tw.tween_interval(0.55)
+	for k in 6:
+		var who: Fighter = a if k % 2 == 0 else p
+		tw.tween_callback(func():
+			who.body.play(_strike_anim(who, k), 0.35)
+			var col: Color = who.data.color
+			var xf := Transform3D(who.global_basis, who.global_position + Vector3(0, 1.1, 0))
+			if who.data.role in ["melee", "brawler"]:
+				Fx.slash(xf, col, 2.4, 2.6, randf_range(-1.0, 2.5), 0.8, 0.2)
+			else:
+				Fx.pillar(e.global_position, col, 1.2, 8.0, 0.4)
+			Fx.sparks(e.center(), col, 10, 8.0)
+			Fx.burst(e.center(), col, 1.4, 0.15)
+			e.body.hit_flash()
+			Game.sfx("hit_heavy" if k % 2 == 0 else "crit", -4, 1.0 + k * 0.05)
+			HitFeel.add_trauma(0.45))
+		tw.tween_interval(0.22)
+	tw.tween_interval(0.25)
+	tw.tween_callback(func():
+		a.body.play("rise", 0.6)
+		p.body.play("release" if p.data.role != "brawler" else "upper", 0.6))
+	tw.tween_interval(0.35)
+	tw.tween_callback(func():
+		Fx.pillar(e.global_position, Color(1, 0.95, 0.7), e.radius + 1.0, 16.0, 0.9)
+		Fx.ring(e.global_position, Color(1, 0.85, 0.5), 12.0, 0.6)
+		Fx.burst(e.center(), Color(1, 1, 0.9), 4.0, 0.4)
+		Game.sfx("explode", 0)
+		var dmg: int
+		if e.data.get("boss", false):
+			dmg = int(e.max_hp * 0.1)
+		else:
+			dmg = e.hp + 1
+		e.on_hit(dmg, Vector3.ZERO, 0.0, "heavy")
+		Fx.number(e.center() + Vector3(0, 1.2, 0), str(dmg), Color(1, 0.8, 0.3), 110, 1.4)
+		combo += 1
+		combo_dmg += dmg
+		max_combo = max(max_combo, combo)
+		combo_t = 3.0
+		paused_for_cut = false
+		HitFeel.hit("kill", [e], 0)
+		hud.strike_end()
+		cut_cam = {}
+		if randf() < 0.8: chat_event("strike"))
+
+var cut_cam := {}
+var strike_cd := 0.0
+var strike_mark: Label3D
+
+func _strike_anim(f: Fighter, k: int) -> String:
+	match f.data.role:
+		"melee": return ["atk1", "atk2", "atk3"][k % 3]
+		"brawler": return ["atk1", "atk2", "atk4"][k % 3]
+		"gunner": return "shoot"
+	return "release"
+
+# ---------------- 勝利
+func _victory() -> void:
+	finished = true
+	print("VICTORY t=%.1f stats=%s maxcombo=%d hp=%s" % [elapsed, stats, max_combo, party.map(func(f): return f.hp)])
+	Game.bgm("victory", -6)
+	for f in _alive_party():
+		f.state = "free"
+		f.move_in = Vector3.ZERO
+		f.body.play("victory", 1.2)
+		f.body.stance = false
+		f.face_dir(f.flat_dir_to(cam.global_position), 1.0)
+		f.set_physics_process(false)
+	hud.victory()
+	var lines: Array = D.CHATS.victory[0]
+	var tw := create_tween()
+	for l in lines:
+		tw.tween_callback(func(): hud.chat(l[0], l[1]))
+		tw.tween_interval(1.8)
+
+# ---------------- 掛け合い
+func chat_event(key: String) -> void:
+	if not D.CHATS.has(key):
+		return
+	var v = D.CHATS[key]
+	var lines: Array
+	if v is Array and v.size() > 0 and v[0] is Array and v[0].size() > 0 and v[0][0] is Array:
+		lines = v[randi() % v.size()]
+	else:
+		lines = [v[randi() % v.size()]]
+	_play_chat(lines)
+
+func chat_char(key: String, cid: String) -> void:
+	var v: Dictionary = D.CHATS[key]
+	if v.has(cid):
+		_play_chat(v[cid])
+
+func _play_chat(lines: Array) -> void:
+	if chat_cd > 0.0 and lines.size() == 1:
+		return
+	chat_cd = 3.0
+	var tw := create_tween()
+	for l in lines:
+		tw.tween_callback(func(): hud.chat(l[0], l[1]))
+		tw.tween_interval(1.6)
+
+# ---------------- HUD への窓口
+func arte_name(f: Fighter, nm: String, col: Color) -> void:
+	hud.arte_name(f, nm, col)
+
+func banner(text: String, col: Color) -> void:
+	hud.hint(text, col)
+
+func popup(text: String, col: Color, at: Vector3) -> void:
+	Fx.number(at, text, col, 80, 1.0)
+
+func toast_small(f: Fighter, text: String) -> void:
+	if f == ctrl:
+		hud.hint(text, Color(0.8, 0.8, 0.85))
+
+# ---------------- カメラ（三人称。ロック対象が画面に入るよう少しずつ回る）
+func _camera(dt: float) -> void:
+	if not cut_cam.is_empty():
+		cut_cam.t += dt
+		var yaw: float = cut_cam.yaw + cut_cam.t * 0.5
+		var c: Vector3 = cut_cam.center
+		var pos: Vector3 = c + Vector3(sin(yaw), 0, cos(yaw)) * cut_cam.dist + Vector3(0, 1.6, 0)
+		cam.global_position = cam.global_position.lerp(pos, 1.0 - exp(-dt * 8.0))
+		cam.look_at(c, Vector3.UP)
+		cam.rotation.z += HitFeel.roll
+		return
+	cam_manual_t -= dt
+	var f: Vector3 = ctrl.global_position
+	var tg: Node3D = target if target and is_instance_valid(target) and not target.dead else null
+	if tg == null and not auto:
+		tg = pick_target(ctrl) if not _alive_enemies().is_empty() else null
+	var focus := f + Vector3(0, 1.3, 0)
+	if tg:
+		var mid: Vector3 = tg.global_position
+		var d := f.distance_to(mid)
+		focus = focus.lerp(Vector3(mid.x, 1.3, mid.z), clamp(0.35 - d * 0.01, 0.1, 0.35))
+		if cam_manual_t <= 0.0:
+			var to := mid - f
+			to.y = 0
+			if to.length() > 1.0:
+				var want := atan2(-to.x, -to.z)
+				cam_yaw = lerp_angle(cam_yaw, want, 1.0 - exp(-dt * 0.9))
+	if finished and not _alive_party().is_empty():
+		cam_yaw += dt * 0.25
+	cam_focus = cam_focus.lerp(focus, 1.0 - exp(-dt * 7.0))
+	var back := Vector3(sin(cam_yaw), 0, cos(cam_yaw))
+	var dist := cam_dist + (3.0 if wave == 2 else 0.0)
+	var pos := cam_focus + back * dist * cos(cam_pitch) + Vector3(0, -sin(cam_pitch) * dist, 0)
+	cam.global_position = pos
+	cam.look_at(cam_focus, Vector3.UP)
+	cam.rotation.z += HitFeel.roll
+	# カメラの目の前にいる仲間は消して視界をふさがない
+	for pf in party:
+		if pf != ctrl:
+			pf.body.visible = pf.global_position.distance_to(cam.global_position - Vector3(0, 1.0, 0)) > 1.8
+
+func _physics_process(delta: float) -> void:
+	if paused_for_cut:
+		return
+	for p in projectiles.duplicate():
+		if not is_instance_valid(p):
+			projectiles.erase(p)
+			continue
+		p.step(delta, self)
+		if p.done:
+			projectiles.erase(p)
+			p.queue_free()
+	# 仲間同士の押し合い
+	for i in party.size():
+		for j in range(i + 1, party.size()):
+			var a: Fighter = party[i]
+			var b: Fighter = party[j]
+			var off := a.global_position - b.global_position
+			off.y = 0
+			if off.length() < 0.9 and off.length() > 0.01:
+				var push := off.normalized() * (0.9 - off.length()) * 0.5
+				a.position += push
+				b.position -= push
+	# 仲間と敵が重ならない
+	for f in party:
+		for e in _alive_enemies():
+			var off: Vector3 = f.global_position - e.global_position
+			off.y = 0
+			var md: float = f.radius + e.radius
+			if off.length() < md and off.length() > 0.01:
+				f.position += off.normalized() * (md - off.length())
+
+func _strike_marker() -> void:
+	if strike_mark == null:
+		strike_mark = Label3D.new()
+		strike_mark.text = "F"
+		strike_mark.font = load("res://assets/fonts/NotoSansJP-Bold.ttf")
+		strike_mark.font_size = 120
+		strike_mark.outline_size = 24
+		strike_mark.modulate = Color(1.0, 0.85, 0.35)
+		strike_mark.outline_modulate = Color(0.3, 0.1, 0.05)
+		strike_mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		strike_mark.no_depth_test = true
+		strike_mark.pixel_size = 0.005
+		add_child(strike_mark)
+	strike_mark.visible = strike_ready != null and not paused_for_cut
+	if strike_mark.visible:
+		strike_mark.global_position = strike_ready.center() + Vector3(0, 1.4 + (strike_ready.radius * 0.8), 0)
+		strike_mark.scale = Vector3.ONE * (1.0 + 0.15 * sin(elapsed * 10.0))

@@ -1,0 +1,1 @@
+CC0: Quaternius "Stylized Nature MegaKit" (https://opengameart.org/content/stylized-nature-megakit). Textures larger than 1024px were downscaled.
