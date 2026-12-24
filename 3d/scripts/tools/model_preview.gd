@@ -1,5 +1,5 @@
 # 本番モデルの確認用シーン（アート班レビュー用）
-# 使い方: godot --path . res://scenes/model_preview.tscn -- --view=lineup|face|pose --char=ren --shots=1.5 --out=/tmp/x
+# 使い方: godot --path . res://scenes/model_preview.tscn -- --view=lineup|party|face|pose|seq --char=ren --shots=1.5 --out=/tmp/x
 extends Node3D
 
 func _ready() -> void:
@@ -22,6 +22,27 @@ func _ready() -> void:
 				h.rotation_degrees.y = 180.0 + yaws[i]
 			cam.position = Vector3(0, 1.05, 6.4)
 			cam.look_at(Vector3(0, 0.95, 0))
+		"party":
+			var ids := ["john", "angie", "ren", "sona", "nine"]
+			for i in ids.size():
+				var h := Humanoid.new().setup(ids[i])
+				add_child(h)
+				h.position = Vector3(-2.4 + i * 1.2, 0, 0)
+				h.rotation_degrees.y = 180.0 + 15.0
+				h.stance = false
+			cam.position = Vector3(0, 1.1, 7.6)
+			cam.look_at(Vector3(0, 0.95, 0))
+		"legs":
+			var h := Humanoid.new().setup(cid)
+			add_child(h)
+			h.rotation_degrees.y = 180.0 + 20.0
+			if OS.get_cmdline_user_args().has("--noskin"):
+				var b := h.vrm.find_child("Body", true, false) as MeshInstance3D
+				var inv := StandardMaterial3D.new(); inv.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; inv.albedo_color = Color(0,0,0,0)
+				b.set_surface_override_material(0, inv)
+			cam.fov = 30
+			cam.position = Vector3(0, 0.7, 2.4)
+			cam.look_at(Vector3(0, 0.6, 0))
 		"face":
 			var h := Humanoid.new().setup(cid)
 			add_child(h)

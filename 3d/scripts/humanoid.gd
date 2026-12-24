@@ -48,7 +48,7 @@ var _mats: Array = []
 var _hip_y := 1.0
 
 # 本番モデル（VRoid製VRM）。無いキャラは従来のコード製モデル
-const VRMS := {"ren": "res://assets/models/ren.vrm"}
+const VRMS := {"ren": "res://assets/models/ren.vrm", "angie": "res://assets/models/angie.vrm", "sona": "res://assets/models/sona.vrm", "john": "res://assets/models/john.vrm", "nine": "res://assets/models/nine.vrm"}
 # ゲーム側の動き名 -> モーション集のクリップ（Quaternius Universal Animation Library, CC0）
 const CLIPS := {
 	"atk1": "ual2/Sword_Regular_A", "atk2": "ual2/Sword_Regular_B", "atk3": "ual2/Sword_Regular_C", "atk4": "ual1/Sword_Attack",
@@ -57,6 +57,11 @@ const CLIPS := {
 	"shoot": "ual1/Pistol_Shoot", "dodge": "ual1/Roll", "hurt": "ual1/Hit_Chest", "down": "ual1/Death01",
 	"victory": "ual2/Yes", "cheer": "ual2/Yes",
 }
+# 服の下から肌が突き抜けるキャラ用：体テクスチャのUV矩形(0〜1)を透明にして肌ポリゴンを消す
+const HIDE_SKIN := {
+	"sona": [Rect2(0.0, 0.51, 0.24, 0.49), Rect2(0.76, 0.51, 0.24, 0.49), Rect2(0.3, 0.55, 0.4, 0.24)],
+}
+static var _skin_cache := {}
 static var _libs := {}
 static var WEAPON_POS := Vector3(0.07, -0.015, 0.0)   # 骨格空間：指の方向へ7cm、少し下
 static var WEAPON_ROT := Vector3.ZERO
@@ -88,6 +93,8 @@ func _use_vrm(char_id: String) -> void:
 	vrm = (load(VRMS[char_id]) as PackedScene).instantiate()
 	add_child(vrm)
 	vrm.rotation_degrees.y = 180.0   # VRMは+Z向き、ゲームは-Z向き
+	if HIDE_SKIN.has(char_id):
+		_hide_skin(char_id)
 	var sk: Skeleton3D = vrm.find_children("*", "Skeleton3D", true, false)[0]
 	for side in [["RightHand", weapon], ["LeftHand", weapon_l]]:
 		if side[1] == null:
@@ -118,6 +125,25 @@ func _use_vrm(char_id: String) -> void:
 	for mi in vrm.find_children("*", "MeshInstance3D", true, false):
 		mi.material_overlay = _overlay
 	_mats.append(_overlay)
+
+func _hide_skin(char_id: String) -> void:
+	var body := vrm.find_child("Body", true, false) as MeshInstance3D
+	if body == null:
+		return
+	var mat := body.mesh.surface_get_material(0) as ShaderMaterial
+	if mat == null:
+		return
+	if not _skin_cache.has(char_id):
+		var img: Image = (mat.get_shader_parameter("_MainTex") as Texture2D).get_image()
+		img.decompress()
+		img.convert(Image.FORMAT_RGBA8)
+		var sz := Vector2(img.get_size())
+		for r in HIDE_SKIN[char_id]:
+			img.fill_rect(Rect2i(Vector2i(r.position * sz), Vector2i(r.size * sz)), Color(0, 0, 0, 0))
+		var m2 := mat.duplicate() as ShaderMaterial
+		m2.set_shader_parameter("_MainTex", ImageTexture.create_from_image(img))
+		_skin_cache[char_id] = m2
+	body.set_surface_override_material(0, _skin_cache[char_id])
 
 func _vrm_anim() -> void:
 	var c := ""
