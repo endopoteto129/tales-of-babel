@@ -1,0 +1,47 @@
+// 焚き火の炎：カメラを向く板に、上へ流れるノイズで揺らめく雫形の炎を描く（加算）
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+
+uniform float seed = 0.0;
+uniform float strength = 1.0;
+uniform vec3 outer : source_color = vec3(1.0, 0.32, 0.08);
+uniform vec3 mid : source_color = vec3(1.0, 0.68, 0.2);
+uniform vec3 core : source_color = vec3(1.0, 0.95, 0.75);
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+
+void vertex() {
+	// 縦軸だけカメラへ向ける（炎は上へ立ったまま）
+	vec3 up = vec3(0.0, 1.0, 0.0);
+	vec3 to_cam = INV_VIEW_MATRIX[3].xyz - MODEL_MATRIX[3].xyz;
+	to_cam.y = 0.0;
+	vec3 fwd = normalize(to_cam + vec3(0.0001));
+	vec3 right = normalize(cross(up, fwd));
+	vec3 sc = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), 1.0);
+	vec3 w = MODEL_MATRIX[3].xyz + right * VERTEX.x * sc.x + up * VERTEX.y * sc.y;
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(w, 1.0);
+}
+
+void fragment() {
+	float y = 1.0 - UV.y;
+	float x = UV.x * 2.0 - 1.0;
+	float t = TIME * 2.6 + seed * 7.0;
+	// 上へ流れるゆらぎで横にうねらせる（上ほど大きく）
+	float n1 = noise(vec2(UV.x * 3.0 + seed, y * 2.5 - t));
+	float n2 = noise(vec2(UV.x * 7.0 - seed, y * 5.0 - t * 1.7));
+	x += (n1 - 0.5) * 0.55 * y + (n2 - 0.5) * 0.2 * y;
+	// 雫形：根元は丸く、先へ細る。先端はノイズでちぎれる
+	float w = 0.82 * pow(max(1.0 - y, 0.0), 0.75) * min(1.0, y * 3.5 + 0.35);
+	// smoothstep は端の順序を逆にすると未定義なので 1-smoothstep で書く
+	float body = 1.0 - smoothstep(w * 0.35, w + 0.001, abs(x));
+	body *= (1.0 - smoothstep(0.55 + n2 * 0.25, 0.98, y)) * smoothstep(0.0, 0.06, y);
+	float heat = body * (1.0 - y * 0.7);
+	vec3 c = mix(outer, mid, smoothstep(0.2, 0.55, heat));
+	c = mix(c, core, smoothstep(0.6, 0.95, heat));
+	float flick = 0.85 + 0.15 * sin(TIME * 17.0 + seed * 3.0) * sin(TIME * 7.3 + seed);
+	ALBEDO = c * body * 1.35 * strength * flick;
+}

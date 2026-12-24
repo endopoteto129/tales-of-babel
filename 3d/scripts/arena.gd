@@ -167,7 +167,8 @@ static func _grass_pc(root: Node3D) -> void:
 			var cc := c0 + Vector2(cell * 0.5, cell * 0.5)
 			if cc.length() > 68.0:
 				continue
-			var tries := int(cell * cell * 8.0)
+			# 戦闘の輪(半径26m以内)はカメラが低く手前の地面が見えやすいので、少し密に
+			var tries := int(cell * cell * (11.0 if cc.length() < 26.0 else 8.0))
 			var xs: Array = []
 			for i in tries:
 				var p := c0 + Vector2(rng.randf() * cell, rng.randf() * cell)
@@ -175,17 +176,19 @@ static func _grass_pc(root: Node3D) -> void:
 				if r > 64.0:
 					continue
 				var skip := false
+				var edge := smoothstep(6.3, 10.0, r)   # 土の広場の縁ほど低く（境目をなじませる）
 				for z in grass_clear:
 					var dz: float = p.distance_to(z[0])
 					if dz < z[1] and rng.randf() > smoothstep(z[1] - 1.0, z[1], dz):
 						skip = true
+					edge = min(edge, smoothstep(z[1] - 1.0, z[1] + 2.0, dz))
 				if skip:
 					continue
 				# 土の広場(半径約7m)の縁は確率で薄くする
 				if r < 9.5 and rng.randf() > smoothstep(6.3, 9.5, r):
 					continue
 				var cl := (fn.get_noise_2d(p.x, p.y) + 1.0) * 0.5
-				var hs: float = lerp(0.75, 1.45, smoothstep(0.25, 0.75, cl)) * (0.75 if r < 21.0 else 1.0)
+				var hs: float = lerp(0.75, 1.45, smoothstep(0.25, 0.75, cl)) * (0.85 if r < 21.0 else 1.0) * lerp(0.35, 1.0, edge)
 				var sc := rng.randf_range(0.8, 1.25)
 				var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * hs * rng.randf_range(0.85, 1.2), sc))
 				xs.append([Transform3D(b, Vector3(p.x, 0, p.y)), Color(rng.randf(), rng.randf(), 0)])
