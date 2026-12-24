@@ -29,9 +29,10 @@ var GROUPS := {
 const CHEST := Vector3(31.5, 0, 2.0)
 # 宝箱：位置・向き（錠前の向き）・中身
 const CHESTS := {
-	"chest_hill": {"pos": Vector3(31.5, 0, 2.0), "yaw": PI - 0.4, "item": "ライフボトル ×2"},
-	"chest_east": {"pos": Vector3(34.5, 0, 29.5), "yaw": PI * 0.75, "item": "オレンジグミ ×3"},
-	"chest_west": {"pos": Vector3(-37.5, 0, 6.0), "yaw": -PI * 0.75, "item": "スタイルの書「疾風」"},
+	# face：錠前を向ける先（道から近づいてくる側）
+	"chest_hill": {"pos": Vector3(31.5, 0, 2.0), "face": Vector2(26, 4.5), "item": "ライフボトル ×2"},
+	"chest_east": {"pos": Vector3(34.5, 0, 29.5), "face": Vector2(28, 26), "item": "オレンジグミ ×3"},
+	"chest_west": {"pos": Vector3(-37.5, 0, 6.0), "face": Vector2(-33, 0), "item": "スタイルの書「疾風」"},
 }
 const VIEW := Vector3(29.0, 0, -0.6)
 # テスト用の歩く道順（--fieldgo=hill / bridge）
@@ -564,32 +565,48 @@ func _forest() -> void:
 					Arena._place(root, trees[rng.randi() % trees.size()], Vector3(px, -0.3, pz), rng.randf() * TAU, rng.randf_range(1.2, 2.0))
 		x += stp
 
+# 小物のモデルを読み、横幅を w メートルに合わせて足元を y=0 にそろえる
+func _prop(path: String, w: float) -> Node3D:
+	var holder := Node3D.new()
+	var n := (load(path) as PackedScene).instantiate() as Node3D
+	holder.add_child(n)
+	var box := AABB()
+	var first := true
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		var xf := Transform3D()
+		var nd: Node = m
+		while nd != n and nd is Node3D:
+			xf = (nd as Node3D).transform * xf
+			nd = nd.get_parent()
+		var bb: AABB = xf * m.get_aabb()
+		box = bb if first else box.merge(bb)
+		first = false
+	var k: float = w / max(box.size.x, 0.01)
+	n.scale = Vector3.ONE * k
+	n.position = Vector3(-box.get_center().x * k, -box.position.y * k, -box.get_center().z * k)
+	return holder
+
 # 宝箱（木の箱＋金の帯、ふたは後ろの蝶番で開く）
 func _chest(parent: Node3D, id: String) -> void:
 	var opened: bool = Game.defeated.get(id, false)
 	var cp: Vector3 = CHESTS[id].pos
 	var c := Node3D.new()
 	c.position = cp + Vector3(0, Terrain.ground(cp.x, cp.z), 0)
-	c.rotation.y = CHESTS[id].yaw   # 錠前を道から来る側へ
+	var fd: Vector2 = (CHESTS[id].face as Vector2) - Vector2(cp.x, cp.z)
+	c.rotation.y = atan2(fd.x, fd.y)   # モデルの錠前は +Z 側。道から来る側へ向ける
 	parent.add_child(c)
-	var wood := Toon.mat(Color(0.55, 0.3, 0.16), 0.01)
-	var gold := Toon.mat(Color(0.95, 0.75, 0.3), 0.008, 0.15)
-	Toon.part(c, Toon.box(Vector3(0.9, 0.5, 0.58)), wood, Vector3(0, 0.25, 0))
-	for sx in [-0.3, 0.3]:
-		Toon.part(c, Toon.box(Vector3(0.08, 0.52, 0.6)), gold, Vector3(sx, 0.25, 0))
-	var chest_lid := Node3D.new()
-	chest_lid.position = Vector3(0, 0.5, 0.29)
-	c.add_child(chest_lid)
-	chest_lids[id] = chest_lid
-	var lid := Toon.part(chest_lid, Toon.cyl(0.29, 0.29, 0.9, 12), wood, Vector3(0, 0.0, -0.29), Vector3(0, 0, 90))
-	lid.scale = Vector3(1, 1, 1)
-	for sx in [-0.3, 0.3]:
-		Toon.part(chest_lid, Toon.cyl(0.3, 0.3, 0.08, 12), gold, Vector3(sx, 0.0, -0.29), Vector3(0, 0, 90))
-	Toon.part(c, Toon.box(Vector3(0.14, 0.16, 0.05)), gold, Vector3(0, 0.42, -0.3))
-	# ふたの下半分は箱に埋まるので、上半分だけ見える
-	if opened:
-		chest_lid.rotation.x = 1.9
-	else:
+	# 宝箱は CC0 のモデル（Medieval Items / mabaci）。閉じた形と開いた形を差し替える
+	var closed := _prop("res://assets/props/chest.glb", 0.95)
+	closed.name = "closed"
+	c.add_child(closed)
+	var open_m := _prop("res://assets/props/chest_open.glb", 0.95)
+	open_m.name = "open"
+	c.add_child(open_m)
+	closed.visible = not opened
+	open_m.visible = opened
+	chest_lids[id] = c
+	if not opened:
 		# 遠くからでも宝箱と分かるよう、金色のきらめきを立ちのぼらせる（開けたら消す）
 		var sp := CPUParticles3D.new()
 		sp.name = "glint"
@@ -606,7 +623,7 @@ func _chest(parent: Node3D, id: String) -> void:
 		sp.scale_amount_min = 0.5
 		sp.scale_amount_max = 1.0
 		var qm := QuadMesh.new()
-		qm.size = Vector2(0.07, 0.07)
+		qm.size = Vector2(0.045, 0.045)
 		var mm := StandardMaterial3D.new()
 		mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
@@ -652,9 +669,14 @@ func _check_spots() -> void:
 	if near_chest:
 		Game.defeated[near_id] = true
 		var cp: Vector3 = CHESTS[near_id].pos
+		var cnode: Node3D = chest_lids[near_id]
+		cnode.get_node("closed").visible = false
+		var om: Node3D = cnode.get_node("open")
+		om.visible = true
+		var base := om.scale
+		om.scale = base * Vector3(1.15, 0.8, 1.15)
 		var tw := create_tween()
-		tw.tween_property(chest_lids[near_id], "rotation:x", 1.9, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		var cnode: Node = (chest_lids[near_id] as Node).get_parent()
+		tw.tween_property(om, "scale", base, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		for nm in ["glint", "glow"]:
 			if cnode.has_node(nm):
 				cnode.get_node(nm).queue_free()
