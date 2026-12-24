@@ -256,12 +256,12 @@ static func _spire(root: Node3D) -> void:
 	var m := Toon.mat(Color(0.34, 0.36, 0.52), 0.0)
 	m.set_shader_parameter("rim", 0.0)
 	var y := 0.0
-	var r := 9.0
-	for k in 8:
-		var h := 40.0 - k * 2.0
+	var r := 12.0
+	for k in 5:
+		var h := 38.0 - k * 3.0
 		var c := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
-		cm.top_radius = r * 0.86; cm.bottom_radius = r; cm.height = h; cm.radial_segments = 24
+		cm.top_radius = r * 0.8; cm.bottom_radius = r; cm.height = h; cm.radial_segments = 24
 		c.mesh = cm
 		c.material_override = m
 		c.position = base + Vector3(0, y + h * 0.5, 0)
@@ -270,13 +270,13 @@ static func _spire(root: Node3D) -> void:
 		# 段の張り出し
 		var ring := MeshInstance3D.new()
 		var rm := CylinderMesh.new()
-		rm.top_radius = r * 0.95; rm.bottom_radius = r * 1.05; rm.height = 1.6; rm.radial_segments = 24
+		rm.top_radius = r * 0.84; rm.bottom_radius = r * 0.98; rm.height = 2.4; rm.radial_segments = 24
 		ring.mesh = rm
 		ring.material_override = m
-		ring.position = base + Vector3(0, y + h, 0)
 		root.add_child(ring)
+		ring.position = base + Vector3(0, y + h + 1.2, 0)
 		y += h
-		r *= 0.88
+		r *= 0.72
 	var tip := MeshInstance3D.new()
 	var tm := CylinderMesh.new()
 	tm.top_radius = 0.0; tm.bottom_radius = r; tm.height = 40.0; tm.radial_segments = 16
@@ -310,10 +310,11 @@ static func _tower(root: Node3D) -> void:
 	# 光の柱（上層へのエレベーター）
 	var pillar := MeshInstance3D.new()
 	var pc := CylinderMesh.new()
-	pc.top_radius = 3.0; pc.bottom_radius = 3.0; pc.height = 200.0; pc.cap_top = false; pc.cap_bottom = false
+	pc.top_radius = 5.0; pc.bottom_radius = 5.0; pc.height = 220.0; pc.cap_top = false; pc.cap_bottom = false
 	pillar.mesh = pc
 	pillar.material_override = Toon.add_mat(Color(0.6, 0.8, 1.0), 6, 0.22)
-	pillar.position = Vector3(-55, 100, -125)
+	# 塔の軸を貫いて天へ昇る（細る上層の周りに光が見える）
+	pillar.position = Vector3(28, 110, -142)
 	root.add_child(pillar)
 
 # 空中を漂う光の粒（塔の上から落ちる光の名残）。CPUParticlesなのでブラウザ版でも動く

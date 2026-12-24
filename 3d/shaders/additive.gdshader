@@ -26,5 +26,7 @@ void fragment() {
 	} else if (shape == 5) {
 		a = pow(clamp(1.0 - abs(uv.x - 0.5) * 2.0, 0.0, 1.0), 0.8);
 	}
-	ALBEDO = color.rgb * a * alpha * 1.3;
+	// カメラ直前のエフェクトは画面を濁らせるので消す
+	float near = smoothstep(1.2, 3.5, -VERTEX.z);
+	ALBEDO = color.rgb * a * alpha * 1.3 * near;
 }

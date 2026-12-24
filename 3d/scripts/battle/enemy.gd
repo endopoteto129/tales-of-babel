@@ -198,6 +198,7 @@ func _make_telegraph(a: Dictionary) -> void:
 		q.size = Vector2(float(a.size), float(a.length))
 		q.center_offset = Vector3(0, float(a.length) * 0.5, 0)
 		tele_mat.set_shader_parameter("shape", 1)
+		tele_mat.set_shader_parameter("band_size", q.size)
 	q.orientation = PlaneMesh.FACE_Z
 	tele.mesh = q
 	tele.material_override = tele_mat

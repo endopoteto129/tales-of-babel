@@ -122,13 +122,13 @@ static func number(pos: Vector3, text: String, color: Color, size := 64, dur := 
 	var l := Label3D.new()
 	l.text = text
 	l.font_size = size
-	l.outline_size = 14
+	l.outline_size = 20
 	l.modulate = color
 	l.outline_modulate = Color(0.08, 0.04, 0.08)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	l.fixed_size = false
-	l.pixel_size = 0.0045
+	l.pixel_size = 0.0068
 	l.font = load("res://assets/fonts/NotoSansJP-Bold.ttf")
 	_add(l)
 	l.global_position = pos + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3))
