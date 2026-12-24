@@ -45,6 +45,13 @@ void fragment() {
 	// 起伏のあるフィールド用：急な斜面は岩肌（横縞の地層）、水の下は川底の砂利
 	float strata = noise(vec2(wpos.x * 0.4 + wpos.z * 0.4, wpos.y * 3.5)) * 0.5 + noise(wpos.xz * 1.3) * 0.5;
 	vec3 rock = rock_col.rgb * (0.78 + strata * 0.4);
+	// 岩棚：高さ0.7mごとの段に、上面は明るく下端は暗い帯（地層の段差に見せる）
+	float ly = wpos.y * 1.45 + noise(wpos.xz * 0.5) * 0.6;
+	float lf = fract(ly);
+	rock *= mix(0.72, 1.08, smoothstep(0.0, 0.18, lf)) * mix(1.0, 0.85, smoothstep(0.82, 1.0, lf));
+	// 割れ目：縦の細い暗線
+	float crack = smoothstep(0.93, 0.98, noise(vec2((wpos.x - wpos.z) * 2.2, wpos.y * 0.6)));
+	rock *= 1.0 - crack * 0.35;
 	col = mix(col, rock, smoothstep(0.82, 0.62, wup));
 	vec3 bed = bed_col.rgb * (0.8 + mott * 0.35);
 	col = mix(col, bed, smoothstep(-0.15, -0.45, wpos.y));

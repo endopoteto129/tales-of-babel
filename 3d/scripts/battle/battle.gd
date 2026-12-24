@@ -835,6 +835,21 @@ func _physics_process(delta: float) -> void:
 				var push := off.normalized() * (0.9 - off.length()) * 0.5
 				a.position += push
 				b.position -= push
+	# 敵同士も押し分ける（同じ場所に重なって1体に見えないように）
+	var en := _alive_enemies()
+	for i in en.size():
+		for j in range(i + 1, en.size()):
+			var a: Enemy = en[i]
+			var b: Enemy = en[j]
+			var off := a.global_position - b.global_position
+			off.y = 0
+			var md: float = (a.radius + b.radius) * 0.95
+			if off.length() < md:
+				if off.length() < 0.01:
+					off = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
+				var push: Vector3 = off.normalized() * (md - min(off.length(), md)) * 0.5
+				a.position += push
+				b.position -= push
 	# 仲間と敵が重ならない
 	for f in party:
 		for e in _alive_enemies():

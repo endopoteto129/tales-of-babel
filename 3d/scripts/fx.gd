@@ -136,7 +136,7 @@ static func number(pos: Vector3, text: String, color: Color, size := 64, dur := 
 	var l := Label3D.new()
 	l.text = text
 	l.font_size = size
-	l.outline_size = 12
+	l.outline_size = 14
 	l.modulate = color
 	l.outline_modulate = Color(0.04, 0.06, 0.2)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -159,8 +159,8 @@ static func number(pos: Vector3, text: String, color: Color, size := 64, dur := 
 	var tw := l.create_tween()
 	tw.tween_property(l, "scale", Vector3.ONE, 0.1)
 	tw.tween_property(l, "global_position", l.global_position + Vector3(0, 0.7, 0), dur).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(l, "modulate:a", 0.0, dur).set_delay(dur * 0.5)
-	tw.parallel().tween_property(l, "outline_modulate:a", 0.0, dur * 0.6).set_delay(dur * 0.5)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, dur * 0.4).set_delay(dur * 0.65)
+	tw.parallel().tween_property(l, "outline_modulate:a", 0.0, dur * 0.35).set_delay(dur * 0.7)
 	tw.tween_callback(l.queue_free)
 
 # 地面の魔法陣（詠唱）

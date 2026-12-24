@@ -45,8 +45,8 @@ func _ready() -> void:
 	panel.add_theme_stylebox_override("panel", st)
 	# 右上：中央上の敵の体力バー、左上のヒット数と重ならない位置
 	panel.anchor_left = 1.0; panel.anchor_right = 1.0
-	panel.position = Vector2(-560, 64)
-	panel.size = Vector2(540, 74)
+	panel.position = Vector2(-520, 84)
+	panel.size = Vector2(500, 74)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(panel)
 	head = _lbl(17, Color(1.0, 0.85, 0.4))
