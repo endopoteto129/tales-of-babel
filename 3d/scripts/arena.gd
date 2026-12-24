@@ -243,7 +243,7 @@ static func _mountains(root: Node3D) -> void:
 			prev_top = top; prev_bot = bot
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
-		var m := Toon.mat(Color(0.3, 0.37, 0.48) if layer == 0 else Color(0.5, 0.55, 0.74), 0.0)
+		var m := Toon.mat(Color(0.25, 0.32, 0.5) if layer == 0 else Color(0.44, 0.5, 0.78), 0.0)
 		m.set_shader_parameter("rim", 0.0)
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -253,7 +253,7 @@ static func _mountains(root: Node3D) -> void:
 static func _spire(root: Node3D) -> void:
 	# 山の二層の間に立て、山より一段濃い色で浮かせる。細く高く、画面上端を突き抜ける
 	var base := Vector3(28, 0, -142)
-	var m := Toon.mat(Color(0.34, 0.36, 0.52), 0.0)
+	var m := Toon.mat(Color(0.27, 0.29, 0.46), 0.0)
 	m.set_shader_parameter("rim", 0.0)
 	var y := 0.0
 	var r := 12.0
@@ -310,9 +310,9 @@ static func _tower(root: Node3D) -> void:
 	# 光の柱（上層へのエレベーター）
 	var pillar := MeshInstance3D.new()
 	var pc := CylinderMesh.new()
-	pc.top_radius = 5.0; pc.bottom_radius = 5.0; pc.height = 220.0; pc.cap_top = false; pc.cap_bottom = false
+	pc.top_radius = 6.5; pc.bottom_radius = 6.5; pc.height = 220.0; pc.cap_top = false; pc.cap_bottom = false
 	pillar.mesh = pc
-	pillar.material_override = Toon.add_mat(Color(0.6, 0.8, 1.0), 6, 0.22)
+	pillar.material_override = Toon.add_mat(Color(1.0, 1.4, 2.0), 6, 0.55)
 	# 塔の軸を貫いて天へ昇る（細る上層の周りに光が見える）
 	pillar.position = Vector3(28, 110, -142)
 	root.add_child(pillar)

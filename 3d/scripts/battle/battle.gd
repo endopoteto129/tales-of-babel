@@ -351,7 +351,7 @@ func resolve_hit(att: Fighter, e: Enemy, power: float, cls: String, kb: Vector3,
 	var hp_pos := e.center() + Vector3(0, 0.4, 0)
 	var big := cls in ["heavy", "crit"]
 	var nsize := (70 if big else 54) if att == ctrl else (46 if big else 34)
-	Fx.number(hp_pos, str(dmg), Color(1, 0.95, 0.8) if not big else Color(1, 0.75, 0.3), nsize, 0.8 if att == ctrl else 0.5)
+	Fx.number(hp_pos, str(dmg), Color(1, 1, 1) if not big else Color(1, 0.86, 0.3), nsize, 0.8 if att == ctrl else 0.5)
 	Fx.sparks(e.center(), col.lerp(Color.WHITE, 0.4), 6 if not big else 12, 7.0)
 	Fx.burst(e.center(), col, 0.6 if not big else 1.1, 0.12)
 	var kind := cls
@@ -797,9 +797,10 @@ func _physics_process(delta: float) -> void:
 func _strike_marker() -> void:
 	if strike_mark == null:
 		strike_mark = Label3D.new()
-		strike_mark.text = "F"
+		# 案内は画面下の帯に任せ、敵の上には小さな目印だけ
+		strike_mark.text = "▼"
 		strike_mark.font = load("res://assets/fonts/NotoSansJP-Bold.ttf")
-		strike_mark.font_size = 120
+		strike_mark.font_size = 64
 		strike_mark.outline_size = 24
 		strike_mark.modulate = Color(1.0, 0.85, 0.35)
 		strike_mark.outline_modulate = Color(0.3, 0.1, 0.05)

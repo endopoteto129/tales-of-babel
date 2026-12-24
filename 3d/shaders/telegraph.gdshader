@@ -28,7 +28,7 @@ void fragment() {
 		float inner = step(d, fill) * 0.12;
 		// 溜まっていく先端の線：ここが縁に届いた瞬間に当たる
 		float front = smoothstep(0.035, 0.0, abs(d - fill)) * 0.7;
-		float scan = smoothstep(0.9, 1.0, fract(d * 5.0 - TIME * 1.5)) * 0.18 * step(d, 0.9);
+		float scan = 0.0; // 同心円が多すぎると読みにくいので、円は縁と前縁だけ
 		a = max(max(edge, 0.07 + inner + scan), front);
 		glow_e = max(edge, front);
 	} else {

@@ -1,13 +1,13 @@
 // 空：天頂の青→地平の霞→地面側のくすみ。ゆっくり流れる雲と、太陽のまわりの光の暈
 shader_type sky;
 
-uniform vec3 top_col : source_color = vec3(0.2, 0.4, 0.78);
-uniform vec3 mid_col : source_color = vec3(0.48, 0.66, 0.92);
-uniform vec3 horizon_col : source_color = vec3(0.86, 0.88, 0.9);
+uniform vec3 top_col : source_color = vec3(0.11, 0.29, 0.72);
+uniform vec3 mid_col : source_color = vec3(0.33, 0.56, 0.93);
+uniform vec3 horizon_col : source_color = vec3(0.88, 0.87, 0.85);
 uniform vec3 ground_col : source_color = vec3(0.42, 0.47, 0.5);
 uniform vec3 cloud_lit : source_color = vec3(1.0, 0.97, 0.92);
 uniform vec3 cloud_shade : source_color = vec3(0.62, 0.68, 0.82);
-uniform float cloud_cover = 0.5;
+uniform float cloud_cover = 0.56;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -36,7 +36,9 @@ void sky() {
 		float n = fbm(uv * 1.3);
 		float m = smoothstep(1.0 - cloud_cover, 1.0 - cloud_cover + 0.28, n);
 		float thick = fbm(uv * 2.6 + 3.0);
-		vec3 cc = mix(cloud_shade, cloud_lit, smoothstep(0.35, 0.8, thick) * 0.7 + pow(sd, 6.0) * 0.5);
+		// 積雲らしく：上側が明るく、底が青灰に締まる。縁は太陽側で白く光る
+		float lit = clamp(smoothstep(0.3, 0.75, thick) * 0.8 + (n - (1.0 - cloud_cover)) * 1.6 + pow(sd, 6.0) * 0.5, 0.0, 1.0);
+		vec3 cc = mix(cloud_shade * 0.9, cloud_lit * 1.08, lit);
 		c = mix(c, cc, m * smoothstep(0.0, 0.12, y) * 0.92);
 	} else if (y > 0.0) {
 		vec2 uv = d.xz / (y + 0.12) * 0.9;
