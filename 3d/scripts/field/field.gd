@@ -174,16 +174,26 @@ func _camp() -> void:
 		seat.material_override = wood
 		root.add_child(seat)
 	_dirt(root, 8.0)
-	# 炎：加算の板を重ねてゆらす
-	for k in 3:
+	# 炎：揺らめく炎のシェーダーを大小重ね、少しずつずらして立体に見せる（外側→内側の順に）
+	var flames := [[Vector2(0.8, 0.95), Vector3(0, 0.12, 0), 0.75], [Vector2(0.6, 0.78), Vector3(0.12, 0.14, 0.08), 0.9],
+		[Vector2(0.56, 0.72), Vector3(-0.13, 0.13, -0.05), 0.85], [Vector2(0.38, 0.52), Vector3(0, 0.15, 0.02), 1.0]]
+	for k in flames.size():
 		var f := MeshInstance3D.new()
-		var q := QuadMesh.new(); q.size = Vector2(0.7 - k * 0.15, 1.1 - k * 0.25)
+		var q := QuadMesh.new()
+		q.size = flames[k][0]
+		q.center_offset = Vector3(0, q.size.y * 0.5, 0)
 		f.mesh = q
-		var m := Toon.add_mat(Color(1.0, 0.55 + k * 0.15, 0.2), 1, 0.9)
-		m.set_shader_parameter("alpha", 0.9)
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/flame.gdshader")
+		m.set_shader_parameter("seed", k * 1.7)
+		m.set_shader_parameter("strength", flames[k][2])
+		if k == flames.size() - 1:
+			m.set_shader_parameter("outer", Color(1.0, 0.55, 0.15))
 		f.material_override = m
-		f.position = Vector3(0, 0.55 - k * 0.08, 0)
-		f.set_meta("flame", k)
+		f.position = flames[k][1]
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		f.extra_cull_margin = 1.0
+		f.layers = 2   # 土のデカールが板に映り込むと四角く光るので外す
 		root.add_child(f)
 	var em := CPUParticles3D.new()
 	em.amount = 24
@@ -200,9 +210,19 @@ func _camp() -> void:
 	emm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	emm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	emm.albedo_color = Color(2.0, 0.9, 0.3)
+	var egt := GradientTexture2D.new()   # 火の粉は丸く
+	egt.fill = GradientTexture2D.FILL_RADIAL
+	egt.fill_from = Vector2(0.5, 0.5); egt.fill_to = Vector2(1.0, 0.5)
+	var egg := Gradient.new()
+	egg.set_color(0, Color(1, 1, 1, 1)); egg.set_color(1, Color(1, 1, 1, 0))
+	egt.gradient = egg
+	egt.width = 32; egt.height = 32
+	emm.albedo_texture = egt
+	emm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	eq.material = emm
 	em.mesh = eq
 	em.position = Vector3(0, 0.5, 0)
+	em.layers = 2
 	root.add_child(em)
 	fire_light = OmniLight3D.new()
 	fire_light.light_color = Color(1.0, 0.6, 0.3)
@@ -380,8 +400,6 @@ func _process(delta: float) -> void:
 func _fire(_delta: float) -> void:
 	if fire_light:
 		fire_light.light_energy = 2.0 + sin(t * 13.0) * 0.25 + sin(t * 7.3) * 0.3
-	for c in get_children():
-		pass
 
 func _input_vec() -> Vector2:
 	return Input.get_vector("move_left", "move_right", "move_up", "move_down")
