@@ -35,6 +35,8 @@ var auto := false            # テスト：操作キャラもAIで動かす
 var force_attack := ""       # テスト：--bossatk=技id で敵がその技を優先する
 var wave_list: Array = D.WAVES   # フィールドから来た戦闘では、触れた群れの編成だけ
 var boss_wave := false
+var tut: Node = null   # フィールド最初の2戦の操作ガイド
+var tut_solo := false  # ガイドの途中は仲間が見守る（レンだけで練習）
 var stats := {"strikes": 0, "boosts": 0, "counters": 0, "perfect": 0}
 
 func _ready() -> void:
@@ -43,6 +45,8 @@ func _ready() -> void:
 	force_attack = _arg("bossatk")
 	if not Game.encounter.is_empty():
 		wave_list = Game.encounter.waves
+	Arena.height = Callable()   # フィールドの起伏を戦闘場に持ち込まない
+	Arena.steep = Callable()
 	Arena.build(self)
 	cam = Camera3D.new()
 	cam.fov = 62.0
@@ -86,7 +90,12 @@ func _ready() -> void:
 	_start_wave(int(_arg("wave", "0")) if Game.encounter.is_empty() else 0)
 	if not Game.encounter.is_empty():
 		Fx.flash_in()
-	chat_event("start")
+	if not Game.encounter.is_empty() and int(Game.encounter.get("tutorial", 0)) > 0:
+		# 操作ガイドつきの戦闘：開始のかけ合いの代わりにガイドの台詞を出す
+		tut = preload("res://scripts/battle/tutorial.gd").new().setup(self, int(Game.encounter.tutorial))
+		add_child(tut)
+	else:
+		chat_event("start")
 
 func _arg(key: String, def := "") -> String:
 	for a in OS.get_cmdline_user_args():
@@ -111,6 +120,10 @@ func _start_wave(i: int) -> void:
 		e.rotation.y = 0.0
 		if _arg("weak") != "":
 			e.hp = int(e.max_hp * 0.12)
+		if int(Game.encounter.get("tutorial", 0)) > 0:
+			# 練習の相手は少し柔らかく、痛くない
+			e.max_hp = int(e.max_hp * 0.8); e.hp = e.max_hp
+			e.atk = int(e.atk * 0.6)
 		e.died.connect(_on_enemy_died)
 		enemies.append(e)
 	hud.wave_banner(w.label)
@@ -154,6 +167,7 @@ func _set_controlled(f: Fighter, say := true) -> void:
 	f.controlled = true
 	f.buffer = ""
 	if say:
+		tut_note("switch")
 		chat_char("switch", f.cid)
 		Fx.ring(f.global_position, f.data.color, 2.4, 0.4)
 		Game.sfx("select", -6)
@@ -262,6 +276,7 @@ func _cycle_target() -> void:
 	var list := _alive_enemies()
 	if list.is_empty():
 		return
+	tut_note("lock")
 	list.sort_custom(func(a, b): return a.global_position.distance_to(ctrl.global_position) < b.global_position.distance_to(ctrl.global_position))
 	var i := list.find(target)
 	target = list[(i + 1) % list.size()]
@@ -286,6 +301,8 @@ func pick_target(f: Fighter) -> Node3D:
 	return best
 
 func ai_target(f: Fighter) -> Node3D:
+	if tut_solo and f != ctrl:
+		return null
 	var list := _alive_enemies()
 	if list.is_empty():
 		return null
@@ -296,6 +313,8 @@ func ai_target(f: Fighter) -> Node3D:
 	return list[randi() % list.size()]
 
 func enemy_pick_target(e: Enemy) -> Node3D:
+	if tut_solo and not ctrl.dead:
+		return ctrl
 	var best: Node3D = null
 	var bd := 1e9
 	for f in _alive_party():
@@ -351,6 +370,8 @@ func resolve_hit(att: Fighter, e: Enemy, power: float, cls: String, kb: Vector3,
 	var dmg := int(att.atk * power * 1.5 * mult * randf_range(0.92, 1.08))
 	if cls == "heavy": dmg = int(dmg * 1.15)
 	e.on_hit(dmg, kb, launch, cls)
+	if att == ctrl:
+		tut_note("hit")
 	combo += 1
 	combo_t = 2.2
 	combo_dmg += dmg
@@ -384,6 +405,10 @@ func resolve_hit(att: Fighter, e: Enemy, power: float, cls: String, kb: Vector3,
 		Game.sfx("crit", -8 if att == ctrl else -14)
 	if mult < 0.5 and att == ctrl and randf() < 0.15:
 		hud.hint("飛んでいる敵には近接が効きにくい。3：ソナで撃ち落とせ", Color(0.7, 1.0, 0.95))
+
+func tut_note(key: String) -> void:
+	if tut:
+		tut.note(key)
 
 func enemy_hits(e: Enemy, f: Fighter, power: float) -> void:
 	if f.dead:
@@ -470,6 +495,7 @@ func try_boost(f: Fighter) -> void:
 		return
 	f.boost = 0.0
 	stats.boosts += 1
+	tut_note("boost")
 	var b: Dictionary = f.data.boost
 	hud.cutin(f, b.name)
 	Game.sfx("cutin", -4)
@@ -592,6 +618,7 @@ func _do_strike() -> void:
 	strike_cd = 12.0
 	e.strike_done = true
 	stats.strikes += 1
+	tut_note("strike")
 	paused_for_cut = true
 	Engine.time_scale = 1.0
 	var nm := strike_name(a.cid, p.cid)
@@ -670,6 +697,7 @@ func _strike_anim(f: Fighter, k: int) -> String:
 # ---------------- 勝利
 func _victory() -> void:
 	finished = true
+	tut_note("win")
 	print("VICTORY t=%.1f stats=%s maxcombo=%d hp=%s" % [elapsed, stats, max_combo, party.map(func(f): return f.hp)])
 	Game.bgm("victory", -6)
 	for f in _alive_party():
