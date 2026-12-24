@@ -1,4 +1,4 @@
 All CC0 (public domain), from opengameart.org:
-- Claymore.fbx, Sword.fbx: Quaternius "Medieval Weapons Pack" (https://opengameart.org/content/lowpoly-medieval-weapons)
-- Pistol_2.fbx, Pistol_5.fbx: Quaternius "Ultimate Gun Pack" (https://opengameart.org/content/low-poly-guns-pack)
+- Claymore.fbx: Quaternius "Medieval Weapons Pack" (https://opengameart.org/content/lowpoly-medieval-weapons)
+- Pistol_5.fbx: Quaternius "Ultimate Gun Pack" (https://opengameart.org/content/low-poly-guns-pack)
 - staff.glb: "Stylized Wizard Staff" (https://opengameart.org/content/stylized-wizard-staff)

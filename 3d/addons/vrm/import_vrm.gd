@@ -36,7 +36,8 @@ func _import_scene(path: String, flags: int, options: Dictionary) -> Object:
 	state.set_additional_data(&"vrm/first_person_layers", options.get(&"vrm/only_if_head_hiding_uses_layers/first_person_layers", 2) as int)
 	state.set_additional_data(&"vrm/third_person_layers", options.get(&"vrm/only_if_head_hiding_uses_layers/third_person_layers", 4) as int)
 	# HANDLE_BINARY_EMBED_AS_BASISU crashes on some files in 4.0 and 4.1
-	state.handle_binary_image = GLTFState.HANDLE_BINARY_EMBED_AS_UNCOMPRESSED  # GLTFState.HANDLE_BINARY_EXTRACT_TEXTURES
+	# ToBa: BasisUで埋め込む(ブラウザ版の容量対策。非圧縮だと1体20MB前後になる)
+	state.handle_binary_image = GLTFState.HANDLE_BINARY_EMBED_AS_BASISU
 	var err = gltf.append_from_file(path, state, flags)
 	if err != OK:
 		gltf.unregister_gltf_document_extension(vrm_extension)
