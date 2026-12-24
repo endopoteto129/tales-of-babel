@@ -20,7 +20,7 @@ var size := 1.0
 # 無料(CC0)の動き付きモデル。コードの体は消し、body ピボットの下に置く（手続きの上下動・傾きはそのまま効く）
 # scale=全体の大きさ、yaw=前方(-Z)に向ける回転、clips=ゲームの動作名→モデルの動き名
 const MODELS := {
-	"wolf": {"path": "res://assets/enemies/Wolf.fbx", "scale": 0.22, "yaw": 90.0, "y": 0.0, "recolor": Color(0.34, 0.26, 0.17),
+	"wolf": {"path": "res://assets/enemies/Wolf.fbx", "scale": 0.22, "yaw": 90.0, "y": 0.0, "recolor": Color(0.33, 0.34, 0.4),
 		"clips": {"idle": "WolfArmature|Idle", "walk": "WolfArmature|Walking"}},
 	"bat": {"path": "res://assets/enemies/Bat.fbx", "scale": 0.3, "yaw": 180.0, "y": 0.0,
 		"clips": {"idle": "BatArmature|Bat_Flying", "walk": "BatArmature|Bat_Flying", "windup": "BatArmature|Bat_Attack",
@@ -90,7 +90,13 @@ func _use_model(k: String) -> void:
 	if Look.is_pc():
 		_model_rim(model)
 
-# 敵モデルの縁に暖色のリムライトを入れ、背景から浮かせる（PC版）
+const _RIM := preload("res://shaders/rim_pass.gdshader")
+
+static func _sun_dir() -> Vector3:
+	# Look.setup_env の太陽の回転(-38, 35, 0)と合わせる。ライトは -Z を照らすので、太陽へ向かう向きは +Z
+	return Basis.from_euler(Vector3(deg_to_rad(-38.0), deg_to_rad(35.0), 0.0)) * Vector3(0, 0, 1)
+
+# 敵モデルの縁に暖色の2値リムを重ね、背景から浮かせる（PC版）
 func _model_rim(root_n: Node) -> void:
 	for mi in root_n.find_children("*", "MeshInstance3D", true, false):
 		var m3 := mi as MeshInstance3D
@@ -102,10 +108,12 @@ func _model_rim(root_n: Node) -> void:
 					continue
 				bm = src.duplicate() as BaseMaterial3D
 				m3.set_surface_override_material(i, bm)
-			bm.rim_enabled = true
-			bm.rim = 0.7
-			bm.rim_tint = 0.35
+			bm.rim_enabled = false
 			bm.roughness = 0.85
+			var rp := ShaderMaterial.new()
+			rp.shader = _RIM
+			rp.set_shader_parameter("sun_dir", _sun_dir())
+			bm.next_pass = rp
 
 func _model_anim() -> void:
 	if ap == null:
