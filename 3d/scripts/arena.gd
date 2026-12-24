@@ -2,7 +2,12 @@
 class_name Arena
 extends RefCounted
 
+# フィールドで使う：木や岩を置かない場所 [Vector2中心, 半径] と、歩きでぶつかる障害物 [Vector2, 半径]
+static var clear_zones: Array = []
+static var obstacles: Array = []
+
 static func build(root: Node3D) -> void:
+	obstacles.clear()
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	var sky := Sky.new()
@@ -82,45 +87,42 @@ static func _ground(root: Node3D) -> void:
 	root.add_child(mi)
 
 static func _grass(root: Node3D) -> void:
-	var pc := Look.is_pc()
+	if Look.is_pc():
+		_grass_pc(root)
+		return
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# 少し前へ反った2節の葉。UV.y が根元0→先端1
-	var w := 0.045 if pc else 0.07
-	var pts := [[-w, 0.0, 0.0, 0.0], [w, 0.0, 0.0, 0.0], [-w * 0.7, 0.3, 0.05, 0.5], [w * 0.7, 0.3, 0.05, 0.5], [0.0, 0.58, 0.16, 1.0]]
-	var vs := []
-	for p in pts:
-		vs.append([Vector3(p[0], p[1], p[2]), Vector2(0.5 + p[0] / (2.0 * w), p[3])])
-	for tri in [[0, 1, 3], [0, 3, 2], [2, 3, 4]]:
-		for k in tri:
-			st.set_uv(vs[k][1]); st.set_normal(Vector3(0, 0.6, 0.8).normalized()); st.add_vertex(vs[k][0])
-	var blade := st.commit()
+	_blade(st, Transform3D.IDENTITY, 0.07)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
-	mm.mesh = blade
-	var n := 36000 if pc else 9000
+	mm.mesh = st.commit()
+	var n := 9000
 	mm.instance_count = n
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	var fn := FastNoiseLite.new()
-	fn.seed = 5
-	fn.frequency = 0.06
 	for i in n:
 		var r := rng.randf_range(17.0, 60.0) if i > n / 6 else rng.randf_range(6.5, 21.0)
-		if pc and i > n / 6:
-			r = 17.0 + pow(rng.randf(), 1.4) * 43.0
 		var a := rng.randf() * TAU
-		var s := rng.randf_range(0.6, 1.5) * (0.6 if r < 21.0 else 1.0)
-		var hs := 1.0
-		if pc:
-			# 群落：ノイズで背丈の高い塊と低い塊を作る
-			var cl := (fn.get_noise_2d(cos(a) * r, sin(a) * r) + 1.0) * 0.5
-			hs = lerp(0.45, 1.7, smoothstep(0.25, 0.75, cl))
-		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.6) * hs, s))
+		var sc := rng.randf_range(0.6, 1.5) * (0.6 if r < 21.0 else 1.0)
+		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.6), sc))
 		b = b.rotated(Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(), rng.randf_range(0, 0.3))
 		mm.set_instance_transform(i, Transform3D(b, Vector3(cos(a) * r, 0, sin(a) * r)))
 		mm.set_instance_color(i, Color(rng.randf(), rng.randf(), 0))
+	_grass_node(root, mm)
+
+# 少し前へ反った2節の葉を1枚。UV.y が根元0→先端1
+static func _blade(st: SurfaceTool, xf: Transform3D, w: float) -> void:
+	var pts := [[-w, 0.0, 0.0, 0.0], [w, 0.0, 0.0, 0.0], [-w * 0.7, 0.3, 0.05, 0.5], [w * 0.7, 0.3, 0.05, 0.5], [0.0, 0.58, 0.16, 1.0]]
+	var nrm := (xf.basis * Vector3(0, 0.6, 0.8)).normalized()
+	for tri in [[0, 1, 3], [0, 3, 2], [2, 3, 4]]:
+		for k in tri:
+			var p: Array = pts[k]
+			st.set_uv(Vector2(0.5 + p[0] / (2.0 * w), p[3]))
+			st.set_normal(nrm)
+			st.add_vertex(xf * Vector3(p[0], p[1], p[2]))
+
+static func _grass_node(root: Node3D, mm: MultiMesh) -> MultiMeshInstance3D:
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	var m := ShaderMaterial.new()
@@ -128,6 +130,81 @@ static func _grass(root: Node3D) -> void:
 	mmi.material_override = m
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mmi)
+	return mmi
+
+# PC版：葉を束ねた「株」を12m四方の区画ごとに敷き詰める。重くなりすぎないよう、区画ごとに距離で切り替える：
+#   カメラから35m以内 … 7枚の株を1m²あたり8株（約56枚）
+#   35〜80m          … 3枚の株を半分の数だけ（遠くは細部が見えないので、色の面として見えれば十分）
+#   80m より先        … 描かず、下に敷いた地面の色に任せる
+# 画面内の草はおよそ30万三角形（以前のまばらな草の約3倍）に収まる
+static func _tuft(blades: int, seed: int) -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var trng := RandomNumberGenerator.new()
+	trng.seed = seed
+	for k in blades:
+		var off := Vector3(trng.randf_range(-0.13, 0.13), 0, trng.randf_range(-0.13, 0.13))
+		var hb := trng.randf_range(0.65, 1.2)
+		var b := Basis(Vector3.UP, trng.randf() * TAU).scaled(Vector3(1, hb, 1))
+		b = Basis(Vector3(off.z, 0, -off.x).normalized() if off.length() > 0.01 else Vector3.RIGHT, trng.randf_range(0.05, 0.3)) * b
+		_blade(st, Transform3D(b, off), 0.04 if blades > 3 else 0.06)
+	return st.commit()
+
+static func _grass_pc(root: Node3D) -> void:
+	var near_mesh := _tuft(7, 3)
+	var far_mesh := _tuft(3, 4)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var fn := FastNoiseLite.new()
+	fn.seed = 5
+	fn.frequency = 0.06
+	var cell := 12.0
+	for gx in range(-6, 6):
+		for gz in range(-6, 6):
+			var c0 := Vector2(gx * cell, gz * cell)
+			var cc := c0 + Vector2(cell * 0.5, cell * 0.5)
+			if cc.length() > 68.0:
+				continue
+			var tries := int(cell * cell * 8.0)
+			var xs: Array = []
+			for i in tries:
+				var p := c0 + Vector2(rng.randf() * cell, rng.randf() * cell)
+				var r := p.length()
+				if r > 64.0:
+					continue
+				# 土の広場(半径約7m)の縁は確率で薄くする
+				if r < 9.5 and rng.randf() > smoothstep(6.3, 9.5, r):
+					continue
+				var cl := (fn.get_noise_2d(p.x, p.y) + 1.0) * 0.5
+				var hs: float = lerp(0.75, 1.45, smoothstep(0.25, 0.75, cl)) * (0.75 if r < 21.0 else 1.0)
+				var sc := rng.randf_range(0.8, 1.25)
+				var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * hs * rng.randf_range(0.85, 1.2), sc))
+				xs.append([Transform3D(b, Vector3(p.x, 0, p.y)), Color(rng.randf(), rng.randf(), 0)])
+			if xs.is_empty():
+				continue
+			for lod in 2:
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.use_colors = true
+				mm.mesh = near_mesh if lod == 0 else far_mesh
+				var step := 1 if lod == 0 else 2
+				mm.instance_count = int(ceil(xs.size() / float(step)))
+				for i in mm.instance_count:
+					var x: Array = xs[i * step]
+					var xf: Transform3D = x[0]
+					if lod == 1:
+						xf.basis = xf.basis.scaled(Vector3(1.3, 1.0, 1.3))
+					mm.set_instance_transform(i, xf)
+					mm.set_instance_color(i, x[1])
+				var mmi := _grass_node(root, mm)
+				if lod == 0:
+					mmi.visibility_range_end = 35.0
+					mmi.visibility_range_end_margin = 4.0
+				else:
+					mmi.visibility_range_begin = 35.0
+					mmi.visibility_range_begin_margin = 4.0
+					mmi.visibility_range_end = 80.0
+				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 
 const NAT := "res://assets/nature/"
 const WIND_MATS := ["Leaves", "Leaf", "Grass", "Flower", "Fern", "Plant", "Clover", "Bush"]
@@ -167,6 +244,14 @@ static func _place(root: Node3D, name: String, pos: Vector3, yaw: float, sc: flo
 	var path := NAT + name + ".gltf"
 	if not ResourceLoader.exists(path):
 		return null
+	var solid := name.contains("Tree") or name.begins_with("Pine") or name.begins_with("Rock") or name.begins_with("Bush")
+	if solid:
+		for z in clear_zones:
+			if Vector2(pos.x, pos.z).distance_to(z[0]) < z[1]:
+				return null
+		var rad := (0.7 if name.begins_with("Bush") else 0.9) * sc
+		if name.begins_with("Rock"): rad = 1.1 * sc
+		obstacles.append([Vector2(pos.x, pos.z), rad])
 	var n := (load(path) as PackedScene).instantiate() as Node3D
 	n.position = pos
 	n.rotation.y = yaw
