@@ -118,20 +118,35 @@ static func sparks(pos: Vector3, color: Color, n := 8, spd := 6.0) -> void:
 		tw.parallel().tween_method(func(v): m.set_shader_parameter("alpha", v), 1.0, 0.0, 0.18)
 		tw.tween_callback(mi.queue_free)
 
+# 多段ヒットの数字が塊にならないよう、近い場所に続けて出る数字は上へずらし、出し過ぎは間引く
+static var _num_t := -10.0
+static var _num_pos := Vector3.ZERO
+static var _num_n := 0
+
 static func number(pos: Vector3, text: String, color: Color, size := 64, dur := 0.8) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _num_t < 0.35 and pos.distance_to(_num_pos) < 2.5:
+		_num_n += 1
+	else:
+		_num_n = 0
+		_num_pos = pos
+	_num_t = now
+	if _num_n >= 4 and size < 90:
+		return
 	var l := Label3D.new()
 	l.text = text
 	l.font_size = size
 	l.outline_size = 20
 	l.modulate = color
-	l.outline_modulate = Color(0.08, 0.04, 0.08)
+	l.outline_modulate = Color(0.04, 0.06, 0.2)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	l.fixed_size = false
 	l.pixel_size = 0.0068
 	l.font = load("res://assets/fonts/NotoSansJP-Bold.ttf")
 	_add(l)
-	l.global_position = pos + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3))
+	var k := _num_n % 4
+	l.global_position = pos + Vector3((-0.45 if k % 2 == 0 else 0.45) * (1.0 if k > 0 else 0.0), k * 0.38, 0) + Vector3(randf_range(-0.1, 0.1), 0, randf_range(-0.1, 0.1))
 	l.scale = Vector3.ONE * 1.6
 	var tw := l.create_tween()
 	tw.tween_property(l, "scale", Vector3.ONE, 0.1)
