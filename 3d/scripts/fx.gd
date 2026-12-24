@@ -154,3 +154,84 @@ static func circle(pos: Vector3, color: Color, size := 2.0, dur := 0.6) -> MeshI
 	tw.tween_method(func(v): m.set_shader_parameter("alpha", v), 1.0, 0.0, 0.2)
 	tw.tween_callback(mi.queue_free)
 	return mi
+
+# 土煙：地面に広がる茶色い円と、舞い上がる粒
+static func dust(pos: Vector3, size := 1.0) -> void:
+	var col := Color(0.75, 0.62, 0.45)
+	ring(pos, col, size * 3.0, 0.45)
+	for i in int(6 + size * 4):
+		var mi := MeshInstance3D.new()
+		mi.mesh = _quad(Vector2.ONE * randf_range(0.6, 1.1) * size)
+		var m := Toon.add_mat(col, 1)
+		m.set_shader_parameter("alpha", 0.5)
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_add(mi)
+		var a := randf() * TAU
+		var d := Vector3(cos(a), 0, sin(a))
+		mi.global_position = pos + d * 0.3 * size + Vector3(0, 0.2, 0)
+		_billboard(mi)
+		var to := pos + d * randf_range(1.0, 1.8) * size + Vector3(0, randf_range(0.3, 0.9), 0)
+		var dur := randf_range(0.35, 0.55)
+		var tw := mi.create_tween()
+		tw.tween_property(mi, "global_position", to, dur).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		tw.parallel().tween_property(mi, "scale", Vector3.ONE * 1.8, dur)
+		tw.parallel().tween_method(func(v): m.set_shader_parameter("alpha", v), 0.5, 0.0, dur)
+		tw.tween_callback(mi.queue_free)
+
+# 打ち上げ技：上へ噴き上がる火の粉
+static func rise_sparks(pos: Vector3, color: Color, n := 10) -> void:
+	for i in n:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _quad(Vector2(0.16, 0.9))
+		var m := Toon.add_mat(color.lerp(Color.WHITE, 0.3), 1)
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_add(mi)
+		var p0 := pos + Vector3(randf_range(-0.6, 0.6), randf_range(0.0, 0.6), randf_range(-0.6, 0.6))
+		mi.global_position = p0
+		var cam := mi.get_viewport().get_camera_3d()
+		if cam:
+			var fwd := (cam.global_position - p0); fwd.y = 0
+			if fwd.length() > 0.01:
+				mi.look_at(p0 - fwd, Vector3.UP)
+		var dur := randf_range(0.3, 0.5)
+		var tw := mi.create_tween()
+		tw.tween_property(mi, "global_position", p0 + Vector3(randf_range(-0.3, 0.3), randf_range(2.0, 3.4), randf_range(-0.3, 0.3)), dur).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_method(func(v): m.set_shader_parameter("alpha", v), 1.0, 0.0, dur)
+		tw.tween_callback(mi.queue_free)
+
+# 稲妻：ジグザグの帯をカメラ向きに立てる
+static func bolt(pos: Vector3, color: Color, height := 12.0) -> void:
+	var pts: Array[Vector3] = []
+	var segs := 9
+	for i in segs + 1:
+		var y := height * (1.0 - float(i) / segs)
+		var off := 0.0 if i == 0 or i == segs else randf_range(-0.9, 0.9)
+		pts.append(Vector3(off, y, 0))
+	for k in 2:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var w := 0.4 if k == 0 else 0.1
+		for i in segs:
+			var a := pts[i]; var b := pts[i + 1]
+			var v := [a + Vector3(-w, 0, 0), a + Vector3(w, 0, 0), b + Vector3(w, 0, 0), b + Vector3(-w, 0, 0)]
+			var uv := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+			for idx in [0, 1, 2, 0, 2, 3]:
+				st.set_uv(uv[idx]); st.add_vertex(v[idx])
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		var m := Toon.add_mat(color if k == 0 else Color(1, 1, 1), 5)
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_add(mi)
+		mi.global_position = pos
+		var cam := mi.get_viewport().get_camera_3d()
+		if cam:
+			var f := cam.global_position - pos; f.y = 0
+			if f.length() > 0.01:
+				mi.look_at(pos - f, Vector3.UP)
+		var tw := mi.create_tween()
+		tw.tween_interval(0.06)
+		tw.tween_method(func(v): m.set_shader_parameter("alpha", v), 1.0, 0.0, 0.25)
+		tw.tween_callback(mi.queue_free)

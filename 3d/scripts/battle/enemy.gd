@@ -113,8 +113,17 @@ func _idle(delta: float) -> void:
 		if cools[a.id] > 0.0: continue
 		if a.get("chain_only", false): continue
 		if a.has("phase") and phase < int(a.phase): continue
-		if d > float(a.range): continue
-		if d < float(a.get("min", 0.0)): continue
+		var da: float = d
+		if a.get("far_target", false):
+			# 後衛狙いの技は「いちばん遠い仲間」までの距離で判定する
+			da = 0.0
+			for f in battle._alive_party():
+				da = max(da, global_position.distance_to(f.global_position) - radius)
+		if da > float(a.range): continue
+		if da < float(a.get("min", 0.0)): continue
+		if battle.force_attack != "" and a.id == battle.force_attack:
+			choice = a
+			break
 		if choice.is_empty() or randf() < 0.5:
 			choice = a
 	if not choice.is_empty() and battle.enemy_can_attack(self):
@@ -167,6 +176,7 @@ func _start_attack(a: Dictionary, chained := false) -> void:
 	body.play(a.get("anim", "windup") + ("_windup" if a.get("anim", "") == "swipe" else ""))
 	if a.get("anim", "") == "roar":
 		body.play("roar")
+		Game.sfx("roar", -4, 0.85)
 	counter_ok = a.get("counterable", false)
 	_make_telegraph(a)
 	if a.has("warn"):
@@ -196,6 +206,28 @@ func _make_telegraph(a: Dictionary) -> void:
 	var c := atk_origin + atk_dir * float(a.get("offset", 0.0))
 	tele.global_position = Vector3(c.x, 0.04, c.z)
 	tele.rotation = Vector3(-PI * 0.5, atan2(-atk_dir.x, -atk_dir.z), 0)
+	if a.get("leap", false):
+		# 跳びかかりの着地点：光の柱と、縮んでいく照準の輪
+		var beam := MeshInstance3D.new()
+		var cy := CylinderMesh.new(); cy.top_radius = 0.5; cy.bottom_radius = 0.9; cy.height = 9.0; cy.cap_top = false; cy.cap_bottom = false
+		beam.mesh = cy
+		var bm := Toon.add_mat(Color(1.0, 0.35, 0.25), 3, 0.6)
+		beam.material_override = bm
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tele.add_child(beam)
+		beam.global_position = tele.global_position + Vector3(0, 4.5, 0)
+		beam.global_rotation = Vector3.ZERO
+		var ring := MeshInstance3D.new()
+		var rq := QuadMesh.new(); rq.size = Vector2.ONE * float(a.size) * 2.2
+		ring.mesh = rq
+		var rm := Toon.add_mat(Color(1.0, 0.5, 0.35), 2)
+		ring.material_override = rm
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tele.add_child(ring)
+		ring.position = Vector3(0, 0, 0.02)
+		var w := float(a.windup) * _tempo()
+		var tw := ring.create_tween()
+		tw.tween_property(ring, "scale", Vector3.ONE * 0.45, w).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	if a.shape == "line":
 		# 帯は向いている方向へ伸びる。QuadMesh の +Y がワールドの前方になるよう回す
 		tele.basis = Basis.looking_at(Vector3.DOWN, atk_dir)
@@ -240,7 +272,8 @@ func _impact_fx() -> void:
 		Fx.ring(c, Color(1.0, 0.75, 0.5), float(a.size) * 1.1, 0.35)
 		if float(a.size) > 5.0:
 			HitFeel.add_trauma(0.7)
-			Game.sfx("explode", -6)
+			Game.sfx("impact_big", -3)
+			Fx.dust(c, float(a.size) * 0.5)
 		else:
 			Game.sfx("hit_heavy", -10)
 

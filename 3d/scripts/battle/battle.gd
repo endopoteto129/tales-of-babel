@@ -30,11 +30,13 @@ var strike_partner: Fighter
 var chat_cd := 0.0
 var spectators: Array = []
 var auto := false            # テスト：操作キャラもAIで動かす
+var force_attack := ""       # テスト：--bossatk=技id で敵がその技を優先する
 var stats := {"strikes": 0, "boosts": 0, "counters": 0, "perfect": 0}
 
 func _ready() -> void:
 	Fx.root = self
 	auto = Game.test_mode != "" and Game.test_mode != "play"
+	force_attack = _arg("bossatk")
 	Arena.build(self)
 	cam = Camera3D.new()
 	cam.fov = 62.0
@@ -355,7 +357,15 @@ func resolve_hit(att: Fighter, e: Enemy, power: float, cls: String, kb: Vector3,
 	else:
 		HitFeel.hit_stop(0.05 if not big else 0.09, [att, e])
 		if big: HitFeel.add_trauma(0.25)
-	Game.sfx("crit" if cls == "crit" else ("hit_heavy" if big else "hit"), -6 if att == ctrl else -12, 1.0 + min(combo, 20) * 0.012)
+	# 打撃音は武器で分ける（剣＝斬撃、拳＝打撃、弾と術は従来の音）
+	var snd := "hit_heavy" if big else "hit"
+	if not from_proj and att.data.role in ["melee", "caster"]:
+		snd = "hit_slash_heavy" if big else "hit_slash"
+	elif not from_proj and att.data.role == "brawler":
+		snd = "hit_punch_heavy" if big else "hit_punch"
+	Game.sfx(snd, -6 if att == ctrl else -12, 1.0 + min(combo, 20) * 0.012)
+	if cls == "crit":
+		Game.sfx("crit", -8 if att == ctrl else -14)
 	if mult < 0.5 and att == ctrl and randf() < 0.15:
 		hud.hint("飛んでいる敵には近接が効きにくい。3：ソナで撃ち落とせ", Color(0.7, 1.0, 0.95))
 
@@ -405,6 +415,7 @@ func area_attack(att: Fighter, pos: Vector3, at: Dictionary, power: float, cls: 
 				_spike(pos + o, col)
 			Game.sfx("shatter", -8, 1.3)
 		"bolt":
+			Fx.bolt(pos, col, 14.0)
 			Fx.pillar(pos, col, 0.6, 14.0, 0.35)
 			Fx.ring(pos, col, r * 2.5, 0.3)
 			Game.sfx("explode", -8, 1.5)
