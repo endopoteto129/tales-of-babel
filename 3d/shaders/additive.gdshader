@@ -10,6 +10,7 @@ uniform float progress = 0.0;
 void fragment() {
 	vec2 uv = UV;
 	float a = 1.0;
+	float hot = 0.0; // 芯を白く飛ばす割合
 	if (shape == 1) {
 		float d = length(uv - 0.5) * 2.0;
 		a = pow(clamp(1.0 - d, 0.0, 1.0), 1.6);
@@ -23,10 +24,11 @@ void fragment() {
 	} else if (shape == 6) {
 		float core = pow(clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.5);
 		a = core * smoothstep(0.0, 0.25, uv.y) * (1.0 - smoothstep(0.75, 1.0, uv.y));
+		hot = core * core;
 	} else if (shape == 5) {
 		a = pow(clamp(1.0 - abs(uv.x - 0.5) * 2.0, 0.0, 1.0), 0.8);
 	}
 	// カメラ直前のエフェクトは画面を濁らせるので消す
 	float near = smoothstep(1.2, 3.5, -VERTEX.z);
-	ALBEDO = color.rgb * a * alpha * 1.3 * near;
+	ALBEDO = mix(color.rgb, vec3(1.0), hot * 0.7) * a * alpha * 1.3 * near;
 }
