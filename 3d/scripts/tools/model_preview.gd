@@ -1,0 +1,46 @@
+# 本番モデルの確認用シーン（アート班レビュー用）
+# 使い方: godot --path . res://scenes/model_preview.tscn -- --view=lineup|face|pose --char=ren --shots=1.5 --out=/tmp/x
+extends Node3D
+
+func _ready() -> void:
+	Arena.build(self)
+	var view := "lineup"
+	var cid := "ren"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--view="): view = a.substr(7)
+		if a.begins_with("--char="): cid = a.substr(7)
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.fov = 35
+	match view:
+		"lineup":
+			var yaws := [0.0, 35.0, 90.0, 180.0]
+			for i in yaws.size():
+				var h := Humanoid.new().setup(cid)
+				add_child(h)
+				h.position = Vector3(-1.8 + i * 1.2, 0, 0)
+				h.rotation_degrees.y = 180.0 + yaws[i]
+			cam.position = Vector3(0, 1.05, 6.4)
+			cam.look_at(Vector3(0, 0.95, 0))
+		"face":
+			var h := Humanoid.new().setup(cid)
+			add_child(h)
+			h.rotation_degrees.y = 180.0 + 20.0
+			cam.fov = 22
+			cam.position = Vector3(0, 1.72, 1.15)
+			cam.look_at(Vector3(0, 1.66, 0))
+		"pose":
+			var anims := [["run", 0.0], ["atk2", 0.5], ["cast", 0.8], ["dodge", 0.5]]
+			for i in anims.size():
+				var h := Humanoid.new().setup(cid)
+				add_child(h)
+				h.position = Vector3(-1.9 + i * 1.3, 0, 0)
+				h.rotation_degrees.y = 180.0 + 35.0
+				h.stance = true
+				if anims[i][0] == "run":
+					h.run = 1.0
+				else:
+					h.play(anims[i][0], 60.0)
+					h.anim_t = anims[i][1] * 0.6
+			cam.position = Vector3(0, 1.3, 6.8)
+			cam.look_at(Vector3(0, 0.9, 0))

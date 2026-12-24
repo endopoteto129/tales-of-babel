@@ -5,8 +5,8 @@ extends Node3D
 
 const LOOKS := {
 	"ren": {"skin": Color(1.0, 0.85, 0.75), "hair": Color(0.17, 0.15, 0.22), "top": Color(0.72, 0.13, 0.17),
-		"inner": Color(0.16, 0.16, 0.22), "pants": Color(0.14, 0.14, 0.2), "boots": Color(0.3, 0.2, 0.15),
-		"trim": Color(0.92, 0.82, 0.55), "eye": Color(0.6, 0.15, 0.15), "hair_style": "short_spiky",
+		"inner": Color(0.16, 0.16, 0.22), "pants": Color(0.14, 0.14, 0.2), "boots": Color(0.2, 0.15, 0.13),
+		"trim": Color(0.8, 0.68, 0.44), "eye": Color(0.6, 0.15, 0.15), "hair_style": "short_spiky",
 		"coat": "long", "weapon": "sword", "build": 1.0, "height": 1.0},
 	"angie": {"skin": Color(1.0, 0.87, 0.8), "hair": Color(0.9, 0.38, 0.6), "top": Color(0.5, 0.26, 0.7),
 		"inner": Color(0.95, 0.85, 0.95), "pants": Color(0.25, 0.15, 0.35), "boots": Color(0.35, 0.2, 0.4),
@@ -47,12 +47,93 @@ var skirt: Node3D
 var _mats: Array = []
 var _hip_y := 1.0
 
+# 本番モデル（Blenderで作ったスキンメッシュ）。無いキャラは従来のコード製モデル
+const MODELS := {"ren": "res://assets/models/ren.glb"}
+const FACES := {"ren": "res://assets/models/ren_face.png"}
+var skel: Skeleton3D
+var _bind: Array = []      # [bone, pivot, rest_inv, parent_bone]
+var _skel_rel: Transform3D
+var _skel_rel_inv: Transform3D
+var _bone_g: Array = []
+
 func setup(char_id: String) -> Humanoid:
 	id = char_id
 	look = LOOKS.get(char_id, LOOKS["ren"])
 	_build()
+	if MODELS.has(char_id) and ResourceLoader.exists(MODELS[char_id]):
+		_use_model(char_id)
 	scale = Vector3.ONE * float(look.height)
 	return self
+
+func _use_model(char_id: String) -> void:
+	# コード製の体パーツは消して、関節（ピボット）だけを残す。武器はそのまま
+	var keep: Array = [weapon, weapon_l]
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		var under_weapon := false
+		for w in keep:
+			if w and (w == mi or w.is_ancestor_of(mi)):
+				under_weapon = true
+		if not under_weapon:
+			mi.queue_free()
+	var inst: Node3D = (load(MODELS[char_id]) as PackedScene).instantiate()
+	add_child(inst)
+	skel = inst.find_children("*", "Skeleton3D", true, false)[0]
+	var trim_c: Color = look.trim
+	var cols := {"skin": (look.skin as Color) * Color(0.86, 0.76, 0.72), "hair": look.hair, "coat": look.top, "inner": look.inner, "pants": look.pants,
+		"boots": look.boots, "trim": trim_c, "belt": Color(0.2, 0.14, 0.12), "glove": Color(0.13, 0.12, 0.15)}
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = mi.mesh
+		for i in mesh.get_surface_count():
+			var nm := mesh.surface_get_material(i).resource_name
+			if nm == "face":
+				var fm := ShaderMaterial.new()
+				fm.shader = preload("res://shaders/toon_face.gdshader")
+				fm.set_shader_parameter("tex", load(FACES[char_id]))
+				_mats.append(fm)
+				mi.set_surface_override_material(i, fm)
+			else:
+				var c: Color = cols.get(nm, Color.MAGENTA)
+				var ol := 0.008 if nm == "hair" else (0.006 if nm == "trim" else 0.011)
+				mi.set_surface_override_material(i, _m(c, ol))
+	# 骨とピボットの対応（同じ名前）
+	_skel_rel = _rel_to_self(skel)
+	_skel_rel_inv = _skel_rel.affine_inverse()
+	var piv := {"pelvis": pelvis, "spine": spine, "chest": chest, "neck": neck, "skirt": skirt}
+	for k in j: piv[k] = j[k]
+	_bone_g.resize(skel.get_bone_count())
+	for b in skel.get_bone_count():
+		var nm := skel.get_bone_name(b)
+		var pv: Node3D = piv.get(nm)
+		_bind.append([b, pv, (_rel_to_self(pv).affine_inverse() if pv else Transform3D()), skel.get_bone_parent(b)])
+	_bind.sort_custom(func(a, c): return _depth(a[0]) < _depth(c[0]))
+
+func _depth(b: int) -> int:
+	var d := 0
+	while skel.get_bone_parent(b) >= 0:
+		b = skel.get_bone_parent(b); d += 1
+	return d
+
+func _rel_to_self(n: Node3D) -> Transform3D:
+	var tr := Transform3D()
+	while n and n != self:
+		tr = n.transform * tr
+		n = n.get_parent() as Node3D
+	return tr
+
+func _sync_skel() -> void:
+	for e in _bind:
+		var b: int = e[0]
+		var g: Transform3D = skel.get_bone_global_rest(b)
+		if e[1]:
+			var d: Transform3D = _rel_to_self(e[1]) * e[2]
+			g = _skel_rel_inv * d * _skel_rel * g
+		elif e[3] >= 0:
+			g = _bone_g[e[3]] * skel.get_bone_rest(b)
+		_bone_g[b] = g
+		var lp: Transform3D = g if e[3] < 0 else _bone_g[e[3]].affine_inverse() * g
+		skel.set_bone_pose_position(b, lp.origin)
+		skel.set_bone_pose_rotation(b, lp.basis.get_rotation_quaternion())
+		skel.set_bone_pose_scale(b, lp.basis.get_scale())
 
 func _m(c: Color, ol := 0.012) -> ShaderMaterial:
 	var m := Toon.mat(c, ol)
@@ -237,6 +318,8 @@ func _process(delta: float) -> void:
 		for m in _mats:
 			m.set_shader_parameter("flash", flash * 0.4)
 	_pose(delta)
+	if skel:
+		_sync_skel()
 
 static func _eo(x: float) -> float:
 	return 1.0 - pow(1.0 - clamp(x, 0.0, 1.0), 3.0)
