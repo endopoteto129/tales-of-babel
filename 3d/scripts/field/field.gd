@@ -6,27 +6,38 @@ const D := preload("res://data/battle_data.gd")
 
 const LIMIT := 44.0
 # 層ごとに変わる値は var（第2層以降は field2.gd などが _init で上書きする）
-var START := Vector3(0, 0, 17)
-var CAMP := Vector3(-12, 0, 9)
+var START := Vector3(1, 0, 40)
+var CAMP := Vector3(4, 0, 15.5)
 var FLOOR_NAME := "第1層　塔の草原"
 var FLOOR := 1
 var GOAL_TEXT := "目的：草原の北にいる巨獣を倒す"
 # 群れ：位置・編成（戦闘側の wave と同じ形）・見張りの半径
 # tutorial: 最初の2戦は操作ガイドつき（1=攻撃・術技・ロック、2=回避・ブースト・交代・連携）
 var GROUPS := {
-	"g_tut1": {"pos": Vector3(2, 0, 3), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "wolf"]}], "aggro": 6.0, "tutorial": 1},
-	"g_wolves": {"pos": Vector3(3, 0, -3), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "bat", "wolf"]}], "aggro": 8.0, "tutorial": 2},
-	"g_golem": {"pos": Vector3(20, 0, -9), "waves": [{"label": "ENCOUNTER", "enemies": ["golem", "wolf", "bat"]}], "aggro": 8.0},
+	# 本道（南の入口 → 北の寝床）。配置は Level1 の道と広場に合わせる
+	"g_tut1": {"pos": Vector3(-5, 0, 27), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "wolf"]}], "aggro": 6.0, "tutorial": 1},
+	"g_wolves": {"pos": Vector3(-8, 0, 0), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "bat", "wolf"]}], "aggro": 8.0, "tutorial": 2},
+	"g_path": {"pos": Vector3(-7.5, 0, -11), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "bat"]}], "aggro": 7.0},
+	# 脇道の宝箱を守る見張り（宝箱の手前に陣取る）
+	"g_golem": {"pos": Vector3(27, 0, 26.5), "waves": [{"label": "ENCOUNTER", "enemies": ["golem", "wolf"]}], "aggro": 8.0},
+	"g_ramp": {"pos": Vector3(11.5, 0, 3.8), "waves": [{"label": "ENCOUNTER", "enemies": ["bat", "bat"]}], "aggro": 6.5},
+	"g_west": {"pos": Vector3(-30, 0, -3), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "wolf", "bat"]}], "aggro": 8.0},
 	"g_boss": {"pos": Vector3(-5, 0, -35), "waves": [{"label": "BOSS", "enemies": ["beast"]}], "aggro": 11.0},
 }
 # 焚き火の座席：丸太(2人がけ/1人がけ)と、ナインの切り株。a=火から見た角度、top=座面の高さ
 # 寄り道：高台の宝箱と見晴らし（Terrain の高台の上）
 const CHEST := Vector3(31.5, 0, 2.0)
+# 宝箱：位置・向き（錠前の向き）・中身
+const CHESTS := {
+	"chest_hill": {"pos": Vector3(31.5, 0, 2.0), "yaw": PI - 0.4, "item": "ライフボトル ×2"},
+	"chest_east": {"pos": Vector3(34.5, 0, 29.5), "yaw": PI * 0.75, "item": "オレンジグミ ×3"},
+	"chest_west": {"pos": Vector3(-37.5, 0, 6.0), "yaw": -PI * 0.75, "item": "スタイルの書「疾風」"},
+}
 const VIEW := Vector3(29.0, 0, -0.6)
 # テスト用の歩く道順（--fieldgo=hill / bridge）
 const AUTO_PATHS := {
-	"hill": [Vector3(8, 0, 5), Vector3(24, 0, 5), Vector3(31.5, 0, 3.3), Vector3(29.0, 0, 0.4)],
-	"bridge": [Vector3(-4, 0, -12), Vector3(-4, 0, -28)],
+	"hill": [Vector3(9, 0, 8), Vector3(12, 0, 5), Vector3(24, 0, 5), Vector3(31.5, 0, 3.3), Vector3(29.0, 0, 0.4)],
+	"bridge": [Vector3(-6, 0, -12), Vector3(-4, 0, -17), Vector3(-4, 0, -28)],
 }
 const SEAT_R := 2.4
 const SEATS := [
@@ -80,7 +91,7 @@ var t := 0.0
 var auto := false
 var auto_goal := ""            # テスト：camp → g_wolves の順に歩く
 var auto_step := 0
-var chest_lid: Node3D
+var chest_lids := {}           # 宝箱id -> ふたのノード
 var viewed := false
 var font_b: Font = preload("res://assets/fonts/NotoSansJP-Bold.ttf")
 
@@ -91,7 +102,9 @@ func _ready() -> void:
 	for k in AUTO_PATHS:
 		if ("--fieldgo=" + k) in OS.get_cmdline_user_args():
 			# 道順のテストでは群れを片付けた状態にする
-			for id in ["g_tut1", "g_wolves", "g_golem"]:
+			for id in GROUPS:
+				if id == "g_boss":
+					continue
 				Game.defeated[id] = true
 	if test_rescue:
 		Game.defeated["g_boss"] = true
@@ -176,15 +189,29 @@ func _terrain_setup() -> void:
 	# 起伏：川と高台。坂・橋のたもと・高台の上には木や岩を置かない
 	Arena.height = Terrain.ground
 	Arena.steep = Terrain.slope
+	# 崖の面に草を生やさないのは高台のまわりだけ（谷の斜面には草も木も生える）
+	Arena.steep = func(x: float, z: float) -> float:
+		return Terrain.slope(x, z) if Vector2(x, z).distance_to(Terrain.HILL) < Terrain.HILL_R + 3.0 else 0.0
 	var bc := Terrain.river_c(Terrain.BRIDGE_X)
 	for c in [Vector2(11, 5), Vector2(14, 5), Vector2(18, 5), Vector2(22, 5), Terrain.HILL, Vector2(Terrain.BRIDGE_X, bc + 7.0), Vector2(Terrain.BRIDGE_X, bc - 7.0)]:
 		Arena.clear_zones.append([c, 4.0 if c != Terrain.HILL else 7.5])
-	Arena.prop_clear = [[Terrain.HILL, Terrain.HILL_R + 7.0]]
+	for id in CHESTS:
+		var cp: Vector3 = CHESTS[id].pos
+		Arena.clear_zones.append([Vector2(cp.x, cp.z), 2.5])
+	Arena.prop_clear = [[Terrain.HILL, Terrain.HILL_R + 2.0]]
+	# 木・岩・茂みは道の上に置かない（道の外の斜面だけ）
+	Arena.solid_ok = func(x: float, z: float) -> bool:
+		return Level1.off(x, z) > 1.2
+	Arena.trail = Level1.trail
+	Arena.trail_tex = Level1.trail_texture()
 
 func _stage() -> void:
 	_river()
 	_bridge()
 	_hill()
+	_forest()
+	for id in ["chest_east", "chest_west"]:
+		_chest(self, id)
 	var lair := Node3D.new()
 	lair.position = GROUPS.g_boss.pos + Vector3(0, 0, 4.0)
 	add_child(lair)
@@ -206,8 +233,16 @@ func _floor_flags() -> void:
 	pass
 
 # 自動テストの道選び（層ごとに、壁や門を回り込む）
-func _auto_route(goal: Vector3, _from: Vector3) -> Vector3:
-	return goal
+func _auto_route(goal: Vector3, from: Vector3) -> Vector3:
+	if FLOOR != 1:
+		return goal
+	# 道の点の網をたどる：今いる区間の先の点へ
+	var path := Level1.route(Vector2(from.x, from.z), Vector2(goal.x, goal.z))
+	var p := Vector2(from.x, from.z)
+	while path.size() >= 2 and (p.distance_to(path[0]) < 1.0 or p.distance_to(path[1]) < (path[0] as Vector2).distance_to(path[1])):
+		path.pop_front()
+	var w: Vector2 = path[0]
+	return Vector3(w.x, 0, w.y)
 
 func _walkable(x: float, z: float) -> bool:
 	return Terrain.walkable(x, z)
@@ -470,25 +505,57 @@ func _hill() -> void:
 	for f in [["Clover_1", Vector2(-3, 3)], ["Clover_1", Vector2(2, 4.5)], ["Mushroom_Common", Vector2(4.5, 1.0)], ["Bush_Common_Flowers", Vector2(5.0, -3.0)]]:
 		var p: Vector2 = Terrain.HILL + f[1]
 		Arena._place(root, f[0], Vector3(p.x, 0, p.y), rng.randf() * TAU, 1.1)
-	if not Game.defeated.get("chest_hill", false):
-		_chest(root)
-	else:
-		_chest(root, true)
+	_chest(root, "chest_hill")
+
+# 谷の斜面の森：道の縁は茂み・シダ・岩、その奥に木。見晴らしの先は低い茂みだけにして見通す
+func _forest() -> void:
+	var root := Node3D.new()
+	add_child(root)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var trees := ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "CommonTree_5", "Pine_1", "Pine_2", "Pine_3", "TwistedTree_1", "CommonTree_2"]
+	var edge := ["Bush_Common", "Bush_Common_Flowers", "Fern_1", "Plant_1_Big", "Bush_Common", "Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]
+	var stp := 3.6
+	var x := -50.0
+	while x <= 50.0:
+		var z := -50.0
+		while z <= 50.0:
+			var px := x + rng.randf_range(-1.4, 1.4)
+			var pz := z + rng.randf_range(-1.4, 1.4)
+			z += stp
+			var o := Level1.off(px, pz)
+			if o < 1.4 or o > 16.0:
+				continue
+			if abs(pz - Terrain.river_c(px)) < Terrain.RIVER_HALF + 1.5:
+				continue
+			var open := Level1.view_open(px, pz)
+			if o < 4.5:
+				# 道の縁：低いものだけ（カメラをふさがない）。ところどころ空ける
+				if rng.randf() < 0.45:
+					var nm: String = edge[rng.randi() % edge.size()]
+					Arena._place(root, nm, Vector3(px, -0.1, pz), rng.randf() * TAU, rng.randf_range(0.9, 1.5) if not nm.begins_with("Rock") else rng.randf_range(0.8, 1.4))
+			elif not open or rng.randf() < 0.2:
+				if rng.randf() < 0.82:
+					Arena._place(root, trees[rng.randi() % trees.size()], Vector3(px, -0.3, pz), rng.randf() * TAU, rng.randf_range(1.2, 2.0))
+		x += stp
 
 # 宝箱（木の箱＋金の帯、ふたは後ろの蝶番で開く）
-func _chest(parent: Node3D, opened := false) -> void:
+func _chest(parent: Node3D, id: String) -> void:
+	var opened: bool = Game.defeated.get(id, false)
+	var cp: Vector3 = CHESTS[id].pos
 	var c := Node3D.new()
-	c.position = CHEST + Vector3(0, Terrain.ground(CHEST.x, CHEST.z), 0)
-	c.rotation.y = PI - 0.4   # 錠前を坂から来る南側へ
+	c.position = cp + Vector3(0, Terrain.ground(cp.x, cp.z), 0)
+	c.rotation.y = CHESTS[id].yaw   # 錠前を道から来る側へ
 	parent.add_child(c)
 	var wood := Toon.mat(Color(0.55, 0.3, 0.16), 0.01)
 	var gold := Toon.mat(Color(0.95, 0.75, 0.3), 0.008, 0.15)
 	Toon.part(c, Toon.box(Vector3(0.9, 0.5, 0.58)), wood, Vector3(0, 0.25, 0))
 	for sx in [-0.3, 0.3]:
 		Toon.part(c, Toon.box(Vector3(0.08, 0.52, 0.6)), gold, Vector3(sx, 0.25, 0))
-	chest_lid = Node3D.new()
+	var chest_lid := Node3D.new()
 	chest_lid.position = Vector3(0, 0.5, 0.29)
 	c.add_child(chest_lid)
+	chest_lids[id] = chest_lid
 	var lid := Toon.part(chest_lid, Toon.cyl(0.29, 0.29, 0.9, 12), wood, Vector3(0, 0.0, -0.29), Vector3(0, 0, 90))
 	lid.scale = Vector3(1, 1, 1)
 	for sx in [-0.3, 0.3]:
@@ -498,27 +565,36 @@ func _chest(parent: Node3D, opened := false) -> void:
 	if opened:
 		chest_lid.rotation.x = 1.9
 	_layer2(c)
-	Arena.obstacles.append([Vector2(CHEST.x, CHEST.z), 0.75])
+	Arena.obstacles.append([Vector2(cp.x, cp.z), 0.75])
 
 func _check_spots() -> void:
 	var ren: Node3D = party[0]
-	var near_chest: bool = chest_lid != null and not Game.defeated.get("chest_hill", false) and ren.global_position.distance_to(CHEST + Vector3(0, ren.global_position.y, 0)) < 1.6
+	var near_id := ""
+	for id in chest_lids:
+		var cp: Vector3 = CHESTS[id].pos
+		if not Game.defeated.get(id, false) and Vector2(ren.global_position.x - cp.x, ren.global_position.z - cp.z).length() < 1.6:
+			near_id = id
+	var near_chest := near_id != ""
 	var near_view := not viewed and Vector2(ren.global_position.x - VIEW.x, ren.global_position.z - VIEW.z).length() < 1.8
 	if not (near_chest or near_view):
 		return
 	prompt.visible = true
 	prompt.text = "○：宝箱を開ける" if near_chest else "○：景色を眺める"
-	var go := Input.is_action_just_pressed("confirm") or (auto and auto_goal == "hill")
+	var go := Input.is_action_just_pressed("confirm") or (auto and (auto_goal == "hill" or auto_goal == near_id))
 	if not go:
 		return
 	if near_chest:
-		Game.defeated["chest_hill"] = true
+		Game.defeated[near_id] = true
+		var cp: Vector3 = CHESTS[near_id].pos
 		var tw := create_tween()
-		tw.tween_property(chest_lid, "rotation:x", 1.9, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		Fx.burst(CHEST + Vector3(0, Terrain.ground(CHEST.x, CHEST.z) + 0.7, 0), Color(1.0, 0.9, 0.5), 1.0, 0.25)
+		tw.tween_property(chest_lids[near_id], "rotation:x", 1.9, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		Fx.burst(cp + Vector3(0, Terrain.ground(cp.x, cp.z) + 0.7, 0), Color(1.0, 0.9, 0.5), 1.0, 0.25)
 		Game.sfx("select", -4, 1.2)
-		_toast("ライフボトル ×2 を手に入れた")
-		print("CHEST opened t=%.1f" % t)
+		_toast("%s を手に入れた" % CHESTS[near_id].item)
+		print("CHEST %s opened t=%.1f" % [near_id, t])
+		if auto and auto_goal == near_id:
+			auto_goal = _auto_next()
+			auto_step = 0
 	else:
 		_view_cut()
 
@@ -570,6 +646,9 @@ func _auto_next() -> String:
 	if not Game.camped: return "camp"
 	if not Game.defeated.has("g_wolves"): return "g_wolves"
 	if not Game.defeated.has("chest_hill"): return "hill"
+	if "--allchests" in OS.get_cmdline_user_args():
+		for id in ["chest_east", "chest_west"]:
+			if not Game.defeated.has(id): return id
 	return "g_boss"
 
 # ---------------- UI
@@ -704,6 +783,7 @@ func _fire(_delta: float) -> void:
 
 func _goal_pos(g: String) -> Vector3:
 	if g == "camp": return CAMP
+	if CHESTS.has(g): return CHESTS[g].pos + (CHESTS[g].pos.direction_to(Vector3.ZERO) * 1.0)
 	if symbols.has(g): return symbols[g].node.global_position
 	return party[0].global_position
 

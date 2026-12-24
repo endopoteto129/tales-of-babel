@@ -7,6 +7,12 @@ uniform vec4 path_col : source_color = vec4(0.5, 0.43, 0.32, 1.0);
 uniform vec4 shade : source_color = vec4(0.55, 0.6, 0.78, 1.0);
 uniform vec4 rock_col : source_color = vec4(0.46, 0.43, 0.4, 1.0);
 uniform vec4 bed_col : source_color = vec4(0.36, 0.33, 0.27, 1.0);
+uniform sampler2D trail_mask : hint_default_black, filter_linear, repeat_disable;
+uniform float use_trail = 0.0;
+uniform float trail_half = 56.0;
+// 岩肌になる斜面の向き（上向き成分）。フィールドの谷は草の斜面にしたいので低めにする
+uniform float rock_hi = 0.82;
+uniform float rock_lo = 0.62;
 varying vec3 wpos;
 varying float wup;
 
@@ -37,6 +43,9 @@ void fragment() {
 	float pn = noise(wpos.xz * 1.7);
 	float en = noise(wpos.xz * 0.35) - 0.5;
 	float pathv = 1.0 - smoothstep(4.0, 8.0, length(wpos.xz) + en * 3.0);
+	// フィールド：踏み固められた道の筋（マスクの縁を雑音で崩す）
+	float tm = texture(trail_mask, (wpos.xz + trail_half) / (2.0 * trail_half)).r;
+	pathv = mix(pathv, tm + en * 0.25 * tm, use_trail);
 	float p = smoothstep(0.35, 0.7, pathv + (pn - 0.5) * 0.35);
 	float mott = noise(wpos.xz * 0.6) * 0.6 + noise(wpos.xz * 3.1) * 0.4;
 	vec3 dirt = path_col.rgb * (0.82 + mott * 0.3);
@@ -52,7 +61,7 @@ void fragment() {
 	// 割れ目：縦の細い暗線
 	float crack = smoothstep(0.93, 0.98, noise(vec2((wpos.x - wpos.z) * 2.2, wpos.y * 0.6)));
 	rock *= 1.0 - crack * 0.35;
-	col = mix(col, rock, smoothstep(0.82, 0.62, wup));
+	col = mix(col, rock, smoothstep(rock_hi, rock_lo, wup));
 	vec3 bed = bed_col.rgb * (0.8 + mott * 0.35);
 	col = mix(col, bed, smoothstep(-0.15, -0.45, wpos.y));
 	ALBEDO = col * cloud_shadow(wpos.xz, TIME);

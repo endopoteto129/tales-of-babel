@@ -10,6 +10,12 @@ static var grass_clear: Array = []
 # フィールドの起伏：(x, z) -> 高さ。空なら平地（戦闘場）
 # 小物（草花も含む）を一切置かない円 [Vector2, 半径]。草は生える（高台の上など）
 static var prop_clear: Array = []
+# 木・岩・茂みを置いてよい所（フィールドが道の外だけに絞る）
+static var solid_ok: Callable
+# 踏み固められた道（0〜1）。フィールドが渡すと、地面の土の筋と草の薄さに使う（戦闘場の中央の土の広場は消す）
+static var trail: Callable
+static var trail_tex: Texture2D
+const TRAIL_HALF := 56.0
 static var battle_ring := false   # 戦闘場：輪の中の草を短くして足元を見せる
 static var height: Callable = Callable()
 # 層ごとの空気（環境・太陽の色）を上書きする関数 (Environment, DirectionalLight3D)。戦闘場にも引き継ぐ
@@ -160,6 +166,12 @@ static func _ground_hf(root: Node3D) -> void:
 	mi.mesh = st.commit()
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/ground.gdshader")
+	if trail_tex:
+		m.set_shader_parameter("trail_mask", trail_tex)
+		m.set_shader_parameter("use_trail", 1.0)
+		m.set_shader_parameter("trail_half", TRAIL_HALF)
+		m.set_shader_parameter("rock_hi", 0.5)
+		m.set_shader_parameter("rock_lo", 0.3)
 	mi.material_override = m
 	root.add_child(mi)
 
@@ -255,7 +267,12 @@ static func _grass_pc(root: Node3D) -> void:
 				if r > 64.0:
 					continue
 				var skip := false
-				var edge := smoothstep(6.3, 10.0, r)   # 土の広場の縁ほど低く（境目をなじませる）
+				var edge := smoothstep(6.3, 10.0, r) if not trail.is_valid() else 1.0   # 土の広場の縁ほど低く（境目をなじませる）
+				if trail.is_valid():
+					var tv: float = trail.call(p.x, p.y)
+					if rng.randf() < tv * 0.92:
+						continue
+					edge = 1.0 - tv * 0.75
 				for z in grass_clear:
 					var dz: float = p.distance_to(z[0])
 					if dz < z[1] and rng.randf() > smoothstep(z[1] - 1.0, z[1], dz):
@@ -264,7 +281,7 @@ static func _grass_pc(root: Node3D) -> void:
 				if skip or not placeable(p.x, p.y):
 					continue
 				# 土の広場(半径約7m)の縁は確率で薄くする
-				if r < 9.5 and rng.randf() > smoothstep(6.3, 9.5, r):
+				if not trail.is_valid() and r < 9.5 and rng.randf() > smoothstep(6.3, 9.5, r):
 					continue
 				var cl := (fn.get_noise_2d(p.x, p.y) + 1.0) * 0.5
 				var hs: float = lerp(0.75, 1.45, smoothstep(0.25, 0.75, cl)) * (0.85 if r < 21.0 else 1.0) * lerp(0.35, 1.0, edge)
@@ -363,6 +380,8 @@ static func _place(root: Node3D, name: String, pos: Vector3, yaw: float, sc: flo
 	pos.y += h(pos.x, pos.z)
 	var solid := name.contains("Tree") or name.begins_with("Pine") or name.begins_with("Rock") or name.begins_with("Bush")
 	if solid:
+		if solid_ok.is_valid() and not solid_ok.call(pos.x, pos.z):
+			return null
 		for z in clear_zones:
 			if Vector2(pos.x, pos.z).distance_to(z[0]) < z[1]:
 				return null

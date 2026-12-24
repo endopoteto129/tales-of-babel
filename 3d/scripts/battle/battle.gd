@@ -51,6 +51,9 @@ func _ready() -> void:
 		chain_max = 2 if Game.floor_no <= 1 else 3
 	Arena.height = Callable()   # フィールドの起伏を戦闘場に持ち込まない
 	Arena.steep = Callable()
+	Arena.solid_ok = Callable()
+	Arena.trail = Callable()
+	Arena.trail_tex = null
 	Arena.battle_ring = true
 	Arena.build(self)
 	cam = Camera3D.new()

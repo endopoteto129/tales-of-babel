@@ -30,7 +30,7 @@ static func ground(x: float, z: float) -> float:
 	var u: float = clamp((x - RAMP_X0) / (ramp_end - RAMP_X0), 0.0, 1.0)
 	var side := 1.0 - smoothstep(RAMP_HALF, RAMP_HALF + 0.9, abs(z - RAMP_Z))
 	var ramp := HILL_H * u * side if x <= HILL.x else 0.0
-	return h + max(top, ramp)
+	return h + max(max(top, ramp), Level1.rise(x, z))
 
 static func on_bridge(x: float, z: float) -> bool:
 	return abs(x - BRIDGE_X) < BRIDGE_W and abs(z - river_c(BRIDGE_X)) < BRIDGE_HALF
@@ -55,5 +55,8 @@ static func walkable(x: float, z: float) -> bool:
 	if on_bridge(x, z):
 		return true
 	if ground(x, z) < -0.4:
+		return false
+	# 道の外（木の茂る斜面）へは出られない
+	if Level1.off(x, z) > 0.7 and Vector2(x, z).distance_to(HILL) > HILL_R + 0.5:
 		return false
 	return slope(x, z) < 0.95
