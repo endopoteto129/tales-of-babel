@@ -155,7 +155,8 @@ func _build() -> void:
 	# 掛け合い（左上）
 	chat_box = Panel.new()
 	chat_box.add_theme_stylebox_override("panel", _panel_style(Color.WHITE, 0.7))
-	chat_box.position = Vector2(24, 24)
+	# ボスのHPバーと重ならないよう、その下の段に出す
+	chat_box.position = Vector2(24, 108)
 	chat_box.size = Vector2(470, 70)
 	chat_box.modulate.a = 0.0
 	chat_box.mouse_filter = Control.MOUSE_FILTER_IGNORE

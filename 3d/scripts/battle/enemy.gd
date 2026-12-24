@@ -210,7 +210,7 @@ func _make_telegraph(a: Dictionary) -> void:
 	if a.get("leap", false):
 		# 跳びかかりの着地点：光の柱と、縮んでいく照準の輪
 		var beam := MeshInstance3D.new()
-		var cy := CylinderMesh.new(); cy.top_radius = 0.35; cy.bottom_radius = 0.6; cy.height = 9.0; cy.cap_top = false; cy.cap_bottom = false
+		var cy := CylinderMesh.new(); cy.top_radius = 0.22; cy.bottom_radius = 0.4; cy.height = 9.0; cy.cap_top = false; cy.cap_bottom = false
 		beam.mesh = cy
 		var bm := Toon.add_mat(Color(1.0, 0.4, 0.28), 6, 0.45)
 		beam.material_override = bm

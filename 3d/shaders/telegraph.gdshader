@@ -25,7 +25,7 @@ void fragment() {
 		float d = length(uv - 0.5) * 2.0;
 		if (d > 1.0) discard;
 		float edge = smoothstep(0.93, 0.965, d) * (1.0 - smoothstep(0.985, 1.0, d));
-		float inner = step(d, fill) * 0.12;
+		float inner = step(d, fill) * 0.05;
 		// 溜まっていく先端の線：ここが縁に届いた瞬間に当たる
 		float front = smoothstep(0.035, 0.0, abs(d - fill)) * 0.7;
 		float scan = 0.0; // 同心円が多すぎると読みにくいので、円は縁と前縁だけ

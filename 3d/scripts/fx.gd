@@ -136,7 +136,7 @@ static func number(pos: Vector3, text: String, color: Color, size := 64, dur := 
 	var l := Label3D.new()
 	l.text = text
 	l.font_size = size
-	l.outline_size = 20
+	l.outline_size = 12
 	l.modulate = color
 	l.outline_modulate = Color(0.04, 0.06, 0.2)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -146,12 +146,21 @@ static func number(pos: Vector3, text: String, color: Color, size := 64, dur := 
 	l.font = load("res://assets/fonts/NotoSansJP-Bold.ttf")
 	_add(l)
 	var k := _num_n % 4
-	l.global_position = pos + Vector3((-0.45 if k % 2 == 0 else 0.45) * (1.0 if k > 0 else 0.0), k * 0.38, 0) + Vector3(randf_range(-0.1, 0.1), 0, randf_range(-0.1, 0.1))
+	# 当たった体の手前（カメラ側）に出し、続く数字は上と左右へ互い違いにずらす
+	var cam := l.get_viewport().get_camera_3d()
+	var to_cam := Vector3.ZERO
+	var side := Vector3.RIGHT
+	if cam:
+		to_cam = (cam.global_position - pos); to_cam.y = 0
+		to_cam = to_cam.normalized()
+		side = cam.global_basis.x
+	l.global_position = pos + to_cam * 1.2 + side * ((-0.55 if k % 2 == 1 else 0.55) * (1.0 if k > 0 else 0.0)) + Vector3(0, k * 0.42, 0)
 	l.scale = Vector3.ONE * 1.6
 	var tw := l.create_tween()
 	tw.tween_property(l, "scale", Vector3.ONE, 0.1)
 	tw.tween_property(l, "global_position", l.global_position + Vector3(0, 0.7, 0), dur).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(l, "modulate:a", 0.0, dur).set_delay(dur * 0.5)
+	tw.parallel().tween_property(l, "outline_modulate:a", 0.0, dur * 0.6).set_delay(dur * 0.5)
 	tw.tween_callback(l.queue_free)
 
 # 地面の魔法陣（詠唱）

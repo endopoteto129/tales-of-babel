@@ -310,9 +310,9 @@ static func _tower(root: Node3D) -> void:
 	# 光の柱（上層へのエレベーター）
 	var pillar := MeshInstance3D.new()
 	var pc := CylinderMesh.new()
-	pc.top_radius = 6.5; pc.bottom_radius = 6.5; pc.height = 220.0; pc.cap_top = false; pc.cap_bottom = false
+	pc.top_radius = 15.0; pc.bottom_radius = 15.0; pc.height = 220.0; pc.cap_top = false; pc.cap_bottom = false
 	pillar.mesh = pc
-	pillar.material_override = Toon.add_mat(Color(1.0, 1.4, 2.0), 6, 0.55)
+	pillar.material_override = Toon.add_mat(Color(1.0, 1.4, 2.0), 6, 0.4)
 	# 塔の軸を貫いて天へ昇る（細る上層の周りに光が見える）
 	pillar.position = Vector3(28, 110, -142)
 	root.add_child(pillar)
