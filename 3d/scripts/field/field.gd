@@ -420,6 +420,7 @@ func _hill() -> void:
 		n.rotation.y = rng.randf() * TAU
 		n.scale = Vector3(1.7, rng.randf_range(1.1, 1.5), 1.7)
 		root.add_child(n)
+		Arena._warm_rock(n)
 	# 高台の上の草花と木
 	for f in [["Clover_1", Vector2(-3, 3)], ["Clover_1", Vector2(2, 4.5)], ["Mushroom_Common", Vector2(4.5, 1.0)], ["Bush_Common_Flowers", Vector2(5.0, -3.0)]]:
 		var p: Vector2 = Terrain.HILL + f[1]

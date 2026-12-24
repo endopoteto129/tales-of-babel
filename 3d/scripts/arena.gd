@@ -289,6 +289,21 @@ static func _grass_pc(root: Node3D) -> void:
 const NAT := "res://assets/nature/"
 const WIND_MATS := ["Leaves", "Leaf", "Grass", "Flower", "Fern", "Plant", "Clover", "Bush"]
 static var _wind_cache := {}
+static var _rock_cache := {}
+
+# 岩の青灰色を、草原と崖の暖かい土色に寄せる（元のテクスチャに色を掛ける）
+static func _warm_rock(n: Node) -> void:
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		for i in mesh.get_surface_count():
+			var m := mesh.surface_get_material(i) as BaseMaterial3D
+			if m == null:
+				continue
+			if not _rock_cache.has(m):
+				var w := m.duplicate() as BaseMaterial3D
+				w.albedo_color = m.albedo_color * Color(1.3, 1.17, 0.98)
+				_rock_cache[m] = w
+			(mi as MeshInstance3D).set_surface_override_material(i, _rock_cache[m])
 
 # 葉や草花のマテリアルを、風で揺れるシェーダーに差し替える（元テクスチャはそのまま使う）
 static func _windify(n: Node, amp: float) -> void:
@@ -346,7 +361,10 @@ static func _place(root: Node3D, name: String, pos: Vector3, yaw: float, sc: flo
 	n.rotation.y = yaw
 	n.scale = Vector3.ONE * sc
 	root.add_child(n)
-	if name.begins_with("Rock") or name.begins_with("Pebble") or name.begins_with("Mushroom"):
+	if name.begins_with("Rock") or name.begins_with("Pebble"):
+		_warm_rock(n)
+		return n
+	if name.begins_with("Mushroom"):
 		return n
 	# 木は幹がしならないよう控えめ、草花は大きめに揺らす
 	_windify(n, 0.012 if name.contains("Tree") or name.begins_with("Pine") else 0.09)
