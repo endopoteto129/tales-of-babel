@@ -914,10 +914,11 @@ func _view_cut() -> void:
 	var eye := Vector3(VIEW.x - 0.8, top + 3.8, VIEW.z + 7.2)
 	_shot(eye, Vector3(VIEW.x - 1.0, top - 2.2, VIEW.z - 12.0))
 	# 川の橋と、その先の巨獣の寝床（北西）へ視線を流す
-	await _shot(eye + Vector3(-0.4, 0.3, 0.4), Vector3(-6.0, top - 5.0, -30.0), 2.6)
+	await _shot(eye + Vector3(3.0, 1.1, -1.0), Vector3(-8.0, top - 6.0, -34.0), 2.6)
 	await _say("nine", "わあ……ここからだと、草原がぜんぶ見える！")
 	await _say("pots", "北の川の向こうに、巨獣の反応。渡れるのは、あの橋だけです")
-	await _shot(eye + Vector3(0.0, 0.6, 0.8), Vector3(28.0, 26.0, -142.0), 2.2)
+	# 一行の背中ごしに光の柱を見上げる（肩から上が会話枠より上に来る高さ）
+	await _shot(eye + Vector3(0.0, -0.9, 0.6), Vector3(28.0, 16.0, -142.0), 2.2)
 	await _say("nine", "光の柱……近くで見るほど、遠く感じるね")
 	await _say("ren", "……行くぞ")
 	for nm in ["help", "area", "goal"]:
@@ -1062,7 +1063,7 @@ func _process(delta: float) -> void:
 		"cut":
 			if nine_held and beast:
 				# 胸のあたりを掴まれ、足は宙に浮く
-				nine.global_position = beast.claw_point() + Vector3(0, -1.15, 0)
+				nine.global_position = beast.claw_point() + Vector3(0, -2.0, 1.3)   # 前脚の先にぶら下がる（背に乗って見えないよう前へ）
 
 func _fire(_delta: float) -> void:
 	if fire_light:
@@ -1472,11 +1473,11 @@ func _rescue() -> void:
 	beast.position = bp
 	_layer2(beast)
 	beast.rotation.y = PI   # 巨獣のモデルは -Z が正面。南にいる一行の方を向かせる
-	ren.position = bp + Vector3(0, 0, 8.5)
+	ren.position = bp + Vector3(-2.5, 0, 8.0)   # 岩山の茂みから離れた西寄りに立たせる
 	for i in range(1, party.size()):
 		party[i].position = bp + Vector3(-3.0 + i * 1.6, 0, 10.0)
-	nine.position = bp + Vector3(1.2, 0, 4.6)
-	pots.position = bp + Vector3(2.4, 0, 9.0)
+	nine.position = bp + Vector3(-0.8, 0, 4.6)
+	pots.position = bp + Vector3(-4.6, 0, 9.2)
 	for n in party + [nine, pots]:
 		face.call(n, bp)
 		if n is Humanoid:
@@ -1484,14 +1485,15 @@ func _rescue() -> void:
 			(n as Humanoid).play("idle")
 	beast.anim = "idle"
 	Game.bgm("boss", -14)
-	_shot(bp + Vector3(-8.5, 3.0, 8.0), bp + Vector3(1.5, 1.8, 3.0))   # 南西から：岩山の茂みが手前に入らない向き
+	# 巨獣とレンを結ぶ線の真横（西）から：巨獣・ナイン・レンが横一列に読める
+	_shot(bp + Vector3(-9.5, 2.2, 5.5), bp + Vector3(-1.2, 1.6, 4.8))
 	await _say("", "弱りきった巨獣が、最後の力で腕を振るった。")
 	beast.anim = "swipe_windup"
 	Game.sfx("roar", -6)
 	HitFeel.add_trauma(0.4)
 	await _wait(0.5)
 	beast.anim = "grab"
-	var claw := beast.claw_point() + Vector3(0, -1.3, 0)
+	var claw := beast.claw_point() + Vector3(0, -2.0, 1.3)
 	var tw := create_tween()
 	tw.tween_property(nine, "global_position", claw, 0.25).set_ease(Tween.EASE_OUT)
 	nine.play("hurt", 0.5)
@@ -1502,7 +1504,8 @@ func _rescue() -> void:
 	Game.sfx("impact_big", -8)
 	await _say("nine", "きゃああっ！？")
 	# 掴み腕は巨獣の右前（南を向いているので世界の -X 側）。そちらの斜め前から、宙づりのナインを見上げる
-	_shot(bp + Vector3(-5.0, 1.4, 6.0), beast.claw_point() + Vector3(0, -0.8, 0), 0.0)
+	# 低い位置から煽り、手前にレンの肩を入れる
+	_shot(ren.global_position + Vector3(-1.0, 1.0, 1.6), beast.claw_point() + Vector3(0, -1.0, 0.8), 0.0)
 	await _say("pots", "警告。ナインが捕獲されました。")
 	# レンの寄り
 	_shot(ren.global_position + Vector3(-1.4, 1.7, 2.2), ren.global_position + Vector3(0, 1.5, 0), 0.0)
@@ -1542,7 +1545,8 @@ func _rescue() -> void:
 	Game.bgm("field1", -12)
 	var mid := (ren.global_position + nine.global_position) * 0.5
 	var side := (nine.global_position - ren.global_position).cross(Vector3.UP).normalized()
-	_shot(mid + side * 3.4 + Vector3(0, 2.0, 0), mid + Vector3(0, 1.0, 0), 0.0)
+	# 2人の寄り（腰から上）：表情が読める距離
+	_shot(mid + side * 2.1 + Vector3(0, 1.5, 0), mid + Vector3(0, 1.25, 0), 0.0)
 	await _say("ren", "……怪我は。")
 	await _say("nine", "……レン。")
 	nine.play("cheer")
