@@ -263,9 +263,9 @@ static func _tuft(blades: int, seed: int) -> Mesh:
 	trng.seed = seed
 	for k in blades:
 		var off := Vector3(trng.randf_range(-0.13, 0.13), 0, trng.randf_range(-0.13, 0.13))
-		var hb := trng.randf_range(0.65, 1.2)
+		var hb := trng.randf_range(0.7, 1.45)
 		var b := Basis(Vector3.UP, trng.randf() * TAU).scaled(Vector3(1, hb, 1))
-		b = Basis(Vector3(off.z, 0, -off.x).normalized() if off.length() > 0.01 else Vector3.RIGHT, trng.randf_range(0.05, 0.3)) * b
+		b = Basis(Vector3(off.z, 0, -off.x).normalized() if off.length() > 0.01 else Vector3.RIGHT, trng.randf_range(0.12, 0.45)) * b   # 外へしなる柔らかい葉
 		_blade(st, Transform3D(b, off), 0.04 if blades > 3 else 0.06)
 	return st.commit()
 
@@ -327,6 +327,8 @@ static func _grass_pc(root: Node3D) -> void:
 				var hs: float = lerp(0.75, 1.45, smoothstep(0.25, 0.75, cl)) * (0.85 if r < 21.0 else 1.0) * lerp(0.35, 1.0, edge)
 				if battle_ring:
 					hs *= lerp(0.38, 1.0, smoothstep(15.0, 21.0, r))
+				elif trail.is_valid():
+					hs *= 1.3   # フィールドはキーアートのような長く柔らかい草（道の上は上で間引き済み）
 				var sc := rng.randf_range(0.8, 1.25)
 				var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * hs * rng.randf_range(0.85, 1.2), sc))
 				xs.append([Transform3D(b, Vector3(p.x, h(p.x, p.y), p.y)), Color(rng.randf(), rng.randf(), 0)])
@@ -504,8 +506,9 @@ static func _mountains(root: Node3D) -> void:
 		var prev_bot := Vector3.ZERO
 		for i in segs + 1:
 			var a := TAU * i / segs
-			var h := 10.0 + layer * 14.0 + (fn.get_noise_2d(cos(a) * 3.0 + layer * 10.0, sin(a) * 3.0) + 0.5) * (22.0 + layer * 20.0)
-			h += abs(fn.get_noise_2d(cos(a) * 9.0, sin(a) * 9.0 + layer)) * 8.0
+			# 空のパノラマ（塔の内壁）を隠さない、低くなだらかな草の丘の連なり
+			var h := 2.5 + layer * 3.0 + (fn.get_noise_2d(cos(a) * 3.0 + layer * 10.0, sin(a) * 3.0) + 0.5) * (5.0 + layer * 5.0)
+			h += abs(fn.get_noise_2d(cos(a) * 9.0, sin(a) * 9.0 + layer)) * 2.0
 			var top := Vector3(cos(a) * rad, h, sin(a) * rad)
 			var bot := Vector3(cos(a) * (rad + 10.0), -2.0, sin(a) * (rad + 10.0))
 			if i > 0:
@@ -514,7 +517,7 @@ static func _mountains(root: Node3D) -> void:
 			prev_top = top; prev_bot = bot
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
-		var m := Toon.mat(Color(0.25, 0.32, 0.5) if layer == 0 else Color(0.44, 0.5, 0.78), 0.0)
+		var m := Toon.mat(Color(0.42, 0.52, 0.36) if layer == 0 else Color(0.56, 0.6, 0.74), 0.0)
 		m.set_shader_parameter("rim", 0.0)
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

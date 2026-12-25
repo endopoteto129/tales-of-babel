@@ -235,6 +235,7 @@ func _stage() -> void:
 	_bridge()
 	_hill()
 	_forest()
+	_floaters()
 	for id in ["chest_east", "chest_west"]:
 		_chest(self, id)
 	var lair := Node3D.new()
@@ -706,6 +707,49 @@ func _ruin(root: Node3D, at: Vector3, rng: RandomNumberGenerator) -> void:
 				_stone_box(r, Vector3(lw, 0.8, 0.9), Vector3(rng.randf_range(-0.3, 0.3), 0.4 + k * 0.8, 0))
 	for k in rng.randi_range(1, 3):
 		_stone_box(r, Vector3(0.8, 0.5, 0.6) * rng.randf_range(0.6, 1.2), Vector3(rng.randf_range(-3, 3), 0.15, rng.randf_range(-1.5, 1.5)), Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * PI, rng.randf_range(-0.3, 0.3)))   # 落ちた石材
+
+# 塔の中に浮かぶ石柱（キーアートの中景）：遠くの空にゆっくり上下する岩の柱
+func _floaters() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 404
+	for k in 9:
+		var a := TAU * k / 9.0 + rng.randf_range(-0.2, 0.2)
+		var d := rng.randf_range(75.0, 120.0)
+		var f := Node3D.new()
+		f.position = Vector3(cos(a) * d, rng.randf_range(14.0, 34.0), sin(a) * d)
+		f.rotation = Vector3(rng.randf_range(-0.12, 0.12), rng.randf() * TAU, rng.randf_range(-0.12, 0.12))
+		add_child(f)
+		var h := rng.randf_range(7.0, 14.0)
+		var r := rng.randf_range(1.6, 3.2)
+		var y := 0.0
+		# 下ほど細くなる岩の塊を積む（下端はとがって割れた形）
+		for seg in 4:
+			var mi := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			var t := float(seg) / 4.0
+			cm.bottom_radius = r * lerp(0.25, 1.0, t)
+			cm.top_radius = r * lerp(0.55, 1.05, t + 0.25)
+			cm.height = h / 4.0
+			cm.radial_segments = 7
+			mi.mesh = cm
+			mi.material_override = Toon.rock_mat()
+			mi.position = Vector3(rng.randf_range(-0.2, 0.2), y + h / 8.0, rng.randf_range(-0.2, 0.2))
+			mi.rotation.y = rng.randf() * TAU
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			f.add_child(mi)
+			y += h / 4.0
+		# 上面の草の帽子
+		var cap := MeshInstance3D.new()
+		var cc := CylinderMesh.new(); cc.top_radius = r * 0.95; cc.bottom_radius = r * 1.08; cc.height = 0.5; cc.radial_segments = 7
+		cap.mesh = cc
+		cap.material_override = Toon.mat(Color(0.45, 0.6, 0.25), 0.01)
+		cap.position = Vector3(0, y + 0.2, 0)
+		cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		f.add_child(cap)
+		var tw := f.create_tween().set_loops()
+		var by := f.position.y
+		tw.tween_property(f, "position:y", by + rng.randf_range(0.8, 1.6), rng.randf_range(4.0, 7.0)).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(f, "position:y", by, rng.randf_range(4.0, 7.0)).set_trans(Tween.TRANS_SINE)
 
 func _forest() -> void:
 	var root := Node3D.new()
