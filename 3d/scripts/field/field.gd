@@ -214,6 +214,13 @@ func _terrain_setup() -> void:
 	for id in CHESTS:
 		var cp: Vector3 = CHESTS[id].pos
 		Arena.clear_zones.append([Vector2(cp.x, cp.z), 2.5])
+	# 見晴らしの場面の視界：高台の縁から橋と寝床、そして見上げる光の柱の方向へ、木を置かない帯
+	var vp := Vector2(VIEW.x, VIEW.z)
+	Arena.clear_zones.append([vp + Vector2(0, 2.0), 12.5])   # カメラの左右に木の枝がかぶらないよう、高台の縁のまわりも空ける
+	for tgt in [Vector2(-4, -20), Vector2(-10, -42), Vector2(28.0, -142.0)]:
+		var dir: Vector2 = (tgt - vp).normalized()
+		for k in 8:
+			Arena.clear_zones.append([vp + dir * (4.0 + k * 4.0), 5.5])
 	Arena.prop_clear = [[Terrain.HILL, Terrain.HILL_R + 2.0]]
 	# 木・岩・茂みは道の上に置かない（道の外の斜面だけ）
 	Arena.solid_ok = func(x: float, z: float) -> bool:
@@ -667,6 +674,10 @@ func _forest() -> void:
 			if abs(pz - Terrain.river_c(px)) < Terrain.RIVER_HALF + 1.5:
 				continue
 			var open := Level1.view_open(px, pz)
+			# 見晴らしの場面の視界（高台の縁から橋と寝床へ）には木を一本も置かない
+			var vp := Vector2(VIEW.x, VIEW.z)
+			if min(Level1._seg_d(Vector2(px, pz), vp, Vector2(-4, -20)), Level1._seg_d(Vector2(px, pz), vp, Vector2(-10, -42))) < 6.5 and Vector2(px, pz).distance_to(vp) < 30.0:
+				continue
 			if o < 4.5:
 				# 道の縁：低いものだけ（カメラをふさがない）。ところどころ空ける
 				if rng.randf() < 0.45:
@@ -901,8 +912,9 @@ func _view_cut() -> void:
 	var top := Terrain.ground(VIEW.x, VIEW.z)
 	# 一行が画面の中ほど（下の会話枠より上）に収まるよう、少し高く引いて見下ろす
 	var eye := Vector3(VIEW.x - 0.8, top + 3.8, VIEW.z + 7.2)
-	_shot(eye, Vector3(VIEW.x - 1.0, top - 1.0, VIEW.z - 16.0))
-	await _shot(eye + Vector3(-0.4, 0.3, 0.4), Vector3(VIEW.x - 5.0, top - 2.2, VIEW.z - 22.0), 2.6)
+	_shot(eye, Vector3(VIEW.x - 1.0, top - 2.2, VIEW.z - 12.0))
+	# 川の橋と、その先の巨獣の寝床（北西）へ視線を流す
+	await _shot(eye + Vector3(-0.4, 0.3, 0.4), Vector3(-6.0, top - 5.0, -30.0), 2.6)
 	await _say("nine", "わあ……ここからだと、草原がぜんぶ見える！")
 	await _say("pots", "北の川の向こうに、巨獣の反応。渡れるのは、あの橋だけです")
 	await _shot(eye + Vector3(0.0, 0.6, 0.8), Vector3(28.0, 26.0, -142.0), 2.2)
@@ -1326,8 +1338,16 @@ func _seat_party() -> void:
 	# 固定のカメラ：焚き火を手前に、仲間の輪を見下ろす
 	# 少し高めから見下ろし、炎が奥の人に重ならないようにする
 	var a2 := PI * 1.66
-	cam.global_position = CAMP + Vector3(cos(a2) * 5.6, 2.9, sin(a2) * 5.6)
-	cam.look_at(CAMP + Vector3(0, 0.55, 0), Vector3.UP)
+	var cd := 5.6
+	var ch := 2.9
+	if roster.size() == 1:
+		# 第1層はレンとナインの2人：2人の間の正面から撮り、炎が2人の顔にかからないようにする
+		a2 = -PI * 0.03
+		cd = 4.6
+		ch = 2.3
+		pots.position = CAMP + Vector3(cos(PI * 0.97), 0, sin(PI * 0.97)) * 1.7   # 火の奥、2人の間に
+	cam.global_position = CAMP + Vector3(cos(a2) * cd, ch, sin(a2) * cd)
+	cam.look_at(CAMP + Vector3(0, 0.7, 0), Vector3.UP)
 	if post:
 		(cam.attributes as CameraAttributesPractical).dof_blur_far_distance = 12.0
 	Game.bgm("camp", -12)
@@ -1464,7 +1484,7 @@ func _rescue() -> void:
 			(n as Humanoid).play("idle")
 	beast.anim = "idle"
 	Game.bgm("boss", -14)
-	_shot(bp + Vector3(-3.5, 3.0, 15.0), bp + Vector3(0, 1.8, 3.0))
+	_shot(bp + Vector3(-8.5, 3.0, 8.0), bp + Vector3(1.5, 1.8, 3.0))   # 南西から：岩山の茂みが手前に入らない向き
 	await _say("", "弱りきった巨獣が、最後の力で腕を振るった。")
 	beast.anim = "swipe_windup"
 	Game.sfx("roar", -6)
@@ -1538,7 +1558,7 @@ func _rescue() -> void:
 	lift.material_override = Toon.add_mat(Color(1.0, 1.4, 2.0), 6, 0.8)
 	lift.position = bp + Vector3(0, 90, 0)
 	add_child(lift)
-	_shot(bp + Vector3(0, 3.0, 16.0), bp + Vector3(0, 6.0, 0), 1.5)
+	_shot(bp + Vector3(-6.0, 3.0, 9.5), bp + Vector3(0, 6.0, 0), 1.5)
 	var tw4 := create_tween()
 	tw4.tween_property(lift, "position:y", 30.0, 1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	Game.sfx("charge", -6, 0.7)
