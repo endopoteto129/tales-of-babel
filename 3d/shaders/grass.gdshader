@@ -55,5 +55,5 @@ void light() {
 	vec3 band = mix(shade.rgb, vec3(1.0), lit);
 	// 逆光での透け
 	float back = pow(clamp(dot(VIEW, -LIGHT), 0.0, 1.0), 3.0) * h * lit;
-	DIFFUSE_LIGHT += (band * 0.9 + back * vec3(0.9, 1.0, 0.5) * 0.8) * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += (band * 0.9 + back * vec3(0.9, 1.0, 0.5) * 0.8) * LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION);   // 点光源は影色の底上げも距離で消す（範囲の端で四角く切れないように）
 }

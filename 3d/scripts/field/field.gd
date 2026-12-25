@@ -390,8 +390,8 @@ func _camp() -> void:
 	root.add_child(em)
 	fire_light = OmniLight3D.new()
 	fire_light.light_color = Color(1.0, 0.6, 0.3)
-	fire_light.light_energy = 1.4   # 昼の草原なので控えめ（地面が橙に焼けないように）
-	fire_light.omni_range = 7.0
+	fire_light.light_energy = 1.6   # 昼の草原なので控えめ（地面が橙に焼けないように）
+	fire_light.omni_range = 9.0
 	fire_light.light_volumetric_fog_energy = 0.0  # 体積フォグに入れると粗い四角が地面に出る
 	fire_light.position = Vector3(0, 0.8, 0)
 	root.add_child(fire_light)
@@ -994,7 +994,7 @@ func _process(delta: float) -> void:
 
 func _fire(_delta: float) -> void:
 	if fire_light:
-		fire_light.light_energy = 1.3 + sin(t * 13.0) * 0.18 + sin(t * 7.3) * 0.22
+		fire_light.light_energy = 1.5 + sin(t * 13.0) * 0.2 + sin(t * 7.3) * 0.25
 
 func _goal_pos(g: String) -> Vector3:
 	if g == "camp": return CAMP

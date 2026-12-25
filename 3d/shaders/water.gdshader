@@ -34,7 +34,7 @@ void fragment() {
 
 void light() {
 	float lit = smoothstep(0.05, 0.2, dot(NORMAL, LIGHT)) * ATTENUATION;
-	DIFFUSE_LIGHT += mix(vec3(0.6, 0.66, 0.8), vec3(1.0), lit) * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += mix(vec3(0.6, 0.66, 0.8), vec3(1.0), lit) * LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION);   // 点光源は影色の底上げも距離で消す（範囲の端で四角く切れないように）
 	// 太陽のきらめき（硬いハイライト）
 	vec3 hlf = normalize(LIGHT + VIEW);
 	SPECULAR_LIGHT += step(0.995, dot(NORMAL, hlf)) * LIGHT_COLOR * 0.6;

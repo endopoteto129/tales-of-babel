@@ -21,5 +21,5 @@ void light() {
 	float ndl = dot(NORMAL, LIGHT);
 	float lit = smoothstep(0.02, 0.09, ndl) * ATTENUATION;
 	vec3 band = mix(shade.rgb, vec3(1.0), lit);
-	DIFFUSE_LIGHT += band * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += band * LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION);   // 点光源は影色の底上げも距離で消す（範囲の端で四角く切れないように）
 }
