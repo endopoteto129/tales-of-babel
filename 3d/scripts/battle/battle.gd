@@ -13,7 +13,7 @@ var hud: Node
 var cam: Camera3D
 var cam_yaw := 0.0
 var cam_pitch := -0.22
-var cam_dist := 4.8
+var cam_dist := 4.4   # 12-25 キャラを大きく見せるため 4.8→4.4
 var cam_focus := Vector3.ZERO
 var cam_manual_t := 0.0
 var post: ShaderMaterial      # PC版の画面仕上げ
@@ -1033,7 +1033,7 @@ func _camera(dt: float) -> void:
 		cam_yaw += dt * 0.25
 	cam_focus = cam_focus.lerp(focus, 1.0 - exp(-dt * 7.0))
 	var back := Vector3(sin(cam_yaw), 0, cos(cam_yaw))
-	var dist := cam_dist + (3.0 if boss_wave else 0.0) + (0.6 if party.size() >= 3 else 0.0)
+	var dist := cam_dist + (3.0 if boss_wave else 0.0) + (0.4 if party.size() >= 3 else 0.0)
 	var pos := cam_focus + back * dist * cos(cam_pitch) + Vector3(0, -sin(cam_pitch) * dist, 0)
 	cam.global_position = pos
 	cam.look_at(cam_focus, Vector3.UP)
@@ -1072,8 +1072,9 @@ func _physics_process(delta: float) -> void:
 			var b: Fighter = party[j]
 			var off := a.global_position - b.global_position
 			off.y = 0
-			if off.length() < 0.9 and off.length() > 0.01:
-				var push := off.normalized() * (0.9 - off.length()) * 0.5
+			# 寄ったカメラで体が重なって見えないよう、仲間同士は1.3m離す
+			if off.length() < 1.3 and off.length() > 0.01:
+				var push := off.normalized() * (1.3 - off.length()) * 0.5
 				a.position += push
 				b.position -= push
 	# 敵同士も押し分ける（同じ場所に重なって1体に見えないように）

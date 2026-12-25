@@ -259,12 +259,13 @@ func _build() -> void:
 	hint_lbl.add_theme_stylebox_override("normal", hplate)
 	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(hint_lbl)
-	prompt_lbl = _lbl("", 34, Color(1.0, 0.85, 0.4), 10)
+	prompt_lbl = _lbl("", 30, Color(1.0, 0.85, 0.4), 10)
 	# 画面下に固定し、黒い帯を敷いてエフェクトの上でも読めるように
-	prompt_lbl.anchor_left = 0.5; prompt_lbl.anchor_right = 0.5; prompt_lbl.anchor_top = 1.0; prompt_lbl.anchor_bottom = 1.0
+	# カメラを寄せたので画面下の中央は操作キャラの体。連携の合図は上（術技名の帯の下）に出す
+	prompt_lbl.anchor_left = 0.5; prompt_lbl.anchor_right = 0.5; prompt_lbl.anchor_top = 0.0; prompt_lbl.anchor_bottom = 0.0
 	prompt_lbl.offset_left = -300; prompt_lbl.offset_right = 300
-	prompt_lbl.offset_top = -214; prompt_lbl.offset_bottom = -212
-	prompt_lbl.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	prompt_lbl.offset_top = 196; prompt_lbl.offset_bottom = 198
+	prompt_lbl.grow_vertical = Control.GROW_DIRECTION_END
 	prompt_lbl.custom_minimum_size = Vector2(600, 0)
 	var plate := StyleBoxFlat.new()
 	plate.bg_color = Color(0.45, 0.06, 0.1, 0.8)
@@ -276,8 +277,8 @@ func _build() -> void:
 	root.add_child(prompt_lbl)
 	arte_lbl = _lbl("", 30, Color.WHITE, 9)
 	arte_lbl.anchor_left = 0.5; arte_lbl.anchor_right = 0.5
-	arte_lbl.position = Vector2(-200, 96)   # 幅を絞って、左上の掛け合いの枠に重ねない
-	arte_lbl.custom_minimum_size = Vector2(400, 0)
+	arte_lbl.position = Vector2(-120, 96)   # 中央より少し右。左上の掛け合いの枠（右端 x≈500）に重ねない
+	arte_lbl.custom_minimum_size = Vector2(380, 0)
 	arte_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# 術技名：深紅の斜めの帯に金の細線
 	var ast := StyleBoxFlat.new()

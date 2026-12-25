@@ -127,6 +127,69 @@ func _recolor(char_id: String) -> void:
 					_recolor_cache[ck] = m2
 				(mi as MeshInstance3D).set_surface_override_material(i, _recolor_cache[ck])
 
+# トンマナ表の「影」「輪郭」に合わせたセルの見え方。VRoidの初期値は影がほぼ出ない（ShadeShift -0.6、グラデ）ので、
+# 影をくっきり2段に切り、影色は青紫寄りに、逆光の縁に暖色の光を入れ、輪郭は焦げ茶で少し太くする
+const CEL := {
+	"cloth": {"shift": -0.12, "toony": 0.93, "shade": Color(0.66, 0.64, 0.84), "rim": 0.28, "ol": 1.35},
+	"hair": {"shift": -0.08, "toony": 0.95, "shade": Color(0.62, 0.6, 0.82), "rim": 0.14, "ol": 1.2},
+	"skin": {"shift": -0.38, "toony": 0.9, "shade": Color(0.93, 0.74, 0.76), "rim": 0.18, "ol": 1.0},
+}
+static var _cel_cache := {}
+
+func _cel_kind(n: String) -> String:
+	if "_EYE" in n or "FaceMouth" in n or "FaceBrow" in n or "FaceEyeline" in n or "FaceEyelash" in n:
+		return ""
+	if "_HAIR" in n:
+		return "hair"
+	if "_SKIN" in n:
+		return "skin"
+	if "CLOTH" in n or "Accessory" in n:
+		return "cloth"
+	return ""
+
+func _cel_set(m: ShaderMaterial, c: Dictionary) -> void:
+	var main = m.get_shader_parameter("_MainTex")
+	if main != null:
+		# 影色は「明るい色×影の色合い」で決める（モデルごとのばらつきをなくす）
+		m.set_shader_parameter("_ShadeTexture", main)
+	m.set_shader_parameter("_ShadeColor", c.shade)
+	m.set_shader_parameter("_ShadeShift", c.shift)
+	m.set_shader_parameter("_ShadeToony", c.toony)
+	m.set_shader_parameter("_RimColor", Color(1.0, 0.8, 0.58) * c.rim)
+	m.set_shader_parameter("_RimFresnelPower", 9.0)
+	m.set_shader_parameter("_RimLift", 0.0)
+	m.set_shader_parameter("_RimLightingMix", 1.0)
+	m.set_shader_parameter("_IndirectLightIntensity", 0.22)
+	m.set_shader_parameter("_OutlineColorMode", 1.0)
+	m.set_shader_parameter("_OutlineColor", Color(0.16, 0.09, 0.12))
+	m.set_shader_parameter("_OutlineLightingMix", 0.6)
+	var w = m.get_shader_parameter("_OutlineWidth")
+	if w != null:
+		m.set_shader_parameter("_OutlineWidth", float(w) * c.ol)
+
+func _cel_look(char_id: String) -> void:
+	for mi in vrm.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		for i in mesh.get_surface_count():
+			var m := (mi as MeshInstance3D).get_surface_override_material(i) as ShaderMaterial
+			if m == null:
+				m = mesh.surface_get_material(i) as ShaderMaterial
+			if m == null:
+				continue
+			var kind := _cel_kind(m.resource_name)
+			if kind == "":
+				continue
+			var ck := "%s/%d" % [char_id, m.get_instance_id()]
+			if not _cel_cache.has(ck):
+				var m2 := m.duplicate() as ShaderMaterial
+				_cel_set(m2, CEL[kind])
+				if m2.next_pass is ShaderMaterial:
+					var op := (m2.next_pass as ShaderMaterial).duplicate() as ShaderMaterial
+					_cel_set(op, CEL[kind])
+					m2.next_pass = op
+				_cel_cache[ck] = m2
+			(mi as MeshInstance3D).set_surface_override_material(i, _cel_cache[ck])
+
 func _use_vrm(char_id: String) -> void:
 	# コード製の体は隠し、関節（ピボット）と武器だけ残す。武器はVRMの手の骨に付け替える
 	for mi in find_children("*", "MeshInstance3D", true, false):
@@ -143,6 +206,7 @@ func _use_vrm(char_id: String) -> void:
 		_hide_skin(char_id)
 	if RECOLOR.has(char_id):
 		_recolor(char_id)
+	_cel_look(char_id)
 	var sk: Skeleton3D = vrm.find_children("*", "Skeleton3D", true, false)[0]
 	for side in [["RightHand", weapon], ["LeftHand", weapon_l]]:
 		if side[1] == null:
