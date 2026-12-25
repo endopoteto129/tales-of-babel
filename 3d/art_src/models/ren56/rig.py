@@ -20,7 +20,7 @@ def edge(z): return np.interp(z,[600,642,700,740,765,785],[0.36,0.44,0.52,0.52,0
 for p in P:
     if p.name=='shirt':   # コートの下に隠れるシャツは消す（動いたときの突き抜け防止）
         th=np.abs(np.arctan2(p.v[:,0],p.v[:,1]+3)); hid=(th>edge(p.v[:,2])+0.16)&(p.v[:,2]>606)&(p.v[:,2]<772); p.f=[q for q in p.f if not hid[list(q)].all()]
-    if p.name.endswith('_in'): p.ol=0.0
+    if p.name.endswith('_in') or (p.name=='brooch_b' and p.v[:,1].mean()<0): p.ol=0.0
 # ---------- 骨（形の中での関節位置）
 J={'Root':(0,0,0),'Hips':(0,-3,600),'Spine':(0,-3,635),'Chest':(0,-4,675),'UpperChest':(0,-5,715),'Neck':(0,-8,785),'Head':(0,-10,818)}
 for m,s in ((1,'Left'),(-1,'Right')):
@@ -43,7 +43,7 @@ B=_o
 sk=lambda th,z,m:(lambda x,y:(m*x,y,z))(*body.skirt(th,(616-z)/370,0))
 CH=[]
 for m,s in ((1,'L'),(-1,'R')):
-    for i,th in enumerate((0.45,1.25,2.1,2.95)): CH.append(('Skirt%s%d'%(s,i),'Hips',[sk(th,z,m) for z in (606,520,430,340,248)]))
+    for i,th in enumerate((0.45,1.25,2.1,2.95)): CH.append(('Skirt%s%d'%(s,i),('Left' if m>0 else 'Right')+'UpperLeg' if i<2 else 'Hips',[sk(th,z,m) for z in (606,520,430,340,248)]))
 cp={p.name:p for p in P}
 for nm,part,us,vs in (('CapeB','cape_b',(0.08,0.5,0.92),(0.03,0.22,0.42,0.62,0.81,1)),('CapeF','cape_f',(0.08,0.5,0.92),(0.03,0.25,0.5,0.75,1))):
     g=cp[part].grid
@@ -92,7 +92,7 @@ def chainW(V,sel,W,pw=3):
         for k in range(len(js)-1):      # 骨kは関節k→k+1の布を動かす。関節の前後でなめらかに混ぜる
             lo=ss(k-0.35,k+0.35,t) if k else ss(0,0.3,t); hi=ss(k+0.65,k+1.35,t) if k<len(js)-2 else 0
             W[:,bi['%s_%d'%(n,k)]]+=d*lo*(1-hi)
-        W[:,bi[p]]+=d*(1-ss(0,0.3,t))
+        W[:,bi['Hips' if n[:5]=='Skirt' else p]]+=d*(1-ss(0,0.3,t))   # 前の裾は太ももに乗って動くが、腰の縫い目は腰に留める
 def shoulderW(V,W,s,a):   # a=腕へついていく割合
     a=np.clip(a,0,1); X=np.zeros_like(W); spineW(V[:,2],X); W+=X*(1-a)[:,None]; W[:,bi[s+'UpperArm']]+=a
 def weights(p):
@@ -152,7 +152,7 @@ hx=lambda h:np.array([int(h[i:i+2],16) for i in (1,3,5)])/255.; lin=lambda c:np.
 class Cap:   # body.mats の定義をそのまま読み取る
     def toon(s,n,spec,l): return spec
 S=body.mats(Cap(),None); S['face']={'tex':'/tmp/face.png','mul':'#dea493','th':-0.05}; S['hair']={'tex':'/tmp/hair.png','mul':'#a9a0c0','th':0.12}
-S['hairdark']={'base':'#1d1926','shade':'#1d1926'}; S['hairline']={'base':'#17121f','shade':'#130e1a'}
+S['hairgold']={'base':'#f0b24c','shade':'#b8752c','th':0.12}; S['hairdark']={'base':'#1d1926','shade':'#1d1926'}; S['hairline']={'base':'#17121f','shade':'#130e1a'}
 used=sorted({p.mat for p in P}); SZ={'skirt':(1536,1536),'coatup':(2048,1024),'capef':(1000,1700),'capeb':(1000,1700),'capef2':(500,1000),'capes':(1000,500),'collar':(1000,250),'collarin':(1000,250),'face':(1024,1024),'hair':(1024,512)}
 A=4096; at=Image.new('RGB',(A,A),'#2c2a45'); im=[(n,Image.open(S[n]['tex']).convert('RGB')) for n in used if 'tex' in S[n]]
 im=[(n,i.resize(SZ.get(n,(min(i.width,500),min(i.height,500))),Image.LANCZOS)) for n,i in im]+[(n,Image.new('RGB',(16,16),S[n]['base'])) for n in used if 'tex' not in S[n]]
@@ -162,12 +162,15 @@ for n,i in im:
     e=Image.fromarray(np.pad(np.array(i),((g,g),(g,g),(0,0)),'edge')); at.paste(e,(X,Y)); pos[n]=(X+g,Y+g,i.width,i.height); X+=e.width; h=max(h,e.height)
 assert Y+h<=A,(Y,h)
 # ---------- 1つのメッシュへ
-KIND={'face':1.0,'skin':1.0,'hair':0.5,'hairdark':0.5,'hairline':0.5}
+KIND={'face':2.0,'skin':1.0,'hair':0.5,'hairdark':0.5,'hairline':0.5}
 VV=[];NN=[];T0=[];T1=[];CO=[];JJ=[];WW=[];FF=[];o=0
 for p in P:
     n=p.n if p.n is not None else normals(p.v,p.f); x,y,w,hh=pos[p.mat]; uv=p.uv if (p.uv is not None and 'tex' in S[p.mat]) else np.full((len(p.v),2),0.5); uv=np.clip(uv,0,1)
     s=S[p.mat]; sh=lin(hx(s['mul'])) if 'tex' in s else np.clip(lin(hx(s['shade']))/np.maximum(lin(hx(s['base'])),1e-4),0,1)
-    j,wt=weights(p); VV.append(C(p.v)); NN.append(np.nan_to_num(C(n)/SC)); T0.append(np.stack([(x+uv[:,0]*w)/A,(y+(1-uv[:,1])*hh)/A],1)); T1.append(np.tile([s.get('th',0.02),KIND.get(p.mat,0.0)],(len(p.v),1)))
+    j,wt=weights(p); 
+    if p.mat=='face': T=np.stack([uv[:,0],1-uv[:,1]],1)   # 顔だけは表情シート(4x2)を専用のUVで貼る
+    else: T=np.stack([(x+uv[:,0]*w)/A,(y+(1-uv[:,1])*hh)/A],1)
+    VV.append(C(p.v)); NN.append(np.nan_to_num(C(n)/SC)); T0.append(T); T1.append(np.tile([s.get('th',0.02),0.1 if p.name.startswith(('cape_','coat_skirt','lining')) else KIND.get(p.mat,0.0)],(len(p.v),1)))
     ol=p.ol*getattr(p,'olw',np.ones(len(p.v))); CO.append(np.c_[np.tile(sh,(len(p.v),1)),np.clip(ol/2,0,1)]); JJ.append(j); WW.append(wt); FF.append(tri(p.f)[:,::-1]+o); o+=len(p.v)
 VV,NN,T0,T1,CO,JJ,WW,FF=[np.concatenate(q) for q in (VV,NN,T0,T1,CO,JJ,WW,FF)]
 NN/=np.maximum(np.linalg.norm(NN,axis=1,keepdims=True),1e-9); NN[np.linalg.norm(NN,axis=1)<.5]=[0,1,0]
@@ -195,4 +198,4 @@ G={'asset':{'version':'2.0','generator':'ToBa ren56/rig.py'},'scene':0,'scenes':
 while len(buf)%4: buf.append(0)
 G['buffers'][0]['byteLength']=len(buf); js=json.dumps(G).encode(); js+=b' '*(-len(js)%4)
 open(out,'wb').write(struct.pack('<III',0x46546C67,2,28+len(js)+len(buf))+struct.pack('<II',len(js),0x4E4F534A)+js+struct.pack('<II',len(buf),0x004E4942)+bytes(buf))
-at.save(os.path.splitext(out)[0]+'_atlas.png'); print('ok',out,os.path.getsize(out)//1024,'KB')
+at.save(os.path.splitext(out)[0]+'_atlas.png'); facetex.sheet(os.path.splitext(out)[0]+'_faces.png'); print('ok',out,os.path.getsize(out)//1024,'KB')

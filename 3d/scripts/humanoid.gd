@@ -86,6 +86,13 @@ var vrm: Node3D
 var ap: AnimationPlayer
 var _clip := ""
 var rigged := false
+var expr := ""            # 会話やイベントで表情を固定する時に入れる（EXPRの名前）
+const EXPR := {"normal": 0, "blink": 1, "angry": 2, "hurt": 3, "smile": 4, "talk": 5, "surprise": 6, "smirk": 7}
+var _face_mi: MeshInstance3D
+var _cloth: SpringBoneSimulator3D
+var _blink := 2.0
+var _face_now := 0
+var _last_pos := Vector3.INF
 static var force_vroid := false   # 見比べ用
 var _overlay: ShaderMaterial
 
@@ -260,6 +267,7 @@ func _setup_rigged(char_id: String) -> void:
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://shaders/char_toon.gdshader")
 		m.set_shader_parameter("atlas", load(RIGGED[char_id] + "_atlas.png"))
+		m.set_shader_parameter("faces", load(RIGGED[char_id] + "_faces.png"))
 		var o := ShaderMaterial.new()
 		o.shader = preload("res://shaders/char_ink.gdshader")
 		m.next_pass = o
@@ -267,8 +275,10 @@ func _setup_rigged(char_id: String) -> void:
 	for mi in vrm.find_children("*", "MeshInstance3D", true, false):
 		mi.material_override = _rig_mats[char_id]
 		mi.extra_cull_margin = 0.6
+		_face_mi = mi
 	var sim := SpringBoneSimulator3D.new()
 	sk.add_child(sim)
+	_cloth = sim
 	var chains := []
 	for i in sk.get_bone_count():
 		var n := sk.get_bone_name(i)
@@ -279,15 +289,19 @@ func _setup_rigged(char_id: String) -> void:
 		var last := 0
 		while sk.find_bone("%s_%d" % [chains[i], last + 1]) >= 0:
 			last += 1
+		# 移動そのものでは振られず、体の動きと風（external_force）でなびく。踏み込みで裾が飛んで消えるのを防ぐ
+		sim.set_center_from(i, SpringBoneSimulator3D.CENTER_FROM_NODE)
+		sim.set_center_node(i, sim.get_path_to(vrm))
 		sim.set_root_bone_name(i, chains[i] + "_0")
 		sim.set_end_bone_name(i, "%s_%d" % [chains[i], last])
 		var cape: bool = chains[i].begins_with("Cape")
-		sim.set_stiffness(i, 1.1 if cape else 1.9)
+		sim.set_stiffness(i, 1.2 if cape else 2.4)
 		sim.set_drag(i, 0.45)
 		sim.set_gravity(i, 0.55 if cape else 0.3)
 		sim.set_radius(i, 0.03)
 		sim.set_enable_all_child_collisions(i, true)
-	for c in [["LeftUpperLeg", "LeftLowerLeg", 0.085], ["RightUpperLeg", "RightLowerLeg", 0.085], ["LeftLowerLeg", "LeftFoot", 0.065], ["RightLowerLeg", "RightFoot", 0.065]]:
+	_blink = randf_range(0.8, 4.0)
+	for c in [["LeftUpperLeg", "LeftLowerLeg", 0.105], ["RightUpperLeg", "RightLowerLeg", 0.105], ["LeftLowerLeg", "LeftFoot", 0.065], ["RightLowerLeg", "RightFoot", 0.065]]:
 		var a := sk.find_bone(c[0])
 		var ln := sk.get_bone_rest(sk.find_bone(c[1])).origin.length()
 		var col := SpringBoneCollisionCapsule3D.new()
@@ -322,6 +336,30 @@ func _tune_mtoon() -> void:
 				np.set_shader_parameter("_OutlineColorMode", 1.0)
 				np.set_shader_parameter("_OutlineColor", Color(0.22, 0.14, 0.18))
 				np.set_shader_parameter("_OutlineLightingMix", 0.6)
+
+# 表情とまばたき、移動の風で布をなびかせる
+func _rigged_tick(delta: float) -> void:
+	_blink -= delta
+	if _blink < -0.12:
+		_blink = randf_range(1.8, 5.0)
+	var f: int = EXPR.get(expr, 0)
+	if expr == "":
+		if anim.begins_with("atk") or anim in ["wave", "multi", "rise", "upper", "kick", "burst", "release"]: f = EXPR.angry
+		elif anim in ["hurt", "down"]: f = EXPR.hurt
+		elif anim in ["victory", "cheer"]: f = EXPR.smile
+		elif anim in ["talk", "sit_talk"]: f = EXPR.talk if fmod(Time.get_ticks_msec() * 0.001, 0.34) < 0.17 else 0
+	if _blink < 0.0 and f in [0, 5, 7]:
+		f = EXPR.blink
+	if f != _face_now:
+		_face_now = f
+		_face_mi.set_instance_shader_parameter("face_id", f)
+	if delta <= 0.0:
+		return
+	var v := Vector3.ZERO if _last_pos == Vector3.INF else (global_position - _last_pos) / delta
+	_last_pos = global_position
+	var wind := (-v * 0.09).limit_length(0.8)
+	wind.y = clampf(wind.y, -0.3, 0.3)
+	_cloth.external_force = _cloth.external_force.lerp(wind, minf(1.0, delta * 6.0))
 
 func _model_weapon(w: Node3D, d: Dictionary) -> void:
 	if not ResourceLoader.exists(d.path):
@@ -593,6 +631,8 @@ func _process(delta: float) -> void:
 			m.set_shader_parameter("flash", flash * 0.4)
 	if vrm:
 		_vrm_anim()
+		if rigged:
+			_rigged_tick(delta)
 	else:
 		_pose(delta)
 

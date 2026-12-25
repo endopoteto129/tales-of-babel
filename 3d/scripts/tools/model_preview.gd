@@ -100,6 +100,17 @@ func _ready() -> void:
 			cam.fov = 22 if view == "vsface" else 30
 			cam.position = Vector3(0, 1.62, 1.7) if view == "vsface" else Vector3(0, 1.15, 4.2)
 			cam.look_at(Vector3(0, 1.58, 0) if view == "vsface" else Vector3(0, 0.95, 0))
+		"faces":
+			var ex := ["normal", "blink", "angry", "hurt", "smile", "talk", "surprise", "smirk"]
+			for i in 8:
+				var h := Humanoid.new().setup(cid)
+				add_child(h)
+				h.expr = ex[i]
+				h.position = Vector3(-0.68 + (i % 4) * 0.45, 0.42 if i < 4 else 0.0, 0.0 if i < 4 else 0.35)
+				h.rotation_degrees.y = 180.0
+			cam.fov = 26
+			cam.position = Vector3(0, 1.95, 2.2)
+			cam.look_at(Vector3(0, 1.82, 0))
 		"face":
 			var h := Humanoid.new().setup(cid)
 			add_child(h)

@@ -7,6 +7,10 @@ uniform float width = 0.0042;   // A=1（元の太さ2倍ぶん）のときの�
 void vertex() {
 	float d = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
 	VERTEX += NORMAL * width * COLOR.a * clamp(d / 3.0, 0.6, 2.6);
+	if (UV2.y > 0.05 && UV2.y < 0.3) {   // 揺れる薄い布：線を1.5cm奥へ下げ、折り重なったひだの中に黒い面が出ないようにする
+		vec3 cam = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+		VERTEX += normalize(VERTEX - cam) * 0.015;
+	}
 	if (COLOR.a < 0.02) VERTEX = vec3(0.0, 0.5, 0.0);   // 線の要らない部品は1点につぶす
 }
 

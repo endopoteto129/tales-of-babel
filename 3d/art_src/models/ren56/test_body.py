@@ -7,6 +7,7 @@ for p in hp: p.v=p.v*k+np.array([0,0,812.]); p.ol*=0.72
 bp=body.build(); print('geo',round(time.time()-t,1),sum(len(p.f) for p in hp),sum(len(p.f) for p in bp))
 light=(-0.45,-0.65,0.61); M=body.mats(R,light)
 M['face']=R.toon('face',{'tex':'/tmp/face.png','mul':'#dea493','th':-0.05},light); M['hair']=R.toon('hair',{'tex':'/tmp/hair.png','mul':'#a9a0c0','th':0.12},light); M['hairdark']=R.toon('hd',{'base':'#1d1926','shade':'#1d1926'},light); M['hairline']=R.toon('hl',{'base':'#17121f','shade':'#130e1a'},light)
+M['hairgold']=R.toon('hg',{'base':'#f0b24c','shade':'#b8752c','th':0.12},light)
 ink=R.ink('#0d0a12')
 for p in hp+bp: R.add(p,M,1.0,ink)
 views=[int(a) for a in sys.argv[1].split(',')] if len(sys.argv)>1 else [0,90,180]
