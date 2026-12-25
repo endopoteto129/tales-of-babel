@@ -25,6 +25,8 @@ FACES=[('open',0,0,'line'),('shut',0,0,'line'),('open',-1.5,1.5,'shout'),('squee
 def sheet(path,w=800,h=1280):
     im=Image.new('RGB',(w*4,h*2))
     for i,f in enumerate(FACES): im.paste(draw(None,*f).resize((w,h),Image.LANCZOS),((i%4)*w,(i//4)*h))
+    import faceshade as FS
+    for i in range(8): b=((i%4)*w,(i//4)*h,(i%4+1)*w,(i//4+1)*h); im.paste(FS.on(im.crop(b)),b[:2])   # 前髪の影
     im.save(path)
 def draw(path,mode='open',bup=0,btilt=0,mouth='line'):
     im=Image.new('RGB',(WPX,HPX),'#fbd0ac'); 
@@ -42,7 +44,7 @@ def draw(path,mode='open',bup=0,btilt=0,mouth='line'):
         el(cx,cz,rx+0.9,rz+0.9,'#2a0a10'); 
         N=60
         for i in range(N):   # 上が暗い赤、下が橙のグラデ
-            t=i/N; c=tuple(int(a+(b-a)*t) for a,b in zip((128,10,20),(236,52,44)))
+            t=(i/N)**.8; c=tuple(int(a+(b-a)*t) for a,b in zip((160,18,16),(246,92,48)))
             z0=cz+rz-2*rz*t; 
             h=2*rz/N; half=rx*np.sqrt(max(0,1-((z0-cz)/rz)**2)); ed.rectangle([(cx-half+100)*S,(260-z0)*S,(cx+half+100)*S,(260-z0+h)*S+1],fill=c)
         el(cx,cz+1.6,3.6,4.3,'#2a060c')
@@ -62,14 +64,14 @@ def draw(path,mode='open',bup=0,btilt=0,mouth='line'):
         if mode in ('open','wide'): d.line(P(smooth(Z([(318,464),(360,478),(420,478),(470,464)]))),fill='#4a2a30',width=int(0.8*S),joint='curve')
         if mode in ('open','wide'): d.line(P(smooth(Z([(290,338),(350,334),(420,344),(480,368)]))),fill=SH,width=int(0.9*S),joint='curve')   # 二重
         # 眉
-        brow=smooth(Z([(214,268),(290,280),(380,308),(470,346),(530,376),(550,396)]))+smooth(Z([(550,396),(530,404),(470,384),(380,344),(300,308),(214,268)]))
+        brow=smooth(Z([(214,268),(290,280),(380,308),(470,346),(530,376),(550,396)]))+smooth(Z([(550,396),(538,414),(470,402),(380,366),(300,328),(214,268)]))
         brow=[(x,z+bup-btilt*np.clip(1-(abs(x)-14)/36,0,1)*1.6) for x,z in brow]
         d.polygon(P(brow),fill=INK)
         if mir: lay=lay.transpose(Image.FLIP_LEFT_RIGHT)
         im.paste(lay,(0,0),lay)
     eye(False); eye(True)
     d=ImageDraw.Draw(im)
-    d.line(P([(-1.2,62),(-.2,57),(.4,53.5)]),fill='#7a3a30',width=int(1.1*S),joint='curve')   # 鼻先の下の小さな線だけ。鼻筋は形と輪郭線で見せる
+    d.polygon(P(smooth([(-3.5,84),(-5,74),(-10,63),(-8,57),(-1.5,52)])+[(-2.6,64),(-3.5,84)]),fill='#e0a07e'); d.line(P([(-3.2,82),(-2.6,66),(-1.6,52)]),fill='#7a3a30',width=int(1.1*S),joint='curve')   # 鼻筋の線と、片側の影
     q=lambda l,**k: d.line(P(smooth(Z(l))),fill='#5a2c2c',width=int(k.get('w',1.0)*S),joint='curve')
     def hole(up,lo,tongue=None,teeth=None):
         poly=smooth(Z(up))+smooth(Z(lo)); d.polygon(P(poly),fill='#5c1c26')

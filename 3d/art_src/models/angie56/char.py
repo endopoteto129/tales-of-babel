@@ -6,7 +6,7 @@ SZ={'face':(1024,1024),'hair':(512,256),'coat_lol':(900,900),'coat_lor':(900,900
 Z=dict(head=(818,842,.3),spine=(655,690,732),knee=(288,358),hip=(560,596),ankle=(62,92),toe=(30,58,40,70),collar=(812,842))
 sheet=face.sheet
 def parts():
-    ahair.setup(); face.draw('/tmp/ag_face.png',btilt=3,bup=-1,mouth='flat'); ahair.tex('/tmp/ag_hair.png'); H=ahair.build()
+    ahair.setup(); face.draw('/tmp/ag_face.png',btilt=6,bup=-6,mouth='flat'); ahair.tex('/tmp/ag_hair.png'); H=ahair.build()
     for p in H: p.v=p.v*KH+HO; p.ol*=.85
     return H+awear.build()
 def specs(game=False):
@@ -14,7 +14,7 @@ def specs(game=False):
     if game:   # char_toon は髪を暗めに出すので、その分だけ明るくしておく
         from PIL import Image
         up=lambda h:'#'+''.join('%02x'%min(255,round(int(h[i:i+2],16)*1.3)) for i in (1,3,5)); Image.open('/tmp/ag_hair.png').point(lambda v:min(255,round(v*1.3))).save('/tmp/ag_hairg.png')
-        S['hair']=dict(S['hair'],tex='/tmp/ag_hairg.png'); S.update({k:dict(S[k],base=up(S[k]['base']),shade=up(S[k]['shade'])) for k in ('hairsh','hairdark','hairline')})
+        S['hair']=dict(S['hair'],tex='/tmp/ag_hairg.png'); S.update({k:dict(S[k],base=up(S[k]['base']),shade=up(S[k]['shade'])) for k in ('hairdark','hairline')})
     return S
 def joints():
     J={'Root':(0,0,0),'Hips':(0,2,600),'Spine':(0,3,645),'Chest':(0,3,688),'UpperChest':(0,0,732),'Neck':(0,-2,808),'Head':(0,-4,846)}

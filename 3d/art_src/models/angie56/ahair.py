@@ -5,28 +5,27 @@ from cloth import ribbon,tube,boxframe,U,sheet,Paint
 from cloth import path3 as curve3
 import hairs as SH   # ソナの部品（lathe, disc）
 from shape import tuft,crystal
-face.RING='#4a1660'; face.IR0=(104,38,140); face.IR1=(226,120,236); face.PUP='#2c0c40'; face.GL='#ffd6ff'; face.BROW='#8c2f49'; face.INK='#24101c'
-face.FACES[:]=[('open',-1,3,'flat'),('shut',0,2,'flat'),('open',-3,6,'shout'),('squeeze',-1,5,'grit'),('happy',2,0,'smile'),('open',1,1,'talk'),('wide',5,-1,'o'),('open',0,3,'smirk')]
+face.RING='#4a1660'; face.IR0=(104,38,140); face.IR1=(226,120,236); face.PUP='#2c0c40'; face.GL='#ffd6ff'; face.BROW='#8c2f49'; face.INK='#24101c'; face.EYE=(1.08,.9,-.5,-1)
+face.FACES[:]=[('open',-6,6,'flat'),('shut',0,2,'flat'),('open',-3,6,'shout'),('squeeze',-1,5,'grit'),('happy',2,0,'smile'),('open',1,1,'talk'),('wide',5,-1,'o'),('open',0,3,'smirk')]
 def setup():
-    H.SOCK=(-39,88,25,17,4.0)
-    HB.C=np.array([0,-14,136.]); HB.E=np.array([92,108,98.]); HB.WH=np.array([0,-20,234.]); H.NECK=(30,36); H.NOSE=[(50,95),(54,98),(58,104),(63,107),(67,106),(78,99),(88,95),(97,92)]
+    H.SOCK=(-41,89,28,19,3.8); H.M_FACE=16.; H.P_FACE=1.9; H.CHIN=6.; H.NMAT='neckd'; H.EAR=(80,-14,84)
+    HB.C=np.array([0,-14,136.]); HB.E=np.array([92,108,98.]); HB.WH=np.array([0,-20,234.]); H.NECK=(30,36); H.NOSE=[(48,88),(54,92),(59,96.5),(63,99),(69,96),(79,88.5),(90,83.5),(99,81.5)]
     H.W=interp([(-2,3),(0,7),(3,11),(8,18),(17,33),(28,48),(36,54),(45,58.5),(60,63),(80,67),(100,71),(125,76),(150,80),(180,78),(205,69),(225,54),(238,37),(246,20),(250,6)])
-    H.F=interp([(-2,72),(0,75),(7,81),(14,84),(22,86),(31,91),(36,91),(44,94),(54,94.5),(68,94),(80,93),(92,92),(105,96),(125,98),(150,94),(180,83),(205,68),(225,49),(238,31),(246,13),(250,-3)])
+    H.F=interp([(-2,71),(0,75),(7,79),(14,81),(22,83),(31,85.5),(37,84.5),(44,87),(54,88.5),(62,88),(75,84.5),(90,81.5),(101,83),(115,89),(130,93),(150,91),(180,82),(205,68),(225,49),(238,31),(246,13),(250,-3)]); H.B=interp([(-2,72),(0,66),(4,56),(9,42),(20,24),(29,8),(40,-4),(50,-14),(60,-24),(68,-40),(80,-68),(100,-98),(130,-112),(155,-114),(185,-106),(210,-88),(228,-64),(240,-42),(246,-26),(250,-12)])
 RG=np.random.default_rng(11); L=[]
 def A(w,line,th=0.42,mat='hair',g='head',name='lock',n=None,wide=0.45):
-    '''毛束：道に沿って横方向を順に運ぶ、三日月形の帯。先は細く、断面は山形'''
-    line=np.array(line,float); n=n or (26 if g=='long' else 18); p=curve3(line,n); t=np.linspace(0,1,n); wd=w/2*np.where(t<wide,0.45+0.55*np.sin(t/wide*np.pi/2),(1-np.clip((t-wide)/(1-wide),0,1)**1.7)**1.0); tan=U(np.gradient(p,axis=0)); u=U((p[0]-HB.C)*[1,1,.4]); S_=[];U_=[]
-    for i in range(n): u=U(u-tan[i]*(u@tan[i])); S_.append(np.cross(tan[i],u)); U_.append(u)
-    S_,U_=np.array(S_),np.array(U_); C5=[(-1,0),(-.6,.62),(0,.95),(.6,.62),(1,0),(0,-.4)]; m=6; V=np.array([p[i]+S_[i]*a*wd[i]+U_[i]*k*wd[i]*th for i in range(n) for a,k in C5]); F=[(i*m+k,i*m+(k+1)%m,(i+1)*m+(k+1)%m,(i+1)*m+k) for i in range(n-1) for k in range(m)]
-    if (normals(V,F)*(V-np.repeat(p,m,0))).sum()<0: F=[f[::-1] for f in F]
-    nn=normals(V,F); N=U(nn*.7+np.repeat(U_,m,0)*.45); q=Part(name,V,F,mat,HB.skyuv(V) if g!='long' else np.stack([V[:,0]*0+.5,np.interp(np.repeat(t,m),[0,1],[.2,.2])],1),N,1.1); q.olw=np.repeat(np.clip(wd/5,.15,1),m); q.path,q.side,q.up,q.wd,q.th,q.w,q.grp=p,S_,U_,wd,th,w,g; L.append(q); return q
+    """毛束。長い髪は首の芯から外を向かせ、裏は影色にする"""
+    side=lambda v:U((v-np.array([0,-24,0]))*[1,1,.02]+1e-6)
+    for q in HB.blade(w,line,th=th,mat=mat,n=n or (30 if g=='long' else 20),wide=wide,under='hairsh' if mat=='hair' else None,**(dict(ink=(.0,.12),mass=.45,gf=side) if g=='long' else dict(ink=(.05,.3),mass=.7))):
+        q.name=name; q.grp=g; L.append(q)
+        if g=='long': q.uv=np.stack([q.v[:,0]*0+.5,q.v[:,0]*0+.2],1)
 def front():
     y_=lambda q:(q[0],q[1] if q[1]<98 else 98+(q[1]-98)*.55,q[2])   # 横から見て前髪が額から離れすぎないように
     f=lambda T,w,root,mid,**k: A(w,[root,y_(mid),y_(T)],**k)
     for m in (1,-1): f((m*80,34,52),42,(m*50,14,200),(m*94,24,126)); f((m*84,8,40),44,(m*54,-6,196),(m*98,0,124))   # こめかみを覆う
     f((13,113,80),34,(-26,62,205),(-12,112,140)); f((-15,112,106),24,(-30,62,205),(-28,108,150)); f((30,110,112),24,(4,64,205),(20,110,152)); f((2,113,112),22,(-8,64,205),(0,113,155))
-    f((-50,92,50),30,(-44,52,205),(-86,74,120)); f((-58,76,28),30,(-46,46,200),(-94,56,110)); f((-40,103,112),24,(-34,58,205),(-46,100,155)); f((-66,86,104),28,(-44,52,205),(-70,84,150))
-    f((52,92,50),26,(40,52,205),(86,74,118)); f((62,74,24),26,(44,46,200),(94,54,108)); f((50,100,112),26,(26,58,205),(46,100,155)); f((70,82,98),26,(44,50,205),(76,80,150))
+    f((-70,60,50),30,(-44,52,205),(-90,58,120)); f((-79,42,28),30,(-46,46,200),(-98,36,110)); f((-40,103,112),24,(-34,58,205),(-46,100,155)); f((-66,86,104),28,(-44,52,205),(-70,84,150))
+    f((70,60,50),26,(40,52,205),(89,58,118)); f((80,40,24),26,(44,46,200),(97,34,108)); f((50,100,112),26,(26,58,205),(46,100,155)); f((70,82,98),26,(44,50,205),(76,80,150))
     A(24,[(-50,40,205),(-100,52,140),(-128,56,112),(-152,54,112),(-168,50,132)],0.6); A(18,[(-60,30,200),(-108,34,120),(-134,36,82),(-120,36,60),(-92,38,62)],0.6); A(26,[(70,20,190),(118,24,110),(146,20,60),(166,14,26),(158,10,-2)],0.6); A(20,[(64,34,190),(108,40,120),(140,38,90),(166,34,50),(158,30,24)],0.6)
     for m in (1,-1): A(40,[(m*60,20,190),(m*100,22,110),(m*98,26,30),(m*88,34,-40),(m*(58 if m<0 else 100),60 if m<0 else 20,-92)],0.4)
 def longhair():   # 首の後ろから広がり、うねって先で巻く長い毛束
@@ -34,9 +33,9 @@ def longhair():   # 首の後ろから広がり、うねって先で巻く長い
         s,c=np.sin(a),np.cos(a); o=np.array([s,c*0.80,0]); t=np.array([c,-s*0.80,0]); q=lambda r,z,tt=0:np.array([0,-24,0.])+o*r+t*tt+np.array([0,0,z]); k=ln/430
         A(w,[q(72*r0,168),q(114*r0,100,ph*.1),q(127*r0,25,ph*.5),q(max(R*.47,134),-70*k,ph),q(R*.80,-200*k,-ph*.4),q(R*.90,-300*k,-ph),q(R*.90,-385*k,0),q(R*.95+hook*.7,-436*k,ph*.6),q(R*.97+hook*1.5,-418*k,ph*.9),q(R*.95+hook*1.55,-370*k,ph)],th,mat,'long',wide=.62)
     for i,a in enumerate(np.linspace(112,248,8)): lk(np.radians(a),RG.uniform(390,440),205,92,14,'hairsh',14,.3,.92)
-    for i,a in enumerate(np.linspace(110,250,12)): lk(np.radians(a),[470,400,440,380][i%4],[285,330,300,345][i%4],88,[50,64,56,46][i%4],'hair',(38 if i%2 else -38))
-    for i,a in enumerate(np.linspace(108,252,9)): lk(np.radians(a),[270,330][i%2],[300,270][i%2],74,[60,50,56][i%3],'hair',(-26 if i%2 else 26),.45,1.05)
-    for i,a in enumerate(np.linspace(114,246,6)): lk(np.radians(a),[360,300][i%2],[205,235][i%2],78,40,'hair',(24 if i%2 else -24),.42,1.08)
+    for i,a in enumerate(np.linspace(110,250,12)): lk(np.radians(a),[470,400,440,380][i%4],[285,330,300,345][i%4],88,[50,64,56,46][i%4],'hair',(60 if i%2 else -60))
+    for i,a in enumerate(np.linspace(108,252,9)): lk(np.radians(a),[270,330][i%2],[300,270][i%2],74,[60,50,56][i%3],'hair',(-44 if i%2 else 44),.45,1.05)
+    for i,a in enumerate(np.linspace(114,246,6)): lk(np.radians(a),[360,300][i%2],[205,235][i%2],78,40,'hair',(42 if i%2 else -42),.42,1.08)
     for m in (1,-1):   # 肩の前へ落ちる毛束（ケープの上）
         M=lambda l:[(m*x,y,z) for x,y,z in l]
         A(58,M([(74,-4,170),(114,8,80),(124,44,-10),(132,104,-90),(148,134,-180),(182,126,-270),(222,110,-334),(258,100,-326),(266,96,-292)]),.42,'hair','long',wide=.62)
@@ -106,7 +105,7 @@ def flower():
 def build():
     setup(); L.clear(); front(); back(); longhair(); h=list(L); S=[]
     for p in h[:]:
-        if p.name=='lock' and p.mat=='hair' and p.w>=34:   # 毛筋
+        if p.name=='lock' and p.mat=='hair' and p.w>=34 and not getattr(p,'under',False):   # 毛筋
             for off in (RG.uniform(-.45,-.1),RG.uniform(.1,.45)):
                 n0=RG.integers(5,9); n1=min(17,n0+RG.integers(9,15)); V=[];F=[]
                 for k,i in enumerate(range(n0,n1)):
@@ -117,7 +116,8 @@ def build():
                 q=Part('strand',V,F,'hairline',None,None,0.0); q.grp=p.grp; S.append(q)
     for p in h+S:   # 髪の根元はつばの下に押さえる
         d=(p.v-HC)@HN; p.v=p.v-np.outer(np.maximum(d+9,0),HN)
-    P=[H.head()]+H.ears()
+    import faceshade as FS
+    FS.bake(h,path='/tmp/ag_face.png',tint=(.90,.68,.64),dz=-8.); P=[H.head()]+H.ears()
     for p in P: d=(p.v-HC)@HN; p.v=p.v-np.outer(np.maximum(d+16,0),HN)   # 頭皮がつばの下からのぞかないように
     C_=brim()+crown()+flower()
     for p in P+C_: p.grp='head'
@@ -127,6 +127,6 @@ def tex(path):
     W_,H_=2048,1024; im=Image.new('RGB',(W_,H_),'#dd4f68'); d=ImageDraw.Draw(im); rg=np.random.default_rng(3); x=0; up=[];lo=[]
     while x<W_+40: w=rg.uniform(30,90); y=H_*(1-0.60); up+=[(x,y-rg.uniform(4,14)),(x+w*.5,y-rg.uniform(16,40))]; lo+=[(x,y+rg.uniform(0,8)),(x+w*.5,y+rg.uniform(10,50))]; x+=w
     d.polygon(up+lo[::-1],fill='#ee7f8b'); im.save(path)
-SPEC={'gold_flat':{'base':'#eaa63e','shade':'#a9672a','th':0.02},'hair':{'tex':'/tmp/ag_hair.png','mul':'#a86a86','th':0.10},'hairsh':{'base':'#a8385a','shade':'#7c2850','th':0.15},'hairdark':{'base':'#6e2448','shade':'#5a1c3e'},'hairline':{'base':'#8c2a4c','shade':'#7a2246'},
+SPEC={'neckd':{'base':'#c98a70','shade':'#b97860'},'gold_flat':{'base':'#eaa63e','shade':'#a9672a','th':0.02},'hair':{'tex':'/tmp/ag_hair.png','mul':'#a86a86','th':0.10},'hairsh':{'base':'#a8385a','shade':'#7c2850','th':0.15},'hairdark':{'base':'#6e2448','shade':'#5a1c3e'},'hairline':{'base':'#8c2a4c','shade':'#7a2246'},
  'brim':{'tex':'/tmp/ag_brim.png','mul':'#9590b4','th':0.02},'brimin':{'tex':'/tmp/ag_brimin.png','mul':'#9a88b0','th':0.02},'crown':{'tex':'/tmp/ag_crown.png','mul':'#9590b4','th':0.02},'petal':{'base':'#fff4e2','shade':'#e2c3b4','th':0.05},
  'bowr':{'base':'#b03058','shade':'#7c2148','th':0.02},'redl':{'base':'#b03058','shade':'#7c2148','th':0.02},'gold':{'base':'#eaa63e','shade':'#a9672a','th':0.02},'goldlit':{'base':'#f7c566','shade':'#c98334','th':0.02},'goldd':{'base':'#b8702c','shade':'#8a4f24','th':0.02},'black':{'base':'#2b2850','shade':'#1c1a3a','th':0.02},'skin':{'base':'#fdd6ba','shade':'#e0a084','th':0.02},'face':{'tex':'/tmp/ag_face.png','mul':'#e2a88f','th':-0.35}}

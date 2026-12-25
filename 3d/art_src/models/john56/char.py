@@ -1,7 +1,7 @@
 # ジョン：rig.py と test_body.py に渡す設定
 import os,sys; _d=os.path.dirname(os.path.abspath(__file__)); sys.path+=[p for p in (_d+'/../ren56',_d+'/../sona56') if p not in sys.path]
 import numpy as np, jhead, jwear
-KH=1/2.85; HO=np.array([0,6,767.]); SC=0.00216; NAME='john'; HAND=jwear.HAND; THIN=('red_',)
+KINDS={'hair':.62}; KH=1/2.85; HO=np.array([0,6,767.]); SC=0.00216; NAME='john'; HAND=jwear.HAND; THIN=('red_',)
 SZ={'face':(1024,1024),'hair':(512,256),'vest':(1600,800),'shirt':(700,700),'collar':(900,225),'collarin':(900,225),'pants1':(800,800),'pants-1':(800,800),'plate1':(700,525),'plate-1':(700,525),'red_a':(800,800),'red_b':(700,700),'boot':(500,500),'foot':(400,800)}
 Z=dict(head=(752,772,.3),spine=(540,598,655),knee=(212,280),hip=(455,498),ankle=(48,80),toe=(22,52,40,70),collar=(740,768))
 sheet=jhead.sheet
@@ -14,7 +14,7 @@ def specs(game=False):
     if game:   # char_toon は髪を暗めに出すので、その分だけ明るくしておく
         from PIL import Image
         k=(1.08,1.16,1.34); up=lambda h:'#'+''.join('%02x'%min(255,round(int(h[i:i+2],16)*1.35)) for i in (1,3,5)); im=Image.open('/tmp/jo_hair.png').split(); Image.merge('RGB',[q.point(lambda v,g=g:min(255,round(v*g))) for q,g in zip(im,k)]).save('/tmp/jo_hairg.png')
-        S['hair']=dict(S['hair'],tex='/tmp/jo_hairg.png'); S.update({k:dict(S[k],base=up(S[k]['base']),shade=up(S[k]['shade'])) for k in ('hairsh','hairdark','hairline')})
+        S['hair']=dict(S['hair'],tex='/tmp/jo_hairg.png'); S.update({k:dict(S[k],base=up(S[k]['base']),shade=up(S[k]['shade'])) for k in ('hairdark','hairline')})
     return S
 def joints():
     J={'Root':(0,0,0),'Hips':(0,-4,495),'Spine':(0,-4,545),'Chest':(0,-5,600),'UpperChest':(0,-6,655),'Neck':(0,-8,738),'Head':(0,-6,774)}

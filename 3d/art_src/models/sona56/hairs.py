@@ -1,12 +1,13 @@
 # ソナの頭：ボブの髪、ゴーグル、花と青緑のリボン。単位は設定画02の画素（あご先 z=0）
-import numpy as np, hair as HB, head as H
+import numpy as np, hair as HB, head as H, face
+face.EYE=(1.07,.98,-.5,0); face.BLUSH='#f0a898'
 from core import *
 from cloth import ribbon,tube,boxframe,U
 from cloth import path3 as curve3
 HB.C=C=np.array([0,-14,140.]); HB.E=E=np.array([97,116,104.]); HB.WH=np.array([6,-4,246.])
 H.W=interp([(-2,3),(0,7),(3,11),(8,18),(17,33),(28,48),(36,54),(45,58.5),(60,63),(80,67),(100,71),(125,76),(150,80),(180,78),(205,69),(225,54),(238,37),(246,20),(250,6)])
-H.F=interp([(-2,72),(0,75),(7,81),(14,84),(22,86),(31,91),(36,91),(44,94),(54,94.5),(68,94),(80,93),(92,92),(105,96),(125,98),(150,94),(180,83),(205,68),(225,49),(238,31),(246,13),(250,-3)])
-H.NOSE=[(50,95),(54,98),(58,104),(63,107),(67,106),(78,99),(88,95),(97,92)]; H.NECK=(30,36); H.SOCK=(-39,88,25,17,4.0)
+H.F=interp([(-2,71),(0,75),(7,79),(14,81),(22,83),(31,85.5),(37,84.5),(44,87),(54,88.5),(62,88),(75,84.5),(90,81.5),(101,83),(115,89),(130,93),(150,91),(180,82),(205,68),(225,49),(238,31),(246,13),(250,-3)]); H.B=interp([(-2,72),(0,66),(4,56),(9,42),(20,24),(29,8),(40,-4),(50,-14),(60,-24),(68,-40),(80,-68),(100,-98),(130,-112),(155,-114),(185,-106),(210,-88),(228,-64),(240,-42),(246,-26),(250,-12)])
+H.NOSE=[(48,88),(54,92),(59,96.5),(63,99),(69,96),(79,88.5),(90,83.5),(99,81.5)]; H.NECK=(30,36); H.SOCK=(-41,89,28,19,3.8); H.M_FACE=16.; H.P_FACE=1.9; H.CHIN=6.; H.NMAT='neckd'; H.EAR=(80,-14,84)
 L=[]
 def A(*a,**k): p=HB.lock(*a,**k); L.append(p); return p
 def path3(p,n=30): return curve3(np.array(p,float),n)
@@ -34,7 +35,7 @@ def shell():   # 房の奥の暗い面
 def hair():
     """設定画02の毛束：つむじ→外へふくらむ→毛先で内へ巻く大きな房。耳は出す"""
     L.clear(); L.append(HB.cap()); L.extend(shell()); r=np.radians; fr,bk,sd=HB.fr,HB.bk,HB.sd; W=np.array([2,-6,243.])
-    def A(w,*p,**k): L.append(HB.curl(w,p,**k))
+    def A(w,*p,**k): L.extend(HB.blade(w*1.08,p,**{**dict(under=None if k.get('mat') else 'hairsh',ink=(.12,.4),mass=.75,th=.45,wide=.55),**k}))
     def bob(a,zt,w,k=1.0,sw=.1,z1=104,z2=62,inw=22,**o):
         d=lambda t:C+(lambda q:q*HB.rad(q,1.03*k))(HB.slerp(U(W-C),U(np.array([np.sin(a)*E[0],np.cos(a)*E[1],0])),np.array([t]))[0]); R=rout(a)*k; s_=np.sign(np.sin(a)+1e-6)*sw
         A(w,d(.04),d(.45),d(.82),pol(a+s_*.3,R*.96,z1),pol(a+s_*.6,R,z2),pol(a+s_,R-inw*.4,zt+18),pol(a+s_*1.4,R-inw,zt),wide=.68,root=.45,n=26,**o)
@@ -48,8 +49,9 @@ def hair():
     # ---- 前髪：眉間へ集まる細い束と、目の外側へ流れる大きな束
     A(26,W+[-2,12,-3],fr(-10,190),fr(-24,142,1.03),(-27,112,122),(-31,108,103)); A(32,W+[2,12,-3],fr(-2,192,1.04),fr(-10,142,1.06),(-14,118,106),(-19,113,80),wide=.6)
     A(28,W+[6,12,-4],fr(18,190,1.03),fr(14,144,1.05),(4,118,112),(-2,114,90),wide=.6); A(16,W+[8,12,-5],fr(26,188),fr(24,144,1.03),(18,114,120),(12,110,104))
-    A(38,W+[-6,8,-4],fr(-34,190),fr(-64,146,1.05),(-80,78,104),(-60,84,58),wide=.6,root=.5); A(34,W+[-8,4,-4],sd(-1,54,192),sd(-1,54,140,1.07),(-88,60,94),(-70,68,48),wide=.6,root=.5); A(20,W+[-6,10,-4],fr(-24,188),fr(-46,146,1.02),(-52,96,122),(-54,92,106))
-    A(36,W+[8,10,-4],fr(40,188,1.02),fr(64,146,1.05),(76,80,108),(58,84,64),wide=.55,root=.5); A(44,W+[8,6,-4],fr(48,196,1.05),sd(1,54,154,1.09),(96,44,122),(104,30,92),wide=.6,root=.5)
+    A(38,W+[-6,8,-4],fr(-34,190),fr(-64,146,1.05),(-85,62,104),(-72,51,56),wide=.6,root=.5); A(34,W+[-8,4,-4],sd(-1,54,192),sd(-1,54,140,1.07),(-93,42,94),(-84,36,42),wide=.6,root=.5); A(20,W+[-6,10,-4],fr(-24,188),fr(-46,146,1.02),(-52,96,122),(-54,92,106))
+    A(36,W+[8,10,-4],fr(40,188,1.02),fr(64,146,1.05),(83,60,108),(73,50,62),wide=.55,root=.5); A(44,W+[8,6,-4],fr(48,196,1.05),sd(1,54,154,1.09),(96,44,122),(104,30,92),wide=.6,root=.5)
+    for s in (1,-1): A(38,sd(s,40,206,1.02),sd(s,26,150,1.05),(s*91,14,108),(s*85,20,58),wide=.55,root=.7)   # こめかみを覆う
     # ---- 本人の右：外へ流れて巻く長い毛束と細い毛
     A(38,W+[-6,-2,-2],sd(-1,4,196,1.08),(-112,-34,132),(-138,-50,84),(-144,-54,44),(-122,-48,10),wide=.66,root=.5); A(24,W+[-8,4,-2],sd(-1,22,204,1.1),(-126,-12,146),(-158,-24,98),(-167,-28,70),(-153,-30,54),wide=.5)
     A(34,W+[6,-4,-2],sd(1,-20,190,1.05),(116,-34,124),(134,-34,72),(116,-28,20),wide=.62,root=.5)
@@ -57,7 +59,7 @@ def hair():
     for i,p in enumerate(L[3:]): k=.009*(i%3); p.v=C+(p.v-C)*(1+k); p.path=C+(p.path-C)*(1+k)
     S=[]   # 毛筋
     for p in L[3:]:
-        if p.w<34 or p.mat!='hair': continue
+        if p.w<34 or p.mat!='hair' or getattr(p,'under',False): continue
         for off in (-.34,.28):
             n0=RG.integers(4,9); n1=n0+RG.integers(7,11); V=[];F=[]
             for k,i in enumerate(range(n0,min(n1,len(p.wd)-2))):
@@ -66,6 +68,8 @@ def hair():
             V=np.array(V)
             if (normals(V,F)*p.up[n0]).sum()<0: F=[f[::-1] for f in F]
             S.append(Part('strand',V,F,'hairline',None,None,0.0))
+    import faceshade as FS
+    FS.bake(L,path='/tmp/face_s.png',tint=(.91,.70,.64),dz=-7.)
     return list(L)+S
 RG=np.random.default_rng(4)
 def disc(c,n,r,mat,ol=0.0,k=28,dome=0.0):
@@ -128,6 +132,6 @@ def tex(path):
     x=0; e=[(0,H_)]
     while x<W_+60: w=rg.uniform(40,90); e+=[(x,H_*.735),(x+w*.5,H_*.735-rg.uniform(20,75))]; x+=w   # 毛先側の暗い段
     d.polygon(e+[(W_+60,H_)],fill='#857a80'); im.save(path)
-SPEC={'black':{'base':'#4d3e42','shade':'#33282d'},'hair':{'tex':'/tmp/hair_s.png','mul':'#b3a5b0','th':0.10},'hairsh':{'base':'#857a80','shade':'#5d5055','th':0.2},'hairdark':{'base':'#6d5f66','shade':'#5a4c54'},'hairline':{'base':'#4a3d44','shade':'#4a3d44'},
+SPEC={'neckd':{'base':'#c98a70','shade':'#b97860'},'black':{'base':'#4d3e42','shade':'#33282d'},'hair':{'tex':'/tmp/hair_s.png','mul':'#b3a5b0','th':0.10},'hairsh':{'base':'#857a80','shade':'#5d5055','th':0.2},'hairdark':{'base':'#6d5f66','shade':'#5a4c54'},'hairline':{'base':'#4a3d44','shade':'#4a3d44'},
  'lens':{'base':'#1f8a94','shade':'#17707c'},'lenslit':{'base':'#5fd8c2','shade':'#3fae9f'},'white':{'base':'#fffaf2','shade':'#dcc9c0'},'ribbon':{'base':'#138f97','shade':'#0c6570'},
  'strap':{'base':'#4d3e42','shade':'#33282d'},'gold':{'base':'#eaa63e','shade':'#a9672a'},'goldlit':{'base':'#f7c566','shade':'#c98334'},'skin':{'base':'#fdd6ba','shade':'#e0a084'},'face':{'tex':'/tmp/face_s.png','mul':'#e2a88f','th':-0.35}}
