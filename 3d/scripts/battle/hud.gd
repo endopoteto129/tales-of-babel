@@ -651,26 +651,86 @@ func strike_end() -> void:
 
 func victory() -> void:
 	var tw := create_tween()
-	tw.tween_method(_set_letterbox, 0.0, 60.0, 0.4)
+	# 帯は細め（右下の仲間パネルを隠さない）。操作説明・AG・コンボ数は消して勝利画面だけにする
+	tw.tween_method(_set_letterbox, 0.0, 22.0, 0.4)
+	var fade: Array = arte_lbls + [combo_lbl, combo_dmg_lbl, hint_lbl, prompt_lbl]
+	for n in fade:
+		create_tween().tween_property(n, "self_modulate:a", 0.0, 0.25)
+	create_tween().tween_property(ag_pips[0].get_parent(), "modulate:a", 0.0, 0.25)
+	# トンマナ：紺の斜め板＋金の細線、題字は紅の帯。右下の仲間パネルと右上のガイドを避ける
 	result = Panel.new()
-	result.add_theme_stylebox_override("panel", _panel_style(Color(1, 0.85, 0.4), 0.78))
+	result.add_theme_stylebox_override("panel", _panel_style(Color(1, 0.85, 0.4), 0.8))
 	result.anchor_left = 1.0; result.anchor_right = 1.0; result.anchor_top = 0.5; result.anchor_bottom = 0.5
-	# 右下の仲間パネル・右上の操作ガイドと重ならない高さ
-	result.position = Vector2(-430, -236)
-	result.size = Vector2(400, 260)
+	result.position = Vector2(-470, -250)
+	result.size = Vector2(440, 286)
+	result.clip_contents = false
 	if battle.tut:
 		battle.tut.panel.visible = false
 	root.add_child(result)
-	var t := _lbl("VICTORY", 48, Color(1, 0.9, 0.5), 10)
-	t.position = Vector2(20, 6)
-	result.add_child(t)
+	var band := Panel.new()
+	var bs := StyleBoxFlat.new()
+	bs.bg_color = Color(0.55, 0.08, 0.12, 0.95)
+	bs.border_color = Color(0.86, 0.7, 0.4)
+	bs.border_width_top = 2; bs.border_width_bottom = 2
+	bs.skew = Vector2(0.3, 0)
+	bs.shadow_color = Color(0, 0, 0, 0.35); bs.shadow_size = 6
+	band.add_theme_stylebox_override("panel", bs)
+	band.position = Vector2(-26, -30)
+	band.size = Vector2(300, 62)
+	result.add_child(band)
+	var t := _lbl("VICTORY", 44, Color(1, 0.92, 0.7), 10)
+	t.add_theme_color_override("font_outline_color", Color(0.25, 0.02, 0.05, 1))
+	t.position = Vector2(26, 0)
+	band.add_child(t)
+	# 参加した仲間の顔アイコン
+	var fx := 296.0
+	for cid in roster:
+		var pp := "res://assets/ui/portraits/%s.png" % cid
+		if ResourceLoader.exists(pp):
+			var face := TextureRect.new()
+			face.texture = load(pp)
+			face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			face.size = Vector2(48, 48)
+			face.position = Vector2(fx, -22)
+			result.add_child(face)
+			fx += 36.0
 	var s: Dictionary = battle.stats
-	var body := _lbl("戦闘時間　%d秒\n最大コンボ　%d HITS\n術技チェーン　%d回　ブレイク　%d回\n交代　%d回（連携交代 %d回・弱点 %d回）\n仲間の追撃　%d回　連携フィニッシュ　%d回\nジャスト回避　%d回" % [int(battle.elapsed), battle.max_combo, s.chains, s.breaks, s.switches, s.links, s.counters, s.follows, s.strikes, s.perfect], 20, Color.WHITE, 6)
-	body.position = Vector2(24, 78)
-	result.add_child(body)
-	var r := _lbl("× / ○ / Enter：つづける", 16, Color(1, 1, 1, 0.8), 5)
-	r.position = Vector2(24, 226)
+	var rows := [
+		["戦闘時間", "%d 秒" % int(battle.elapsed)],
+		["最大コンボ", "%d HITS" % battle.max_combo],
+		["術技チェーン / ブレイク", "%d / %d" % [s.chains, s.breaks]],
+		["交代（連携・弱点）", "%d（%d・%d）" % [s.switches, s.links, s.counters]],
+		["仲間の追撃 / 連携フィニッシュ", "%d / %d" % [s.follows, s.strikes]],
+		["ジャスト回避", "%d" % s.perfect],
+	]
+	var y := 50.0
+	for i in rows.size():
+		var k := _lbl(rows[i][0], 18, Color(0.82, 0.86, 1.0), 5)
+		k.position = Vector2(26, y)
+		result.add_child(k)
+		var v := _lbl(rows[i][1], 20, Color(1, 0.9, 0.6) if i == 1 else Color.WHITE, 6)
+		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		v.custom_minimum_size = Vector2(150, 0)
+		v.position = Vector2(266, y - 1)
+		result.add_child(v)
+		var rule := ColorRect.new()
+		rule.color = Color(0.8, 0.66, 0.4, 0.28)
+		rule.position = Vector2(22, y + 30)
+		rule.size = Vector2(400, 1)
+		result.add_child(rule)
+		y += 34.0
+	var r := _lbl("× / ○ / Enter：つづける", 15, Color(1, 1, 1, 0.75), 5)
+	r.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	r.custom_minimum_size = Vector2(400, 0)
+	r.position = Vector2(20, 256)
 	result.add_child(r)
+	# 右からすべり込む
+	result.modulate.a = 0.0
+	var ox := result.position.x
+	result.position.x = ox + 60
+	var t2 := create_tween().set_parallel()
+	t2.tween_property(result, "modulate:a", 1.0, 0.3)
+	t2.tween_property(result, "position:x", ox, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	help.visible = false
 	target_box.visible = false
 

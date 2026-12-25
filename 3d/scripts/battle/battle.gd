@@ -262,6 +262,9 @@ func _process(delta: float) -> void:
 	if auto and "--dbg" in OS.get_cmdline_user_args() and int(elapsed) % 10 == 0 and int(elapsed) != int(elapsed - real):
 		for e in _alive_enemies():
 			print("DBG t=%d %s hp=%d/%d armor=%.1f ren hp=%d state=%s dist=%.1f" % [elapsed, e.kind if "kind" in e else "?", e.hp, e.max_hp, e.armor, ctrl.hp, ctrl.state, ctrl.global_position.distance_to(e.global_position)])
+	# テスト：--winat=秒 でその時刻に勝利画面を出す（勝利画面の見た目の確認用）
+	if auto and not finished and _arg("winat") != "" and elapsed >= float(_arg("winat")):
+		_victory()
 	# テスト：--breakat=秒 で装甲のある敵をその時刻にブレイクさせる（演出の確認用）
 	if auto and _arg("breakat") != "" and elapsed >= float(_arg("breakat")) and elapsed - real < float(_arg("breakat")):
 		for e in _alive_enemies():

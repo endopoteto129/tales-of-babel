@@ -12,6 +12,10 @@ func _ready() -> void:
 	var cam := Camera3D.new()
 	add_child(cam)
 	cam.fov = 35
+	# 本番と同じ見え方：PC版ではポストプロセス（輪郭・色調・周辺減光）も掛ける
+	if Look.is_pc():
+		cam.attributes = Look.camera_attrs()
+		Look.attach_post(cam)
 	match view:
 		"lineup":
 			var yaws := [0.0, 35.0, 90.0, 180.0]
