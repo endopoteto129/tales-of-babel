@@ -72,6 +72,18 @@ func _tex_style(part: String, l: int, t: int, r: int, b: int, cm := Vector4(0, 0
 	st.content_margin_left = cm.x; st.content_margin_top = cm.y; st.content_margin_right = cm.z; st.content_margin_bottom = cm.w
 	return st
 
+func _slim_bar(col: Color, w: float, h: float) -> ProgressBar:
+	# 細い1本のゲージ。溝は薄い黒
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.custom_minimum_size = Vector2(w, h); b.size = Vector2(w, h)
+	var bg := StyleBoxFlat.new(); bg.bg_color = Color(0, 0, 0, 0.45)
+	var fg := StyleBoxFlat.new(); fg.bg_color = col
+	b.add_theme_stylebox_override("background", bg)
+	b.add_theme_stylebox_override("fill", fg)
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
+
 func _slot_bar(col: Color, w: float, h: float) -> ProgressBar:
 	# 枠の溝に収める細いゲージ（溝は枠の絵が描いているので背景は透明）
 	var b := ProgressBar.new()
@@ -96,8 +108,8 @@ func _panel_style(col: Color, alpha := 0.62) -> StyleBoxFlat:
 	s.content_margin_left = 10; s.content_margin_right = 10; s.content_margin_top = 6; s.content_margin_bottom = 6
 	return s
 
-const PW := 296.0   # 仲間欄の大きさ（枠の絵 405x112 を縮小）
-const PH := 82.0
+const PW := 230.0   # 仲間欄（1人ぶん）の大きさ
+const PH := 40.0
 
 func _build() -> void:
 	var D := preload("res://data/battle_data.gd")
@@ -105,68 +117,82 @@ func _build() -> void:
 	for i in roster.size():
 		var cid: String = roster[i]
 		var c: Dictionary = D.CHARS[cid]
-		# 設定画の仲間欄：左の丸枠に顔、紅のタブに名前、3本の溝に HP・ブースト・AG
-		var p := TextureRect.new()
-		p.texture = load("res://assets/ui/frame/party_frame.png")
-		p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		p.stretch_mode = TextureRect.STRETCH_SCALE
+		# すっきりした仲間欄：丸い顔・名前・細いHPとブーストだけ。枠や板は敷かない
+		var p := Control.new()
 		p.size = Vector2(PW, PH)
 		p.anchor_left = 1.0; p.anchor_right = 1.0; p.anchor_top = 1.0; p.anchor_bottom = 1.0
-		p.position = Vector2(-PW - 16, -PH - 10 - (roster.size() - 1 - i) * (PH + 4))
+		p.position = Vector2(-PW - 24, -PH - 22 - (roster.size() - 1 - i) * (PH + 6))
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(p)
-		var key := _lbl(str(i + 1), 20, Color(1, 1, 1, 0.9), 7)
-		key.position = Vector2(-22, 26)
-		key.pivot_offset = Vector2(8, 16)
+		var shade := TextureRect.new()   # 右へ濃くなる薄い影（文字を読みやすく）
+		var gt := GradientTexture2D.new()
+		var gr := Gradient.new()
+		gr.set_color(0, Color(0.02, 0.03, 0.08, 0.0)); gr.set_color(1, Color(0.02, 0.03, 0.08, 0.3))
+		gt.gradient = gr; gt.width = 64; gt.height = 4
+		shade.texture = gt
+		shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		shade.position = Vector2(-30, 4); shade.size = Vector2(PW + 54, PH - 8)
+		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.add_child(shade)
+		var key := _lbl(str(i + 1), 14, Color(1, 1, 1, 0.6), 5)
+		key.position = Vector2(-16, 12)
+		key.pivot_offset = Vector2(6, 10)
 		p.add_child(key)
 		var pp := "res://assets/ui/portraits/%s.png" % cid
 		if ResourceLoader.exists(pp):
+			var ring := Panel.new()   # 顔のまわりのキャラ色の細い輪
+			var rs := StyleBoxFlat.new()
+			rs.bg_color = Color(0.04, 0.05, 0.12, 0.85)
+			rs.set_corner_radius_all(20); rs.set_border_width_all(2); rs.border_color = c.color
+			ring.add_theme_stylebox_override("panel", rs)
+			ring.position = Vector2(0, 0); ring.size = Vector2(40, 40)
+			ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			p.add_child(ring)
 			var face := TextureRect.new()
 			face.texture = load(pp)
 			face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			face.position = Vector2(11, 11)
-			face.size = Vector2(58, 58)
+			face.position = Vector2(2, 2)
+			face.size = Vector2(36, 36)
 			var cm := ShaderMaterial.new()
 			cm.shader = preload("res://shaders/ui_circle.gdshader")
 			face.material = cm
 			face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			p.add_child(face)
-		var nm := _lbl(c.name, 16, Color.WHITE, 5)
-		nm.position = Vector2(82, 6)
+			ring.add_child(face)
+		var nm := _lbl(c.name, 15, Color.WHITE, 5)
+		nm.position = Vector2(48, 0)
 		p.add_child(nm)
-		var hpn := _lbl("", 15, Color(1, 1, 1), 5)
-		hpn.position = Vector2(176, 8)
-		hpn.custom_minimum_size = Vector2(100, 0)
+		var hpn := _lbl("", 14, Color(1, 1, 1, 0.9), 5)
+		hpn.position = Vector2(PW - 110, 2)
+		hpn.custom_minimum_size = Vector2(110, 0)
 		hpn.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		p.add_child(hpn)
-		var hb := _slot_bar(Color(0.45, 0.95, 0.55), 160, 5)
-		hb.position = Vector2(87, 35)
+		var hb := _slim_bar(Color(0.5, 0.95, 0.6), PW - 48, 4)
+		hb.position = Vector2(48, 24)
 		p.add_child(hb)
-		var bb := _slot_bar(c.color, 160, 5)
-		bb.position = Vector2(87, 47)
+		var bb := _slim_bar(c.color, PW - 48, 2)
+		bb.position = Vector2(48, 31)
 		p.add_child(bb)
-		var agb := _slot_bar(Color(1.0, 0.86, 0.5), 160, 4)
-		agb.position = Vector2(87, 60)
+		var agb := _slim_bar(Color(1.0, 0.86, 0.5), 0, 0)
+		agb.visible = false
 		p.add_child(agb)
-		var ready := _lbl("", 13, c.color.lerp(Color.WHITE, 0.5), 4)
-		ready.position = Vector2(-158, 27)   # 仲間欄の左（上下の欄にかからない）
-		ready.custom_minimum_size = Vector2(124, 0)
-		ready.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		ready.add_theme_stylebox_override("normal", _tex_style("plate", 22, 6, 22, 6, Vector4(14, 0, 14, 1)))
+		var ready := _lbl("", 12, c.color.lerp(Color.WHITE, 0.5), 4)
+		ready.position = Vector2(-130, 12)
+		ready.custom_minimum_size = Vector2(110, 0)
+		ready.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		p.add_child(ready)
 		panels[cid] = {"panel": p, "hp": hb, "hpn": hpn, "boost": bb, "ag": agb, "ready": ready, "name": nm, "key": key, "was_ready": false}
 	# ため段階と操作（左下）。表示は PS4 コントローラーのボタン
 	var ab := VBoxContainer.new()
 	ab.anchor_top = 1.0; ab.anchor_bottom = 1.0
-	ab.position = Vector2(24, -96)
-	ab.add_theme_constant_override("separation", 2)
+	ab.position = Vector2(18, -178)
+	ab.add_theme_constant_override("separation", 3)
 	ab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(ab)
 	# AG（いちばん大事な資源）は画面下の中央に大きく
 	# AGは紺の板（設定画の部品）に載せる
 	var agplate := Panel.new()
-	agplate.add_theme_stylebox_override("panel", _tex_style("plate", 34, 8, 34, 8))
+	agplate.visible = false
 	agplate.anchor_left = 0.5; agplate.anchor_right = 0.5; agplate.anchor_top = 1.0; agplate.anchor_bottom = 1.0
 	agplate.position = Vector2(-186, -131)
 	agplate.size = Vector2(432, 38)
@@ -176,26 +202,32 @@ func _build() -> void:
 	var agrow := HBoxContainer.new()
 	agrow.add_theme_constant_override("separation", 5)
 	agrow.anchor_left = 0.5; agrow.anchor_right = 0.5; agrow.anchor_top = 1.0; agrow.anchor_bottom = 1.0
-	agrow.position = Vector2(-150, -124)   # 左下の操作説明（最初の12秒）と重ならない高さ
-	agrow.pivot_offset = Vector2(196, 12)
+	agrow.position = Vector2(-128, -54)   # 画面下の中央に小さく
+	agrow.pivot_offset = Vector2(128, 4)
 	agrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var agl := _lbl("AG", 22, Color(1.0, 0.88, 0.55), 6)
-	agl.custom_minimum_size = Vector2(36, 0)
+	var agl := _lbl("AG", 15, Color(1.0, 0.88, 0.55), 5)
+	agl.custom_minimum_size = Vector2(26, 0)
 	agrow.add_child(agl)
 	for k in 3:
-		var pip := _bar(Color(1, 1, 1), 112, 18)
+		var pip := _bar(Color(1, 1, 1), 72, 7)
 		pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		agrow.add_child(pip)
 		ag_pips.append(pip)
 	root.add_child(agrow)
-	for k in 2:
+	# 左下のコマンド欄（設定画のモックアップ）：術技は紅の帯、ほかは紺の板に1つずつ
+	for k in 4:
 		var l := RichTextLabel.new()
 		l.bbcode_enabled = true
 		l.fit_content = true
 		l.scroll_active = false
 		l.autowrap_mode = TextServer.AUTOWRAP_OFF
-		l.custom_minimum_size = Vector2(520, 0)
-		l.add_theme_font_size_override("normal_font_size", 18)
+		l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		l.custom_minimum_size = Vector2(250, 0)
+		if k == 0:
+			l.add_theme_stylebox_override("normal", _tex_style("banner_m", 46, 0, 62, 0, Vector4(44, 4, 56, 4)))
+		else:
+			l.add_theme_stylebox_override("normal", _tex_style("plate", 34, 8, 34, 8, Vector4(26, 3, 26, 3)))
+		l.add_theme_font_size_override("normal_font_size", 17)
 		l.add_theme_constant_override("outline_size", 6)
 		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -208,58 +240,51 @@ func _build() -> void:
 	target_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(target_box)
 	# 敵の名前とゲージを、紺の斜め帯＋金の細枠に載せる（モックアップのボス欄）
-	# 敵の名前は設定画の紅の大帯（左に塔の紋章）、ゲージはその下の紺の板の溝に
-	var tban := Panel.new()
-	tban.add_theme_stylebox_override("panel", _tex_style("banner_l", 62, 0, 80, 0))
-	tban.position = Vector2(-40, -6); tban.size = Vector2(600, 50)
-	tban.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	target_box.add_child(tban)
-	var tplate := Panel.new()
-	tplate.add_theme_stylebox_override("panel", _tex_style("plate", 34, 8, 34, 8))
-	tplate.position = Vector2(-14, 40); tplate.size = Vector2(548, 40)
-	tplate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	target_box.add_child(tplate)
-	target_name = _lbl("", 22, Color(1, 0.95, 0.85), 7)
-	target_name.position = Vector2(40, 4)
-	target_name.custom_minimum_size = Vector2(400, 0)
+	# 敵：名前と細いHP・ブレイクの2本だけ（板や枠は敷かない）
+	target_name = _lbl("", 18, Color(1, 0.95, 0.88), 6)
+	target_name.custom_minimum_size = Vector2(520, 0)
+	target_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	target_box.add_child(target_name)
-	target_bar = _bar(Color(0.95, 0.35, 0.3), 470, 10)
-	target_bar.position = Vector2(25, 49)
+	target_bar = _slim_bar(Color(0.95, 0.35, 0.3), 520, 5)
+	target_bar.position = Vector2(0, 30)
 	target_box.add_child(target_bar)
-	target_armor = _bar(Color(0.95, 0.8, 0.35), 470, 7)
-	target_armor.position = Vector2(25, 63)
+	target_armor = _slim_bar(Color(0.95, 0.8, 0.35), 520, 3)
+	target_armor.position = Vector2(0, 38)
 	target_box.add_child(target_armor)
-	var bl := _lbl("ブレイク", 13, Color(0.95, 0.85, 0.5), 4)
-	bl.position = Vector2(503, 58)
+	var bl := Label.new()
 	bl.name = "armor_lbl"
+	bl.visible = false
 	target_box.add_child(bl)
 	# コンボ（左）
 	# コンボ数：モックアップどおり右側に、金の大きな数字を深紅の縁取りで
-	combo_lbl = _lbl("", 46, Color(1.0, 0.88, 0.5), 10)
+	combo_lbl = _lbl("", 34, Color(1.0, 0.88, 0.5), 10)
 	combo_lbl.add_theme_color_override("font_outline_color", Color(0.4, 0.05, 0.08))
 	combo_lbl.anchor_left = 1.0; combo_lbl.anchor_right = 1.0
-	combo_lbl.position = Vector2(-300, 200)
+	combo_lbl.position = Vector2(-290, 210)
 	combo_lbl.custom_minimum_size = Vector2(260, 0)
 	combo_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	root.add_child(combo_lbl)
-	combo_dmg_lbl = _lbl("", 18, Color(1, 1, 1, 0.9), 5)
+	combo_dmg_lbl = _lbl("", 14, Color(1, 1, 1, 0.9), 5)
 	combo_dmg_lbl.anchor_left = 1.0; combo_dmg_lbl.anchor_right = 1.0
-	combo_dmg_lbl.position = Vector2(-300, 258)
+	combo_dmg_lbl.position = Vector2(-290, 254)
 	combo_dmg_lbl.custom_minimum_size = Vector2(260, 0)
 	combo_dmg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	root.add_child(combo_dmg_lbl)
 	# 掛け合い（左上）
 	chat_box = Panel.new()
-	chat_box.add_theme_stylebox_override("panel", _tex_style("plate", 34, 8, 34, 8))
+	var cbs := StyleBoxFlat.new()
+	cbs.bg_color = Color(0.02, 0.03, 0.08, 0.4)
+	cbs.set_corner_radius_all(4)
+	chat_box.add_theme_stylebox_override("panel", cbs)
 	# ボスのHPバーと重ならないよう、その下の段に出す
 	chat_box.position = Vector2(24, 108)
-	chat_box.size = Vector2(500, 70)
+	chat_box.size = Vector2(440, 64)
 	chat_box.modulate.a = 0.0
 	chat_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(chat_box)
 	chat_icon = ColorRect.new()
 	chat_icon.size = Vector2(54, 54)
-	chat_icon.position = Vector2(30, 8)
+	chat_icon.position = Vector2(8, 8)
 	chat_box.add_child(chat_icon)
 	var tex := TextureRect.new()
 	tex.name = "face"
@@ -268,25 +293,25 @@ func _build() -> void:
 	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	chat_icon.add_child(tex)
 	chat_name = _lbl("", 16, Color.WHITE, 5)
-	chat_name.position = Vector2(96, 4)
+	chat_name.position = Vector2(72, 4)
 	chat_box.add_child(chat_name)
-	chat_text = _lbl("", 21, Color.WHITE, 6)
-	chat_text.position = Vector2(96, 28)
+	chat_text = _lbl("", 18, Color.WHITE, 6)
+	chat_text.position = Vector2(72, 26)
 	chat_box.add_child(chat_text)
 	# 中央の案内
 	# 中央下の案内は1か所の帯にまとめる（AGゲージのすぐ上。パーティ欄に届かない幅）
-	hint_lbl = _lbl("", 24, Color.WHITE, 7)
+	hint_lbl = _lbl("", 20, Color.WHITE, 7)
 	hint_lbl.anchor_left = 0.5; hint_lbl.anchor_right = 0.5; hint_lbl.anchor_top = 1.0; hint_lbl.anchor_bottom = 1.0
 	# 下端をAGゲージの上に固定し、2行になったら上へ伸ばす（AGに重ならない）
 	hint_lbl.offset_left = -300; hint_lbl.offset_right = 300
-	hint_lbl.offset_top = -136; hint_lbl.offset_bottom = -134
+	hint_lbl.offset_top = -82; hint_lbl.offset_bottom = -80
 	hint_lbl.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	hint_lbl.custom_minimum_size = Vector2(600, 0)
 	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY   # 長い案内は折り返して、右のパーティ欄へはみ出さない
-	hint_lbl.add_theme_stylebox_override("normal", _tex_style("plate", 34, 8, 34, 8, Vector4(30, 6, 30, 8)))
+
 	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(hint_lbl)
-	prompt_lbl = _lbl("", 30, Color(1.0, 0.85, 0.4), 10)
+	prompt_lbl = _lbl("", 24, Color(1.0, 0.85, 0.4), 9)
 	# 画面下に固定し、黒い帯を敷いてエフェクトの上でも読めるように
 	# カメラを寄せたので画面下の中央は操作キャラの体。連携の合図は上（術技名の帯の下）に出す
 	prompt_lbl.anchor_left = 0.5; prompt_lbl.anchor_right = 0.5; prompt_lbl.anchor_top = 0.0; prompt_lbl.anchor_bottom = 0.0
@@ -294,16 +319,20 @@ func _build() -> void:
 	prompt_lbl.offset_top = 196; prompt_lbl.offset_bottom = 198
 	prompt_lbl.grow_vertical = Control.GROW_DIRECTION_END
 	prompt_lbl.custom_minimum_size = Vector2(600, 0)
-	prompt_lbl.add_theme_stylebox_override("normal", _tex_style("plate_glow", 36, 10, 36, 10, Vector4(30, 6, 30, 8)))
+
 	prompt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(prompt_lbl)
-	arte_lbl = _lbl("", 30, Color.WHITE, 9)
+	arte_lbl = _lbl("", 24, Color(1, 0.94, 0.85), 8)
 	arte_lbl.anchor_left = 0.5; arte_lbl.anchor_right = 0.5
 	arte_lbl.position = Vector2(-100, 96)   # 中央より少し右。左上の掛け合いの枠（右端 x≈500）に重ねない
 	arte_lbl.custom_minimum_size = Vector2(380, 0)
 	arte_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# 術技名：深紅の斜めの帯に金の細線
-	arte_lbl.add_theme_stylebox_override("normal", _tex_style("banner_m", 46, 0, 62, 0, Vector4(40, 4, 50, 6)))
+	var ast := StyleBoxFlat.new()   # 術技名：文字の下に紅の細線だけ
+	ast.bg_color = Color(0, 0, 0, 0)
+	ast.border_color = Color(0.85, 0.2, 0.25, 0.9); ast.border_width_bottom = 2
+	ast.content_margin_bottom = 2
+	arte_lbl.add_theme_stylebox_override("normal", ast)
 	root.add_child(arte_lbl)
 	wave_lbl = _lbl("", 64, Color(1, 0.95, 0.85), 12)
 	wave_lbl.anchor_left = 0.5; wave_lbl.anchor_right = 0.5; wave_lbl.anchor_top = 0.5; wave_lbl.anchor_bottom = 0.5
@@ -353,7 +382,7 @@ func _build() -> void:
 	link_lbl.scroll_active = false
 	link_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	link_lbl.custom_minimum_size = Vector2(520, 0)
-	link_lbl.add_theme_font_size_override("normal_font_size", 28)
+	link_lbl.add_theme_font_size_override("normal_font_size", 20)
 	link_lbl.add_theme_font_override("normal_font", font_b)
 	link_lbl.add_theme_constant_override("outline_size", 9)
 	link_lbl.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.0, 0.95))
@@ -394,17 +423,18 @@ func refresh() -> void:
 		p.key.scale = Vector2.ONE * (1.0 + (0.45 * pulse if ready else 0.0))
 		p.key.add_theme_color_override("font_color", f.data.color.lerp(Color.WHITE, 0.3) if ready else Color(1, 1, 1, 0.55))
 		# 交代攻撃OKのときは枠全体がキャラ色に脈打つ
-		p.panel.self_modulate = Color.WHITE.lerp(f.data.color.lerp(Color.WHITE, 0.5), 0.55 * pulse) if ready else Color.WHITE
+		p.name.add_theme_color_override("font_color", f.data.color.lerp(Color.WHITE, 0.5 - 0.3 * pulse) if ready else Color.WHITE)
 		p.ag.max_value = max(f.ag_max(), 1.0)
 		p.ag.value = f.ag
 		if ready and not p.was_ready:
 			Game.sfx("charge", -8, 1.4)
 		p.was_ready = ready
 		var sel: bool = f == battle.ctrl
-		p.panel.offset_left = lerp(p.panel.offset_left, -PW - 36.0 if sel else -PW - 16.0, 0.25)
+		p.panel.offset_left = lerp(p.panel.offset_left, -PW - 40.0 if sel else -PW - 24.0, 0.25)
 		p.panel.offset_right = p.panel.offset_left + PW
 		p.panel.modulate = Color(1, 1, 1, 1) if not f.dead else Color(0.6, 0.5, 0.5, 0.8)
-		p.name.text = ("▶ " if sel else "") + f.disp_name
+		p.name.text = f.disp_name
+		p.panel.modulate.a = (1.0 if sel else 0.78) * (1.0 if not f.dead else 0.6)
 	var c: Fighter = battle.ctrl
 	var cm: int = int(c.ag_max())
 	for k in 3:
@@ -422,18 +452,19 @@ func refresh() -> void:
 	for k in cm:
 		names.append(c.data.artes[k % c.data.artes.size()].name)
 	var nx: Fighter = battle._next_alive(c)
-	var lines := [
-		"%s 攻撃でAGをためる → %s 連打：[color=#ffe6a0]%s[/color]" % [btn("□"), btn("△"), "→".join(names)],
-		"%s 回避（ジャストでAG最大）　%s 交代%s　%s 連携" % [btn("×"), btn("R1"), ("（%s）" % nx.disp_name) if nx and nx != c else "", btn("L1")],
-	]
-	# 操作の説明は戦闘の最初（とガイド中）だけ2行。そのあとは1行の短い表示に畳む
 	var full_help: bool = battle.elapsed < 12.0 or battle.tut != null
-	if not full_help:
-		lines = ["%s AG　%s 術技　%s 回避　%s 交代　%s 連携" % [btn("□"), btn("△"), btn("×"), btn("R1"), btn("L1")], ""]
-	for k in 2:
+	var lines := [
+		"%s [color=#ffe6a0]術技[/color]　%s" % [btn("△"), "→".join(names)],
+		"%s 攻撃%s" % [btn("□"), "（AGをためる）" if full_help else ""],
+		"%s 回避%s" % [btn("×"), "（ジャストでAG最大）" if full_help else ""],
+		"%s 交代%s　%s 連携" % [btn("R1"), ("（%s）" % nx.disp_name) if nx and nx != c else "", btn("L1")],
+	]
+	var widths := [420, 300 if full_help else 150, 300 if full_help else 150, 300]
+	for k in 4:
 		arte_lbls[k].text = lines[k]
-		arte_lbls[k].visible = lines[k] != ""
-	arte_lbls[0].modulate.a = 1.0 if full_help else 0.7
+		arte_lbls[k].custom_minimum_size.x = widths[k]
+		# 操作の一覧はチュートリアルの戦闘だけ出す（ふだんは画面をすっきりさせる）
+		arte_lbls[k].visible = battle.tut != null
 	ag_warn = max(0.0, ag_warn - dt)
 	# ため段階の光り（上がった瞬間に大きく）
 	charge_flash = max(0.0, charge_flash - dt * 3.0)
@@ -472,7 +503,7 @@ func refresh() -> void:
 		prompt_lbl.text = ""
 		prompt_lbl.visible = false
 	# キーボードの説明はコントローラーをつないでいる時は出さない
-	help.modulate.a = clamp((9.0 - battle.elapsed) * 0.5, 0.0, 0.8) if not battle.finished and Input.get_connected_joypads().is_empty() else 0.0
+	help.modulate.a = clamp((9.0 - battle.elapsed) * 0.5, 0.0, 0.8) if battle.tut != null and not battle.finished and Input.get_connected_joypads().is_empty() else 0.0
 	if not Input.get_connected_joypads().is_empty():
 		help.visible = false
 	# 連携フィニッシュの案内が出ている間は、ほかの案内文を消して重ねない
@@ -676,73 +707,39 @@ func victory() -> void:
 		create_tween().tween_property(n, "self_modulate:a", 0.0, 0.25)
 	create_tween().tween_property(ag_pips[0].get_parent(), "modulate:a", 0.0, 0.25)
 	create_tween().tween_property(agplate_ref, "modulate:a", 0.0, 0.25)
-	# トンマナ：紺の斜め板＋金の細線、題字は紅の帯。右下の仲間パネルと右上のガイドを避ける
-	result = Panel.new()
-	result.add_theme_stylebox_override("panel", _panel_style(Color(1, 0.85, 0.4), 0.8))
+	# すっきりした勝利表示：大きな題字と金の飾り線、数字は2つだけ
+	result = Control.new()
 	result.anchor_left = 1.0; result.anchor_right = 1.0; result.anchor_top = 0.5; result.anchor_bottom = 0.5
-	result.position = Vector2(-470, -282)
-	result.size = Vector2(440, 286)
-	result.clip_contents = false
+	result.position = Vector2(-460, -230)
+	result.size = Vector2(420, 200)
+	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if battle.tut:
 		battle.tut.panel.visible = false
 	root.add_child(result)
-	var band := Panel.new()
-	var bs := StyleBoxFlat.new()
-	bs.bg_color = Color(0.55, 0.08, 0.12, 0.95)
-	bs.border_color = Color(0.86, 0.7, 0.4)
-	bs.border_width_top = 2; bs.border_width_bottom = 2
-	bs.skew = Vector2(0.3, 0)
-	bs.shadow_color = Color(0, 0, 0, 0.35); bs.shadow_size = 6
-	band.add_theme_stylebox_override("panel", bs)
-	band.position = Vector2(-26, -30)
-	band.size = Vector2(300, 62)
-	result.add_child(band)
-	var t := _lbl("VICTORY", 44, Color(1, 0.92, 0.7), 10)
-	t.add_theme_color_override("font_outline_color", Color(0.25, 0.02, 0.05, 1))
-	t.position = Vector2(26, 0)
-	band.add_child(t)
-	# 参加した仲間の顔アイコン
-	var fx := 296.0
-	for cid in roster:
-		var pp := "res://assets/ui/portraits/%s.png" % cid
-		if ResourceLoader.exists(pp):
-			var face := TextureRect.new()
-			face.texture = load(pp)
-			face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			face.size = Vector2(48, 48)
-			face.position = Vector2(fx, -22)
-			result.add_child(face)
-			fx += 36.0
+	var t := _lbl("VICTORY", 60, Color(1, 0.92, 0.72), 12)
+	t.add_theme_color_override("font_outline_color", Color(0.3, 0.03, 0.06, 1))
+	t.custom_minimum_size = Vector2(420, 0)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	result.add_child(t)
+	var dv := TextureRect.new()
+	dv.texture = load("res://assets/ui/frame/divider_tower.png")
+	dv.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	dv.size = Vector2(312, 54) * 0.9
+	dv.position = Vector2(420 - 312 * 0.9, 80)
+	dv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	result.add_child(dv)
 	var s: Dictionary = battle.stats
-	var rows := [
-		["戦闘時間", "%d 秒" % int(battle.elapsed)],
-		["最大コンボ", "%d HITS" % battle.max_combo],
-		["術技チェーン / ブレイク", "%d / %d" % [s.chains, s.breaks]],
-		["交代（連携・弱点）", "%d（%d・%d）" % [s.switches, s.links, s.counters]],
-		["仲間の追撃 / 連携フィニッシュ", "%d / %d" % [s.follows, s.strikes]],
-		["ジャスト回避", "%d" % s.perfect],
-	]
-	var y := 50.0
-	for i in rows.size():
-		var k := _lbl(rows[i][0], 18, Color(0.82, 0.86, 1.0), 5)
-		k.position = Vector2(26, y)
-		result.add_child(k)
-		var v := _lbl(rows[i][1], 20, Color(1, 0.9, 0.6) if i == 1 else Color.WHITE, 6)
-		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		v.custom_minimum_size = Vector2(150, 0)
-		v.position = Vector2(266, y - 1)
-		result.add_child(v)
-		var rule := ColorRect.new()
-		rule.color = Color(0.8, 0.66, 0.4, 0.28)
-		rule.position = Vector2(22, y + 30)
-		rule.size = Vector2(400, 1)
-		result.add_child(rule)
-		y += 34.0
-	var r := _lbl("× / ○ / Enter：つづける", 15, Color(1, 1, 1, 0.75), 5)
+	var body := _lbl("戦闘時間　%d秒　　最大コンボ　%d HITS" % [int(battle.elapsed), battle.max_combo], 20, Color.WHITE, 6)
+	body.custom_minimum_size = Vector2(420, 0)
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	body.position = Vector2(0, 136)
+	result.add_child(body)
+	var r := _lbl("× / ○ / Enter：つづける", 14, Color(1, 1, 1, 0.7), 5)
 	r.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	r.custom_minimum_size = Vector2(400, 0)
-	r.position = Vector2(20, 256)
+	r.custom_minimum_size = Vector2(420, 0)
+	r.position = Vector2(0, 172)
 	result.add_child(r)
+	link_lbl.modulate.a = 0.0
 	# 右からすべり込む
 	result.modulate.a = 0.0
 	var ox := result.position.x
