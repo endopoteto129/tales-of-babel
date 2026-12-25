@@ -91,6 +91,9 @@ var expr := ""            # 会話やイベントで表情を固定する時に�
 const EXPR := {"normal": 0, "blink": 1, "angry": 2, "hurt": 3, "smile": 4, "talk": 5, "surprise": 6, "smirk": 7}
 var _face_mi: MeshInstance3D
 var _cloth: SpringBoneSimulator3D
+var _carry: SkeletonModifier3D
+var _hair_wall: SpringBoneCollisionPlane3D
+var _hair_lean := 0.0
 var _blink := 2.0
 var _face_now := 0
 var _last_pos := Vector3.INF
@@ -285,6 +288,10 @@ func _setup_rigged(char_id: String) -> void:
 		mi.material_override = _rig_mats[char_id]
 		mi.extra_cull_margin = 0.6
 		_face_mi = mi
+	if look.weapon == "sword":
+		_carry = preload("res://scripts/sword_carry.gd").new()
+		sk.add_child(_carry)
+		_carry.blade = weapon
 	var sim := SpringBoneSimulator3D.new()
 	sk.add_child(sim)
 	_cloth = sim
@@ -304,14 +311,17 @@ func _setup_rigged(char_id: String) -> void:
 		sim.set_root_bone_name(i, chains[i] + "_0")
 		sim.set_end_bone_name(i, "%s_%d" % [chains[i], last])
 		var cape: bool = chains[i].begins_with("Cape")
-		sim.set_stiffness(i, 1.2 if cape else 0.9)   # 裾は板のように張らず、腿を上げても膝から先が垂れる
-		sim.set_drag(i, 0.45)
-		sim.set_gravity(i, 0.55 if cape else 1.1)
+		var hr: bool = chains[i].begins_with("CapeH")   # 長い髪
+		sim.set_stiffness(i, (1.2 if hr else 2.4) if cape else 1.8)   # 裾は板のように張らず、腿を上げても膝から先が垂れる
+		sim.set_drag(i, 0.8)   # 速い振り向きで布が折れて裏返らないよう、勢いを強めに殺す
+		sim.set_gravity(i, (0.9 if hr else 0.55) if cape else 1.1)
 		sim.set_radius(i, 0.03)
 		sim.set_enable_all_child_collisions(i, true)
 	_blink = randf_range(0.8, 4.0)
 	var cols := [["LeftUpperLeg", "LeftLowerLeg", 0.105], ["RightUpperLeg", "RightLowerLeg", 0.105], ["LeftLowerLeg", "LeftFoot", 0.065], ["RightLowerLeg", "RightFoot", 0.065]]
 	if char_id in ["angie", "nine"]:   # 長い髪が、後ろへ引いた腕と袖をよける
+		for c in cols:
+			c[2] += 0.05 if "Upper" in c[0] else 0.07   # 長いスカートは布が多いぶん、脚を厚めによける
 		cols += [["LeftUpperArm", "LeftLowerArm", 0.085], ["RightUpperArm", "RightLowerArm", 0.085], ["LeftLowerArm", "LeftHand", 0.06], ["RightLowerArm", "RightHand", 0.06]]
 	for c in cols:
 		var a := sk.find_bone(c[0])
@@ -326,6 +336,7 @@ func _setup_rigged(char_id: String) -> void:
 		var pl := SpringBoneCollisionPlane3D.new()
 		sim.add_child(pl)
 		pl.bone_name = "Chest"
+		_hair_wall = pl
 		pl.rotation_offset = Quaternion(Vector3.RIGHT, -PI / 2)
 		pl.position_offset = Vector3(0, 0, -0.1)
 		for i in chains.size():
@@ -471,6 +482,15 @@ func _hide_skin(char_id: String) -> void:
 	body.set_surface_override_material(0, _skin_cache[char_id])
 
 func _vrm_anim() -> void:
+	if _hair_wall:   # 走りは胸が前へ傾くので、壁を起こして髪を自然に垂らす
+		_hair_lean = lerpf(_hair_lean, 0.7 if run > 0.1 and anim == "idle" else 0.0, 1.0 - exp(-get_process_delta_time() * 8.0))
+		_hair_wall.rotation_offset = Quaternion(Vector3.RIGHT, -PI / 2 - _hair_lean)
+	if _carry:
+		var free: bool = anim == "idle" or not CLIPS.has(anim)
+		var k := 1.0 - exp(-get_process_delta_time() * (12.0 if free else 30.0))
+		_carry.run_w = lerpf(_carry.run_w, 1.0 if free and run > 0.1 else 0.0, k)
+		_carry.idle_w = lerpf(_carry.idle_w, 1.0 if free and run <= 0.1 and not stance else 0.0, k)
+		_carry.phase = t * 12.0
 	var c := ""
 	var speed := 1.0
 	if anim == "idle" or not CLIPS.has(anim):
