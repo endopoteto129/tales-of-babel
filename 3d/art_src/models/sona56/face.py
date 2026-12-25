@@ -1,0 +1,55 @@
+# ソナの顔。座標は設定画02（頭部図）：x=本人の左+, z=あご先から上+
+from facetex import P,smooth,S,WPX,HPX
+from PIL import Image,ImageDraw
+import numpy as np
+FACES=[('open',0,0,'line'),('shut',0,0,'line'),('open',-2,4,'shout'),('squeeze',-1,4,'grit'),('happy',2,-1,'smile'),('open',1,0,'talk'),('wide',5,-1,'o'),('open',1,0,'smirk')]
+INK='#1c1420'; SH='#dd9478'
+def sheet(path,w=800,h=1280):
+    im=Image.new('RGB',(w*4,h*2))
+    for i,f in enumerate(FACES): im.paste(draw(None,*f).resize((w,h),Image.LANCZOS),((i%4)*w,(i//4)*h))
+    im.save(path)
+def draw(path,mode='open',bup=0,btilt=0,mouth='line'):
+    im=Image.new('RGB',(WPX,HPX),'#fdd6ba')
+    def eye(mir):   # 画面左の目（本人の右目）を描いて、反対側は左右反転
+        lay=Image.new('RGBA',im.size,(0,0,0,0)); d=ImageDraw.Draw(lay)
+        L=lambda pts,w,c=INK: d.line(P(smooth(pts)),fill=c,width=int(w*S),joint='curve')
+        G=lambda a,b,c=INK: d.polygon(P(smooth(a)+smooth(b)),fill=c)
+        if mode in('open','wide'):
+            white=smooth([(-61,90),(-54,99),(-42,102),(-28,99),(-19,90)])+smooth([(-19,90),(-23,80),(-32,75.5),(-45,75.5),(-56,80),(-61,90)])
+            m=Image.new('L',im.size,0); ImageDraw.Draw(m).polygon(P(white),fill=255); e=Image.new('RGBA',im.size,'#fffdfb'); ed=ImageDraw.Draw(e)
+            ed.polygon(P([(-66,104),(-14,104),(-16,93),(-40,96),(-64,91)]),fill='#d6c8cb')
+            cx,cz=-39,88; rx,rz=(11.6,13.6) if mode=='open' else (10.2,12)
+            el=lambda x,z,a,b,c: ed.ellipse([(x-a+100)*S,(260-z-b)*S,(x+a+100)*S,(260-z+b)*S],fill=c)
+            el(cx,cz,rx+0.8,rz+0.8,'#0d3a48'); N=70
+            for i in range(N):   # 上が深い青緑、下が明るい青緑
+                t=i/N; c=tuple(int(a+(b-a)*t) for a,b in zip((20,96,116),(118,232,214))); z0=cz+rz-2*rz*t; q=rx*np.sqrt(max(0,1-((z0-cz)/rz)**2)); ed.rectangle([(cx-q+100)*S,(260-z0)*S,(cx+q+100)*S,(260-z0+2*rz/N)*S+1],fill=c)
+            el(cx,cz+1,4.2,5.6,'#0a2834'); k=-1 if not mir else 1; el(cx+(-2.5 if not mir else 2.5),cz+6.4,2.7,3.2,'#ffffff'); el(cx+3.5*k*-1,cz-7,2.8,1.9,'#c8fff2')
+            lay.paste(e,(0,0),m); d=ImageDraw.Draw(lay)
+            G([(-66,91),(-59,101),(-50,105.5),(-38,106),(-26,102),(-16,90)],[(-16,90),(-27,98.2),(-39,101),(-50,99.5),(-57,94),(-58,86),(-66,91)])
+            G([(-57,99),(-66,101),(-72,96.5)],[(-72,96.5),(-64,97),(-57,93),(-57,99)]); G([(-60,92),(-68,91),(-73,87)],[(-73,87),(-65,87),(-58,86),(-60,92)])
+            L([(-56,81),(-48,76),(-40,74.5)],0.9,'#8a4a44'); L([(-62,108),(-52,112),(-40,112.5),(-24,107)],0.9,'#a5614f')
+        elif mode=='shut': G([(-65,88),(-54,79),(-40,75.5),(-26,78),(-17,85)],[(-17,85),(-27,75.5),(-40,72),(-55,75),(-65,88)]); G([(-57,80),(-64,78),(-70,80)],[(-70,80),(-63,75),(-54,76),(-57,80)])
+        elif mode=='happy': G([(-65,80),(-54,93),(-40,97.5),(-27,93),(-17,81)],[(-17,81),(-28,89.5),(-40,93.5),(-53,88.5),(-65,80)])
+        else: G([(-62,99),(-44,91),(-20,87)],[(-20,87),(-42,79),(-60,76)]); G([(-60,76),(-42,83),(-28,87)],[(-28,87),(-46,95),(-62,99),(-60,76)],'#fdd6ba')
+        br=lambda pts:[(x,z+bup-btilt*np.clip(1-(abs(x)-18)/44,0,1)*1.6) for x,z in pts]
+        d.polygon(P(br(smooth([(-74,112),(-60,119.5),(-46,122),(-32,120),(-20,115.5)])+smooth([(-20,115.5),(-32,117.6),(-46,119.3),(-60,117),(-74,112)]))),fill='#5d4c50')
+        if mir: lay=lay.transpose(Image.FLIP_LEFT_RIGHT)
+        im.paste(lay,(0,0),lay)
+    eye(False); eye(True); d=ImageDraw.Draw(im)
+    d.polygon(P([(-2.2,60),(-0.6,60),(-0.4,53),(-2,54)]),fill='#b86a55')
+    L=lambda pts,w=1.0: d.line(P(smooth(pts)),fill='#6b2f30',width=int(w*S),joint='curve')
+    def hole(up,lo,tongue=None,teeth=None):
+        q=smooth(up)+smooth(lo); d.polygon(P(q),fill='#6e2430')
+        if teeth: d.polygon(P(smooth(teeth)),fill='#fff6ee')
+        if tongue: d.polygon(P(smooth(tongue)),fill='#d9646c')
+        d.line(P(q),fill='#6b2f30',width=int(0.8*S),joint='curve')
+    if mouth=='line': L([(-15,35),(-8,32.8),(0,32),(8,32.8),(15,35.5)])
+    elif mouth=='smirk': L([(-13,33),(-4,31.8),(6,33),(16,38)])
+    elif mouth=='smile': hole([(-15,37),(-6,34.5),(6,34.5),(15,37)],[(15,37),(9,26),(0,22.5),(-9,26),(-15,37)],tongue=[(-8,25.5),(0,29),(8,25.5),(0,22.8),(-8,25.5)])
+    elif mouth=='talk': hole([(-9,35),(0,36),(9,35)],[(9,35),(6,27.5),(0,25.5),(-6,27.5),(-9,35)],tongue=[(-5,28),(0,30),(5,28),(0,26),(-5,28)])
+    elif mouth=='o': hole([(-6,34),(0,36),(6,34)],[(6,34),(5,27),(0,24.5),(-5,27),(-6,34)])
+    elif mouth=='shout': hole([(-14,36),(0,39),(14,36)],[(14,36),(10,24),(0,19),(-10,24),(-14,36)],tongue=[(-8,22.5),(0,27),(8,22.5),(0,19.4),(-8,22.5)],teeth=[(-11,36),(0,38.2),(11,36),(9,33.6),(0,35),(-9,33.6),(-11,36)])
+    else: hole([(-13,33),(0,37),(13,33)],[(13,33),(8,28),(0,28.6),(-8,28),(-13,33)],teeth=[(-11,33),(0,36),(11,33),(7,29.2),(0,29.8),(-7,29.2),(-11,33)])
+    im=im.resize((1000,1600),Image.LANCZOS)
+    if path: im.save(path)
+    return im

@@ -25,7 +25,7 @@ def sheet(name,fn,nu,nv,mat,back=None,th=1.6,closed=False,out=None,ol=1.0):
         loops+=[[j for j in range(nu)],[(nv-1)*nu+j for j in range(nu)]]
         for l in loops:
             vv=np.concatenate([V[l],W[l]]); k=len(l); ff=[(i,i+1,k+i+1,k+i) for i in range(k-1)]; ff+=[q[::-1] for q in ff]
-            P.append(Part(name+'_rim',vv,ff,'gold_flat' if mat!='skin' else 'skin',None,None,0.0))
+            P.append(Part(name+'_rim',vv,ff,'skin' if mat=='skin' else 'creamsh' if mat.startswith('cream') else 'gold_flat',None,None,0.0))
     return P
 def path3(pts,n):
     from scipy.interpolate import CubicSpline

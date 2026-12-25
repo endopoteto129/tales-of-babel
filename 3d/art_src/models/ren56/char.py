@@ -1,0 +1,55 @@
+# レン：rig.py に渡す人物ごとの設定（部品、関節、揺れる布、重み、材質）
+import numpy as np, head as H, hair, facetex, body
+SC=0.00184; HAND=body.HAND; THIN=('cape_','coat_skirt','lining'); NAME='ren'
+SZ={'skirt':(1536,1536),'coatup':(2048,1024),'capef':(1000,1700),'capeb':(1000,1700),'capef2':(500,1000),'capes':(1000,500),'collar':(1000,250),'collarin':(1000,250),'face':(1024,1024),'hair':(1024,512)}
+Z=dict(head=(792,812,0.3),spine=(638,678,716),knee=(290,360),hip=(575,605),ankle=(62,92),toe=(36,64,40,70),collar=(785,812))
+sheet=facetex.sheet
+def edge(z): return np.interp(z,[600,642,700,740,765,785],[0.36,0.44,0.52,0.52,0.50,0.62])
+def parts():
+    facetex.draw('/tmp/face.png'); hair.tex('/tmp/hair.png'); hp=[H.head()]+H.ears()+hair.build()
+    for p in hp: p.v=p.v/2.23+np.array([0,0,812.]); p.ol*=0.72; p.grp='head'
+    P=hp+body.build()
+    for p in P:
+        if p.name=='shirt':   # コートの下に隠れるシャツは消す（動いたときの突き抜け防止）
+            th=np.abs(np.arctan2(p.v[:,0],p.v[:,1]+3)); hid=(th>edge(p.v[:,2])+0.16)&(p.v[:,2]>606)&(p.v[:,2]<772); p.f=[q for q in p.f if not hid[list(q)].all()]
+        if p.name.endswith('_in') or (p.name=='brooch_b' and p.v[:,1].mean()<0): p.ol=0.0
+    return P
+def joints():
+    J={'Root':(0,0,0),'Hips':(0,-3,600),'Spine':(0,-3,635),'Chest':(0,-4,675),'UpperChest':(0,-5,715),'Neck':(0,-8,785),'Head':(0,-10,818)}
+    for m,s in ((1,'Left'),(-1,'Right')): J.update({s+'Shoulder':(m*18,-6,757),s+'UpperArm':(m*76,-6,752),s+'LowerArm':(m*131,-10,618),s+'UpperLeg':(m*29,-3,585),s+'LowerLeg':(m*52,3,325),s+'Foot':(m*67,0,72),s+'Toes':(m*75,50,20)})
+    return J
+def chains(P):   # 揺れる布の鎖：名前, 親, 関節の列
+    sk=lambda th,z,m:(lambda x,y:(m*x,y,z))(*body.skirt(th,(616-z)/370,0)); CH=[]
+    for m,s in ((1,'L'),(-1,'R')):
+        for i,th in enumerate((0.45,1.25,2.1,2.95)): CH.append(('Skirt%s%d'%(s,i),('Left' if m>0 else 'Right')+'UpperLeg' if i<2 else 'Hips',[sk(th,z,m) for z in (606,520,430,340,248)]))
+    cp={p.name:p for p in P}
+    for nm,part,us,vs in (('CapeB','cape_b',(0.08,0.5,0.92),(0.03,0.22,0.42,0.62,0.81,1)),('CapeF','cape_f',(0.08,0.5,0.92),(0.03,0.25,0.5,0.75,1))):
+        g=cp[part].grid
+        for i,u in enumerate(us): CH.append(('%s%d'%(nm,i),'UpperChest',[g[round(v*(g.shape[0]-1)),round(u*(g.shape[1]-1))] for v in vs]))
+    return CH
+def weight(p,W,L,t):   # 服ごとの重み。t = rig.py の道具（ss, spineW, chainW, shoulderW, CH）
+    V=p.v; g=p.grp; x,y,z=V.T; ss=t.ss
+    if g=='coat' and p.name.startswith('coat_up'):
+        for m,s in ((1,'Left'),(-1,'Right')):
+            k=(x*m>=0); T=np.zeros_like(W); t.shoulderW(V,T,s,0.55*ss(58,92,x*m)*ss(685,735,z)); W[k]=T[k]
+    elif g=='coat':
+        sel=[c for c in t.CH if c[0].startswith('Skirt')]
+        if p.name.startswith('coat_skirt'): sel=[c for c in sel if c[0][5]==('L' if x.mean()>0 else 'R')]
+        t.chainW(V,sel,W)
+    elif g=='belts':
+        if x.mean()>15 and 395<z.mean()<500: L('LeftUpperLeg',1)
+        elif p.name.startswith('sash') or z.mean()<602: t.chainW(V,[c for c in t.CH if c[0].startswith('Skirt')],W)
+        else: L('Hips',1)
+    elif g=='cape':
+        if p.name.startswith('cape_b'): t.chainW(V,[c for c in t.CH if c[0].startswith('CapeB')],W)
+        elif p.name.startswith('cape_f'): t.chainW(V,[c for c in t.CH if c[0].startswith('CapeF')],W)
+        elif p.name.startswith('brooch'): L('UpperChest',1)
+        else: t.shoulderW(V,W,'Left',0.7*ss(62,125,x))
+    elif g=='chains': t.shoulderW(V,W,'Left',0.7*ss(62,125,x)) if x.mean()>30 else t.spineW(z,W)
+    else: return False
+    return True
+class Cap:   # body.mats の定義をそのまま読み取る
+    def toon(s,n,spec,l): return spec
+def specs(game=False):
+    S=body.mats(Cap(),None); S['face']={'tex':'/tmp/face.png','mul':'#dea493','th':-0.05}; S['hair']={'tex':'/tmp/hair.png','mul':'#a9a0c0','th':0.12}
+    S['hairgold']={'base':'#f0b24c','shade':'#b8752c','th':0.12}; S['hairdark']={'base':'#1d1926','shade':'#1d1926'}; S['hairline']={'base':'#17121f','shade':'#130e1a'}; return S

@@ -8,7 +8,7 @@ def unit(a): return a/np.linalg.norm(a,axis=-1,keepdims=True)
 def slerp(a,b,t):
     o=np.arccos(np.clip(a@b,-1,1)); 
     return (np.sin((1-t)*o)[:,None]*a+np.sin(t*o)[:,None]*b)/max(np.sin(o),1e-6)
-def lock(T,w=20,lift=1.0,up=0.0,root=None,th=0.40,leave=0.6,sway=0.0,n=18,name='lock',start=0.0,mat='hair',out=1.0,tip=None,fl=False):
+def lock(T,w=20,lift=1.0,up=0.0,root=None,th=0.40,leave=0.6,sway=0.0,n=18,name='lock',start=0.0,mat='hair',out=1.0,tip=None,fl=False,line=None):
     """T=毛先, w=最大幅, lift=表面からの高さ倍率, up=毛先の向き(+上へ跳ねる/-下へ垂れる), start=つむじから何割の所に根元を置くか"""
     if fl: n=26
     T=np.array(T,float); r0=unit((WH if root is None else np.array(root,float))-C); dT=unit(T-C)
@@ -20,7 +20,8 @@ def lock(T,w=20,lift=1.0,up=0.0,root=None,th=0.40,leave=0.6,sway=0.0,n=18,name='
     if tip is not None: de=unit(np.array(tip,float))
     q=np.linspace(0,1,24)[1:,None]; B1=A+tg*L*(0.42 if fl else 0.5); B2=T-de*L*(0.55 if fl else 0.42)
     Bz=(1-q)**3*A+3*(1-q)**2*q*B1+3*(1-q)*q*q*B2+q**3*T
-    path=np.concatenate([S,Bz]); ln=np.r_[0,np.cumsum(np.linalg.norm(np.diff(path,axis=0),axis=1))]; ln/=ln[-1]
+    path=np.concatenate([S,Bz]) if line is None else np.asarray(line,float)   # line=通り道を直接指定
+    ln=np.r_[0,np.cumsum(np.linalg.norm(np.diff(path,axis=0),axis=1))]; ln/=ln[-1]
     t=np.concatenate([np.linspace(0,0.5,9),np.linspace(0.5,1,n-8)[1:]]) if fl else np.concatenate([np.linspace(0,0.86,n-4),[0.92,0.96,0.985,1.0]]); path=np.stack([np.interp(t,ln,path[:,k]) for k in range(3)],1)
     upv=unit((path-C)/E**2); tan=unit(np.gradient(path,axis=0)); s=unit(np.cross(tan,upv))
     path=path+s*(sway*np.sin(np.pi*t)*t**0.6)[:,None]

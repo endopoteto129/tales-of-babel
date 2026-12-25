@@ -60,6 +60,20 @@ func _ready() -> void:
 			h.rotation_degrees.y = 180.0
 			cam.position = Vector3(0, 2.4, 12.0)
 			cam.look_at(Vector3(0, 1.2, 0))
+		"reel":
+			# 動画用：並べて一通り動かす  --cast=ren,sona （--fixed-fps 30 --write-movie と併用）
+			var cast := "ren,sona"
+			for a2 in OS.get_cmdline_user_args():
+				if a2.begins_with("--cast="): cast = a2.substr(7)
+			var hs: Array[Humanoid] = []
+			for c in cast.split(","):
+				var h := Humanoid.new().setup(c)
+				add_child(h)
+				h.position = Vector3((hs.size() - (cast.split(",").size() - 1) * 0.5) * 1.5, 0, 0)
+				h.rotation_degrees.y = 180.0
+				hs.append(h)
+			cam.fov = 32
+			_reel(hs, cam)
 		"clip":
 			# 1つの動きを6コマ並べる（当たりの瞬間を探す用）: --clip=ual1/Punch_Cross
 			var clip := "ual1/Idle"
@@ -142,3 +156,30 @@ func _ready() -> void:
 						h.anim_t = anims[i][1]
 			cam.position = Vector3(0, 1.3, 6.8)
 			cam.look_at(Vector3(0, 0.9, 0))
+
+func _reel(hs: Array[Humanoid], cam: Camera3D) -> void:
+	# [開始秒, 動き, 長さ, カメラの角度, 距離, 高さ]
+	var plan := [[0.0, "", 0.0, 0.0, 4.6, 1.0], [2.0, "run", 0.0, 60.0, 4.6, 1.0], [4.2, "stance", 0.0, 150.0, 4.6, 1.0], [4.5, "atk1", 0.55, 170.0, 4.6, 1.0], [5.1, "atk2", 0.55, 190.0, 4.6, 1.0], [5.7, "atk3", 0.7, 210.0, 4.6, 1.0],
+		[6.6, "cast", 1.2, 260.0, 4.4, 1.0], [8.0, "dodge", 0.9, 300.0, 4.6, 0.8], [9.2, "smile", 0.0, 350.0, 2.6, 1.35], [11.0, "end", 0.0, 372.0, 2.2, 1.4]]
+	var t := 0.0
+	var k := -1
+	while t < 11.0:
+		if k + 1 < plan.size() and t >= plan[k + 1][0]:
+			k += 1
+			var a: String = plan[k][1]
+			for h in hs:
+				h.run = 1.0 if a == "run" else 0.0
+				h.stance = t >= 4.2 and t < 9.0
+				h.expr = "smile" if a == "smile" else ""
+				if plan[k][2] > 0.0: h.play(a, plan[k][2])
+		var p: Array = plan[k]
+		var q: Array = plan[mini(k + 1, plan.size() - 1)]
+		var f: float = clampf((t - p[0]) / maxf(q[0] - p[0], 0.01), 0.0, 1.0)
+		var ang := deg_to_rad(lerpf(p[3], q[3], f))
+		var d: float = lerpf(p[4], q[4], f)
+		var y: float = lerpf(p[5], q[5], f)
+		cam.position = Vector3(sin(ang) * d, y + 0.25, cos(ang) * d)
+		cam.look_at(Vector3(0, y, 0))
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	get_tree().quit()
