@@ -105,6 +105,7 @@ static func setup_env(e: Environment, sun: DirectionalLight3D) -> void:
 	sun.light_energy = 1.7
 	sun.rotation_degrees = Vector3(-38, 35, 0)
 	sun.shadow_blur = 1.2
+	sun.shadow_normal_bias = 3.0   # 髪や襟の細い面に影の点々が出ないように
 	sun.light_angular_distance = 1.2
 
 # 被写界深度：注目点より奥をやわらかくぼかす（毎フレーム距離を更新）

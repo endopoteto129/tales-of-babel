@@ -40,8 +40,14 @@ void fragment() {
 
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
-	// 顔に髪の影が細かく落ちて汚れないよう、肌は落ち影を弱める
-	float at = kind > 0.7 && LIGHT_IS_DIRECTIONAL ? mix(1.0, ATTENUATION, 0.35) : ATTENUATION;
+	// 肌と髪は落ち影を弱め、面が自分に落とす細かい影の点々（影の計算誤差）を切り捨てる
+	float at = ATTENUATION;
+	if (LIGHT_IS_DIRECTIONAL) {
+		at = smoothstep(0.05, 0.6, ATTENUATION);
+		if (kind > 0.3) at = mix(1.0, at, 0.35);
+	}
+	// 夕方の金色の光で肌が黄ばまないよう、肌だけは光の色味を薄める
+	vec3 lc = kind > 0.7 ? mix(LIGHT_COLOR, vec3(dot(LIGHT_COLOR, vec3(0.3, 0.59, 0.11))), 0.6) : LIGHT_COLOR;
 	float lit = smoothstep(th - 0.02, th + 0.03, ndl) * at;
-	DIFFUSE_LIGHT += mix(sh, vec3(1.0), lit) * LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION);
+	DIFFUSE_LIGHT += mix(sh, vec3(1.0), lit) * lc / PI * (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION);
 }
