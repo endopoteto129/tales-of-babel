@@ -119,8 +119,8 @@ static func build(root: Node3D) -> void:
 	root.add_child(sun)
 	_ground(root)
 	_grass(root)
-	_stones(root)
 	_trees(root)
+	_stones(root)   # 木を先に：蔦が木の葉の素材を使う
 	_tower(root)
 	if Look.is_pc():
 		_mountains(root)
@@ -506,12 +506,95 @@ static func _paint_canopy(n: Node, seed: int) -> void:
 			(mi as MeshInstance3D).add_child(mmi)
 
 # 石の輪（戦闘場の外周）と、まわりの岩・小石
+static var _ruin_mat: ShaderMaterial
+static func ruin_mat() -> ShaderMaterial:
+	if _ruin_mat == null:
+		_ruin_mat = Toon.mat(Color(0.86, 0.8, 0.7), 0.014)
+		_ruin_mat.set_shader_parameter("paint_tex", load("res://assets/painted/stone.png"))
+		_ruin_mat.set_shader_parameter("paint", 1.0)
+		_ruin_mat.set_shader_parameter("paint_scale", 0.26)
+		_ruin_mat.set_shader_parameter("shade", Color(0.42, 0.42, 0.68))   # 影は紺
+		_ruin_mat.set_shader_parameter("rim", 0.0)
+	return _ruin_mat
+
+# 遺跡ひとつ：正面(+Z)を戦闘場へ向けたアーチの壁。片側は段々に崩れる。arch=false は低い石壁だけ
+static func ruin(root: Node3D, at: Vector3, yaw: float, rng: RandomNumberGenerator, arch := true) -> void:
+	var r := Node3D.new()
+	r.position = at + Vector3(0, h(at.x, at.z), 0)
+	r.rotation.y = yaw
+	root.add_child(r)
+	var box := func(size: Vector3, pos: Vector3, rot := Vector3.ZERO) -> void:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = size
+		mi.mesh = bm
+		mi.position = pos
+		mi.rotation = rot
+		mi.material_override = ruin_mat()
+		r.add_child(mi)
+	var flip := -1.0 if rng.randf() < 0.5 else 1.0
+	if arch:
+		var span := rng.randf_range(1.5, 1.9)      # アーチの内側の半径
+		var leg := rng.randf_range(2.2, 3.0)
+		var pw := 1.5
+		var dp := 1.3
+		for sx in [-1.0, 1.0]:
+			box.call(Vector3(pw, leg, dp), Vector3(sx * (span + pw * 0.5), leg * 0.5, 0))
+			box.call(Vector3(pw + 0.3, 0.4, dp + 0.3), Vector3(sx * (span + pw * 0.5), 0.2, 0))
+			box.call(Vector3(pw + 0.24, 0.32, dp + 0.24), Vector3(sx * (span + pw * 0.5), leg, 0))
+		# くさび石を半円に並べる
+		for k in 9:
+			var a := PI * (k + 0.5) / 9.0
+			box.call(Vector3(0.95, (span + 0.45) * PI / 9.0 * 1.02, dp), Vector3(cos(a) * (span + 0.47), leg + 0.16 + sin(a) * (span + 0.47), 0), Vector3(0, 0, a))
+		# アーチの上の壁：片側ほど高く残る
+		var top := leg + span + 1.05
+		box.call(Vector3(span * 2.0 + pw * 1.2, 0.7, dp * 0.92), Vector3(flip * 0.3, top + 0.3, 0))
+		box.call(Vector3(span + pw, 0.8, dp * 0.9), Vector3(flip * (span * 0.5 + 0.6), top + 1.0, 0))
+		box.call(Vector3(1.3, 0.8, dp * 0.86), Vector3(flip * (span + 0.7), top + 1.75, 0))
+		for sx in [-1.0, 1.0]:   # 肩の三角の隙間を埋める
+			box.call(Vector3(pw * 0.95, span + 0.95, dp * 0.9), Vector3(sx * (span + pw * 0.52), leg + (span + 1.0) * 0.5, 0))
+	# 続く低い石壁：外へ行くほど段々に低い
+	var wx := (3.6 if arch else 0.0)
+	var wh := rng.randf_range(2.0, 2.8)
+	for k in 4:
+		var hh := wh * (1.0 - k * 0.24)
+		box.call(Vector3(1.5, hh, 1.05), Vector3(flip * (wx + k * 1.48), hh * 0.5, 0))
+	for k in 4:   # 落ちた石材
+		var sz := Vector3(0.95, 0.6, 0.7) * rng.randf_range(0.7, 1.3)
+		box.call(sz, Vector3(rng.randf_range(-3.5, 4.5) * flip, sz.y * 0.4, rng.randf_range(1.0, 2.6)), Vector3(rng.randf_range(-0.15, 0.15), rng.randf() * PI, rng.randf_range(-0.2, 0.2)))
+	# 蔦：手描きの葉の板を、壁の上端から垂らす
+	if _leaf_mat:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		var q := QuadMesh.new()
+		q.size = Vector2(0.75, 0.75)
+		mm.mesh = q
+		mm.instance_count = 26
+		for k in mm.instance_count:
+			var g := k % 3
+			var gx: float = flip * [wx + 0.2, (2.6 if arch else 1.6), -2.4 if arch else 3.0][g]
+			var gy: float = [wh, 5.4 if arch else wh * 0.9, 4.2 if arch else wh * 0.6][g]
+			var drop := rng.randf()
+			mm.set_instance_transform(k, Transform3D(Basis().scaled(Vector3.ONE * lerpf(1.15, 0.6, drop)), Vector3(gx + rng.randf_range(-0.7, 0.7) * (1.0 - drop * 0.6), gy + 0.15 - drop * 1.7, 0.62 + rng.randf_range(0.0, 0.2))))
+			mm.set_instance_custom_data(k, Color(rng.randf(), 0.5, 0.75, 0.95))
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = _leaf_mat
+		r.add_child(mmi)
+
 static func _stones(root: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
 	var rocks := ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]
-	for i in 14:
-		var a := TAU * i / 14.0 + 0.1
+	# 戦闘場を囲む、崩れたアーチと石壁の遺跡。隙間にだけ岩を置く（フィールドは field.gd が道に合わせて遺跡を置く）
+	if not trail.is_valid():
+		for i in 9:
+			var a := TAU * (i + 0.5) / 9.0 + rng.randf_range(-0.1, 0.1)
+			var d := rng.randf_range(26.0, 30.0)
+			ruin(root, Vector3(cos(a) * d, -0.2, sin(a) * d), PI * 0.5 - a + rng.randf_range(-0.3, 0.3), rng, i % 3 != 1)
+	for i in (7 if not trail.is_valid() else 14):
+		var a := TAU * i / (7.0 if not trail.is_valid() else 14.0) + 0.1
 		_place(root, rocks[i % 3], Vector3(cos(a) * 23.5, -0.15, sin(a) * 23.5), rng.randf() * TAU, rng.randf_range(0.9, 1.4))
 	for i in 26:
 		var a := rng.randf() * TAU
