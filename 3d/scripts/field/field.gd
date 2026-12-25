@@ -615,7 +615,7 @@ func _bridge() -> void:
 static var _rock_m: Material
 func _rock_mat(n: Node) -> void:
 	if _rock_m == null:
-		_rock_m = Toon.mat(Color(0.6, 0.58, 0.54), 0.01)
+		_rock_m = Toon.mat(Color(0.5, 0.49, 0.46), 0.01)
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).material_override = _rock_m
 
