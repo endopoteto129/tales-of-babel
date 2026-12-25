@@ -20,8 +20,9 @@ var size := 1.0
 # 無料(CC0)の動き付きモデル。コードの体は消し、body ピボットの下に置く（手続きの上下動・傾きはそのまま効く）
 # scale=全体の大きさ、yaw=前方(-Z)に向ける回転、clips=ゲームの動作名→モデルの動き名
 const MODELS := {
-	"wolf": {"path": "res://assets/enemies/Wolf.fbx", "scale": 0.22, "yaw": 90.0, "y": 0.0, "recolor": Color(0.33, 0.34, 0.4),
-		"clips": {"idle": "WolfArmature|Idle", "walk": "WolfArmature|Walking"}},
+	# 設定画から直接作ったモデル（art_src/models/beast56）。toon=専用シェーダーとアトラスで描く
+	"wolf": {"path": "res://assets/enemies/wolf56.glb", "scale": 1.0, "yaw": 180.0, "y": 0.0, "toon": "res://assets/enemies/wolf56_atlas.png",
+		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt"}},
 	"bat": {"path": "res://assets/enemies/Bat.fbx", "scale": 0.3, "yaw": 180.0, "y": 0.0,
 		"clips": {"idle": "BatArmature|Bat_Flying", "walk": "BatArmature|Bat_Flying", "windup": "BatArmature|Bat_Attack",
 			"attack": "BatArmature|Bat_Attack2", "hurt": "BatArmature|Bat_Hit", "die": "BatArmature|Bat_Death"}},
@@ -67,6 +68,10 @@ func _use_model(k: String) -> void:
 	ov.shader = preload("res://shaders/flash_overlay.gdshader")
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).material_overlay = ov
+		if d.has("toon"):
+			(mi as MeshInstance3D).material_override = _toon_mat(d.toon)
+			(mi as MeshInstance3D).extra_cull_margin = 0.6
+			continue
 		# 単色モデルの塗り替え（草原ウルフは白だと浮くので枯れ草色に）
 		if d.has("recolor"):
 			var mesh0: Mesh = (mi as MeshInstance3D).mesh
@@ -88,8 +93,19 @@ func _use_model(k: String) -> void:
 					nm.albedo_color = d.plain
 					(mi as MeshInstance3D).set_surface_override_material(i, nm)
 	_mats.append(ov)
-	if Look.is_pc():
+	if Look.is_pc() and not d.has("toon"):
 		_model_rim(model)
+
+static var _toons := {}
+static func _toon_mat(path: String) -> ShaderMaterial:
+	if not _toons.has(path):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/char_toon.gdshader")
+		m.set_shader_parameter("atlas", load(path))
+		m.next_pass = ShaderMaterial.new()
+		(m.next_pass as ShaderMaterial).shader = preload("res://shaders/char_ink.gdshader")
+		_toons[path] = m
+	return _toons[path]
 
 const _RIM := preload("res://shaders/rim_pass.gdshader")
 
@@ -344,11 +360,12 @@ func _process(delta: float) -> void:
 			for i in legs.size():
 				legs[i].rotation_degrees.x = s * 40 * (1 if i % 3 == 0 else -1)
 			var pitch := 0.0
-			if anim == "windup": pitch = -12.0
-			elif anim == "attack": pitch = 8.0
-			pitch -= 24.0 * flinch
+			if model == null:   # モデル側に予備動作と噛みつきの動きがある
+				if anim == "windup": pitch = -12.0
+				elif anim == "attack": pitch = 8.0
+			pitch -= 12.0 * flinch
 			body.rotation_degrees.x = lerp(body.rotation_degrees.x, pitch, k)
-			body.position.y = abs(cos(t * 14.0)) * 0.06 * moving
+			body.position.y = abs(cos(t * 14.0)) * 0.06 * moving if model == null else 0.0
 			var tl := body.get_node_or_null("tail")
 			if tl: tl.rotation_degrees.z = sin(t * 8.0) * 15
 		"bat":

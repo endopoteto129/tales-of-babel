@@ -60,6 +60,28 @@ func _ready() -> void:
 			h.rotation_degrees.y = 180.0
 			cam.position = Vector3(0, 2.4, 12.0)
 			cam.look_at(Vector3(0, 1.2, 0))
+		"beastreel":
+			var c := Creature.new().setup(cid)
+			add_child(c)
+			c.rotation_degrees.y = 180.0
+			_beast_reel(c, cam)
+		"beast":
+			# 敵1体の動きを並べる： --char=wolf
+			var ks := [["idle", 0.0, 0.0], ["idle", 0.2, 1.0], ["windup", 0.4, 0.0], ["attack", 0.12, 0.0], ["attack", 0.3, 0.0], ["hurt", 0.1, 0.0]]
+			for i in ks.size():
+				var c := Creature.new().setup(cid)
+				add_child(c)
+				c.position = Vector3(-2.6 + (i % 3) * 2.6, 0, 0.6 if i < 3 else -2.2)
+				c.rotation_degrees.y = 180.0 + 50.0
+				c.moving = ks[i][2]
+				var key: String = "walk" if ks[i][2] > 0.0 else ks[i][0]
+				c.set_process(false)
+				if c.ap:
+					c.ap.play(key)
+					c.ap.seek(ks[i][1], true)
+					c.ap.pause()
+			cam.position = Vector3(0, 2.2, 7.4)
+			cam.look_at(Vector3(0, 0.7, -0.4))
 		"reel":
 			# 動画用：並べて一通り動かす  --cast=ren,sona （--fixed-fps 30 --write-movie と併用）
 			var cast := "ren,sona"
@@ -180,6 +202,29 @@ func _reel(hs: Array[Humanoid], cam: Camera3D) -> void:
 		var y: float = lerpf(p[5], q[5], f)
 		cam.position = Vector3(sin(ang) * d, y + 0.25, cos(ang) * d)
 		cam.look_at(Vector3(0, y, 0))
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	get_tree().quit()
+
+
+func _beast_reel(c: Creature, cam: Camera3D) -> void:
+	var t := 0.0
+	var now := ""
+	while t < 6.4:
+		var a := "idle"
+		if t > 3.4: a = "windup"
+		if t > 4.2: a = "attack"
+		if t > 4.95: a = "idle"
+		if t > 5.4: a = "hurt"
+		if t > 5.7: a = "idle"
+		if a != now:
+			now = a
+			c.anim = a
+			c.anim_t = 0.0
+		c.moving = 1.0 if t > 1.2 and t < 3.2 else 0.0
+		var ang := deg_to_rad(25.0 + t * 42.0)
+		cam.position = Vector3(sin(ang) * 4.6, 1.5, cos(ang) * 4.6)
+		cam.look_at(Vector3(0, 0.75, 0))
 		await get_tree().process_frame
 		t += get_process_delta_time()
 	get_tree().quit()
