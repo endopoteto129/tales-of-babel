@@ -517,7 +517,7 @@ func resolve_hit(att: Fighter, e: Enemy, power: float, cls: String, kb: Vector3,
 	var nsize := (70 if big else 54) if att == ctrl else (46 if big else 34)
 	# ダメージ数字は操作キャラの分だけ（仲間の分まで出すと誰の攻撃か分からなくなる）
 	if att == ctrl or att.state == "boost":
-		Fx.number(hp_pos, str(dmg), Color(1, 1, 1) if not big else Color(1, 0.86, 0.3), nsize, 0.8)
+		Fx.number(hp_pos, str(dmg) if not big else str(dmg) + "!!", Color(1, 0.96, 0.88) if not big else Color(1, 0.84, 0.36), nsize, 0.8)
 	Fx.sparks(e.center(), col.lerp(Color.WHITE, 0.4), 6 if not big else 12, 7.0)
 	Fx.burst(e.center(), col, 0.6 if not big else 1.1, 0.12)
 	var kind := cls

@@ -187,9 +187,10 @@ static func number(pos: Vector3, text: String, color: Color, size := 64, dur := 
 	var l := Label3D.new()
 	l.text = text
 	l.font_size = size
-	l.outline_size = 14
+	# トンマナ：数字は生成り〜金、縁は焦げた深紅（設定画のダメージ表示）
+	l.outline_size = 16
 	l.modulate = color
-	l.outline_modulate = Color(0.04, 0.06, 0.2)
+	l.outline_modulate = Color(0.28, 0.04, 0.07)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	l.fixed_size = false
