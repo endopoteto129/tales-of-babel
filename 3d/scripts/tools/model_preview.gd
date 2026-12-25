@@ -69,6 +69,12 @@ func _ready() -> void:
 			# 敵1体の動きを並べる： --char=wolf
 			var big := {"golem": 2.0, "beast": 2.8}.get(cid, 1.0) as float
 			var ks := [["idle", 0.0, 0.0], ["idle", 0.2, 1.0], ["windup", 0.4, 0.0], ["attack", 0.12, 0.0], ["attack", 0.3, 0.0], ["hurt", 0.1, 0.0]]
+			if cid == "beast":
+				ks = [["idle", 0.0, 0.0], ["idle", 0.4, 1.0], ["windup", 0.4, 0.0], ["roar", 0.5, 0.0], ["swipe_windup", 0.45, 0.0], ["swipe", 0.2, 0.0]]
+			for a3 in OS.get_cmdline_user_args():   # 1つの動きを6つの時刻で見る： --only=swipe
+				if a3.begins_with("--only="):
+					ks = []
+					for j in 6: ks.append([a3.substr(7), 0.06 + j * 0.09, 0.0])
 			for i in ks.size():
 				var c := Creature.new().setup(cid)
 				add_child(c)

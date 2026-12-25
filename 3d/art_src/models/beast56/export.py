@@ -33,6 +33,7 @@ def solve(p):
         t['Hips']=t['Hips']+C(p['root']); q.update({n:Ro.from_euler('xyz',v,degrees=True) for n,v in p.items() if n!='root'}); return q,t
     t['Hips']=t['Hips']+C(p['root']); q['Hips']=Ro.from_euler('zx',[p['roll'],p['pitch']],degrees=True); q['Chest']=rx(p['chest']); q['Neck']=Ro.from_euler('yx',[p['yaw'],p['neck']],degrees=True); q['Head']=Ro.from_euler('yx',[p['yaw']*.5,p['head']],degrees=True)
     for i in range(5): q['T%d'%i]=Ro.from_euler('yx',[p['wag'][i],p['tail'][i]],degrees=True)
+    for n,v in p.get('x',{}).items(): q[n]=Ro.from_euler('xyz',v,degrees=True)
     G={}
     def fk(n):
         if n in G: return G[n]

@@ -74,6 +74,7 @@ var party: Array = []          # Humanoid（先頭がレン）
 var roster: Array = []         # party と同じ順のキャラid
 var pots: Creature
 var nine: Humanoid
+const HELD := Vector3(0, -1.3, 0.2)   # 爪の間に胸が来る高さ
 var beast: Creature            # ナイン救出の場面だけに出る、弱った巨獣
 var nine_held := false
 var trail: Array = []          # レンの足跡（ついてくる仲間用）
@@ -1166,7 +1167,7 @@ func _process(delta: float) -> void:
 		"cut":
 			if nine_held and beast:
 				# 胸のあたりを掴まれ、足は宙に浮く
-				nine.global_position = beast.claw_point() + Vector3(0, -2.0, 1.3)   # 前脚の先にぶら下がる（背に乗って見えないよう前へ）
+				nine.global_position = beast.claw_point() + HELD   # 前脚の先にぶら下がる（背に乗って見えないよう前へ）
 
 func _fire(_delta: float) -> void:
 	if fire_light:
@@ -1596,7 +1597,7 @@ func _rescue() -> void:
 	HitFeel.add_trauma(0.4)
 	await _wait(0.5)
 	beast.anim = "grab"
-	var claw := beast.claw_point() + Vector3(0, -2.0, 1.3)
+	var claw := beast.claw_point() + HELD
 	var tw := create_tween()
 	tw.tween_property(nine, "global_position", claw, 0.25).set_ease(Tween.EASE_OUT)
 	nine.play("hurt", 0.5)
@@ -1615,7 +1616,7 @@ func _rescue() -> void:
 	await _say("ren", "――ナインを、離せ！！")
 	# 一閃：踏み込み → 赤い閃光 → 腕が落ちる
 	ren.play("atk4", 0.6)
-	var hit_at := beast.claw_point() + Vector3(0, -2.0, 1.4)
+	var hit_at := beast.claw_point() + Vector3(0, 0, 0.6)
 	hit_at.y = 0.0
 	var tw2 := create_tween()
 	tw2.tween_property(ren, "global_position", hit_at, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)

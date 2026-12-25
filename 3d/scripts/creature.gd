@@ -27,6 +27,9 @@ const MODELS := {
 		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt"}},
 	"golem": {"path": "res://assets/enemies/golem56.glb", "scale": 1.0, "yaw": 180.0, "y": 0.0, "toon": "res://assets/enemies/golem56_atlas.png",
 		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt"}},
+	"beast": {"path": "res://assets/enemies/granbauros56.glb", "scale": 1.0, "yaw": 180.0, "y": 0.0, "toon": "res://assets/enemies/granbauros56_atlas.png",
+		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt", "roar": "roar", "swipe_windup": "swipe_windup", "swipe": "swipe",
+			"grab": "grab", "hold": "hold", "die": "die"}},
 }
 static var model_scale_override := {}
 var model: Node3D
@@ -63,6 +66,11 @@ func _use_model(k: String) -> void:
 	var aps := model.find_children("*", "AnimationPlayer", true, false)
 	if aps.size() > 0:
 		ap = aps[0]
+	for sk in model.find_children("*", "Skeleton3D", true, false):   # 掴み腕の爪の位置（ナインをつかむ場面で使う）
+		if (sk as Skeleton3D).find_bone("Claw") >= 0:
+			claw_at = BoneAttachment3D.new()
+			sk.add_child(claw_at)
+			claw_at.bone_name = "Claw"
 	var ov := ShaderMaterial.new()
 	ov.shader = preload("res://shaders/flash_overlay.gdshader")
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
@@ -143,9 +151,9 @@ func _model_anim() -> void:
 	if key == "windup": spd = 0.5
 	if not ap.has_animation(c):
 		return
-	if c != _clip or (key in ["windup", "attack", "hurt"] and anim_t < 0.02):
+	if c != _clip or (key in ["windup", "attack", "hurt", "swipe_windup", "swipe", "roar"] and anim_t < 0.02):
 		_clip = c
-		var loop := key in ["idle", "walk"]
+		var loop := key in ["idle", "walk", "hold"]
 		ap.get_animation(c).loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
 		ap.play(c, 0.12, max(spd, 0.001))
 
@@ -400,7 +408,7 @@ func _process(delta: float) -> void:
 			elif anim == "attack": hp = 14.0
 			elif anim == "roar": hp = -28.0 + sin(t * 30.0) * 3.0
 			head.rotation_degrees.x = lerp(head.rotation_degrees.x, hp, k)
-			body.position.y = sin(t * 1.4) * 0.05
+			body.position.y = sin(t * 1.4) * 0.05 if model == null else 0.0
 			if arm:
 				var ar := Vector3(10, 0, 8)
 				if anim == "swipe_windup": ar = Vector3(-120, 0, -20)
@@ -415,7 +423,10 @@ func _process(delta: float) -> void:
 	if anim == "die":
 		scale = scale.lerp(Vector3(1.3, 0.05, 1.3), 1.0 - exp(-delta * 5.0))
 
+var claw_at: BoneAttachment3D
 func claw_point() -> Vector3:
+	if claw_at:
+		return claw_at.global_position
 	if arm:
 		return arm.get_node("claw").global_position
 	return global_position
