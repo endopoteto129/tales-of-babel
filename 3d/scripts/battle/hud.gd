@@ -257,7 +257,7 @@ func _build() -> void:
 	target_box.add_child(bl)
 	# コンボ（左）
 	# コンボ数：モックアップどおり右側に、金の大きな数字を深紅の縁取りで
-	combo_lbl = _lbl("", 34, Color(1.0, 0.88, 0.5), 10)
+	combo_lbl = _lbl("", 30, Color(1.0, 0.88, 0.5), 10)
 	combo_lbl.add_theme_color_override("font_outline_color", Color(0.4, 0.05, 0.08))
 	combo_lbl.anchor_left = 1.0; combo_lbl.anchor_right = 1.0
 	combo_lbl.position = Vector2(-290, 210)
@@ -314,10 +314,10 @@ func _build() -> void:
 	prompt_lbl = _lbl("", 24, Color(1.0, 0.85, 0.4), 9)
 	# 画面下に固定し、黒い帯を敷いてエフェクトの上でも読めるように
 	# カメラを寄せたので画面下の中央は操作キャラの体。連携の合図は上（術技名の帯の下）に出す
-	prompt_lbl.anchor_left = 0.5; prompt_lbl.anchor_right = 0.5; prompt_lbl.anchor_top = 0.0; prompt_lbl.anchor_bottom = 0.0
+	prompt_lbl.anchor_left = 0.5; prompt_lbl.anchor_right = 0.5; prompt_lbl.anchor_top = 1.0; prompt_lbl.anchor_bottom = 1.0
 	prompt_lbl.offset_left = -300; prompt_lbl.offset_right = 300
-	prompt_lbl.offset_top = 196; prompt_lbl.offset_bottom = 198
-	prompt_lbl.grow_vertical = Control.GROW_DIRECTION_END
+	prompt_lbl.offset_top = -114; prompt_lbl.offset_bottom = -112
+	prompt_lbl.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	prompt_lbl.custom_minimum_size = Vector2(600, 0)
 
 	prompt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -355,22 +355,23 @@ func _build() -> void:
 	help.add_theme_stylebox_override("normal", hb)
 	root.add_child(help)
 	# ブレイクの大きな知らせ（中央）と、ブレイク中の敵の頭上の札
-	break_lbl = _lbl("BREAK!", 96, Color(1.0, 0.85, 0.3), 16)
+	break_lbl = _lbl("BREAK!", 72, Color(1.0, 0.88, 0.5), 14)
+	break_lbl.add_theme_color_override("font_outline_color", Color(0.35, 0.03, 0.07, 1))
 	break_lbl.anchor_left = 0.5; break_lbl.anchor_right = 0.5; break_lbl.anchor_top = 0.5; break_lbl.anchor_bottom = 0.5
-	break_lbl.position = Vector2(-400, -190)
+	break_lbl.position = Vector2(-400, -250)
 	break_lbl.custom_minimum_size = Vector2(800, 0)
 	break_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	break_lbl.pivot_offset = Vector2(400, 60)
+	break_lbl.pivot_offset = Vector2(400, 50)
 	break_lbl.modulate.a = 0.0
 	root.add_child(break_lbl)
-	break_sub = _lbl("チャンス！　△ 術技と L1 連携で畳みかけろ", 30, Color.WHITE, 9)
+	break_sub = _lbl("チャンス！　術技と連携で畳みかけろ", 22, Color.WHITE, 7)
 	break_sub.anchor_left = 0.5; break_sub.anchor_right = 0.5; break_sub.anchor_top = 0.5; break_sub.anchor_bottom = 0.5
-	break_sub.position = Vector2(-450, -70)
+	break_sub.position = Vector2(-450, -150)
 	break_sub.custom_minimum_size = Vector2(900, 0)
 	break_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	break_sub.modulate.a = 0.0
 	root.add_child(break_sub)
-	break_tag = _lbl("", 26, Color(1.0, 0.88, 0.35), 9)
+	break_tag = _lbl("", 18, Color(1.0, 0.88, 0.35), 7)
 	break_tag.custom_minimum_size = Vector2(240, 0)
 	break_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	break_tag.visible = false
@@ -417,7 +418,7 @@ func refresh() -> void:
 		var ready: bool = f.boost >= 100.0 and not f.dead and f != battle.ctrl
 		var is_next: bool = f == battle._next_alive(battle.ctrl) and f != battle.ctrl
 		p.ready.visible = is_next and not prompt_lbl.visible and not link_on and not battle.finished
-		p.ready.text = "R1 交代攻撃OK" if ready else "R1 次に交代"
+		p.ready.text = "交代OK" if ready else ""
 		p.ready.modulate.a = 0.6 + 0.4 * sin(battle.elapsed * 8.0)
 		var pulse: float = 0.5 + 0.5 * sin(battle.elapsed * 9.0)
 		p.key.scale = Vector2.ONE * (1.0 + (0.45 * pulse if ready else 0.0))
@@ -533,7 +534,9 @@ func refresh() -> void:
 		var sp: Vector2 = battle.cam.unproject_position(be.center() + Vector3(0, be.radius + 1.3, 0))
 		break_tag.text = "BREAK  %.1f" % be.armor_broken
 		break_tag.position = sp - Vector2(120, 20)
-		break_tag.position.y = max(break_tag.position.y, 100.0)   # 上の体力バーと重ねない
+		break_tag.position.x = clamp(break_tag.position.x, 10.0, get_viewport().get_visible_rect().size.x - 250.0)
+		# 上の体力バーと、左上の掛け合いの枠に重ねない
+		break_tag.position.y = max(break_tag.position.y, 190.0 if break_tag.position.x < 480.0 else 100.0)
 		break_tag.scale = Vector2.ONE * (1.0 + 0.08 * sin(battle.elapsed * 12.0))
 	# 連携交代の受付
 	if link_lbl.visible:
