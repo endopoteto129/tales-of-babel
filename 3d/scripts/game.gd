@@ -133,6 +133,10 @@ func sfx(id: String, vol := -4.0, pitch := 1.0) -> void:
 			p.stream = load(path); p.volume_db = vol; p.pitch_scale = pitch; p.play(); return
 
 func portrait(id: String, face: String) -> Texture2D:
+	# 設定画から描いた顔（トンマナ統一）。表情差分ができるまでは1枚を使う
+	var cp := "res://assets/ui/portraits/%s.png" % id
+	if ResourceLoader.exists(cp):
+		return load(cp)
 	for f in [face, "normal"]:
 		var path := "res://assets/portraits/%s/%s.png" % [id, f]
 		if f != "" and ResourceLoader.exists(path):

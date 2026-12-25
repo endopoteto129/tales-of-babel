@@ -203,11 +203,19 @@ func _build() -> void:
 	bl.name = "armor_lbl"
 	target_box.add_child(bl)
 	# コンボ（左）
-	combo_lbl = _lbl("", 40, Color(1.0, 0.9, 0.5), 9)
-	combo_lbl.position = Vector2(40, 210)
+	# コンボ数：モックアップどおり右側に、金の大きな数字を深紅の縁取りで
+	combo_lbl = _lbl("", 46, Color(1.0, 0.88, 0.5), 10)
+	combo_lbl.add_theme_color_override("font_outline_color", Color(0.4, 0.05, 0.08))
+	combo_lbl.anchor_left = 1.0; combo_lbl.anchor_right = 1.0
+	combo_lbl.position = Vector2(-300, 200)
+	combo_lbl.custom_minimum_size = Vector2(260, 0)
+	combo_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	root.add_child(combo_lbl)
 	combo_dmg_lbl = _lbl("", 18, Color(1, 1, 1, 0.9), 5)
-	combo_dmg_lbl.position = Vector2(44, 262)
+	combo_dmg_lbl.anchor_left = 1.0; combo_dmg_lbl.anchor_right = 1.0
+	combo_dmg_lbl.position = Vector2(-300, 258)
+	combo_dmg_lbl.custom_minimum_size = Vector2(260, 0)
+	combo_dmg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	root.add_child(combo_dmg_lbl)
 	# 掛け合い（左上）
 	chat_box = Panel.new()
@@ -271,6 +279,13 @@ func _build() -> void:
 	arte_lbl.position = Vector2(-200, 96)   # 幅を絞って、左上の掛け合いの枠に重ねない
 	arte_lbl.custom_minimum_size = Vector2(400, 0)
 	arte_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# 術技名：深紅の斜めの帯に金の細線
+	var ast := StyleBoxFlat.new()
+	ast.bg_color = Color(0.5, 0.06, 0.1, 0.88)
+	ast.border_color = Color(0.9, 0.75, 0.42); ast.border_width_top = 1; ast.border_width_bottom = 1
+	ast.skew = Vector2(0.3, 0)
+	ast.content_margin_top = 2; ast.content_margin_bottom = 4
+	arte_lbl.add_theme_stylebox_override("normal", ast)
 	root.add_child(arte_lbl)
 	wave_lbl = _lbl("", 64, Color(1, 0.95, 0.85), 12)
 	wave_lbl.anchor_left = 0.5; wave_lbl.anchor_right = 0.5; wave_lbl.anchor_top = 0.5; wave_lbl.anchor_bottom = 0.5
@@ -531,7 +546,7 @@ func arte_name(f: Node, nm: String, col: Color) -> void:
 	if f != battle.ctrl:
 		return
 	arte_lbl.text = nm
-	arte_lbl.add_theme_color_override("font_color", col.lerp(Color.WHITE, 0.5))
+	arte_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.7))
 	arte_t = 0.9
 
 func wave_banner(text: String) -> void:
