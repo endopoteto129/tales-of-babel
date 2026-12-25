@@ -51,9 +51,9 @@ void fragment() {
 	}
 	// 当たる直前は縁が白く点滅する
 	float blink = step(0.78, fill) * (0.5 + 0.5 * sin(TIME * 40.0));
-	// 画風C：平塗りの深紅。縁と前縁だけ明るい
+	// 画風C：平塗りの深紅。当たる直前だけ縁が生成り色に光る
 	vec3 base = mix(color.rgb * 0.85, vec3(0.86, 0.10, 0.14), 0.6);
-	ALBEDO = mix(base, vec3(1.0, 0.93, 0.80), max(glow_e * 0.25, blink * step(0.5, a)));
+	ALBEDO = mix(base, vec3(1.0, 0.93, 0.80), blink * step(0.5, a));
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	ALPHA = a * alpha;
 #else

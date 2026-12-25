@@ -1050,11 +1050,21 @@ func _camera(dt: float) -> void:
 	for e in _alive_enemies():
 		if e.kind == "beast" or e.kind == "golem":
 			var cd := cam.global_position.distance_to(ctrl.global_position)
-			var ed: Vector3 = e.center() - cam.global_position
 			var ct: Vector3 = (ctrl.global_position + Vector3(0, 1.0, 0) - cam.global_position).normalized()
-			var along := ed.dot(ct)
-			var block: bool = along < cd and (ed - ct * along).length() < e.radius * 0.75
+			# 体の長い敵は中心だけでなく、頭から尾までの5か所で「間にいるか」を見る
+			var ax: Vector3 = e.body.global_basis.z.normalized() * e.radius
+			var block := false
+			for k in 5:
+				var ed: Vector3 = e.center() + ax * (k - 2) * 0.8 - cam.global_position
+				var along := ed.dot(ct)
+				if along > 0.0 and along < cd and (ed - ct * along).length() < e.radius * 0.6:
+					block = true
 			e.body.near_fade(cd * 1.15 if block else 2.2, dt)
+			if block and cam_manual_t <= 0.0:
+				# 透かすのは一瞬にして、大きな敵が操作キャラの向こう側へ来るまでカメラを回り込ませる
+				var tb: Vector3 = e.global_position - ctrl.global_position
+				if Vector2(tb.x, tb.z).length() > 0.5:
+					cam_yaw = lerp_angle(cam_yaw, atan2(-tb.x, -tb.z), 1.0 - exp(-dt * 3.0))
 	# カメラの目の前にいる仲間は消して視界をふさがない
 	for pf in party:
 		if pf != ctrl:

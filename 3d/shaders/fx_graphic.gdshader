@@ -56,8 +56,10 @@ void fragment() {
 	} else if (shape == 7) {
 		float x = p.x;
 		float h = 1.0 - UV.y;
-		float teeth = 0.72 + 0.28 * n1(x * 6.0 + 20.0 - TIME * 14.0);
-		v = (1.0 - x * x) * teeth - h - e;
+		// 前へ倒れた刃が並ぶ波（なだらかな山に見せない）
+		float k = x * 3.0 + h * 0.9 + 20.0 - TIME * 5.0;
+		float teeth = 0.38 + 0.62 * (1.0 - fract(k)) * (0.7 + 0.3 * hash(floor(k)));
+		v = (1.0 - x * x) * teeth - h * 0.9 - e;
 		core_at = 0.45; ink_w = 0.08;
 	} else if (shape == 8) {
 		// 星形：長短のとげ

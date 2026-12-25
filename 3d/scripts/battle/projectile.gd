@@ -52,7 +52,7 @@ func setup(f: Fighter, from: Vector3, d: Vector3, pj: Dictionary, pw: float, c: 
 		"bullet":
 			var q := QuadMesh.new(); q.size = Vector2(0.12, 0.9)
 			mesh.mesh = q
-			mesh.material_override = Toon.fx_mat(col, 3)
+			mesh.material_override = Toon.fx_mat(col, 9)
 		"wave":
 			var q := QuadMesh.new(); q.size = Vector2(2.2, 1.5)
 			q.center_offset = Vector3(0, 0.15, 0)
