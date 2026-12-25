@@ -4,6 +4,7 @@ render_mode unshaded, cull_front, shadows_disabled;
 uniform vec4 color : source_color = vec4(0.055, 0.04, 0.075, 1.0);
 uniform float width = 0.0042;   // A=1（元の太さ2倍ぶん）のときの押し出し(m)
 
+uniform float near_min = 0.0;   // 透かしても残す濃さ（敵の予備動作が読めるように）
 uniform float near_cut = 0.0;
 void vertex() {
 	float d = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
@@ -18,7 +19,7 @@ void vertex() {
 void fragment() {
 	// カメラが大きな敵の中へ入ったとき、すぐ前の面を網目状に抜いて視界を残す（near_cut=0 で無効）
 	if (near_cut > 0.0) {
-		float nd = smoothstep(near_cut * 0.5, near_cut, -VERTEX.z);
+		float nd = max(smoothstep(near_cut * 0.5, near_cut, -VERTEX.z), near_min * smoothstep(1.2, 2.4, -VERTEX.z));
 		if (nd < fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) + 0.001) discard;
 	}
 	ALBEDO = color.rgb;

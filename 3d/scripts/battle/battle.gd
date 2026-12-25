@@ -540,7 +540,9 @@ func resolve_hit(att: Fighter, e: Enemy, power: float, cls: String, kb: Vector3,
 	Game.sfx(snd, -6 if att == ctrl else -12, 1.0 + min(combo, 20) * 0.012)
 	if cls == "crit":
 		Game.sfx("crit", -8 if att == ctrl else -14)
-	if mult < 0.5 and att == ctrl and randf() < 0.15:
+	# 飛ぶ敵に剣や拳が効きにくいときだけ。ソナがいない編成では出さない
+	var has_sona := party.any(func(f): return f.cid == "sona" and f.alive())
+	if e.is_flying() and not from_proj and att == ctrl and att.data.role in ["melee", "brawler"] and has_sona and randf() < 0.15:
 		hud.hint("飛ぶ敵には R1 でソナに交代", Color(1.0, 0.94, 0.8))
 
 # AG が1段たまった（満タンなら強く光る）
@@ -1051,8 +1053,8 @@ func _camera(dt: float) -> void:
 			var ed: Vector3 = e.center() - cam.global_position
 			var ct: Vector3 = (ctrl.global_position + Vector3(0, 1.0, 0) - cam.global_position).normalized()
 			var along := ed.dot(ct)
-			var block: bool = along < cd and (ed - ct * along).length() < e.radius + 0.8
-			e.body.near_fade(cd * 1.6 if block else 2.2, dt)
+			var block: bool = along < cd and (ed - ct * along).length() < e.radius * 0.75
+			e.body.near_fade(cd * 1.15 if block else 2.2, dt)
 	# カメラの目の前にいる仲間は消して視界をふさがない
 	for pf in party:
 		if pf != ctrl:

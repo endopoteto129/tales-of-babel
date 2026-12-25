@@ -13,6 +13,7 @@ varying flat float th;
 varying flat float kind;
 varying vec3 sh;
 
+uniform float near_min = 0.0;   // 透かしても残す濃さ（敵の予備動作が読めるように）
 uniform float near_cut = 0.0;
 void vertex() {
 	th = UV2.x;
@@ -23,7 +24,7 @@ void vertex() {
 void fragment() {
 	// カメラが大きな敵の中へ入ったとき、すぐ前の面を網目状に抜いて視界を残す（near_cut=0 で無効）
 	if (near_cut > 0.0) {
-		float nd = smoothstep(near_cut * 0.5, near_cut, -VERTEX.z);
+		float nd = max(smoothstep(near_cut * 0.5, near_cut, -VERTEX.z), near_min * smoothstep(1.2, 2.4, -VERTEX.z));
 		if (nd < fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) + 0.001) discard;
 	}
 	// ゲームの光は設定画の「明るい面=元の色」より強いので、種類ごとに元の色を抑える

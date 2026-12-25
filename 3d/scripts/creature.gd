@@ -110,8 +110,9 @@ func near_fade(to: float, delta: float) -> void:
 	_near = lerpf(_near, to, 1.0 - exp(-delta * 10.0))
 	var path: String = MODELS.get(kind, {}).get("toon", "")
 	if path != "" and _toons.has(path):
-		_toons[path].set_shader_parameter("near_cut", _near)
-		(_toons[path].next_pass as ShaderMaterial).set_shader_parameter("near_cut", _near)
+		for m in [_toons[path], _toons[path].next_pass] + _mats:
+			m.set_shader_parameter("near_cut", _near)
+			m.set_shader_parameter("near_min", 0.55)
 
 static func _toon_mat(path: String, near_cut := 0.0) -> ShaderMaterial:   # near_cut：大きな敵だけ、カメラが中に入ったとき透かす
 	if not _toons.has(path):
