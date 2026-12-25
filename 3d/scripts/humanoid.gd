@@ -310,7 +310,10 @@ func _setup_rigged(char_id: String) -> void:
 		sim.set_radius(i, 0.03)
 		sim.set_enable_all_child_collisions(i, true)
 	_blink = randf_range(0.8, 4.0)
-	for c in [["LeftUpperLeg", "LeftLowerLeg", 0.105], ["RightUpperLeg", "RightLowerLeg", 0.105], ["LeftLowerLeg", "LeftFoot", 0.065], ["RightLowerLeg", "RightFoot", 0.065]]:
+	var cols := [["LeftUpperLeg", "LeftLowerLeg", 0.105], ["RightUpperLeg", "RightLowerLeg", 0.105], ["LeftLowerLeg", "LeftFoot", 0.065], ["RightLowerLeg", "RightFoot", 0.065]]
+	if char_id in ["angie", "nine"]:   # 長い髪が、後ろへ引いた腕と袖をよける
+		cols += [["LeftUpperArm", "LeftLowerArm", 0.085], ["RightUpperArm", "RightLowerArm", 0.085], ["LeftLowerArm", "LeftHand", 0.06], ["RightLowerArm", "RightHand", 0.06]]
+	for c in cols:
 		var a := sk.find_bone(c[0])
 		var ln := sk.get_bone_rest(sk.find_bone(c[1])).origin.length()
 		var col := SpringBoneCollisionCapsule3D.new()
@@ -319,6 +322,16 @@ func _setup_rigged(char_id: String) -> void:
 		sim.add_child(col)
 		col.bone_name = c[0]
 		col.position_offset = Vector3(0, ln * 0.5, 0)   # 骨のY軸が先へ向く
+	if char_id == "angie":   # 背中の長い髪は、胸の後ろの面より前へ回り込まない（肩の前の2房は別）
+		var pl := SpringBoneCollisionPlane3D.new()
+		sim.add_child(pl)
+		pl.bone_name = "Chest"
+		pl.rotation_offset = Quaternion(Vector3.RIGHT, -PI / 2)
+		pl.position_offset = Vector3(0, 0, -0.1)
+		for i in chains.size():
+			if not chains[i].begins_with("CapeHB"):
+				sim.set_exclude_collision_count(i, 1)
+				sim.set_exclude_collision_path(i, 0, sim.get_path_to(pl))
 
 # MToonの見た目をアライズ寄りに：やわらかい影の境目、暖色のリムライト、輪郭線を細く濃い影色に
 static var _tuned := {}

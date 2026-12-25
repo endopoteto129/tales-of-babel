@@ -143,6 +143,22 @@ func _ready() -> void:
 			cam.fov = 22 if view == "vsface" else 30
 			cam.position = Vector3(0, 1.62, 1.7) if view == "vsface" else Vector3(0, 1.15, 4.2)
 			cam.look_at(Vector3(0, 1.58, 0) if view == "vsface" else Vector3(0, 0.95, 0))
+		"clips":
+			# 1人の動きを6つの場面で並べる（--anim=<clip> --yaw=度）。揺れものも動かしたまま撮る
+			var an := OS.get_environment("ANIM") if OS.get_environment("ANIM") != "" else "atk1"
+			var yw := float(OS.get_environment("YAW")) if OS.get_environment("YAW") != "" else 180.0
+			for i in 6:
+				var h := Humanoid.new().setup(cid)
+				add_child(h)
+				h.position = Vector3(((i % 6) - 2.5) * 1.5, 0, 0)
+				h.rotation_degrees.y = 180.0 + yw
+				if an == "run":
+					h.run = 1.0
+				else:
+					get_tree().create_timer(0.75 - i * 0.12).timeout.connect(func(): h.play(an, 1.0))
+			cam.fov = 13
+			cam.position = Vector3(0, 1.3, 9.6)
+			cam.look_at(Vector3(0, 1.0, 0))
 		"heads":
 			# 5人の顔を正面・斜め・横で並べる（--char=<id> なら1人を6方向）
 			var ids := ["ren", "sona", "angie", "john", "nine"]
