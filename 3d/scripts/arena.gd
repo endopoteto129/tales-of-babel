@@ -95,8 +95,14 @@ static func build(root: Node3D) -> void:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 		sun.light_angular_distance = 1.5
 		sun.directional_shadow_max_distance = 80.0
+		sun.light_volumetric_fog_energy = 0.6   # 木の影が霧の粗い格子で地面に四角く出るのを抑える
 	if Look.is_pc():
 		Look.setup_env(e, sun)
+	# 画質の切り分け用（テストのみ）
+	var ua := OS.get_cmdline_user_args()
+	if "--no_vfog" in ua: e.volumetric_fog_enabled = false
+	if "--no_ssil" in ua: e.ssil_enabled = false
+	if "--no_ssao" in ua: e.ssao_enabled = false
 	if mood.is_valid():
 		mood.call(e, sun)
 	root.add_child(sun)
@@ -284,6 +290,11 @@ static func _grass_pc(root: Node3D) -> void:
 					edge = min(edge, smoothstep(z[1] - 1.0, z[1] + 2.0, dz))
 				if skip or not placeable(p.x, p.y):
 					continue
+				# 岩肌（急斜面）には草を生やさない：崖の面に草がまばらに刺さって見えるため
+				if trail.is_valid():
+					var hc := h(p.x, p.y)
+					if max(abs(h(p.x + 0.4, p.y) - hc), abs(h(p.x, p.y + 0.4) - hc)) > 0.4:
+						continue
 				# 土の広場(半径約7m)の縁は確率で薄くする
 				if not trail.is_valid() and r < 9.5 and rng.randf() > smoothstep(6.3, 9.5, r):
 					continue

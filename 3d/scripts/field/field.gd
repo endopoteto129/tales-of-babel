@@ -6,7 +6,7 @@ const D := preload("res://data/battle_data.gd")
 
 const LIMIT := 44.0
 # 層ごとに変わる値は var（第2層以降は field2.gd などが _init で上書きする）
-var START := Vector3(1, 0, 40)
+var START := Vector3(-3.5, 0, 41.5)   # 本道の上から歩き出す
 var CAMP := Vector3(4, 0, 15.5)
 var FLOOR_NAME := "第1層　塔の草原"
 var FLOOR := 1
@@ -22,7 +22,7 @@ var GROUPS := {
 	"g_golem": {"pos": Vector3(27, 0, 26.5), "waves": [{"label": "ENCOUNTER", "enemies": ["golem", "wolf"]}], "aggro": 8.0},
 	"g_ramp": {"pos": Vector3(11.5, 0, 3.8), "waves": [{"label": "ENCOUNTER", "enemies": ["bat", "bat"]}], "aggro": 6.5},
 	"g_west": {"pos": Vector3(-30, 0, -3), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "wolf", "bat"]}], "aggro": 8.0},
-	"g_boss": {"pos": Vector3(-7, 0, -41.5), "waves": [{"label": "BOSS", "enemies": ["beast"]}], "aggro": 11.0},
+	"g_boss": {"pos": Vector3(-10, 0, -42.5), "waves": [{"label": "BOSS", "enemies": ["beast"]}], "aggro": 11.0},
 }
 # 焚き火の座席：丸太(2人がけ/1人がけ)と、ナインの切り株。a=火から見た角度、top=座面の高さ
 # 寄り道：高台の宝箱と見晴らし（Terrain の高台の上）
@@ -95,6 +95,7 @@ var auto_step := 0
 var auto_stuck := 0.0
 var auto_last := Vector3.ZERO
 var auto_side_t := 0.0
+var auto_side_k := 1.0
 var chest_lids := {}           # 宝箱id -> ふたのノード
 var viewed := false
 var font_b: Font = preload("res://assets/fonts/NotoSansJP-Bold.ttf")
@@ -142,6 +143,10 @@ func _ready() -> void:
 	HitFeel.base_fov = 62.0
 	# 仲間
 	var start := START
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--at="):   # テスト用：歩き出す場所 --at=x,z
+			var xz := a.substr(5).split(",")
+			start = Vector3(float(xz[0]), 0, float(xz[1]))
 	if Game.has_field_pos:
 		start = Game.field_pos
 		cam_yaw = Game.field_yaw
@@ -253,10 +258,19 @@ func _auto_route(goal: Vector3, from: Vector3) -> Vector3:
 	var path := Level1.route(Vector2(from.x, from.z), Vector2(goal.x, goal.z))
 	var p := Vector2(from.x, from.z)
 	# 道の点のうち、まっすぐ歩いて行ける（途中がすべて歩ける）いちばん先の点を目指す
-	var pick := 0
+	var pick := -1
 	for k in mini(path.size(), 5):
 		if _clear_line(p, path[k]):
 			pick = k
+	if pick < 0:
+		# どの点へもまっすぐ行けない（道の縁に引っかかった）：いったん道の中心へ戻る
+		var c := Level1.nearest_center(p)
+		if p.distance_to(c) > 0.8:
+			return Vector3(c.x, 0, c.y)
+		pick = 0
+	# 経由点に着いたのに先が見通せない（岩などが線上にある）ときは、次の点へ進めて迂回は押し出しに任せる
+	if pick == 0 and path.size() > 1 and p.distance_to(path[0]) < 1.0:
+		pick = 1
 	path = path.slice(pick)
 	var w: Vector2 = path[0]
 	return Vector3(w.x, 0, w.y)
@@ -274,6 +288,9 @@ func _clear_line(a: Vector2, b: Vector2) -> bool:
 		if not _walkable(q.x, q.y):
 			return false
 		for o in Arena.obstacles:
+			# 目的の点そのものが障害物（宝箱など）の中にあるときは、その障害物は数えない
+			if b.distance_to(o[0]) < float(o[1]) + 0.6:
+				continue
 			if q.distance_to(o[0]) < float(o[1]) + 0.4:
 				return false
 	return true
@@ -623,6 +640,9 @@ func _forest() -> void:
 		x += stp
 	# 寝床手前の岩山：木立で巨獣を隠す（橋を渡った正面から見えないように）
 	var oc: Vector2 = Level1.OUTCROP[0]
+	var keep_ok := Arena.solid_ok
+	Arena.solid_ok = Callable()   # 岩山は道に接して低いので、斜面の判定を外して茂みで埋める
+	var obs_n := Arena.obstacles.size()
 	for k in 7:
 		var a := TAU * k / 7.0 + 0.4
 		var r := 1.0 + 1.6 * float(k % 2)
@@ -633,6 +653,14 @@ func _forest() -> void:
 	for k in 5:
 		var a := TAU * k / 5.0 + 1.1
 		Arena._place(root, ["Rock_Medium_1", "Bush_Common", "Rock_Medium_3", "Fern_1", "Bush_Common"][k], Vector3(oc.x + cos(a) * 3.2, -0.1, oc.y + sin(a) * 3.2), a, 1.2)
+	# 寝床の側（北と西）は背の高い茂みを二重に並べて、橋から巨獣が見えない壁にする
+	for k in 9:
+		var a := -PI * 0.15 + PI * 0.95 * k / 8.0 + PI * 0.5
+		for rr in [2.2, 3.4]:
+			Arena._place(root, "Bush_Common" if (k + int(rr)) % 2 == 0 else "Bush_Common_Flowers", Vector3(oc.x + cos(a) * rr, -0.1, oc.y + sin(a) * rr), a * 5.0, 2.1 if rr < 3.0 else 1.7)
+	Arena.solid_ok = keep_ok
+	# 岩山そのものが通れないので、茂みの当たりは足さない（道側へはみ出した当たりで道がふさがるため）
+	Arena.obstacles.resize(obs_n)
 
 # 小物のモデルを読み、横幅を w メートルに合わせて足元を y=0 にそろえる
 func _prop(path: String, w: float) -> Node3D:
@@ -713,10 +741,10 @@ func _chest(parent: Node3D, id: String) -> void:
 		var beam := MeshInstance3D.new()
 		beam.name = "beam"
 		var cy := CylinderMesh.new()
-		cy.top_radius = 0.22; cy.bottom_radius = 0.32; cy.height = 7.0
+		cy.top_radius = 0.18; cy.bottom_radius = 0.75; cy.height = 9.0
 		cy.cap_top = false; cy.cap_bottom = false
 		beam.mesh = cy
-		beam.position = Vector3(0, 3.6, 0)
+		beam.position = Vector3(0, 4.6, 0)
 		beam.layers = 2   # 地面のデカールを受けない
 		var bsh := Shader.new()
 		bsh.code = """shader_type spatial;
@@ -724,9 +752,10 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 void fragment() {
 	float v = UV.y;   // 0 = 上, 1 = 下
 	float fade = smoothstep(0.0, 0.85, v) * (1.0 - smoothstep(0.93, 1.0, v));
-	float rim = pow(1.0 - abs(dot(NORMAL, VIEW)), 1.5);
+	float rim = pow(clamp(1.0 - abs(dot(NORMAL, VIEW)), 0.0, 1.0), 1.5);
 	float flick = 0.85 + 0.15 * sin(TIME * 2.4 + v * 9.0);
-	ALBEDO = vec3(1.0, 0.78, 0.38) * 0.55 * fade * (0.35 + rim) * flick;
+	float far = smoothstep(6.0, 25.0, length(VERTEX));   // 遠いほど明るく（近くではまぶしくしない）
+	ALBEDO = vec3(1.0, 0.7, 0.3) * mix(0.5, 1.3, far) * fade * (0.35 + rim) * flick;
 }"""
 		var bm := ShaderMaterial.new()
 		bm.shader = bsh
@@ -734,6 +763,7 @@ void fragment() {
 		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		c.add_child(beam)
 		var gl := OmniLight3D.new()
+		gl.light_volumetric_fog_energy = 0.0
 		gl.name = "glow"
 		gl.light_color = Color(1.0, 0.8, 0.45)
 		gl.light_energy = 0.45
@@ -1012,9 +1042,10 @@ func _walk(delta: float) -> void:
 		if auto_stuck > 0.6:
 			auto_side_t = 0.8
 			auto_stuck = 0.0
+			auto_side_k = -auto_side_k   # 前回と逆へずれる（壁へ押し続けて固まらないように）
 		if auto_side_t > 0.0:
 			auto_side_t -= delta
-			mv = (mv + mv.cross(Vector3.UP) * 1.4).normalized()
+			mv = (mv + mv.cross(Vector3.UP) * 1.4 * auto_side_k).normalized()
 	else:
 		var v := _input_vec()
 		var fwd := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
@@ -1102,6 +1133,9 @@ func _symbols_step(delta: float) -> void:
 	for id in symbols:
 		var s: Dictionary = symbols[id]
 		var node: Node3D = s.node
+		if id == "g_boss" and FLOOR == 1:
+			# 巨獣は橋を渡って岩山を回り込むまで見せない（見晴らしの演出などの芝居の間は見せる）
+			node.visible = state != "walk" or ren.global_position.z < Terrain.river_c(Terrain.BRIDGE_X) - Terrain.BRIDGE_HALF - 2.0
 		var to_ren := ren.global_position - node.global_position
 		to_ren.y = 0
 		var mv := Vector3.ZERO

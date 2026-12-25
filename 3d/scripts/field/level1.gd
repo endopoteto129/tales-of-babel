@@ -8,10 +8,10 @@ extends RefCounted
 const MAIN := [
 	Vector2(0, 47), Vector2(-6, 39), Vector2(-5, 30), Vector2(1, 22), Vector2(6, 14),
 	Vector2(2, 6), Vector2(-8, 1), Vector2(-12, -6), Vector2(-6, -12), Vector2(-4, -20),
-	Vector2(-4, -26), Vector2(-11, -31), Vector2(-9, -38),
+	Vector2(-4, -26), Vector2(-11, -31), Vector2(-11, -37),
 ]
 # 橋を渡ってすぐ巨獣が見えないよう、道は木の茂る岩山を回り込んでから寝床へ開ける
-const OUTCROP := [Vector2(-4.0, -33.0), 3.6]
+const OUTCROP := [Vector2(-6.0, -33.5), 4.0]
 # 脇道（最初の点は本道の点と同じ）
 const BRANCHES := [
 	# 東の行き止まり：ゴーレムが宝箱の前をふさぐ
@@ -29,14 +29,14 @@ const GLADES := [
 	[Vector2(-8, 1), 9.5],      # チュートリアル2
 	[Vector2(35, 29), 6.0],     # 東の宝箱
 	[Vector2(-37, 5), 6.5],     # 西の宝箱
-	[Vector2(-7, -41.5), 9.0],    # 巨獣の寝床（岩山の陰）
+	[Vector2(-10, -42), 9.0],    # 巨獣の寝床（岩山の陰）
 	[Vector2(-4, -20), 3.0],    # 橋のたもと（川の両岸）
 ]
 
 static var _segs: Array = []   # [a, b, 幅の倍率] の線分の一覧
 # 本道は広く、行き止まりの脇道は狭く：遠目にも「こっちが本筋」と読めるように（高台への坂は据え置き）
 const MAIN_W := 1.2
-const BRANCH_W := [0.72, 1.0, 0.72]
+const BRANCH_W := [0.85, 1.0, 0.85]
 
 static func _build() -> void:
 	if not _segs.is_empty():
@@ -47,6 +47,20 @@ static func _build() -> void:
 		var line: Array = BRANCHES[b]
 		for i in line.size() - 1:
 			_segs.append([line[i], line[i + 1], BRANCH_W[b]])
+
+# 道の中心線の上で、p にいちばん近い点（自動テストで道の外へはみ出したときの戻り先）
+static func nearest_center(p: Vector2) -> Vector2:
+	_build()
+	var best := p
+	var bd := 1e9
+	for s in _segs:
+		var a: Vector2 = s[0]
+		var ab: Vector2 = s[1] - a
+		var t: float = clamp((p - a).dot(ab) / max(ab.length_squared(), 0.0001), 0.0, 1.0)
+		var q := a + ab * t
+		if p.distance_to(q) < bd:
+			bd = p.distance_to(q); best = q
+	return best
 
 static func _seg_d(p: Vector2, a: Vector2, b: Vector2) -> float:
 	var ab := b - a
@@ -139,7 +153,7 @@ static func off(x: float, z: float) -> float:
 
 static func _seg_view(p: Vector2) -> float:
 	# 高台から寝床へ向かう見通し（ここは低い草地にして、木も減らす）
-	return min(_seg_d(p, Terrain.HILL, Vector2(-7, -41.5)), _seg_d(p, Terrain.HILL, Vector2(16, -34)))
+	return min(_seg_d(p, Terrain.HILL, Vector2(-10, -42)), _seg_d(p, Terrain.HILL, Vector2(16, -34)))
 
 # 道の外の斜面の高さ。見晴らしの先は低く、外周（±54m の地面の端）では 0 に戻す
 static func rise(x: float, z: float) -> float:

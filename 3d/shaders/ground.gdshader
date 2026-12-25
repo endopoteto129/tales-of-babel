@@ -57,11 +57,15 @@ void fragment() {
 	// 岩棚：高さ0.7mごとの段に、上面は明るく下端は暗い帯（地層の段差に見せる）
 	float ly = wpos.y * 1.45 + noise(wpos.xz * 0.5) * 0.6;
 	float lf = fract(ly);
-	rock *= mix(0.86, 1.04, smoothstep(0.0, 0.35, lf)) * mix(1.0, 0.93, smoothstep(0.7, 1.0, lf));
+	rock *= mix(0.93, 1.02, smoothstep(0.0, 0.5, lf));   // 段の帯はごく弱く（階段に見えないように）
 	// 割れ目：縦の細い暗線
 	float crack = smoothstep(0.93, 0.98, noise(vec2((wpos.x - wpos.z) * 2.2, wpos.y * 0.6)));
 	rock *= 1.0 - crack * 0.35;
-	col = mix(col, rock, smoothstep(rock_hi, rock_lo, wup));
+	// 岩肌と草の境目は頂点の法線で決まるため、三角形の並びに沿ってギザギザ（階段状）になる。雑音で崩して広くぼかす
+	float wn = wup + (noise(wpos.xz * 0.9) - 0.5) * 0.2 + (noise(wpos.xz * 3.7) - 0.5) * 0.08;
+	col = mix(col, rock, smoothstep(rock_hi + 0.1, rock_lo - 0.06, wn));
+	// 水際の湿った土：水面(-0.55)のすぐ上を暗く沈ませ、白い線だけの岸にしない
+	col *= mix(0.68, 1.0, smoothstep(-0.55, -0.05, wpos.y + (noise(wpos.xz * 1.9) - 0.5) * 0.12));
 	vec3 bed = bed_col.rgb * (0.8 + mott * 0.35);
 	col = mix(col, bed, smoothstep(-0.15, -0.45, wpos.y));
 	ALBEDO = col * cloud_shadow(wpos.xz, TIME);
