@@ -50,7 +50,7 @@ var _hip_y := 1.0
 # 本番モデル（VRoid製VRM）。無いキャラは従来のコード製モデル
 const VRMS := {"ren": "res://assets/models/ren.vrm", "angie": "res://assets/models/angie.vrm", "sona": "res://assets/models/sona.vrm", "john": "res://assets/models/john.vrm", "nine": "res://assets/models/nine.vrm"}
 # 設定画から直接作ったモデル（art_src/models/<id>56/rig.py で書き出し）。あればVRMより優先。--vroid で旧版に戻して比べられる
-const RIGGED := {"ren": "res://assets/models/ren56", "sona": "res://assets/models/sona56"}
+const RIGGED := {"ren": "res://assets/models/ren56", "sona": "res://assets/models/sona56", "angie": "res://assets/models/angie56"}
 # ゲーム側の動き名 -> モーション集のクリップ（Quaternius Universal Animation Library, CC0）
 const CLIPS := {
 	"atk1": "ual2/Sword_Regular_A", "atk2": "ual2/Sword_Regular_B", "atk3": "ual2/Sword_Regular_C", "atk4": "ual1/Sword_Attack",
@@ -68,9 +68,9 @@ static var _skin_cache := {}
 # 武器の3Dモデル(CC0)。axis=モデル内で柄→切っ先(銃口)の向き、side=モデル内で刃の背→刃(銃の上→グリップ)の向き
 # 武器ノードの座標系は 切っ先=-Y・柄=原点 なので、そこへ合わせて縮尺と向きを決める
 const WEAPON_MODELS := {
-	"sword": {"path": "res://assets/weapons/Claymore.fbx", "axis": Vector3(0, 1, 0), "side": Vector3(1, 0, 0), "len": 1.05, "grip": 0.08},
-	"rod": {"path": "res://assets/weapons/staff.glb", "axis": Vector3(0, 1, 0), "side": Vector3(1, 0, 0), "len": 1.45, "grip": 0.38},
-	"gun": {"path": "res://assets/weapons/Pistol_5.fbx", "axis": Vector3(1, 0, 0), "side": Vector3(0, -1, 0), "len": 0.28, "grip": 0.25},
+	"sword": {"path": "res://assets/weapons/sword56.glb", "axis": Vector3(0, 1, 0), "side": Vector3(1, 0, 0)},
+	"rod": {"path": "res://assets/weapons/rod56.glb", "axis": Vector3(0, 1, 0), "side": Vector3(1, 0, 0)},
+	"gun": {"path": "res://assets/weapons/gun56.glb", "axis": Vector3(1, 0, 0), "side": Vector3(0, -1, 0)},
 }
 # 動きの使う区間 [開始秒, 終了秒]。構えや戻りが長い動きは、当たる瞬間がゲームの当たり判定と合うよう切り出す
 const CLIP_SEG := {
@@ -367,32 +367,16 @@ func _model_weapon(w: Node3D, d: Dictionary) -> void:
 	for c in w.get_children():
 		if c is MeshInstance3D:
 			c.queue_free()
-	var inner := (load(d.path) as PackedScene).instantiate() as Node3D
-	var m := Node3D.new()   # 読み込んだモデルの元の変形(FBXの0.01倍など)を保つための入れ物
-	m.add_child(inner)
-	# モデル全体のAABB（入れ物の座標）
-	var bb := AABB()
-	var first := true
+	# 握りを原点にした実寸モデル（art_src/models/weap56）。向きだけ手の座標に合わせる
+	var m := (load(d.path) as PackedScene).instantiate() as Node3D
+	var mat := Creature._toon_mat("res://assets/weapons/weapons56_atlas.png")
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
-		var t := Transform3D.IDENTITY
-		var n: Node = mi
-		while n != m:
-			t = (n as Node3D).transform * t
-			n = n.get_parent()
-		var b: AABB = t * (mi as MeshInstance3D).get_aabb()
-		bb = b if first else bb.merge(b)
-		first = false
+		(mi as MeshInstance3D).material_override = mat
 	var a: Vector3 = d.axis
 	var sd: Vector3 = d.side
-	var ext := absf(bb.size.dot(a))
-	var k: float = d.len / ext
 	var src := Basis(a, sd, a.cross(sd))
 	var dst := Basis(Vector3(0, -1, 0), Vector3(0, 0, 1), Vector3(0, -1, 0).cross(Vector3(0, 0, 1)))
-	var B := dst * src.inverse()
-	var c := bb.get_center()
-	var butt := c.dot(a) - ext * 0.5
-	var p0 := c - a * c.dot(a) + a * (butt + ext * float(d.grip))
-	m.transform = Transform3D(B.scaled(Vector3.ONE * k), -(B * p0) * k)
+	m.transform = Transform3D(dst * src.inverse(), Vector3.ZERO)
 	w.add_child(m)
 
 func _hide_skin(char_id: String) -> void:
