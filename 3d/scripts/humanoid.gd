@@ -129,11 +129,7 @@ func _recolor(char_id: String) -> void:
 
 # トンマナ表の「影」「輪郭」に合わせたセルの見え方。VRoidの初期値は影がほぼ出ない（ShadeShift -0.6、グラデ）ので、
 # 影をくっきり2段に切り、影色は青紫寄りに、逆光の縁に暖色の光を入れ、輪郭は焦げ茶で少し太くする
-const CEL := {
-	"cloth": {"shift": -0.12, "toony": 0.93, "shade": Color(0.66, 0.64, 0.84), "rim": 0.28, "ol": 1.35},
-	"hair": {"shift": -0.08, "toony": 0.95, "shade": Color(0.62, 0.6, 0.82), "rim": 0.14, "ol": 1.2},
-	"skin": {"shift": -0.38, "toony": 0.9, "shade": Color(0.93, 0.74, 0.76), "rim": 0.18, "ol": 1.0},
-}
+const CEL := {"cloth": {"shift": -0.1, "toony": 0.97, "shade": Color(0.52, 0.52, 0.8), "rim": 0.24, "ol": 1.45}, "hair": {"shift": -0.06, "toony": 0.97, "shade": Color(0.52, 0.5, 0.78), "rim": 0.12, "ol": 1.3}, "skin": {"shift": -0.34, "toony": 0.94, "shade": Color(0.9, 0.7, 0.74), "rim": 0.16, "ol": 1.05}}   # 画風C：影は紺寄り・2段をくっきり・線を太めに
 static var _cel_cache := {}
 
 func _cel_kind(n: String) -> String:
