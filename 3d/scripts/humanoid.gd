@@ -50,7 +50,8 @@ var _hip_y := 1.0
 # 本番モデル（VRoid製VRM）。無いキャラは従来のコード製モデル
 const VRMS := {"ren": "res://assets/models/ren.vrm", "angie": "res://assets/models/angie.vrm", "sona": "res://assets/models/sona.vrm", "john": "res://assets/models/john.vrm", "nine": "res://assets/models/nine.vrm"}
 # 設定画から直接作ったモデル（art_src/models/<id>56/rig.py で書き出し）。あればVRMより優先。--vroid で旧版に戻して比べられる
-const RIGGED := {"ren": "res://assets/models/ren56", "sona": "res://assets/models/sona56", "angie": "res://assets/models/angie56"}
+const RIGGED := {"ren": "res://assets/models/ren56", "sona": "res://assets/models/sona56", "angie": "res://assets/models/angie56",
+	"john": "res://assets/models/john56"}
 # ゲーム側の動き名 -> モーション集のクリップ（Quaternius Universal Animation Library, CC0）
 const CLIPS := {
 	"atk1": "ual2/Sword_Regular_A", "atk2": "ual2/Sword_Regular_B", "atk3": "ual2/Sword_Regular_C", "atk4": "ual1/Sword_Attack",
@@ -70,7 +71,7 @@ static var _skin_cache := {}
 const WEAPON_MODELS := {
 	"sword": {"path": "res://assets/weapons/sword56.glb", "axis": Vector3(0, 1, 0), "side": Vector3(1, 0, 0)},
 	"rod": {"path": "res://assets/weapons/rod56.glb", "axis": Vector3(0, 1, 0), "side": Vector3(1, 0, 0)},
-	"gun": {"path": "res://assets/weapons/gun56.glb", "axis": Vector3(1, 0, 0), "side": Vector3(0, -1, 0)},
+	"gun": {"path": "res://assets/weapons/gun56.glb", "axis": Vector3(0, 1, 0), "side": Vector3(-1, 0, 0)},
 }
 # 動きの使う区間 [開始秒, 終了秒]。構えや戻りが長い動きは、当たる瞬間がゲームの当たり判定と合うよう切り出す
 const CLIP_SEG := {
