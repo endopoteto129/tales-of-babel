@@ -985,6 +985,9 @@ func _play_chat(lines: Array) -> void:
 # ---------------- HUD への窓口
 func arte_name(f: Fighter, nm: String, col: Color) -> void:
 	hud.arte_name(f, nm, col)
+	# 術技を出した瞬間、操作キャラならカメラを少し寄せる（ばねで0.6秒ほどで戻る）
+	if f == ctrl:
+		HitFeel.fov_kick(-4.5)
 
 func banner(text: String, col: Color) -> void:
 	hud.hint(text, col)

@@ -248,9 +248,13 @@ func _vrm_anim() -> void:
 			speed = clamp((seg[1] - seg[0]) / anim_len, 0.6, 3.5)
 	if not ap.has_animation(c):
 		return
+	# 溜め→振り抜き→残心：近接の攻撃クリップは、始めと終わりをゆっくり、真ん中を速く回す（全体の長さは同じ）
+	var swing := anim_len > 0.0 and anim != "cast" and anim != "dodge" and look.weapon in ["sword", "fists"]
+	ap.speed_scale = 1.0 - 0.45 * cos(TAU * clamp(anim_t / anim_len, 0.0, 1.0)) if swing else 1.0
 	if c != _clip or (anim != "idle" and anim_t < 0.02):
+		var was_swing := _clip != "" and CLIP_SEG.has(_clip) and anim == "idle"
 		_clip = c
-		ap.play(c, 0.06 if anim != "idle" else 0.12, speed)
+		ap.play(c, 0.06 if anim != "idle" else (0.24 if was_swing else 0.12), speed)
 		if anim != "idle" and CLIP_SEG.has(c):
 			ap.seek(CLIP_SEG[c][0], true)
 
