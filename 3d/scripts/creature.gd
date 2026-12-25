@@ -328,9 +328,14 @@ func play(a: String) -> void:
 	anim_t = 0.0
 
 var pop := 0.0   # 被弾の揺れ（見た目だけ。AIのタイマーには触らない）
+var _flash_t := -1.0
 func hit_flash(c := Color(1, 1, 1)) -> void:
-	flash = 1.0
 	pop = 0.16
+	# 4人で殴り続けても真っ白のままにならないよう、光るのは0.3秒に1回まで
+	if t - _flash_t < 0.3:
+		return
+	_flash_t = t
+	flash = 1.0
 	for m in _mats:
 		m.set_shader_parameter("flash_color", c)
 
@@ -340,7 +345,7 @@ func _process(delta: float) -> void:
 	if flash > 0.0:
 		flash = max(0.0, flash - delta * 6.0)
 		for m in _mats:
-			m.set_shader_parameter("flash", flash * (0.12 + 0.26 * flash) * (0.45 if kind == "golem" else 1.0))
+			m.set_shader_parameter("flash", flash * (0.12 + 0.26 * flash) * (0.4 if kind in ["golem", "beast"] else 0.8))
 	var k := 1.0 - exp(-delta * 14.0)
 	if model:
 		_model_anim()
