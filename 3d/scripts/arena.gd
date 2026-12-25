@@ -449,7 +449,59 @@ static func _place(root: Node3D, name: String, pos: Vector3, yaw: float, sc: flo
 		return n
 	# 木は幹がしならないよう控えめ、草花は大きめに揺らす
 	_windify(n, 0.012 if name.contains("Tree") or name.begins_with("Pine") else 0.09)
+	if name.begins_with("CommonTree"):
+		_paint_canopy(n, int(pos.x * 13.0 + pos.z * 7.0))
 	return n
+
+# 広葉樹の葉を、手描きの葉の塊（設定画と同じ筆致）を貼った板の群れに置き換える
+static var _leaf_mat: ShaderMaterial
+static var _hide_mat: ShaderMaterial
+static func _paint_canopy(n: Node, seed: int) -> void:
+	if _leaf_mat == null:
+		_leaf_mat = ShaderMaterial.new()
+		_leaf_mat.shader = preload("res://shaders/leafcard.gdshader")
+		_leaf_mat.set_shader_parameter("atlas", load("res://assets/painted/leaves.png"))
+		_hide_mat = ShaderMaterial.new()
+		var hs := Shader.new()
+		hs.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled;\nvoid fragment() { discard; }\n"
+		_hide_mat.shader = hs
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		for i in mesh.get_surface_count():
+			var m := mesh.surface_get_material(i)
+			if m == null or not m.resource_name.contains("Leaves"):
+				continue
+			var verts: PackedVector3Array = mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			if verts.is_empty():
+				continue
+			var ab := AABB(verts[0], Vector3.ZERO)
+			for v in verts:
+				ab = ab.expand(v)
+			(mi as MeshInstance3D).set_surface_override_material(i, _hide_mat)
+			var c := ab.get_center()
+			var e := ab.size * 0.5
+			var count := clampi(int(e.x * e.y * e.z * 3.0), 24, 110)
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = true
+			var q := QuadMesh.new()
+			var cs := clampf(min(e.x, e.z) * 0.85, 0.8, 2.2)
+			q.size = Vector2(cs, cs)
+			mm.mesh = q
+			mm.instance_count = count
+			for k in count:
+				# 楕円体の表面寄りに散らす（中はすかすかにしない程度に少し入れる）
+				var d := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.7, 1), rng.randf_range(-1, 1)).normalized()
+				var r := rng.randf_range(0.55, 0.95)
+				var p := c + d * e * r
+				mm.set_instance_transform(k, Transform3D(Basis().scaled(Vector3.ONE * rng.randf_range(0.8, 1.2)), p))
+				mm.set_instance_custom_data(k, Color(rng.randf(), d.x * 0.5 + 0.5, d.y * 0.5 + 0.5, d.z * 0.5 + 0.5))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			mmi.material_override = _leaf_mat
+			(mi as MeshInstance3D).add_child(mmi)
 
 # 石の輪（戦闘場の外周）と、まわりの岩・小石
 static func _stones(root: Node3D) -> void:
