@@ -1044,6 +1044,15 @@ func _camera(dt: float) -> void:
 		ca.dof_blur_far_distance = fd + (24.0 if boss_wave else 18.0)
 		post_pulse = max(0.0, post_pulse - dt * 6.0)
 		post.set_shader_parameter("pulse", post_pulse)
+	# 大きな敵がカメラと操作キャラの間に入ったら、手前の体を網目状に透かして操作キャラを見せる
+	for e in _alive_enemies():
+		if e.kind == "beast" or e.kind == "golem":
+			var cd := cam.global_position.distance_to(ctrl.global_position)
+			var ed: Vector3 = e.center() - cam.global_position
+			var ct: Vector3 = (ctrl.global_position + Vector3(0, 1.0, 0) - cam.global_position).normalized()
+			var along := ed.dot(ct)
+			var block: bool = along < cd and (ed - ct * along).length() < e.radius + 0.8
+			e.body.near_fade(cd * 1.6 if block else 2.2, dt)
 	# カメラの目の前にいる仲間は消して視界をふさがない
 	for pf in party:
 		if pf != ctrl:

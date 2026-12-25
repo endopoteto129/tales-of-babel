@@ -425,6 +425,8 @@ static func _place(root: Node3D, name: String, pos: Vector3, yaw: float, sc: flo
 			return null
 		base_h = lo - 0.18 * sc
 	pos.y += base_h
+	if not trail.is_valid() and name.begins_with("Flower"):
+		sc *= 0.55   # 人の背より高い花が手前に来て戦闘を隠さないように
 	if trail.is_valid() and (name.begins_with("Flower") or name.contains("Tall")):
 		sc *= 0.6   # 草花はキャラより小さく（手前で狼を隠さない）
 	var solid := name.contains("Tree") or name.begins_with("Pine") or name.begins_with("Rock") or name.begins_with("Bush")
@@ -569,7 +571,7 @@ static func _mountains(root: Node3D) -> void:
 			prev_top = top; prev_bot = bot
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
-		var m := Toon.mat(Color(0.42, 0.52, 0.36) if layer == 0 else Color(0.56, 0.6, 0.74), 0.0)
+		var m := Toon.mat(Color(0.42, 0.52, 0.36) if layer == 0 else Color(0.5, 0.55, 0.36), 0.0)
 		m.set_shader_parameter("rim", 0.0)
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -584,7 +586,7 @@ static func _monument_mat(haze_top: float, wash: float) -> ShaderMaterial:
 	m.set_shader_parameter("haze_top", haze_top)
 	m.set_shader_parameter("far_wash", wash)
 	if Look.is_pc():   # トーンマップで沈む分、明るい面を金へ押す
-		m.set_shader_parameter("lit_tint", Color(1.0, 0.9, 0.68) * 1.3)
+		m.set_shader_parameter("lit_tint", Color(1.0, 0.87, 0.68) * 1.12)
 		m.set_shader_parameter("haze_col", Color(1.0, 0.76, 0.4))
 	return m
 

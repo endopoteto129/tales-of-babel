@@ -29,7 +29,7 @@ void vertex() {
 void fragment() {
 	// カメラのすぐ前に来た葉は、網目状に抜いて画面をふさがないようにする
 	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float near_a = smoothstep(1.6, 3.4, distance(wp, CAMERA_POSITION_WORLD));
+	float near_a = smoothstep(2.3, 3.4, distance(wp, CAMERA_POSITION_WORLD));
 	if (near_a < fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) + 0.001) discard;
 	vec4 c = texture(albedo_tex, UV) * tint;
 	// 葉の塊に手描きの筆致（黄緑の明部と青緑の影のむら）を乗せる

@@ -83,6 +83,7 @@ var state := "walk"            # walk / skit / leaving
 var ui: CanvasLayer
 var prompt: Label
 var skit_box: Panel
+var skit_accent: ColorRect
 var skit_name: Label
 var skit_text: Label
 var skit_face: TextureRect
@@ -1071,52 +1072,74 @@ func _ui() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(root)
-	var area := _lbl(FLOOR_NAME, 26, Color(1, 0.95, 0.85))
-	area.position = Vector2(28, 22)
+	# 階層名は入場時の大きな題字だけで見せ、常に出すのは目的の1行だけ（画面の情報を減らす）
+	var area := _lbl("", 1, Color.WHITE)
 	area.name = "area"
 	root.add_child(area)
-	var goal := _lbl(GOAL_TEXT, 18, Color(0.85, 0.9, 1.0), 6)
-	goal.position = Vector2(30, 58)
+	var goal := _lbl(GOAL_TEXT.trim_prefix("目的："), 18, Color(1.0, 0.96, 0.86), 5)
+	goal.position = Vector2(44, 30)
 	goal.name = "goal"
 	root.add_child(goal)
-	var help := _lbl("左スティック 移動　右スティック カメラ　○ 調べる・休む　（キーボード：WASD・Q/E・Enter）", 15, Color(1, 1, 1, 0.75), 5)
+	var mark := ColorRect.new()
+	mark.color = Color(0.86, 0.2, 0.24)
+	mark.position = Vector2(-13, 4)
+	mark.size = Vector2(4, 20)
+	goal.add_child(mark)
+	# 操作の案内は最初の8秒だけ
+	var help := _lbl("左スティック 移動　　右スティック カメラ　　○ 調べる・休む", 15, Color(1, 0.97, 0.9, 0.85), 5)
 	help.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	help.position = Vector2(-220, -34)
+	help.position = Vector2(-300, -38)
+	help.custom_minimum_size = Vector2(600, 0)
+	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help.name = "help"
-	var hb := StyleBoxFlat.new()   # 草の上でも読めるうすい帯
-	hb.bg_color = Color(0.03, 0.03, 0.08, 0.5)
-	hb.set_corner_radius_all(8)
-	hb.content_margin_left = 10; hb.content_margin_right = 10; hb.content_margin_top = 2; hb.content_margin_bottom = 3
-	help.add_theme_stylebox_override("normal", hb)
 	root.add_child(help)
+	var htw := help.create_tween()
+	htw.tween_interval(8.0)
+	htw.tween_property(help, "modulate:a", 0.0, 1.0)
 	prompt = _lbl("", 26, Color(1.0, 0.88, 0.45))
 	prompt.anchor_left = 0.5; prompt.anchor_right = 0.5; prompt.anchor_top = 1.0; prompt.anchor_bottom = 1.0
 	prompt.position = Vector2(-220, -140)
 	prompt.custom_minimum_size = Vector2(440, 0)
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt.add_theme_stylebox_override("normal", _plate(Color(1.0, 0.85, 0.4, 0.5)))
 	prompt.visible = false
 	root.add_child(prompt)
 	# スキットの会話枠（画面下）
 	skit_box = Panel.new()
 	skit_box.anchor_left = 0.5; skit_box.anchor_right = 0.5; skit_box.anchor_top = 1.0; skit_box.anchor_bottom = 1.0
-	skit_box.position = Vector2(-520, -190)
-	skit_box.size = Vector2(1040, 150)
-	skit_box.add_theme_stylebox_override("panel", _plate(Color(1, 1, 1, 0.4), 0.72))
+	skit_box.position = Vector2(-640, -210)
+	skit_box.size = Vector2(1280, 210)
+	skit_box.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	skit_box.visible = false
 	root.add_child(skit_box)
+	# 枠は描かず、画面の下を紺へ沈めるだけ
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.4, 1.0])
+	g.colors = PackedColorArray([Color(0.05, 0.06, 0.15, 0.0), Color(0.05, 0.06, 0.15, 0.66), Color(0.05, 0.06, 0.15, 0.92)])
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_from = Vector2(0, 0); gt.fill_to = Vector2(0, 1)
+	gt.width = 8; gt.height = 128
+	var band := TextureRect.new()
+	band.texture = gt
+	band.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	band.stretch_mode = TextureRect.STRETCH_SCALE
+	band.position = Vector2(-1280, 0); band.size = Vector2(3840, 210)   # 横長の画面でも端まで届く幅
+	skit_box.add_child(band)
+	skit_accent = ColorRect.new()
+	skit_accent.position = Vector2(292, 74); skit_accent.size = Vector2(4, 24)
+	skit_box.add_child(skit_accent)
 	skit_face = TextureRect.new()
-	skit_face.position = Vector2(18, 14)
-	skit_face.size = Vector2(120, 120)
+	skit_face.position = Vector2(104, 34)
+	skit_face.size = Vector2(168, 168)
 	skit_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	skit_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	skit_box.add_child(skit_face)
-	skit_name = _lbl("", 24, Color.WHITE, 6)
-	skit_name.position = Vector2(160, 14)
+	skit_name = _lbl("", 20, Color.WHITE, 0)
+	skit_name.position = Vector2(308, 70)
 	skit_box.add_child(skit_name)
-	skit_text = _lbl("", 26, Color.WHITE, 6)
-	skit_text.position = Vector2(160, 54)
-	skit_text.size = Vector2(860, 80)
+	skit_text = _lbl("", 26, Color(1.0, 0.97, 0.9), 0)
+	skit_text.position = Vector2(292, 106)
+	skit_text.size = Vector2(840, 80)
 	skit_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	skit_box.add_child(skit_text)
 
@@ -1473,7 +1496,7 @@ func _skit_next() -> void:
 	skit_name.add_theme_color_override("font_color", c.color.lerp(Color.WHITE, 0.3))
 	skit_text.text = lines[skit_i][1]
 	skit_face.texture = Game.portrait(cid, "normal")
-	(skit_box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = c.color
+	skit_accent.color = c.color
 	var idx := roster.find(cid)
 	if idx >= 0:
 		(party[idx] as Humanoid).play("sit_talk")
@@ -1530,13 +1553,13 @@ func _say(cid: String, text: String) -> void:
 	if cid == "":
 		skit_name.text = ""
 		skit_face.texture = null
-		(skit_box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = Color(1, 1, 1, 0.4)
+		skit_accent.color = Color(1, 1, 1, 0.0)
 	else:
 		var c: Dictionary = D.CHARS.get(cid, {"name": {"pots": "ポッツ", "nine": "ナイン", "maria": "マリア（通信）", "towner": "街の住人"}.get(cid, cid), "color": Color(1.0, 0.62, 0.3) if cid == "nine" else (Color(0.75, 0.6, 1.0) if cid == "maria" else Color(0.45, 0.75, 0.9))})
 		skit_name.text = c.name
 		skit_name.add_theme_color_override("font_color", c.color.lerp(Color.WHITE, 0.3))
 		skit_face.texture = Game.portrait(cid, "normal")
-		(skit_box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = c.color
+		skit_accent.color = c.color
 		Game.sfx("chat", -14)
 	skit_text.text = text
 	var tt := 0.0

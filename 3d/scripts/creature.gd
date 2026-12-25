@@ -76,7 +76,7 @@ func _use_model(k: String) -> void:
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).material_overlay = ov
 		if d.has("toon"):
-			(mi as MeshInstance3D).material_override = _toon_mat(d.toon)
+			(mi as MeshInstance3D).material_override = _toon_mat(d.toon, 2.2)
 			(mi as MeshInstance3D).extra_cull_margin = 0.6
 			continue
 		# 単色モデルの塗り替え（草原ウルフは白だと浮くので枯れ草色に）
@@ -104,15 +104,24 @@ func _use_model(k: String) -> void:
 		_model_rim(model)
 
 static var _toons := {}
-static func _toon_mat(path: String) -> ShaderMaterial:
+# 手前の面を透かす距離をなめらかに変える（battle.gd から毎フレーム）
+var _near := 2.2
+func near_fade(to: float, delta: float) -> void:
+	_near = lerpf(_near, to, 1.0 - exp(-delta * 10.0))
+	var path: String = MODELS.get(kind, {}).get("toon", "")
+	if path != "" and _toons.has(path):
+		_toons[path].set_shader_parameter("near_cut", _near)
+		(_toons[path].next_pass as ShaderMaterial).set_shader_parameter("near_cut", _near)
+
+static func _toon_mat(path: String, near_cut := 0.0) -> ShaderMaterial:   # near_cut：大きな敵だけ、カメラが中に入ったとき透かす
 	if not _toons.has(path):
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://shaders/char_toon.gdshader")
 		m.set_shader_parameter("atlas", load(path))
 		m.next_pass = ShaderMaterial.new()
 		(m.next_pass as ShaderMaterial).shader = preload("res://shaders/char_ink.gdshader")
-		m.set_shader_parameter("near_cut", 2.2)
-		(m.next_pass as ShaderMaterial).set_shader_parameter("near_cut", 2.2)
+		m.set_shader_parameter("near_cut", near_cut)
+		(m.next_pass as ShaderMaterial).set_shader_parameter("near_cut", near_cut)
 		_toons[path] = m
 	return _toons[path]
 
