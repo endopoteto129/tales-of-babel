@@ -304,9 +304,9 @@ func _setup_rigged(char_id: String) -> void:
 		sim.set_root_bone_name(i, chains[i] + "_0")
 		sim.set_end_bone_name(i, "%s_%d" % [chains[i], last])
 		var cape: bool = chains[i].begins_with("Cape")
-		sim.set_stiffness(i, 1.2 if cape else 2.4)
+		sim.set_stiffness(i, 1.2 if cape else 0.9)   # 裾は板のように張らず、腿を上げても膝から先が垂れる
 		sim.set_drag(i, 0.45)
-		sim.set_gravity(i, 0.55 if cape else 0.3)
+		sim.set_gravity(i, 0.55 if cape else 1.1)
 		sim.set_radius(i, 0.03)
 		sim.set_enable_all_child_collisions(i, true)
 	_blink = randf_range(0.8, 4.0)
