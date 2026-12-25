@@ -1022,7 +1022,7 @@ func _view_cut() -> void:
 	await _say("nine", "わあ……ここからだと、草原がぜんぶ見える！")
 	await _say("pots", "北の川の向こうに、巨獣の反応。渡れるのは、あの橋だけです")
 	# 一行の背中ごしに光の柱を見上げる（肩から上が会話枠より上に来る高さ）
-	await _shot(eye + Vector3(0.0, -0.9, 0.6), Vector3(28.0, 16.0, -142.0), 2.2)
+	await _shot(eye + Vector3(0.0, -0.9, 0.6), Vector3(66.0, 80.0, -330.0), 2.2)
 	await _say("nine", "光の柱……近くで見るほど、遠く感じるね")
 	await _say("ren", "……行くぞ")
 	for nm in ["help", "area", "goal"]:

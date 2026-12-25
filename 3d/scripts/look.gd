@@ -15,11 +15,11 @@ static func _grade(c: Color) -> Color:
 	var l := v.dot(Vector3(0.2126, 0.7152, 0.0722))
 	# 黄緑→オリーブ：緑が勝っている分だけ灰色へ寄せ、赤を足して黄みに
 	var dg: float = max(0.0, v.y - max(v.x, v.z))
-	v = v.lerp(Vector3(l, l, l), clamp(dg * 2.6, 0.0, 0.6))
+	v = v.lerp(Vector3(l, l, l), clamp(dg * 1.6, 0.0, 0.35))
 	v.x += dg * 0.35
 	v.z -= dg * 0.04
 	# 全体の彩度を少し落とし、色数が少なく見えるように
-	v = v.lerp(Vector3(l, l, l), 0.14)
+	v = v.lerp(Vector3(l, l, l), 0.04)
 	# 影を紺へ、明部をクリームへ（スプリットトーン）
 	var sh: float = pow(1.0 - clamp(l * 1.6, 0.0, 1.0), 2.0)
 	v = v.lerp(NAVY + v * 0.55, sh * 0.6)
@@ -49,6 +49,8 @@ static func setup_env(e: Environment, sun: DirectionalLight3D) -> void:
 	sm.shader = load("res://shaders/sky.gdshader")
 	sm.set_shader_parameter("pano", load("res://assets/painted/sky_f1.png"))
 	sm.set_shader_parameter("use_pano", 1.0)
+	sm.set_shader_parameter("pano_gain", 1.3)
+	sm.set_shader_parameter("pano_turn", 0.67)   # 塔の左に赤い雲、右に大きな雲
 	sky.sky_material = sm
 	e.sky = sky
 	e.background_mode = Environment.BG_SKY
@@ -57,8 +59,8 @@ static func setup_env(e: Environment, sun: DirectionalLight3D) -> void:
 	e.ambient_light_color = Color(0.58, 0.62, 0.86)
 	e.ambient_light_energy = 0.55
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	e.tonemap_mode = Environment.TONE_MAPPER_AGX
-	e.tonemap_exposure = 1.15
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC   # AgX は色が灰色に寄り、画風Cの金と紺が濁った
+	e.tonemap_exposure = 0.95
 	e.tonemap_white = 6.0
 	e.adjustment_enabled = true
 	e.adjustment_saturation = 1.0
@@ -70,13 +72,13 @@ static func setup_env(e: Environment, sun: DirectionalLight3D) -> void:
 	e.fog_light_color = Color(0.86, 0.8, 0.68)   # 画風C：遠景は金がかったクリームの霞（青紫だと内壁が桃色に濁った）
 	e.fog_light_energy = 1.0
 	e.fog_sun_scatter = 0.25
-	e.fog_density = 0.0018
+	e.fog_density = 0.0011
 	e.fog_aerial_perspective = 0.3
-	e.fog_sky_affect = 0.12
+	e.fog_sky_affect = 0.0
 	e.fog_height = 1.5
 	e.fog_height_density = 0.01
 	e.volumetric_fog_enabled = true
-	e.volumetric_fog_density = 0.0025
+	e.volumetric_fog_density = 0.0012
 	e.volumetric_fog_albedo = Color(1.0, 0.95, 0.85)
 	e.volumetric_fog_anisotropy = 0.6
 	e.volumetric_fog_length = 70.0
@@ -109,9 +111,9 @@ static func setup_env(e: Environment, sun: DirectionalLight3D) -> void:
 static func camera_attrs() -> CameraAttributesPractical:
 	var a := CameraAttributesPractical.new()
 	a.dof_blur_far_enabled = true
-	a.dof_blur_far_distance = 18.0
-	a.dof_blur_far_transition = 35.0
-	a.dof_blur_amount = 0.03
+	a.dof_blur_far_distance = 30.0
+	a.dof_blur_far_transition = 90.0
+	a.dof_blur_amount = 0.006
 	return a
 
 # カメラの前に全画面の仕上げ板を置く

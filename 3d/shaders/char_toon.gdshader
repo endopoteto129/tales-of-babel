@@ -7,12 +7,13 @@ instance uniform int face_id = 0;
 uniform float rim = 0.10;
 uniform float skin_gain = 0.72;
 uniform float hair_gain = 0.5;
-uniform float cloth_gain = 0.6;
+uniform float cloth_gain = 0.7;
 uniform float glow = 1.1;
 varying flat float th;
 varying flat float kind;
 varying vec3 sh;
 
+uniform float near_cut = 0.0;
 void vertex() {
 	th = UV2.x;
 	kind = UV2.y;
@@ -20,6 +21,11 @@ void vertex() {
 }
 
 void fragment() {
+	// カメラが大きな敵の中へ入ったとき、すぐ前の面を網目状に抜いて視界を残す（near_cut=0 で無効）
+	if (near_cut > 0.0) {
+		float nd = smoothstep(near_cut * 0.5, near_cut, -VERTEX.z);
+		if (nd < fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) + 0.001) discard;
+	}
 	// ゲームの光は設定画の「明るい面=元の色」より強いので、種類ごとに元の色を抑える
 	vec3 c = kind > 1.5 && kind < 2.5 ? texture(faces, (clamp(UV, vec2(0.01), vec2(0.99)) + vec2(float(face_id % 4), float(face_id / 4))) / vec2(4.0, 2.0)).rgb : texture(atlas, UV).rgb;
 	ALBEDO = kind > 0.7 ? pow(c, vec3(1.2)) * skin_gain : c * (kind > 0.3 ? hair_gain * kind * 2.0 : cloth_gain);

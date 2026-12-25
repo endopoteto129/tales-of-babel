@@ -11,6 +11,7 @@ uniform float cloud_cover = 0.56;
 // 手描きの空のパノラマ（コンセプトアートと同じ画風。塔の内壁・浮かぶ石柱・雲）
 uniform sampler2D pano : source_color, filter_linear, repeat_enable;
 uniform float use_pano = 0.0;
+uniform float pano_gain = 1.0;   // トーンマップで沈む分の補正
 uniform float pano_turn = 0.0;   // 継ぎ目を見せない向きへ回す（0〜1）
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -53,10 +54,11 @@ void sky() {
 	c += LIGHT0_COLOR * smoothstep(0.9993, 0.9997, sd) * 6.0;
 	if (use_pano > 0.5) {
 		float u = fract(atan(d.x, -d.z) / TAU + 0.5 + pano_turn);
-		float v = acos(clamp(y, -1.0, 1.0)) / PI;
+		float v = min(acos(clamp(y, -1.0, 1.0)) / PI + 0.07, 1.0);   // 金色の地平を外周の壁の上まで持ち上げる
 		vec3 pc = textureLod(pano, vec2(u, v), 0.0).rgb;
 		pc += LIGHT0_COLOR * pow(sd, 32.0) * 0.15 * LIGHT0_ENERGY;
-		c = pc;
+		float pl = dot(pc, vec3(0.2126, 0.7152, 0.0722));
+		c = max(mix(vec3(pl), pc, 1.0 + (pano_gain - 1.0) * 0.7), vec3(0.0)) * pano_gain;
 	}
 	COLOR = c;
 }

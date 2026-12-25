@@ -104,6 +104,7 @@ static func build(root: Node3D) -> void:
 		ssm.shader = load("res://shaders/sky.gdshader")
 		ssm.set_shader_parameter("pano", load("res://assets/painted/sky_f1.png"))
 		ssm.set_shader_parameter("use_pano", 1.0)
+		ssm.set_shader_parameter("pano_turn", 0.67)
 		sky.sky_material = ssm
 		sun.light_color = Color(1.0, 0.85, 0.66)
 		e.fog_light_color = Color(0.64, 0.68, 0.88)
@@ -123,7 +124,6 @@ static func build(root: Node3D) -> void:
 	_tower(root)
 	if Look.is_pc():
 		_mountains(root)
-		_spire(root)
 	_motes(root)
 
 static func _ground(root: Node3D) -> void:
@@ -266,7 +266,7 @@ static func _tuft(blades: int, seed: int) -> Mesh:
 		var hb := trng.randf_range(0.7, 1.45)
 		var b := Basis(Vector3.UP, trng.randf() * TAU).scaled(Vector3(1, hb, 1))
 		b = Basis(Vector3(off.z, 0, -off.x).normalized() if off.length() > 0.01 else Vector3.RIGHT, trng.randf_range(0.12, 0.45)) * b   # 外へしなる柔らかい葉
-		_blade(st, Transform3D(b, off), 0.04 if blades > 3 else 0.06)
+		_blade(st, Transform3D(b, off), 0.062 if blades > 3 else 0.085)
 	return st.commit()
 
 static func _grass_pc(root: Node3D) -> void:
@@ -285,7 +285,7 @@ static func _grass_pc(root: Node3D) -> void:
 			if cc.length() > 68.0:
 				continue
 			# 戦闘の輪(半径26m以内)はカメラが低く手前の地面が見えやすいので、少し密に
-			var tries := int(cell * cell * (11.0 if cc.length() < 26.0 else 8.0))
+			var tries := int(cell * cell * (7.5 if cc.length() < 26.0 else 5.5))
 			var xs: Array = []
 			for i in tries:
 				var p := c0 + Vector2(rng.randf() * cell, rng.randf() * cell)
@@ -575,82 +575,111 @@ static func _mountains(root: Node3D) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mi)
 
-# バベルの塔の上層：山の奥に霞んで立つ段々の尖塔
+# 画風C：外周の壁の向こうにそびえる、巨大な螺旋のバベルの塔
+const SPIRE_AT := Vector3(66, 0, -330)
+static func _monument_mat(haze_top: float, wash: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/monument.gdshader")
+	m.set_shader_parameter("tex", load("res://assets/painted/wall_C.png"))
+	m.set_shader_parameter("haze_top", haze_top)
+	m.set_shader_parameter("far_wash", wash)
+	if Look.is_pc():   # トーンマップで沈む分、明るい面を金へ押す
+		m.set_shader_parameter("lit_tint", Color(1.0, 0.9, 0.68) * 1.3)
+		m.set_shader_parameter("haze_col", Color(1.0, 0.76, 0.4))
+	return m
+
 static func _spire(root: Node3D) -> void:
-	# 山の二層の間に立て、山より一段濃い色で浮かせる。細く高く、画面上端を突き抜ける
-	var base := Vector3(28, 0, -142)
-	var m := Toon.mat(Color(0.27, 0.29, 0.46), 0.0)
-	m.set_shader_parameter("rim", 0.0)
-	var y := 0.0
-	var r := 12.0
-	for k in 5:
-		var h := 38.0 - k * 3.0
-		var c := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = r * 0.8; cm.bottom_radius = r; cm.height = h; cm.radial_segments = 24
-		c.mesh = cm
-		c.material_override = m
-		c.position = base + Vector3(0, y + h * 0.5, 0)
-		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(c)
-		# 段の張り出し
-		var ring := MeshInstance3D.new()
-		var rm := CylinderMesh.new()
-		rm.top_radius = r * 0.84; rm.bottom_radius = r * 0.98; rm.height = 2.4; rm.radial_segments = 24
-		ring.mesh = rm
-		ring.material_override = m
-		root.add_child(ring)
-		ring.position = base + Vector3(0, y + h + 1.2, 0)
-		y += h
-		r *= 0.72
-	var tip := MeshInstance3D.new()
-	var tm := CylinderMesh.new()
-	tm.top_radius = 0.0; tm.bottom_radius = r; tm.height = 40.0; tm.radial_segments = 16
-	tip.mesh = tm
-	tip.material_override = m
-	tip.position = base + Vector3(0, y + 20.0, 0)
-	root.add_child(tip)
+	const TURNS := 6.0
+	const SEG := 96            # 1周の分割
+	const HEIGHT := 250.0
+	const BASE_R := 140.0
+	var y_at := func(s: float) -> float: return HEIGHT * (1.0 - pow(1.0 - s, 1.3))       # 上ほど段が詰まる
+	var r_at := func(s: float) -> float: return lerpf(BASE_R, 9.0, pow(s, 0.8))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := int(TURNS * SEG)
+	var u := 0.0
+	for i in n:
+		var ring: Array = []
+		var u0 := u
+		for k in 2:
+			var s := float(i + k) / n
+			var s2: float = min(1.0, s + 1.0 / TURNS)
+			var a := TAU * TURNS * s
+			var d := Vector3(cos(a), 0, sin(a))
+			var y0: float = y_at.call(s)
+			var y1: float = max(y_at.call(s2), y0 + 6.0)
+			var r0: float = r_at.call(s)
+			var r1: float = r_at.call(s2)
+			ring.append([d, y0, y1, r0, r1])
+		var w: float = ring[0][3] * TAU / SEG
+		u += w / (ring[0][2] - ring[0][1]) * 0.125      # 1階ぶんの絵は幅が高さの8倍
+		# 壁（1階ぶんの絵）。上へ少し内に倒す
+		var row := 0.25 * (int(i / SEG) % 3)
+		var p := func(k: int, top: bool) -> Vector3:
+			var q: Array = ring[k]
+			return q[0] * (q[3] * (0.965 if top else 1.0)) + Vector3(0, q[2] - 0.0 if top else q[1], 0)
+		var nm: Vector3 = ring[0][0]
+		for v in [[0, false], [0, true], [1, true], [0, false], [1, true], [1, false]]:
+			st.set_color(Color.WHITE)
+			st.set_normal((nm + Vector3(0, 0.05, 0)).normalized())
+			st.set_uv(Vector2(u0 if v[0] == 0 else u, row + (0.004 if v[1] else 0.246)))
+			st.add_vertex(p.call(v[0], v[1]))
+		# 張り出した回廊の縁と、その上の道（明るいクリームの帯が螺旋を描く）
+		var lip := 1.03
+		var th := 3.2
+		for v in [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]:
+			var q: Array = ring[v[0]]
+			st.set_color(Color.WHITE)
+			st.set_normal(nm)
+			st.set_uv(Vector2(u0 if v[0] == 0 else u, 0.0 if v[1] == 1 else 0.022))
+			st.add_vertex(q[0] * (q[3] * lip) + Vector3(0, q[1] + (th if v[1] == 1 else -1.0), 0))
+		for v in [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]:
+			var q: Array = ring[v[0]]
+			st.set_color(Color.WHITE)
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(u0 if v[0] == 0 else u, 0.012))
+			st.add_vertex(q[0] * (q[3] * (lip if v[1] == 0 else 0.9)) + Vector3(0, q[1] + th, 0))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = _monument_mat(100.0, 0.2)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = SPIRE_AT
+	root.add_child(mi)
 
 static func _tower(root: Node3D) -> void:
+	# 外周：崩れかけたアーチの壁。空と塔が主役になるよう低く抑える
+	const R := 190.0
+	const H := 38.0
+	const REP := 16.0
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 128:
+		var a0 := TAU * i / 128.0
+		var a1 := TAU * (i + 1) / 128.0
+		for v in [[a0, 0], [a0, 1], [a1, 1], [a0, 0], [a1, 1], [a1, 0]]:
+			var a: float = v[0]
+			st.set_color(Color.WHITE)
+			st.set_normal(-Vector3(cos(a), 0, sin(a)))
+			st.set_uv(Vector2(a / TAU * REP, 0.25 if v[1] == 1 else 0.75))
+			st.set_uv2(Vector2(a / TAU * 160.0, float(v[1])))
+			st.add_vertex(Vector3(cos(a) * R, H if v[1] == 1 else -4.0, sin(a) * R))
 	var wall := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 190.0; cm.bottom_radius = 190.0; cm.height = 120.0; cm.radial_segments = 48   # 画風C：上に紺の空が広く見える高さ
-	cm.cap_top = false; cm.cap_bottom = false
-	cm.flip_faces = true   # 内側から見る（負の拡大だと裏面扱いで消えていた）
-	wall.mesh = cm
-	var m := Toon.mat(Color(0.62, 0.6, 0.66), 0.0)
-	m.set_shader_parameter("rim", 0.0)
-	# 画風C：内壁にアーチの段が重なる塔の壁面の絵を貼る（円周に8回くり返す）
-	var wall_tex := "res://assets/painted/wall_C.png"
-	var painted_wall := ResourceLoader.exists(wall_tex)
-	if painted_wall:
-		m.set_shader_parameter("albedo", Color(1.0, 0.97, 0.93))
-		m.set_shader_parameter("uv_tex", load(wall_tex))
-		m.set_shader_parameter("use_uv", 1.0)
-		m.set_shader_parameter("uv_scale", Vector2(8.0, 1.0))
-		m.set_shader_parameter("uv_contrast", 1.4)
-		m.set_shader_parameter("shade", Color(0.42, 0.45, 0.8))
+	wall.mesh = st.commit()
+	var m := _monument_mat(26.0, 0.0)
+	m.set_shader_parameter("ruin", 0.55)
+	m.set_shader_parameter("haze_amount", 0.6)
 	wall.material_override = m
-	wall.position.y = 40.0
+	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(wall)
-	# 内壁の横帯（階層の継ぎ目）。絵を貼った壁では絵の中に段があるので出さない
-	for k in (0 if painted_wall else 4):
-		var band := MeshInstance3D.new()
-		var b := CylinderMesh.new()
-		b.top_radius = 188.0; b.bottom_radius = 188.0; b.height = 2.0; b.radial_segments = 48; b.cap_top = false; b.cap_bottom = false
-		band.mesh = b
-		band.material_override = Toon.mat(Color(0.5, 0.48, 0.55), 0.0)
-		band.position.y = 25.0 + k * 30.0
-		band.scale = Vector3(-1, 1, 1)
-		root.add_child(band)
-	# 光の柱（上層へのエレベーター）
+	_spire(root)
+	# 光の柱（上層へのエレベーター）：塔の頂から天へ昇る
 	var pillar := MeshInstance3D.new()
 	var pc := CylinderMesh.new()
-	pc.top_radius = 15.0; pc.bottom_radius = 15.0; pc.height = 220.0; pc.cap_top = false; pc.cap_bottom = false
+	pc.top_radius = 7.0; pc.bottom_radius = 7.0; pc.height = 260.0; pc.cap_top = false; pc.cap_bottom = false
 	pillar.mesh = pc
 	pillar.material_override = Toon.add_mat(Color(1.0, 1.4, 2.0), 6, 0.4)
-	# 塔の軸を貫いて天へ昇る（細る上層の周りに光が見える）
-	pillar.position = Vector3(28, 110, -142)
+	pillar.position = SPIRE_AT + Vector3(0, 370, 0)
 	root.add_child(pillar)
 
 # 空中を漂う光の粒（塔の上から落ちる光の名残）。CPUParticlesなのでブラウザ版でも動く

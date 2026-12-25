@@ -2,9 +2,9 @@
 shader_type spatial;
 render_mode cull_disabled;
 
-uniform vec4 root_col : source_color = vec4(0.28, 0.33, 0.12, 1.0);
-uniform vec4 tip_col : source_color = vec4(0.6, 0.62, 0.24, 1.0);
-uniform vec4 tip_col2 : source_color = vec4(0.88, 0.8, 0.5, 1.0);
+uniform vec4 root_col : source_color = vec4(0.34, 0.41, 0.13, 1.0);
+uniform vec4 tip_col : source_color = vec4(0.56, 0.62, 0.2, 1.0);
+uniform vec4 tip_col2 : source_color = vec4(0.76, 0.75, 0.27, 1.0);
 uniform vec4 shade : source_color = vec4(0.46, 0.48, 0.74, 1.0);
 uniform float wind = 0.16;
 varying float h;
@@ -37,7 +37,7 @@ void vertex() {
 	VERTEX.x += s * wind * h * h;
 	VERTEX.z += s * wind * 0.6 * h * h;
 	float patch = noise(w.xz * 0.11);
-	var_col = mix(tip_col.rgb, tip_col2.rgb, smoothstep(0.45, 0.8, patch)) * (0.85 + 0.25 * COLOR.r);
+	var_col = mix(tip_col.rgb, tip_col2.rgb, smoothstep(0.5, 0.57, patch)) * (0.94 + 0.1 * COLOR.r);
 	NORMAL = mix(vec3(0.0, 1.0, 0.0), NORMAL, 0.35);
 }
 
@@ -46,7 +46,7 @@ void fragment() {
 	ALBEDO = c * cs;
 	ROUGHNESS = 0.97;
 	SPECULAR = 0.0;
-	AO = mix(0.45, 1.0, h);
+	AO = mix(0.72, 1.0, h);
 	AO_LIGHT_AFFECT = 0.6;
 }
 
