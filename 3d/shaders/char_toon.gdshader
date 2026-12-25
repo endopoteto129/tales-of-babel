@@ -25,7 +25,8 @@ void fragment() {
 	// カメラが大きな敵の中へ入ったとき、すぐ前の面を網目状に抜いて視界を残す（near_cut=0 で無効）
 	if (near_cut > 0.0) {
 		float nd = max(smoothstep(near_cut * 0.5, near_cut, -VERTEX.z), near_min * smoothstep(1.2, 2.4, -VERTEX.z));
-		if (nd < fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) + 0.001) discard;
+		vec2 bp = mod(floor(FRAGCOORD.xy), 2.0);   // 2x2の規則的な網目：半分透かすとき市松になり、ざらつかない
+		if (nd < (bp.x == bp.y ? 0.125 : 0.625) + bp.y * 0.25) discard;
 	}
 	// ゲームの光は設定画の「明るい面=元の色」より強いので、種類ごとに元の色を抑える
 	vec3 c = kind > 1.5 && kind < 2.5 ? texture(faces, (clamp(UV, vec2(0.01), vec2(0.99)) + vec2(float(face_id % 4), float(face_id / 4))) / vec2(4.0, 2.0)).rgb : texture(atlas, UV).rgb;

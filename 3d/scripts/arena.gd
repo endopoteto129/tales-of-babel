@@ -518,10 +518,11 @@ static func ruin_mat() -> ShaderMaterial:
 	return _ruin_mat
 
 # 遺跡ひとつ：正面(+Z)を戦闘場へ向けたアーチの壁。片側は段々に崩れる。arch=false は低い石壁だけ
-static func ruin(root: Node3D, at: Vector3, yaw: float, rng: RandomNumberGenerator, arch := true) -> void:
+static func ruin(root: Node3D, at: Vector3, yaw: float, rng: RandomNumberGenerator, arch := true, sc := 1.0) -> void:
 	var r := Node3D.new()
 	r.position = at + Vector3(0, h(at.x, at.z), 0)
 	r.rotation.y = yaw
+	r.scale = Vector3.ONE * sc
 	root.add_child(r)
 	var box := func(size: Vector3, pos: Vector3, rot := Vector3.ZERO) -> void:
 		var mi := MeshInstance3D.new()
@@ -674,7 +675,8 @@ static func _monument_mat(haze_top: float, wash: float) -> ShaderMaterial:
 	return m
 
 static func _spire(root: Node3D) -> void:
-	const TURNS := 2.75        # 2本の回廊が互い違いに巻き上がる（1本だと傾きが浅く、ただの段に見える）
+	const STRANDS := 3
+	const TURNS := 1.85        # 3本の回廊が互い違いに巻き上がる（1本だと傾きが浅く、ただの段に見える）
 	const SEG := 96            # 1周の分割
 	const HEIGHT := 270.0
 	const BASE_R := 140.0
@@ -683,15 +685,15 @@ static func _spire(root: Node3D) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := int(TURNS * SEG)
-	for strand in 2:
+	for strand in STRANDS:
 		var u := 0.0
 		for i in n:
 			var ring: Array = []
 			var u0 := u
 			for k in 2:
 				var s := float(i + k) / n
-				var s2: float = min(1.0, s + 0.5 / TURNS)
-				var a := TAU * TURNS * s + PI * strand
+				var s2: float = min(1.0, s + 1.0 / (TURNS * STRANDS))
+				var a := TAU * TURNS * s + TAU * strand / STRANDS
 				var d := Vector3(cos(a), 0, sin(a))
 				var y0: float = y_at.call(s)
 				var y1: float = max(y_at.call(s2), y0 + 6.0)
@@ -701,7 +703,7 @@ static func _spire(root: Node3D) -> void:
 			var w: float = ring[0][3] * TAU / SEG
 			u += w / (ring[0][2] - ring[0][1]) * 0.25      # 2階ぶんの絵は幅が高さの4倍
 			# 壁（1階ぶんの絵）。上へ少し内に倒す
-			var row := 0.25 * strand
+			var row := 0.25 * (strand % 2)
 			var p := func(k: int, top: bool) -> Vector3:
 				var q: Array = ring[k]
 				return q[0] * (q[3] * (0.965 if top else 1.0)) + Vector3(0, q[2] - 0.0 if top else q[1], 0)

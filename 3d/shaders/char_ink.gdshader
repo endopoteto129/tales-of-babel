@@ -21,7 +21,8 @@ void fragment() {
 	if (near_cut > 3.0) discard;   // 体を透かしている間は線を消す（体の裏側の線が網目から黒く見えるため）
 	if (near_cut > 0.0) {
 		float nd = max(smoothstep(near_cut * 0.5, near_cut, -VERTEX.z), near_min * smoothstep(1.2, 2.4, -VERTEX.z));
-		if (nd < fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) + 0.001) discard;
+		vec2 bp = mod(floor(FRAGCOORD.xy), 2.0);   // 2x2の規則的な網目：半分透かすとき市松になり、ざらつかない
+		if (nd < (bp.x == bp.y ? 0.125 : 0.625) + bp.y * 0.25) discard;
 	}
 	ALBEDO = color.rgb;
 }

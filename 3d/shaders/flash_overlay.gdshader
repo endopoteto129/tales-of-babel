@@ -8,7 +8,8 @@ uniform float near_cut = 0.0;   // 本体を透かしている間は、白光り
 void fragment() {
 	if (near_cut > 0.0) {
 		float nd = max(smoothstep(near_cut * 0.5, near_cut, -VERTEX.z), near_min * smoothstep(1.2, 2.4, -VERTEX.z));
-		if (nd < fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) + 0.001) discard;
+		vec2 bp = mod(floor(FRAGCOORD.xy), 2.0);   // 2x2の規則的な網目：半分透かすとき市松になり、ざらつかない
+		if (nd < (bp.x == bp.y ? 0.125 : 0.625) + bp.y * 0.25) discard;
 	}
 	ALBEDO = flash_color.rgb * flash;
 	ALPHA = 1.0;

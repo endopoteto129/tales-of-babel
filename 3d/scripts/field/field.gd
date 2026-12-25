@@ -686,6 +686,10 @@ func _pillar(p: Node3D, at: Vector3, h: float, rng: RandomNumberGenerator) -> vo
 	_stone_box(p, Vector3(1.2, 0.35, 1.2), at + Vector3(0, 0.1, 0), Vector3(0, rng.randf() * PI, 0))   # 台座
 
 func _ruin(root: Node3D, at: Vector3, rng: RandomNumberGenerator, big := 1.0) -> void:
+	# 3つに2つは戦闘場と同じ、くさび石のアーチか崩れた石壁（道の側＝原点寄りへ正面を向ける）
+	if rng.randf() < 0.67:
+		Arena.ruin(root, Vector3(at.x, -0.3, at.z), atan2(-at.x, -at.z), rng, rng.randf() < 0.6, 0.8 * big)
+		return
 	var r := Node3D.new()
 	r.scale = Vector3.ONE * big   # 道から遠い遺跡は大きく（中景の目印）
 	r.position = at - Vector3(0, 0.25, 0)
