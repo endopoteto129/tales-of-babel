@@ -77,6 +77,29 @@ func _ready() -> void:
 					h.set_process(false)
 			cam.position = Vector3(0, 1.2, 8.5)
 			cam.look_at(Vector3(0, 1.0, 0))
+		"vs", "vsface", "vsatk", "vsback":
+			# 左=VRoid版、右=設定画から直接作った版
+			for i in 2:
+				Humanoid.force_vroid = i == 0
+				var h := Humanoid.new().setup(cid)
+				add_child(h)
+				h.position = Vector3(-0.55 + i * 1.1, 0, 0) if view != "vsface" else Vector3(-0.24 + i * 0.48, 0, 0)
+				h.rotation_degrees.y = 180.0 + 20.0
+				if view == "vsback":
+					h.rotation_degrees.y = 60.0
+					h.run = 1.0
+				if view == "vsatk":
+					h.position.x *= 1.7
+					h.play("atk2", 1.0)
+					h.anim_t = 0.05
+					h._vrm_anim()
+					h.ap.seek(h.ap.current_animation_length * 0.35, true)
+					h.ap.pause()
+					h.set_process(false)
+			Humanoid.force_vroid = false
+			cam.fov = 22 if view == "vsface" else 30
+			cam.position = Vector3(0, 1.62, 1.7) if view == "vsface" else Vector3(0, 1.15, 4.2)
+			cam.look_at(Vector3(0, 1.58, 0) if view == "vsface" else Vector3(0, 0.95, 0))
 		"face":
 			var h := Humanoid.new().setup(cid)
 			add_child(h)

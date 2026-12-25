@@ -1,0 +1,15 @@
+// 自作キャラ用の輪郭線。太さは頂点色A
+shader_type spatial;
+render_mode unshaded, cull_front, shadows_disabled;
+uniform vec4 color : source_color = vec4(0.055, 0.04, 0.075, 1.0);
+uniform float width = 0.0042;   // A=1（元の太さ2倍ぶん）のときの押し出し(m)
+
+void vertex() {
+	float d = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
+	VERTEX += NORMAL * width * COLOR.a * clamp(d / 3.0, 0.6, 2.6);
+	if (COLOR.a < 0.02) VERTEX = vec3(0.0, 0.5, 0.0);   // 線の要らない部品は1点につぶす
+}
+
+void fragment() {
+	ALBEDO = color.rgb;
+}

@@ -49,6 +49,8 @@ var _hip_y := 1.0
 
 # 本番モデル（VRoid製VRM）。無いキャラは従来のコード製モデル
 const VRMS := {"ren": "res://assets/models/ren.vrm", "angie": "res://assets/models/angie.vrm", "sona": "res://assets/models/sona.vrm", "john": "res://assets/models/john.vrm", "nine": "res://assets/models/nine.vrm"}
+# 設定画から直接作ったモデル（art_src/models/<id>56/rig.py で書き出し）。あればVRMより優先。--vroid で旧版に戻して比べられる
+const RIGGED := {"ren": "res://assets/models/ren56"}
 # ゲーム側の動き名 -> モーション集のクリップ（Quaternius Universal Animation Library, CC0）
 const CLIPS := {
 	"atk1": "ual2/Sword_Regular_A", "atk2": "ual2/Sword_Regular_B", "atk3": "ual2/Sword_Regular_C", "atk4": "ual1/Sword_Attack",
@@ -83,6 +85,8 @@ static var WEAPON_ROT := Vector3.ZERO
 var vrm: Node3D
 var ap: AnimationPlayer
 var _clip := ""
+var rigged := false
+static var force_vroid := false   # 見比べ用
 var _overlay: ShaderMaterial
 
 
@@ -90,7 +94,8 @@ func setup(char_id: String) -> Humanoid:
 	id = char_id
 	look = LOOKS.get(char_id, LOOKS["ren"])
 	_build()
-	if VRMS.has(char_id) and ResourceLoader.exists(VRMS[char_id]):
+	rigged = RIGGED.has(char_id) and ResourceLoader.exists(RIGGED[char_id] + ".glb") and not force_vroid and not OS.get_cmdline_user_args().has("--vroid")
+	if rigged or (VRMS.has(char_id) and ResourceLoader.exists(VRMS[char_id])):
 		_use_vrm(char_id)
 		return self
 	scale = Vector3.ONE * float(look.height)
@@ -195,14 +200,17 @@ func _use_vrm(char_id: String) -> void:
 				keep = true
 		if not keep:
 			mi.queue_free()
-	vrm = (load(VRMS[char_id]) as PackedScene).instantiate()
+	vrm = (load(RIGGED[char_id] + ".glb" if rigged else VRMS[char_id]) as PackedScene).instantiate()
 	add_child(vrm)
 	vrm.rotation_degrees.y = 180.0   # VRMは+Z向き、ゲームは-Z向き
-	if HIDE_SKIN.has(char_id):
-		_hide_skin(char_id)
-	if RECOLOR.has(char_id):
-		_recolor(char_id)
-	_cel_look(char_id)
+	if rigged:
+		_setup_rigged(char_id)
+	else:
+		if HIDE_SKIN.has(char_id):
+			_hide_skin(char_id)
+		if RECOLOR.has(char_id):
+			_recolor(char_id)
+		_cel_look(char_id)
 	var sk: Skeleton3D = vrm.find_children("*", "Skeleton3D", true, false)[0]
 	for side in [["RightHand", weapon], ["LeftHand", weapon_l]]:
 		if side[1] == null:
@@ -237,7 +245,57 @@ func _use_vrm(char_id: String) -> void:
 	for mi in vrm.find_children("*", "MeshInstance3D", true, false):
 		mi.material_overlay = _overlay
 	_mats.append(_overlay)
-	_tune_mtoon()
+	if not rigged:
+		_tune_mtoon()
+
+# 直接作ったモデル：1枚のアトラス＋専用トゥーン。コートの裾とケープは揺れ骨（足に当たって避ける）
+static var _rig_mats := {}
+func _setup_rigged(char_id: String) -> void:
+	var sk: Skeleton3D = vrm.find_children("*", "Skeleton3D", true, false)[0]
+	sk.name = "GeneralSkeleton"   # モーション集のトラックは %GeneralSkeleton:骨名 を指す
+	sk.owner = vrm
+	sk.unique_name_in_owner = true
+	sk.motion_scale = sk.get_bone_global_rest(sk.find_bone("Hips")).origin.y
+	if not _rig_mats.has(char_id):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/char_toon.gdshader")
+		m.set_shader_parameter("atlas", load(RIGGED[char_id] + "_atlas.png"))
+		var o := ShaderMaterial.new()
+		o.shader = preload("res://shaders/char_ink.gdshader")
+		m.next_pass = o
+		_rig_mats[char_id] = m
+	for mi in vrm.find_children("*", "MeshInstance3D", true, false):
+		mi.material_override = _rig_mats[char_id]
+		mi.extra_cull_margin = 0.6
+	var sim := SpringBoneSimulator3D.new()
+	sk.add_child(sim)
+	var chains := []
+	for i in sk.get_bone_count():
+		var n := sk.get_bone_name(i)
+		if n.ends_with("_0") and (n.begins_with("Skirt") or n.begins_with("Cape")):
+			chains.append(n.trim_suffix("_0"))
+	sim.setting_count = chains.size()
+	for i in chains.size():
+		var last := 0
+		while sk.find_bone("%s_%d" % [chains[i], last + 1]) >= 0:
+			last += 1
+		sim.set_root_bone_name(i, chains[i] + "_0")
+		sim.set_end_bone_name(i, "%s_%d" % [chains[i], last])
+		var cape: bool = chains[i].begins_with("Cape")
+		sim.set_stiffness(i, 1.1 if cape else 1.9)
+		sim.set_drag(i, 0.45)
+		sim.set_gravity(i, 0.55 if cape else 0.3)
+		sim.set_radius(i, 0.03)
+		sim.set_enable_all_child_collisions(i, true)
+	for c in [["LeftUpperLeg", "LeftLowerLeg", 0.085], ["RightUpperLeg", "RightLowerLeg", 0.085], ["LeftLowerLeg", "LeftFoot", 0.065], ["RightLowerLeg", "RightFoot", 0.065]]:
+		var a := sk.find_bone(c[0])
+		var ln := sk.get_bone_rest(sk.find_bone(c[1])).origin.length()
+		var col := SpringBoneCollisionCapsule3D.new()
+		col.radius = c[2]
+		col.height = ln + c[2] * 2.0
+		sim.add_child(col)
+		col.bone_name = c[0]
+		col.position_offset = Vector3(0, ln * 0.5, 0)   # 骨のY軸が先へ向く
 
 # MToonの見た目をアライズ寄りに：やわらかい影の境目、暖色のリムライト、輪郭線を細く濃い影色に
 static var _tuned := {}

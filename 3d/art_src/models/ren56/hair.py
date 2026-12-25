@@ -1,7 +1,7 @@
 # 髪：頭の楕円に沿って流れ、毛先で離れて跳ねる「房」を、資料の毛先の位置に合わせて並べる
 import numpy as np
 from core import *
-C=np.array([0,-8,140.]); E=np.array([97,113,122.])        # 髪の土台の楕円
+C=np.array([0,-8,140.]); E=np.array([102,117,126.])        # 髪の土台の楕円
 WH=np.array([24,38,238.])                                # つむじ
 def rad(d,k=1.0): return k/np.sqrt(((d/E)**2).sum(-1))
 def unit(a): return a/np.linalg.norm(a,axis=-1,keepdims=True)
@@ -78,7 +78,8 @@ def cap():
     return Part('haircap',V,F,'hairdark',None,None,0.0)
 def build():
     L=[cap(),nape()]; A=lambda *a,**k: L.append(lock(*a,**k))
-    def front(tx,ty,tz,w,rx,rz=196,sw=0,lift=1.0):   # 前髪：根元(rx,rz)から毛先へほぼ真下に下りる
+    def front(tx,ty,tz,w,rx,rz=196,sw=0,lift=1.0):
+        tz+=7+9*np.exp(-((abs(tx)-40)/16)**2)   # ゲームの見下ろし視点でも目が隠れないよう少し短く   # 前髪：根元(rx,rz)から毛先へほぼ真下に下りる
         A((tx,ty,tz),w,lift,-1,root=(rx,95,rz),leave=0.55,sway=sw)
     # --- 前髪（正面図の毛先 x,z）。中央の束、左右の束の間は額が三角に見える
     front(-21,113,74,30,-10,sw=4,lift=1.03); front(17.5,114,76,32,2,sw=-7,lift=1.05); front(11,110,98,20,16,sw=0)

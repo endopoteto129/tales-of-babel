@@ -60,8 +60,8 @@ def coat():
     # 赤い裏地：内側にもう一枚、裾が尖って下へのぞく
     def lin(u,v):
         th=0.72+(2*np.pi-1.44)*u; k=abs(u-0.5)*2
-        zh=np.interp(k,[0,0.10,0.22,0.45,0.60,0.72,0.85,1],[214,232,254,250,236,186,232,262]); z=600+(zh-600)*v; vv=(616-z)/370
-        x,y=skirt(th,vv,-7-14*v); return (x,y,z)
+        zh=np.interp(k,[0,0.10,0.22,0.45,0.60,0.72,0.85,1],[232,246,262,256,242,208,244,268]); z=600+(zh-600)*v; vv=(616-z)/370
+        x,y=skirt(th,vv,-12-24*v); return (x,y,z)
     P+=sheet('lining',lin,64,20,'red','reddark',1.2,ol=0.9)
     return P
 def collar():
@@ -101,13 +101,13 @@ def leg(m):
     return P
 def boots(m):
     P=[]; X=m*67
-    sh=tube('shaft%d'%m,[(X,4,186,33,36),(X,4,180,32,35),(X,4,150,29,32),(X,4,122,26.5,29),(X,4,98,24,26),(X+m*1,4,84,24.5,26),(X+m*2,3,72,24,27),(X+m*2,2,55,24,29),(X+m*2,0,38,24,30)],'boot',26,40,wob=lambda u,v:0.03*np.sin(v*52)*np.clip((v-.55)/.1,0,1)*np.clip((.86-v)/.1,0,1)); P+=sh
+    sh=tube('shaft%d'%m,[(X,4,186,32,35),(X,4,180,31,34),(X,4,150,27.5,31),(X,4,122,24.5,28),(X,4,98,21.5,24.5),(X+m*1,4,84,22.5,25),(X+m*2,3,72,24,27),(X+m*2,2,55,24,29),(X+m*2,0,38,24,30)],'boot',26,40,wob=lambda u,v:0.03*np.sin(v*52)*np.clip((v-.55)/.1,0,1)*np.clip((.86-v)/.1,0,1)); P+=sh
     q=Paint(sh[0].grid,BROWN,(1024,1024)); q.border(4,'t'); 
     for v in (0.40,0.57): q.line([(u,v) for u in np.linspace(0,1,40)],3.4 if v>.5 else 2.4,GOLD if v>.5 else '#3f2a27')
     q.line([(0.75,0),(0.75,0.6)],1.4,'#3f2a27'); q.save(T+'boot.png')
     # 足：横断面を前後に並べる（かかと→つま先）。わずかに外へ開く
     a=m*0.16; R=lambda p:(X+m*2+p[0]*np.cos(a)+p[1]*np.sin(a), p[1]*np.cos(a)-p[0]*np.sin(a), p[2])
-    W=I([(-32,15),(-26,21),(-8,24),(15,25),(40,28),(62,29.5),(80,26),(91,18),(96,9)]); H=I([(-32,42),(-26,56),(-8,62),(12,60),(30,50),(50,40),(70,33),(85,27),(96,17)])
+    W=I([(-32,5),(-30,14),(-25,21),(-8,24),(15,25),(40,28),(62,29.5),(80,26),(91,18),(96,9)]); H=I([(-32,30),(-30,48),(-25,56),(-8,62),(12,60),(30,50),(50,40),(70,33),(85,27),(96,17)])
     def up(u,v):
         y=-32+128*v; th=np.pi*(u-0.5); k=np.sign(np.sin(th))*abs(np.sin(th))**0.8; h=max(np.cos(th),0)**0.62; return R((k*W(y),y,11+(H(y)-11)*h))
     s=sheet('foot%d'%m,up,24,34,'foot',out=lambda V:np.stack([V[:,0]*0+X+m*4,V[:,1],V[:,2]*0+10],1)); P+=s
@@ -125,7 +125,7 @@ def boots(m):
     def ring3(z,tilt,rx,ry,y0,bx):
         th=np.linspace(0,2*np.pi,41); p=np.stack([X+m*1+np.sin(th)*rx,y0+np.cos(th)*ry,z+tilt*np.cos(th)],1); nr=np.stack([np.sin(th)/rx,np.cos(th)/ry,0*th],1); o=ribbon('bstrap',p,nr,13,2.6,'strap',0.8,True)
         t=bx; c=(X+m*1+np.sin(t)*(rx+2),y0+np.cos(t)*(ry+2),z+tilt*np.cos(t)); az=U(np.array([np.sin(t),np.cos(t),0])); ax=np.array([az[1],-az[0],0]); return o+boxframe(c,ax,(0,0,1),az,19,18,3.4,2.4)
-    P+=ring3(146,0,29.5,32.5,4,m*0.55); P+=ring3(63,-9,26,33,6,m*0.6)
+    P+=ring3(146,0,28,31.5,4,m*0.55); P+=ring3(63,-9,25.5,32.5,6,m*0.6)
     return P
 def arm(m):
     P=[]; S=np.array([m*84,-6,752]); E=np.array([m*131,-10,618]); Wr=np.array([m*186,-4,526]); d=U(E-S); e=U(Wr-E)
@@ -150,6 +150,7 @@ def arm(m):
     # 前腕
     P+=tube('fore%d'%m,[(*(E+e*20),15.5,15.5),(*(E+e*50),14,14),(*(E+e*80),11,11.5),(*(Wr),9.5,10.5)],'skin',18,12)
     P+=glove(m,Wr,e); return P
+HAND={}
 def glove(m,Wr,e):
     P=[]; 
     P+=tube('band%d'%m,[(*(Wr-e*14),13,14),(*(Wr-e*12),14,15),(*(Wr+e*4),13.5,14.5),(*(Wr+e*6),12.5,13.5)],'black',20,8)
@@ -174,6 +175,7 @@ def glove(m,Wr,e):
     v,f=marching((-allf+0.0).astype(np.float32),(A[0],B[0],L[0]),s,0.0); v,f=simplify(v,f,3000)
     glov=(v[:,2]<np.where(v[:,1]>15,40,55-0.6*np.abs(v[:,1]+1)*0.5)); 
     a=U(np.cross(e,[0,1,0]))*1.0; b=np.cross(a,e); b=b if b[1]>0 else -b; out=np.array([m*1.0,0,0]); a=out-e*(out@e); a=U(a-b*(a@b)); r=0.65; a,b=a*np.cos(r)+b*np.sin(r),b*np.cos(r)-a*np.sin(r)
+    W3=lambda p:Wr+a*p[0]+b*p[1]+e*p[2]; HAND[m]=dict(Wr=Wr,a=a,b=b,e=e,fing=[[W3(p) for p in f] for f in fing],thumb=[W3(p) for p in ((-1,8,12),(-3,18,28),(-4,22,42),(-5,22.5,52))])   # 骨入れ用
     wv=Wr+np.outer(v[:,0],a)+np.outer(v[:,1],b)+np.outer(v[:,2],e); ff=f; n=normals(wv,ff)
     if ((wv-wv.mean(0))*n).sum()<0: ff=[q[::-1] for q in f]; n=-n
     # 手袋は少し膨らませて段差を作る
@@ -226,13 +228,13 @@ def cape():
     # 肩を包むひだ：ブローチから扇状に広がり、肩を越えて背中へ
     def sh(u,v):   # u: 前の下端→肩の上→背中側, v: ブローチ側→外側
         tip=np.array([np.interp(u,[0,0.2,0.45,0.7,0.85,1],[143,146,134,112,98,66]),np.interp(u,[0,0.2,0.45,0.7,0.85,1],[30,6,-14,-44,-52,-58]),np.interp(u,[0,0.2,0.45,0.7,0.85,1],[664,692,738,770,764,750])])
-        r=BR+np.array([4,0,-6+18*u]); mid=(r+tip)/2+np.array([14*(1-u),30*(1-u)**0.8+2,12+20*np.sin(np.pi*min(1,u*1.05))])
+        r=BR+np.array([4,0,-6+18*u]); mid=(r+tip)/2+np.array([22+8*(1-u),30*(1-u)**0.8+2,12+20*np.sin(np.pi*min(1,u*1.05))])
         p=(1-v)**2*r+2*v*(1-v)*mid+v*v*tip; ff=abs(((u*5.2+0.25*v)%1)-0.5)*2; w=(ff**0.7-0.4)*8.5*np.clip(v*2.2,0,1); return p+w*U(p-np.array([70,-5,715.]))
     s=sheet('cape_s',sh,96,20,'capes','reddark',1.8,out=np.array([70,-10,690.]) if 0 else (lambda V:np.tile([72,-8,700.],(len(V),1)))); P+=s
     q=Paint(s[0].grid,RED,(1024,512)); q.border(5.5,'l'); q.save(T+'capes.png')
     # 外側の縁から腕の上に落ちる布
     def dr(u,v):
-        a,b=sh(u*0.72,1.0),None; dn=np.interp(u,[0,0.3,0.6,1],[6,34,70,120])*v; return a+np.array([4*v+6*np.sin(u*9)*v,-10*v*u,-dn])
+        a,b=sh(u*0.72,1.0),None; dn=np.interp(u,[0,0.3,0.6,1],[6,34,70,120])*v; return a+np.array([-3*v+5*np.sin(u*14)*v,-12*v*u,-dn])
     s=sheet('cape_d',dr,30,8,'caped','reddark',1.6,out=lambda V:np.tile([72,-8,690.],(len(V),1))); P+=s
     q=Paint(s[0].grid,RED,(512,256)); q.border(5.5,'b'); q.save(T+'caped.png')
     # 背中に垂れる布
@@ -270,9 +272,11 @@ def chains():
     th=np.linspace(0,2*np.pi,13); p=np.stack([-34+7*np.sin(th),51+0*th,646+7*np.cos(th)],1); P+=ribbon('btn',p,np.tile([0,1,0.],(13,1)),4,2.5,'gold',0.6,True)
     return P
 def build():
-    P=shirt()+coat()+collar()+belts()+cape()+chains()
-    for m in (1,-1): P+=leg(m)+boots(m)+arm(m)
-    return P
+    G=[('torso',shirt()),('coat',coat()),('collar',collar()),('belts',belts()),('cape',cape()),('chains',chains())]
+    for m in (1,-1): G+=[('leg%d'%m,leg(m)),('boot%d'%m,boots(m)),('arm%d'%m,arm(m))]
+    for g,ps in G:
+        for p in ps: p.grp=g   # 骨の割り当てに使う分類
+    return [p for _,ps in G for p in ps]
 def mats(R,light):
     t=lambda n,mul='#a197ac',th=0.02:R.toon(n,{'tex':T+n+'.png','mul':mul,'th':th},light); M={}
     for n in ('coatup','skirt','collar','sleeve','cap1','cap-1','shirt','stand','cuff'): M[n]=t(n)

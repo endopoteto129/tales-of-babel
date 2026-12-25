@@ -1,0 +1,35 @@
+// 自作キャラ用トゥーン（色を絞った平塗り・2段影）。頂点色RGB=影色の掛け率、A=輪郭線の太さ、UV2.x=影の境目、UV2.y=1:肌 0.5:髪 0:服
+shader_type spatial;
+render_mode cull_back;
+uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic;
+uniform float rim = 0.10;
+uniform float skin_gain = 0.72;
+uniform float hair_gain = 0.42;
+uniform float cloth_gain = 0.6;
+varying flat float th;
+varying flat float kind;
+varying vec3 sh;
+
+void vertex() {
+	th = UV2.x;
+	kind = UV2.y;
+	sh = COLOR.rgb;
+}
+
+void fragment() {
+	// ゲームの光は設定画の「明るい面=元の色」より強いので、種類ごとに元の色を抑える
+	vec3 c = texture(atlas, UV).rgb;
+	ALBEDO = kind > 0.7 ? pow(c, vec3(1.2)) * skin_gain : c * (kind > 0.3 ? hair_gain : cloth_gain);
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+	float r = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+	EMISSION = vec3(1.0, 0.85, 0.62) * r * rim * (kind > 0.7 ? 0.4 : 1.0);
+}
+
+void light() {
+	float ndl = dot(NORMAL, LIGHT);
+	// 顔に髪の影が細かく落ちて汚れないよう、肌は落ち影を弱める
+	float at = kind > 0.7 && LIGHT_IS_DIRECTIONAL ? mix(1.0, ATTENUATION, 0.35) : ATTENUATION;
+	float lit = smoothstep(th - 0.02, th + 0.03, ndl) * at;
+	DIFFUSE_LIGHT += mix(sh, vec3(1.0), lit) * LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION);
+}
