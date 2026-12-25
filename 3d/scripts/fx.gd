@@ -65,22 +65,28 @@ static func _billboard(mi: MeshInstance3D) -> void:
 	if cam:
 		mi.look_at(cam.global_position, Vector3.UP, true)
 
-# 回避の残像：体の大きさの光の帯が、進む向きの後ろに一瞬残る
+# 回避の速さの線：進む向きに沿った細い筋が、後ろへ流れて消える
 static func streak(pos: Vector3, color: Color, dir: Vector3) -> void:
-	var mi := MeshInstance3D.new()
-	mi.mesh = _quad(Vector2(0.9, 1.7))
-	var m := Toon.fx_mat(color, 3)
-	m.set_shader_parameter("alpha", 0.55)
-	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.layers = 2
-	_add(mi)
-	mi.global_position = pos
-	_billboard(mi)
-	var tw := mi.create_tween()
-	tw.tween_property(mi, "scale", Vector3(0.4, 1.0, 1.0), 0.22)
-	tw.parallel().tween_method(func(v): m.set_shader_parameter("alpha", v), 0.55, 0.0, 0.22)
-	tw.tween_callback(mi.queue_free)
+	var d := Vector3(dir.x, 0, dir.z).normalized()
+	if d.length() < 0.5:
+		return
+	for i in 6:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _quad(Vector2(0.07, randf_range(1.0, 1.9)))
+		var m := Toon.fx_mat(color, 9)
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_add(mi)
+		var p := pos + Vector3(randf_range(-0.3, 0.3), -0.7 + i * 0.28, randf_range(-0.3, 0.3))
+		# 筋の長い向き(Y)を進む向きに、面をカメラへ向ける
+		var cam := mi.get_viewport().get_camera_3d()
+		var n := (cam.global_position - p) if cam else Vector3.UP
+		n = (n - d * n.dot(d)).normalized()
+		mi.global_transform = Transform3D(Basis(d.cross(n), d, n), p)
+		var tw := mi.create_tween()
+		tw.tween_property(mi, "global_position", p - d * 0.8, 0.24).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_method(func(v): m.set_shader_parameter("alpha", v), 1.0, 0.0, 0.24)
+		tw.tween_callback(mi.queue_free)
 
 static func ring(pos: Vector3, color: Color, size := 2.0, dur := 0.35, flat := true) -> void:
 	var mi := MeshInstance3D.new()
