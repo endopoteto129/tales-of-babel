@@ -143,6 +143,22 @@ func _ready() -> void:
 			cam.fov = 22 if view == "vsface" else 30
 			cam.position = Vector3(0, 1.62, 1.7) if view == "vsface" else Vector3(0, 1.15, 4.2)
 			cam.look_at(Vector3(0, 1.58, 0) if view == "vsface" else Vector3(0, 0.95, 0))
+		"heads":
+			# 5人の顔を正面・斜め・横で並べる（--char=<id> なら1人を6方向）
+			var ids := ["ren", "sona", "angie", "john", "nine"]
+			var one: bool = ("--char=" in " ".join(OS.get_cmdline_user_args()))
+			var yaws := [0.0, 35.0, 80.0] if not one else [0.0, 25.0, 45.0, 80.0, -30.0, -60.0]
+			for i in (6 if one else 15):
+				var h := Humanoid.new().setup(cid if one else ids[i % 5])
+				add_child(h)
+				var sk: Skeleton3D = h.find_children("*", "Skeleton3D", true, false)[0]
+				var hy := sk.get_bone_global_rest(sk.find_bone("Head")).origin.y * sk.global_transform.basis.get_scale().y
+				h.position = Vector3(((i % 3) - 1) * 0.62, 6.0 + (i / 3) * 3.0 - hy, 0) if one else Vector3(((i % 5) - 2) * 0.52, 6.0 + (i / 5) * 3.0 - hy, 0)
+				h.rotation_degrees.y = 180.0 + yaws[i if one else i / 5]
+			cam.fov = 20 if one else 26
+			cam.position = Vector3(0, 0.12, 1.75 if one else 2.0)
+			cam.look_at(Vector3(0, 0.1, 0))
+			cam.position.y += 6.0 + 3.0 * float(OS.get_environment("ROW").to_int())
 		"faces":
 			var ex := ["normal", "blink", "angry", "hurt", "smile", "talk", "surprise", "smirk"]
 			for i in 8:

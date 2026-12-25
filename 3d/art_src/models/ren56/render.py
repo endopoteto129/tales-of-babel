@@ -35,7 +35,7 @@ def add(p, mats, ol, inkm):
         me.polygons.foreach_set('use_smooth',[True]*len(me.polygons))
         me.normals_split_custom_set_from_vertices([(a,-b,c) for a,b,c in nn.tolist()])
         bpy.context.collection.objects.link(bpy.data.objects.new(nm,me))
-    mk(p.name,v,p.f,mats[p.mat],n)
+    mk(p.name,v,p.f,mats[p.mat+'_sh'] if getattr(p,'th',None) and p.mat+'_sh' in mats else mats[p.mat],n)
     if ol>0 and p.ol>0:
         g=normals(p.v,p.f); mk(p.name+'_ol',v+g*ol*p.ol*(getattr(p,'olw',np.ones(len(v)))[:,None]),[q[::-1] for q in p.f],inkm,-g)
 def shot(path,center,height,yaw,res=(900,900),samples=6,bg='#e2e6f0'):

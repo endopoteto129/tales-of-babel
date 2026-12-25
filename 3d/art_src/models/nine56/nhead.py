@@ -1,9 +1,10 @@
 # ナインの頭：設定画01の画素÷0.6（あご先 z=0、目 z=88）。髪は前髪、頬の房、左右のツインテール、アホ毛
 import numpy as np, hair as HB, head as H, face, hairs as SH
 from core import *; from cloth import ribbon,U; from cloth import path3 as curve3
-face.RING='#0f2c5c'; face.IR0=(18,66,140); face.IR1=(96,196,240); face.PUP='#0a1c3c'; face.GL='#c8f2ff'; face.BROW='#b3762f'; face.INK='#2a1712'; face.EYE=(1.22,1.42,-4,1)
+face.RING='#0f2c5c'; face.IR0=(18,66,140); face.IR1=(96,196,240); face.PUP='#0a1c3c'; face.GL='#c8f2ff'; face.BROW='#b3762f'; face.INK='#2a1712'; face.EYE=(1.12,1.38,-2,1)
 face.FACES[:]=[('open',4,-3,'soft'),('shut',3,-3,'soft'),('open',-2,4,'shout'),('squeeze',-1,4,'grit'),('happy',5,-2,'smile'),('open',4,-2,'talk'),('wide',7,-2,'o'),('open',3,0,'smirk')]
 def setup():
+    H.SOCK=(-41,88,28,21,3.5)
     HB.C=np.array([0,-14,138.]); HB.E=np.array([98,102,118.]); HB.WH=np.array([0,-10,250.]); H.NECK=(30,34); H.NOSE=[(50,90),(54,92),(58,97),(63,101),(67,100),(78,94),(88,91),(97,90)]
     H.W=interp([(-2,3),(0,8),(3,14),(8,25),(17,42),(28,58),(36,66),(45,72),(60,78),(80,81),(100,82),(125,83),(150,83),(180,80),(205,71),(225,56),(238,38),(246,20),(250,6)])
     H.F=interp([(-2,68),(0,72),(7,79),(14,83),(22,85),(31,88),(36,88),(44,90),(54,90),(68,90),(80,89),(92,88),(105,91),(125,92),(150,88),(180,78),(205,64),(225,46),(238,29),(246,12),(250,-3)])
@@ -85,4 +86,4 @@ def tex(path):
     W_,H_=2048,1024; im=Image.new('RGB',(W_,H_),'#fdbf52'); d=ImageDraw.Draw(im); rg=np.random.default_rng(8); x=0
     while x<W_: w=rg.uniform(10,26); y=H_*.345+rg.uniform(-10,10); h=rg.uniform(16,42); d.polygon([(x,y),(x+w*.5,y-h),(x+w,y),(x+w*.5,y+h)],fill='#ffe3a0'); x+=w+rg.uniform(4,30)
     im.save(path)
-SPEC={'hair':{'tex':'/tmp/ni_hair.png','mul':'#a87a58','th':.10},'hairsh':{'base':'#6b3f38','shade':'#4a2a2c','th':.1},'hairdark':{'base':'#5c3632','shade':'#43272a','th':.1},'hairline':{'base':'#b87c34','shade':'#855428'},'face':{'tex':'/tmp/ni_face.png','mul':'#e2a88f','th':-.05},'skin':{'base':'#fdd6ba','shade':'#dda088','th':.02},'petal':{'base':'#fff8ea','shade':'#e0c8bc','th':.02},'yolk':{'base':'#fdb52c','shade':'#c97e24','th':.02},'org':{'base':'#f05a1c','shade':'#a83420','th':.02}}
+SPEC={'hair':{'tex':'/tmp/ni_hair.png','mul':'#a87a58','th':.10},'hairsh':{'base':'#6b3f38','shade':'#4a2a2c','th':.1},'hairdark':{'base':'#5c3632','shade':'#43272a','th':.1},'hairline':{'base':'#b87c34','shade':'#855428'},'face':{'tex':'/tmp/ni_face.png','mul':'#e2a88f','th':-0.35},'skin':{'base':'#fdd6ba','shade':'#dda088','th':.02},'petal':{'base':'#fff8ea','shade':'#e0c8bc','th':.02},'yolk':{'base':'#fdb52c','shade':'#c97e24','th':.02},'org':{'base':'#f05a1c','shade':'#a83420','th':.02}}

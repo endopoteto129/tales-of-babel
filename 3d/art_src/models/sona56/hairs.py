@@ -6,7 +6,7 @@ from cloth import path3 as curve3
 HB.C=C=np.array([0,-14,140.]); HB.E=E=np.array([97,116,104.]); HB.WH=np.array([6,-4,246.])
 H.W=interp([(-2,3),(0,7),(3,11),(8,18),(17,33),(28,48),(36,54),(45,58.5),(60,63),(80,67),(100,71),(125,76),(150,80),(180,78),(205,69),(225,54),(238,37),(246,20),(250,6)])
 H.F=interp([(-2,72),(0,75),(7,81),(14,84),(22,86),(31,91),(36,91),(44,94),(54,94.5),(68,94),(80,93),(92,92),(105,96),(125,98),(150,94),(180,83),(205,68),(225,49),(238,31),(246,13),(250,-3)])
-H.NOSE=[(50,95),(54,98),(58,104),(63,107),(67,106),(78,99),(88,95),(97,92)]; H.NECK=(30,36)
+H.NOSE=[(50,95),(54,98),(58,104),(63,107),(67,106),(78,99),(88,95),(97,92)]; H.NECK=(30,36); H.SOCK=(-39,88,25,17,4.0)
 L=[]
 def A(*a,**k): p=HB.lock(*a,**k); L.append(p); return p
 def path3(p,n=30): return curve3(np.array(p,float),n)
@@ -121,4 +121,4 @@ def tex(path):
     d.polygon(up+lo[::-1],fill='#c4b2ad'); im.save(path)
 SPEC={'black':{'base':'#4d3e42','shade':'#33282d'},'hair':{'tex':'/tmp/hair_s.png','mul':'#b3a5b0','th':0.10},'hairsh':{'base':'#857a80','shade':'#5d5055','th':0.2},'hairdark':{'base':'#6d5f66','shade':'#5a4c54'},'hairline':{'base':'#4a3d44','shade':'#4a3d44'},
  'lens':{'base':'#1f8a94','shade':'#17707c'},'lenslit':{'base':'#5fd8c2','shade':'#3fae9f'},'white':{'base':'#fffaf2','shade':'#dcc9c0'},'ribbon':{'base':'#138f97','shade':'#0c6570'},
- 'strap':{'base':'#4d3e42','shade':'#33282d'},'gold':{'base':'#eaa63e','shade':'#a9672a'},'goldlit':{'base':'#f7c566','shade':'#c98334'},'skin':{'base':'#fdd6ba','shade':'#e0a084'},'face':{'tex':'/tmp/face_s.png','mul':'#e2a88f','th':-0.05}}
+ 'strap':{'base':'#4d3e42','shade':'#33282d'},'gold':{'base':'#eaa63e','shade':'#a9672a'},'goldlit':{'base':'#f7c566','shade':'#c98334'},'skin':{'base':'#fdd6ba','shade':'#e0a084'},'face':{'tex':'/tmp/face_s.png','mul':'#e2a88f','th':-0.35}}

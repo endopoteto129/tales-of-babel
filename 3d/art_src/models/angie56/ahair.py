@@ -8,6 +8,7 @@ from shape import tuft,crystal
 face.RING='#4a1660'; face.IR0=(104,38,140); face.IR1=(226,120,236); face.PUP='#2c0c40'; face.GL='#ffd6ff'; face.BROW='#8c2f49'; face.INK='#24101c'
 face.FACES[:]=[('open',-1,3,'flat'),('shut',0,2,'flat'),('open',-3,6,'shout'),('squeeze',-1,5,'grit'),('happy',2,0,'smile'),('open',1,1,'talk'),('wide',5,-1,'o'),('open',0,3,'smirk')]
 def setup():
+    H.SOCK=(-39,88,25,17,4.0)
     HB.C=np.array([0,-14,136.]); HB.E=np.array([92,108,98.]); HB.WH=np.array([0,-20,234.]); H.NECK=(30,36); H.NOSE=[(50,95),(54,98),(58,104),(63,107),(67,106),(78,99),(88,95),(97,92)]
     H.W=interp([(-2,3),(0,7),(3,11),(8,18),(17,33),(28,48),(36,54),(45,58.5),(60,63),(80,67),(100,71),(125,76),(150,80),(180,78),(205,69),(225,54),(238,37),(246,20),(250,6)])
     H.F=interp([(-2,72),(0,75),(7,81),(14,84),(22,86),(31,91),(36,91),(44,94),(54,94.5),(68,94),(80,93),(92,92),(105,96),(125,98),(150,94),(180,83),(205,68),(225,49),(238,31),(246,13),(250,-3)])
@@ -51,7 +52,7 @@ def back():   # 帽子の下から首までの覆い
     if (normals(V,F)*(V-np.array([0,-14,40]))*[1,1,0]).sum()<0: F=[f[::-1] for f in F]
     for f,nm in ((F,'shell'),([q[::-1] for q in F],'shell_in')): p=Part(nm,V,f,'hairdark',None,None,0.0); p.grp='head'; L.append(p)
 def braid():
-    P=[]; c=curve3([(74,44,92),(82,62,40),(84,88,-20),(86,112,-80),(86,122,-140)],60); tan=U(np.gradient(c,axis=0)); up=np.array([0.35,0.94,0]); n=7
+    P=[]; c=curve3([(86,34,96),(94,54,40),(90,84,-20),(86,112,-80),(86,122,-140)],60); tan=U(np.gradient(c,axis=0)); up=np.array([0.35,0.94,0]); n=7
     for i in range(n):
         j=int(4+i*48/n); w=27-0.8*i; 
         for m in (1,-1):
@@ -114,7 +115,9 @@ def build():
                 q=Part('strand',V,F,'hairline',None,None,0.0); q.grp=p.grp; S.append(q)
     for p in h+S:   # 髪の根元はつばの下に押さえる
         d=(p.v-HC)@HN; p.v=p.v-np.outer(np.maximum(d+9,0),HN)
-    P=[H.head()]+H.ears(); C_=brim()+crown()+flower()
+    P=[H.head()]+H.ears()
+    for p in P: d=(p.v-HC)@HN; p.v=p.v-np.outer(np.maximum(d+16,0),HN)   # 頭皮がつばの下からのぞかないように
+    C_=brim()+crown()+flower()
     for p in P+C_: p.grp='head'
     return P+h+S+C_+braid()
 def tex(path):
@@ -124,4 +127,4 @@ def tex(path):
     d.polygon(up+lo[::-1],fill='#ee7f8b'); im.save(path)
 SPEC={'gold_flat':{'base':'#eaa63e','shade':'#a9672a','th':0.02},'hair':{'tex':'/tmp/ag_hair.png','mul':'#a86a86','th':0.10},'hairsh':{'base':'#a8385a','shade':'#7c2850','th':0.15},'hairdark':{'base':'#6e2448','shade':'#5a1c3e'},'hairline':{'base':'#8c2a4c','shade':'#7a2246'},
  'brim':{'tex':'/tmp/ag_brim.png','mul':'#9590b4','th':0.02},'brimin':{'tex':'/tmp/ag_brimin.png','mul':'#9a88b0','th':0.02},'crown':{'tex':'/tmp/ag_crown.png','mul':'#9590b4','th':0.02},'petal':{'base':'#fff4e2','shade':'#e2c3b4','th':0.05},
- 'bowr':{'base':'#b03058','shade':'#7c2148','th':0.02},'redl':{'base':'#b03058','shade':'#7c2148','th':0.02},'gold':{'base':'#eaa63e','shade':'#a9672a','th':0.02},'goldlit':{'base':'#f7c566','shade':'#c98334','th':0.02},'goldd':{'base':'#b8702c','shade':'#8a4f24','th':0.02},'black':{'base':'#2b2850','shade':'#1c1a3a','th':0.02},'skin':{'base':'#fdd6ba','shade':'#e0a084','th':0.02},'face':{'tex':'/tmp/ag_face.png','mul':'#e2a88f','th':-0.05}}
+ 'bowr':{'base':'#b03058','shade':'#7c2148','th':0.02},'redl':{'base':'#b03058','shade':'#7c2148','th':0.02},'gold':{'base':'#eaa63e','shade':'#a9672a','th':0.02},'goldlit':{'base':'#f7c566','shade':'#c98334','th':0.02},'goldd':{'base':'#b8702c','shade':'#8a4f24','th':0.02},'black':{'base':'#2b2850','shade':'#1c1a3a','th':0.02},'skin':{'base':'#fdd6ba','shade':'#e0a084','th':0.02},'face':{'tex':'/tmp/ag_face.png','mul':'#e2a88f','th':-0.35}}

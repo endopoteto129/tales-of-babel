@@ -50,8 +50,8 @@ def draw(path,mode='open',bup=0,btilt=0,mouth='line'):
         if mode in ('open','wide'): lay.paste(e,(0,0),m)
         d=ImageDraw.Draw(lay)
         # 上まつげ：太い帯、目尻の跳ね、目頭へ細る
-        up=smooth(Z([(228,356),(290,350),(370,350),(440,364),(500,392),(545,418)]))
-        lo=smooth(Z([(545,418),(524,440),(500,424),(460,394),(400,376),(330,370),(282,378),(292,414),(306,448),(276,414),(252,378),(228,356)]))
+        up=smooth(Z([(228,356),(290,350),(370,350),(440,364),(500,394),(538,424)]))
+        lo=smooth(Z([(538,424),(520,434),(500,424),(460,394),(400,376),(330,370),(282,378),(292,414),(306,448),(276,414),(252,378),(228,356)]))
         if mode in ('open','wide'): d.polygon(P(up+lo),fill=INK)
         elif mode=='shut':
             d.polygon(P(smooth(Z([(236,424),(300,452),(380,470),(460,470),(540,446)]))+smooth(Z([(540,446),(465,484),(380,486),(300,468),(236,424)]))),fill=INK)
@@ -62,15 +62,14 @@ def draw(path,mode='open',bup=0,btilt=0,mouth='line'):
         if mode in ('open','wide'): d.line(P(smooth(Z([(318,464),(360,478),(420,478),(470,464)]))),fill='#4a2a30',width=int(0.8*S),joint='curve')
         if mode in ('open','wide'): d.line(P(smooth(Z([(290,338),(350,334),(420,344),(480,368)]))),fill=SH,width=int(0.9*S),joint='curve')   # 二重
         # 眉
-        brow=smooth(Z([(214,268),(290,280),(380,308),(470,346),(538,378)]))+smooth(Z([(545,412),(470,384),(380,344),(300,308),(214,268)]))
+        brow=smooth(Z([(214,268),(290,280),(380,308),(470,346),(530,376),(550,396)]))+smooth(Z([(550,396),(530,404),(470,384),(380,344),(300,308),(214,268)]))
         brow=[(x,z+bup-btilt*np.clip(1-(abs(x)-14)/36,0,1)*1.6) for x,z in brow]
         d.polygon(P(brow),fill=INK)
         if mir: lay=lay.transpose(Image.FLIP_LEFT_RIGHT)
         im.paste(lay,(0,0),lay)
     eye(False); eye(True)
     d=ImageDraw.Draw(im)
-    d.polygon(P(smooth(Z([(612,560),(590,600),(574,630),(600,672),(628,700)]))+smooth(Z([(628,700),(624,650),(620,600),(612,560)]))),fill=SH)
-    d.polygon(P(Z([(620,650),(627,650),(636,710),(630,712)])),fill=INK)
+    d.line(P([(-1.2,62),(-.2,57),(.4,53.5)]),fill='#7a3a30',width=int(1.1*S),joint='curve')   # 鼻先の下の小さな線だけ。鼻筋は形と輪郭線で見せる
     q=lambda l,**k: d.line(P(smooth(Z(l))),fill='#5a2c2c',width=int(k.get('w',1.0)*S),joint='curve')
     def hole(up,lo,tongue=None,teeth=None):
         poly=smooth(Z(up))+smooth(Z(lo)); d.polygon(P(poly),fill='#5c1c26')
