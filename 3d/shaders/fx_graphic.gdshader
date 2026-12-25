@@ -26,7 +26,7 @@ void fragment() {
 	float ink_w = 0.07;
 	if (shape == 1) {
 		// 雲形：もこもこした縁の円
-		v = 0.86 + 0.12 * abs(sin(ang * 3.5 + seed * 6.0)) - r - e * 0.95;
+		v = 0.98 * alpha - 0.13 * alpha * pow(1.0 - abs(sin(ang * 3.0 + seed * 6.0)), 2.0) - r;   // 小さくなっても玉のまま（花の形に見せない）
 	} else if (shape == 2) {
 		float wd = 0.14 * alpha * thick;
 		v = (wd - abs(r - 0.99 + 0.13 * thick)) * 4.0 / thick;

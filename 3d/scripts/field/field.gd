@@ -68,6 +68,8 @@ var post: ShaderMaterial
 var cam_yaw := 0.0
 var cam_pitch := -0.3
 var cam_dist := 6.2
+var cam_hidden := []   # カメラに近すぎて一時的に消している仲間
+var cam_now := 6.2   # 地形や茂みをよけて縮めた、いまの距離
 var cam_focus := Vector3.ZERO
 var cam_free_t := 0.0
 var party: Array = []          # Humanoid（先頭がレン）
@@ -1181,6 +1183,8 @@ func _process(delta: float) -> void:
 		print("DBG t=%.0f state=%s goal=%s ren=%s wp=%s walk=%s obs=%s" % [t, state, auto_goal, party[0].global_position, _auto_route(_goal_pos(auto_goal), party[0].global_position), _walkable(party[0].global_position.x, party[0].global_position.z + 0.3), Arena.obstacles.filter(func(o): return (o[0] as Vector2).distance_to(Vector2(party[0].global_position.x, party[0].global_position.z)) < 3.0)])
 	_fire(delta)
 	_symbols_step(delta)
+	if state != "walk" and not cam_hidden.is_empty():
+		_unhide(true)
 	match state:
 		"walk":
 			_walk(delta)
@@ -1378,10 +1382,48 @@ func _camera(delta: float) -> void:
 		return
 	cam_focus = cam_focus.lerp(ren.global_position + Vector3(0, 1.4, 0), 1.0 - exp(-delta * 6.0))
 	var back := Vector3(sin(cam_yaw), 0, cos(cam_yaw))
-	cam.global_position = cam_focus + back * cam_dist * cos(cam_pitch) + Vector3(0, -sin(cam_pitch) * cam_dist, 0)
+	var ray := back * cos(cam_pitch) + Vector3(0, -sin(cam_pitch), 0)
+	var free := _cam_free(ray)
+	cam_now = lerpf(cam_now, free, 1.0 - exp(-delta * (14.0 if free < cam_now else 2.5)))
+	cam.global_position = cam_focus + ray * cam_now
+	# カメラの目の前に来た仲間は消して視界をふさがない
+	for n in party.slice(1) + [nine, pots]:
+		if not is_instance_valid(n) or n in cam_hidden or not n.visible:
+			continue
+		if n.global_position.distance_to(cam.global_position - Vector3(0, 0.8, 0)) < 2.2:
+			n.visible = false
+			cam_hidden.append(n)
+	_unhide(false)
 	cam.look_at(cam_focus, Vector3.UP)
 	if post:
 		(cam.attributes as CameraAttributesPractical).dof_blur_far_distance = cam_dist + 26.0
+
+func _unhide(all: bool) -> void:
+	for n in cam_hidden.duplicate():
+		if not is_instance_valid(n):
+			cam_hidden.erase(n)
+		elif all or n.global_position.distance_to(cam.global_position - Vector3(0, 0.8, 0)) > 2.6:
+			n.visible = true
+			cam_hidden.erase(n)
+
+# 主人公からカメラへ向かう線が、丘・岩・茂みに入る手前までの距離
+func _cam_free(ray: Vector3) -> float:
+	var near := []
+	for o in Arena.obstacles:
+		if (o[0] as Vector2).distance_to(Vector2(cam_focus.x, cam_focus.z)) < cam_dist + float(o[1]) + 0.5:
+			near.append(o)
+	var d := 1.6
+	while d < cam_dist:
+		var p := cam_focus + ray * d
+		var g: float = Arena.h(p.x, p.z)
+		if p.y < g + 0.45:
+			return maxf(d - 0.3, 1.8)
+		if p.y < g + 2.0:
+			for o in near:
+				if (o[0] as Vector2).distance_to(Vector2(p.x, p.z)) < float(o[1]) + 0.5:
+					return maxf(d - 0.3, 1.8)
+		d += 0.3
+	return cam_dist
 
 # ---------------- 戦闘への切り替え
 func _check_encounter() -> void:
