@@ -83,32 +83,43 @@ func _build() -> void:
 		var c: Dictionary = D.CHARS[cid]
 		var p := Panel.new()
 		p.add_theme_stylebox_override("panel", _panel_style(c.color))
-		p.size = Vector2(250, 62)
+		p.size = Vector2(290, 62)
 		p.anchor_left = 1.0; p.anchor_right = 1.0; p.anchor_top = 1.0; p.anchor_bottom = 1.0
-		p.position = Vector2(-270, -86 - (roster.size() - 1 - i) * 68)
+		p.position = Vector2(-310, -86 - (roster.size() - 1 - i) * 68)
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(p)
 		var key := _lbl(str(i + 1), 22, Color(1, 1, 1, 0.9), 7)
-		key.position = Vector2(-30, 12)
+		key.position = Vector2(-40, 12)
 		key.pivot_offset = Vector2(8, 16)
 		p.add_child(key)
+		# 顔アイコン（設定画から描いたもの）を左に少しはみ出させて載せる
+		var pp := "res://assets/ui/portraits/%s.png" % cid
+		if ResourceLoader.exists(pp):
+			var face := TextureRect.new()
+			face.texture = load(pp)
+			face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			face.position = Vector2(-4, -12)
+			face.size = Vector2(72, 72)
+			face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			p.add_child(face)
 		var nm := _lbl(c.name, 20, Color.WHITE, 6)
-		nm.position = Vector2(12, 2)
+		nm.position = Vector2(70, 2)
 		p.add_child(nm)
 		var hpn := _lbl("", 18, Color(1, 1, 1), 6)
-		hpn.position = Vector2(120, 4)
+		hpn.position = Vector2(160, 4)
 		hpn.custom_minimum_size = Vector2(120, 0)
 		hpn.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		p.add_child(hpn)
-		var hb := _bar(Color(0.45, 0.95, 0.55), 226, 9)
-		hb.position = Vector2(12, 34)
+		var hb := _bar(Color(0.45, 0.95, 0.55), 206, 9)
+		hb.position = Vector2(72, 34)
 		p.add_child(hb)
-		var bb := _bar(c.color, 226, 6)
-		bb.position = Vector2(12, 48)
+		var bb := _bar(c.color, 206, 6)
+		bb.position = Vector2(72, 48)
 		p.add_child(bb)
 		# 「次に交代する人」の札は枠の上辺に小さく載せる（枠の外に浮かせない）
 		var ready := _lbl("", 13, c.color.lerp(Color.WHITE, 0.5), 4)
-		ready.position = Vector2(118, -13)
+		ready.position = Vector2(158, -13)
 		ready.custom_minimum_size = Vector2(124, 0)
 		ready.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var rplate := StyleBoxFlat.new()
@@ -160,6 +171,23 @@ func _build() -> void:
 	target_box.position = Vector2(-260, 22)
 	target_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(target_box)
+	# 敵の名前とゲージを、紺の斜め帯＋金の細枠に載せる（モックアップのボス欄）
+	var tplate := Panel.new()
+	var tps := StyleBoxFlat.new()
+	tps.bg_color = Color(0.05, 0.06, 0.15, 0.72)
+	tps.border_color = Color(0.82, 0.68, 0.4, 0.8); tps.set_border_width_all(1)
+	tps.skew = Vector2(0.15, 0)
+	tplate.add_theme_stylebox_override("panel", tps)
+	tplate.position = Vector2(-24, -2); tplate.size = Vector2(568, 70)
+	tplate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	target_box.add_child(tplate)
+	var nband := Panel.new()
+	var nbs := StyleBoxFlat.new()
+	nbs.bg_color = Color(0.5, 0.07, 0.11, 0.9); nbs.skew = Vector2(0.3, 0)
+	nband.add_theme_stylebox_override("panel", nbs)
+	nband.position = Vector2(150, 2); nband.size = Vector2(220, 30)
+	nband.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	target_box.add_child(nband)
 	target_name = _lbl("", 22, Color.WHITE, 7)
 	target_name.custom_minimum_size = Vector2(520, 0)
 	target_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -210,13 +238,15 @@ func _build() -> void:
 	# 中央下の案内は1か所の帯にまとめる（AGゲージのすぐ上。パーティ欄に届かない幅）
 	hint_lbl = _lbl("", 24, Color.WHITE, 7)
 	hint_lbl.anchor_left = 0.5; hint_lbl.anchor_right = 0.5; hint_lbl.anchor_top = 1.0; hint_lbl.anchor_bottom = 1.0
-	hint_lbl.position = Vector2(-300, -178)
+	# 下端をAGゲージの上に固定し、2行になったら上へ伸ばす（AGに重ならない）
+	hint_lbl.offset_left = -300; hint_lbl.offset_right = 300
+	hint_lbl.offset_top = -136; hint_lbl.offset_bottom = -134
+	hint_lbl.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	hint_lbl.custom_minimum_size = Vector2(600, 0)
-	hint_lbl.size = Vector2(600, 0)
 	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY   # 長い案内は折り返して、右のパーティ欄へはみ出さない
 	var hplate := StyleBoxFlat.new()
-	hplate.bg_color = Color(0.04, 0.03, 0.08, 0.6)
-	hplate.set_corner_radius_all(8)
+	hplate.bg_color = Color(0.04, 0.05, 0.13, 0.78)
+	hplate.border_color = Color(0.8, 0.66, 0.4, 0.7); hplate.border_width_top = 1; hplate.border_width_bottom = 1
 	hplate.content_margin_top = 3; hplate.content_margin_bottom = 5
 	hint_lbl.add_theme_stylebox_override("normal", hplate)
 	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -224,11 +254,13 @@ func _build() -> void:
 	prompt_lbl = _lbl("", 34, Color(1.0, 0.85, 0.4), 10)
 	# 画面下に固定し、黒い帯を敷いてエフェクトの上でも読めるように
 	prompt_lbl.anchor_left = 0.5; prompt_lbl.anchor_right = 0.5; prompt_lbl.anchor_top = 1.0; prompt_lbl.anchor_bottom = 1.0
-	prompt_lbl.position = Vector2(-300, -232)
+	prompt_lbl.offset_left = -300; prompt_lbl.offset_right = 300
+	prompt_lbl.offset_top = -214; prompt_lbl.offset_bottom = -212
+	prompt_lbl.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	prompt_lbl.custom_minimum_size = Vector2(600, 0)
 	var plate := StyleBoxFlat.new()
-	plate.bg_color = Color(0.04, 0.03, 0.08, 0.62)
-	plate.set_corner_radius_all(10)
+	plate.bg_color = Color(0.45, 0.06, 0.1, 0.8)
+	plate.skew = Vector2(0.2, 0)
 	plate.content_margin_top = 4; plate.content_margin_bottom = 6
 	plate.border_color = Color(1.0, 0.85, 0.4, 0.5); plate.border_width_top = 2; plate.border_width_bottom = 2
 	prompt_lbl.add_theme_stylebox_override("normal", plate)
@@ -329,16 +361,16 @@ func refresh() -> void:
 		p.key.scale = Vector2.ONE * (1.0 + (0.45 * pulse if ready else 0.0))
 		p.key.add_theme_color_override("font_color", f.data.color.lerp(Color.WHITE, 0.3) if ready else Color(1, 1, 1, 0.55))
 		var stb: StyleBoxFlat = p.panel.get_theme_stylebox("panel")
-		stb.border_width_left = 4
-		stb.set_border_width_all(3 if ready else 0)
-		stb.border_width_left = 4
-		stb.border_color = f.data.color.lerp(Color.WHITE, 0.35 * pulse) if ready else f.data.color
+		# ふだんは金の細枠。交代攻撃OKのときだけキャラ色の太枠が脈打つ
+		stb.set_border_width_all(3 if ready else 1)
+		stb.border_width_left = 5
+		stb.border_color = f.data.color.lerp(Color.WHITE, 0.35 * pulse) if ready else Color(0.8, 0.66, 0.4, 0.85)
 		if ready and not p.was_ready:
 			Game.sfx("charge", -8, 1.4)
 		p.was_ready = ready
 		var sel: bool = f == battle.ctrl
-		p.panel.offset_left = lerp(p.panel.offset_left, -290.0 if sel else -270.0, 0.25)
-		p.panel.offset_right = p.panel.offset_left + 250.0
+		p.panel.offset_left = lerp(p.panel.offset_left, -330.0 if sel else -310.0, 0.25)
+		p.panel.offset_right = p.panel.offset_left + 290.0
 		p.panel.modulate = Color(1, 1, 1, 1) if not f.dead else Color(0.6, 0.5, 0.5, 0.8)
 		p.name.text = ("▶ " if sel else "") + f.disp_name
 	var c: Fighter = battle.ctrl
