@@ -1025,7 +1025,7 @@ func _view_cut() -> void:
 	var eye := Vector3(VIEW.x - 0.8, top + 3.8, VIEW.z + 7.2)
 	_shot(eye, Vector3(VIEW.x - 1.0, top - 2.2, VIEW.z - 12.0))
 	# 川の橋と、その先の巨獣の寝床（北西）へ視線を流す
-	await _shot(eye + Vector3(3.0, 1.1, -1.0), Vector3(-8.0, top - 6.0, -34.0), 2.6)
+	await _shot(eye + Vector3(3.0, 1.1, -1.0), Vector3(-6.0, top - 14.0, -34.0), 2.6)   # 一行の背中が会話枠より上に残るよう、低めを狙う
 	await _say("nine", "わあ……ここからだと、草原がぜんぶ見える！")
 	await _say("pots", "北の川の向こうに、巨獣の反応。渡れるのは、あの橋だけです")
 	# 一行の背中ごしに光の柱を見上げる（肩から上が会話枠より上に来る高さ）
@@ -1313,16 +1313,18 @@ func _followers(delta: float) -> void:
 	list.append(pots)
 	for i in list.size():
 		var f: Node3D = list[i]
-		var idx: int = min((i + 1) * 6, trail.size() - 1)
+		var idx: int = min((i + 1) * 4, trail.size() - 1)
 		var goal: Vector3 = trail[idx]
+		# カメラから見て左右に振り分け、画面の手前に重ならないよう主人公の近くを歩かせる
+		var side := Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
 		if f == pots:
-			goal += Vector3(0.6, 0, 0)
+			goal = trail[mini(2, trail.size() - 1)] + side * 1.1
 		elif f == nine:
-			goal += Vector3(-0.5, 0, 0)
+			goal -= side * 0.7
 		var to := goal - f.position
 		to.y = 0
 		var d := to.length()
-		var sp: float = clamp(d * 3.0, 0.0, 7.5)
+		var sp: float = clamp(d * 6.0, 0.0, 9.0)
 		var prev := f.position
 		if d > 6.0:
 			# 崖に引っかかって置いていかれたら、道なりの位置へ追いつく
