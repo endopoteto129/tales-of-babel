@@ -25,8 +25,8 @@ const MODELS := {
 		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt"}},
 	"bat": {"path": "res://assets/enemies/bat56.glb", "scale": 1.0, "yaw": 180.0, "y": -0.81, "toon": "res://assets/enemies/bat56_atlas.png",
 		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt"}},
-	"golem": {"path": "res://assets/enemies/golem.gltf", "scale": 1.9, "yaw": 180.0, "y": -1.1, "plain": Color(0.44, 0.52, 0.4),
-		"clips": {"idle": "walk", "walk": "walk", "windup": "heavy_hit", "attack": "heavy_hit", "hurt": "hurt"}},
+	"golem": {"path": "res://assets/enemies/golem56.glb", "scale": 1.0, "yaw": 180.0, "y": 0.0, "toon": "res://assets/enemies/golem56_atlas.png",
+		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt"}},
 }
 static var model_scale_override := {}
 var model: Node3D
@@ -141,7 +141,6 @@ func _model_anim() -> void:
 	var c: String = clips.get(key, clips.idle)
 	var spd := 1.0
 	if key == "windup": spd = 0.5
-	if kind == "golem" and key == "idle": spd = 0.0
 	if not ap.has_animation(c):
 		return
 	if c != _clip or (key in ["windup", "attack", "hurt"] and anim_t < 0.02):
@@ -149,8 +148,6 @@ func _model_anim() -> void:
 		var loop := key in ["idle", "walk"]
 		ap.get_animation(c).loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
 		ap.play(c, 0.12, max(spd, 0.001))
-	if spd == 0.0:
-		ap.seek(0.0, true)
 
 func _golem() -> void:
 	size = 1.4
@@ -393,7 +390,7 @@ func _process(delta: float) -> void:
 			elif anim == "attack": ar = Vector3(40, 0, 0)
 			for w in wings:
 				w.rotation_degrees = w.rotation_degrees.lerp(ar, k)
-			body.rotation_degrees.z = s * 3.0
+			body.rotation_degrees.z = s * 3.0 if model == null else 0.0
 		"beast":
 			var s := sin(t * 5.0) * moving
 			for i in legs.size():

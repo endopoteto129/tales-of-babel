@@ -67,11 +67,12 @@ func _ready() -> void:
 			_beast_reel(c, cam)
 		"beast":
 			# 敵1体の動きを並べる： --char=wolf
+			var big := {"golem": 2.0, "beast": 2.8}.get(cid, 1.0) as float
 			var ks := [["idle", 0.0, 0.0], ["idle", 0.2, 1.0], ["windup", 0.4, 0.0], ["attack", 0.12, 0.0], ["attack", 0.3, 0.0], ["hurt", 0.1, 0.0]]
 			for i in ks.size():
 				var c := Creature.new().setup(cid)
 				add_child(c)
-				c.position = Vector3(-2.6 + (i % 3) * 2.6, 0, 0.6 if i < 3 else -2.2)
+				c.position = Vector3(-2.6 + (i % 3) * 2.6, 0, 0.6 if i < 3 else -2.2) * big
 				c.rotation_degrees.y = 180.0 + 50.0
 				c.moving = ks[i][2]
 				var key: String = "walk" if ks[i][2] > 0.0 else ks[i][0]
@@ -80,8 +81,8 @@ func _ready() -> void:
 					c.ap.play(key)
 					c.ap.seek(ks[i][1], true)
 					c.ap.pause()
-			cam.position = Vector3(0, 2.2, 7.4)
-			cam.look_at(Vector3(0, 0.7, -0.4))
+			cam.position = Vector3(0, 2.2, 7.4) * big
+			cam.look_at(Vector3(0, 0.7, -0.4) * big)
 		"reel":
 			# 動画用：並べて一通り動かす  --cast=ren,sona （--fixed-fps 30 --write-movie と併用）
 			var cast := "ren,sona"

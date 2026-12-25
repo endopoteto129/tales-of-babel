@@ -1,4 +1,4 @@
-// 自作キャラ用トゥーン（色を絞った平塗り・2段影）。頂点色RGB=影色の掛け率、A=輪郭線の太さ、UV2.x=影の境目、UV2.y=1:肌 2:顔 0.5:髪 0:服
+// 自作キャラ用トゥーン（色を絞った平塗り・2段影）。頂点色RGB=影色の掛け率、A=輪郭線の太さ、UV2.x=影の境目、UV2.y=1:肌 2:顔 3:光る所 0.5:髪 0:服
 shader_type spatial;
 render_mode cull_back;
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic;
@@ -8,6 +8,7 @@ uniform float rim = 0.10;
 uniform float skin_gain = 0.72;
 uniform float hair_gain = 0.5;
 uniform float cloth_gain = 0.6;
+uniform float glow = 1.1;
 varying flat float th;
 varying flat float kind;
 varying vec3 sh;
@@ -20,12 +21,13 @@ void vertex() {
 
 void fragment() {
 	// ゲームの光は設定画の「明るい面=元の色」より強いので、種類ごとに元の色を抑える
-	vec3 c = kind > 1.5 ? texture(faces, (clamp(UV, vec2(0.01), vec2(0.99)) + vec2(float(face_id % 4), float(face_id / 4))) / vec2(4.0, 2.0)).rgb : texture(atlas, UV).rgb;
+	vec3 c = kind > 1.5 && kind < 2.5 ? texture(faces, (clamp(UV, vec2(0.01), vec2(0.99)) + vec2(float(face_id % 4), float(face_id / 4))) / vec2(4.0, 2.0)).rgb : texture(atlas, UV).rgb;
 	ALBEDO = kind > 0.7 ? pow(c, vec3(1.2)) * skin_gain : c * (kind > 0.3 ? hair_gain * kind * 2.0 : cloth_gain);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	float r = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	EMISSION = vec3(1.0, 0.85, 0.62) * r * rim * (kind > 0.7 ? 0.4 : 1.0);
+	if (kind > 2.5) { ALBEDO = c * 0.25; EMISSION = c * glow; }
 }
 
 void light() {
