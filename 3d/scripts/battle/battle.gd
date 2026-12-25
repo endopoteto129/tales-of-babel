@@ -13,6 +13,7 @@ var hud: Node
 var cam: Camera3D
 var cam_yaw := 0.0
 var cam_pitch := -0.22
+var cam_occ := 0.0   # 大きな敵が操作キャラを隠している度合い（0〜1）。隠れている間は引いて上から見る
 var cam_dist := 4.4   # 12-25 キャラを大きく見せるため 4.8→4.4
 var cam_focus := Vector3.ZERO
 var cam_manual_t := 0.0
@@ -1035,8 +1036,8 @@ func _camera(dt: float) -> void:
 		cam_yaw += dt * 0.25
 	cam_focus = cam_focus.lerp(focus, 1.0 - exp(-dt * 7.0))
 	var back := Vector3(sin(cam_yaw), 0, cos(cam_yaw))
-	var dist := cam_dist + (3.0 if boss_wave else 0.0) + (0.4 if party.size() >= 3 else 0.0)
-	var pos := cam_focus + back * dist * cos(cam_pitch) + Vector3(0, -sin(cam_pitch) * dist, 0)
+	var dist := cam_dist + (3.0 if boss_wave else 0.0) + (0.4 if party.size() >= 3 else 0.0) + 1.4 * cam_occ
+	var pos := cam_focus + back * dist * cos(cam_pitch) + Vector3(0, -sin(cam_pitch) * dist + 1.6 * cam_occ, 0)
 	cam.global_position = pos
 	cam.look_at(cam_focus, Vector3.UP)
 	cam.rotation.z += HitFeel.roll
@@ -1047,6 +1048,7 @@ func _camera(dt: float) -> void:
 		post_pulse = max(0.0, post_pulse - dt * 6.0)
 		post.set_shader_parameter("pulse", post_pulse)
 	# 大きな敵がカメラと操作キャラの間に入ったら、手前の体を網目状に透かして操作キャラを見せる
+	var occ := false
 	for e in _alive_enemies():
 		if e.kind == "beast" or e.kind == "golem":
 			var cd := cam.global_position.distance_to(ctrl.global_position)
@@ -1057,14 +1059,16 @@ func _camera(dt: float) -> void:
 			for k in 5:
 				var ed: Vector3 = e.center() + ax * (k - 2) * 0.8 - cam.global_position
 				var along := ed.dot(ct)
-				if along > 0.0 and along < cd and (ed - ct * along).length() < e.radius * 0.6:
+				if along > 0.0 and along < cd and (ed - ct * along).length() < e.radius * 0.75:
 					block = true
+			occ = occ or block
 			e.body.near_fade(cd * 1.15 if block else 2.2, dt)
 			if block and cam_manual_t <= 0.0:
 				# 透かすのは一瞬にして、大きな敵が操作キャラの向こう側へ来るまでカメラを回り込ませる
 				var tb: Vector3 = e.global_position - ctrl.global_position
 				if Vector2(tb.x, tb.z).length() > 0.5:
-					cam_yaw = lerp_angle(cam_yaw, atan2(-tb.x, -tb.z), 1.0 - exp(-dt * 3.0))
+					cam_yaw = lerp_angle(cam_yaw, atan2(-tb.x, -tb.z), 1.0 - exp(-dt * 4.5))
+	cam_occ = lerpf(cam_occ, 1.0 if occ else 0.0, 1.0 - exp(-dt * (4.0 if occ else 1.2)))
 	# カメラの目の前にいる仲間は消して視界をふさがない
 	for pf in party:
 		if pf != ctrl:

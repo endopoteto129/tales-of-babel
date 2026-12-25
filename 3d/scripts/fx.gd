@@ -183,14 +183,15 @@ static var _num_n := 0
 
 static func number(pos: Vector3, text: String, color: Color, size := 64, dur := 0.8) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
-	if now - _num_t < 0.35 and pos.distance_to(_num_pos) < 2.5:
+	var small := size < 80 and not text.contains("!")
+	if small and now - _num_t < 0.12:
+		return
+	if now - _num_t < 0.7 and pos.distance_to(_num_pos) < 3.0:
 		_num_n += 1
 	else:
 		_num_n = 0
 		_num_pos = pos
 	_num_t = now
-	if _num_n >= 4 and size < 90:
-		return
 	var l := Label3D.new()
 	l.text = text
 	l.font_size = size
@@ -204,7 +205,7 @@ static func number(pos: Vector3, text: String, color: Color, size := 64, dur := 
 	l.pixel_size = 0.0068
 	l.font = load("res://assets/fonts/NotoSansJP-Bold.ttf")
 	_add(l)
-	var k := _num_n % 4
+	var k := _num_n % 6
 	# 当たった体の手前（カメラ側）に出し、続く数字は上と左右へ互い違いにずらす
 	var cam := l.get_viewport().get_camera_3d()
 	var to_cam := Vector3.ZERO
@@ -216,7 +217,7 @@ static func number(pos: Vector3, text: String, color: Color, size := 64, dur := 
 	var far := 1.0   # 遠いほど間隔を広げ、数字どうしが重ならないように
 	if cam:
 		far = clampf(cam.global_position.distance_to(pos) / 5.0, 1.0, 2.4)
-	l.global_position = pos + to_cam * 1.2 + (side * ((-0.6 if k % 2 == 1 else 0.6) * (1.0 if k > 0 else 0.0)) + Vector3(0, k * 0.5, 0)) * far
+	l.global_position = pos + to_cam * 1.2 + (side * [0.0, 1.0, -1.0, 0.5, -0.5, 1.5][k] + Vector3(0, [0.0, 0.35, 0.35, 0.95, 0.95, 0.95][k], 0)) * far
 	# カメラのすぐ前で出た数字は小さく（画面いっぱいの巨大な数字にしない）
 	var ds := 1.0
 	if cam:

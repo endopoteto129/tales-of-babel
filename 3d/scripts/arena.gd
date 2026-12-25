@@ -426,7 +426,8 @@ static func _place(root: Node3D, name: String, pos: Vector3, yaw: float, sc: flo
 		base_h = lo - 0.18 * sc
 	pos.y += base_h
 	if not trail.is_valid() and name.begins_with("Flower"):
-		sc *= 0.55   # 人の背より高い花が手前に来て戦闘を隠さないように
+		# 戦う広さ（半径21m）の中の花は膝の高さまで。キャラを隠さない
+		sc *= 0.24 if Vector2(pos.x, pos.z).length() < 23.0 else 0.55
 	if trail.is_valid() and (name.begins_with("Flower") or name.contains("Tall")):
 		sc *= 0.6   # 草花はキャラより小さく（手前で狼を隠さない）
 	var solid := name.contains("Tree") or name.begins_with("Pine") or name.begins_with("Rock") or name.begins_with("Bush")
