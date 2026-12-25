@@ -55,19 +55,23 @@ func _bar(col: Color, w: float, h: float) -> ProgressBar:
 	b.show_percentage = false
 	b.custom_minimum_size = Vector2(w, h)
 	b.size = Vector2(w, h)
-	var bg := StyleBoxFlat.new(); bg.bg_color = Color(0.05, 0.05, 0.1, 0.75); bg.set_corner_radius_all(int(h / 2)); bg.border_color = Color(1, 1, 1, 0.25); bg.set_border_width_all(1)
-	var fg := StyleBoxFlat.new(); fg.bg_color = col; fg.set_corner_radius_all(int(h / 2))
+	# トンマナ：角を立てた細いゲージ。紺の溝に金の細い縁、少し斜め
+	var bg := StyleBoxFlat.new(); bg.bg_color = Color(0.03, 0.04, 0.1, 0.85); bg.border_color = Color(0.78, 0.64, 0.38, 0.75); bg.set_border_width_all(1); bg.skew = Vector2(0.3, 0)
+	var fg := StyleBoxFlat.new(); fg.bg_color = col; fg.skew = Vector2(0.3, 0)
 	b.add_theme_stylebox_override("background", bg)
 	b.add_theme_stylebox_override("fill", fg)
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return b
 
 func _panel_style(col: Color, alpha := 0.62) -> StyleBoxFlat:
+	# トンマナ：紺の斜めの帯に金の細い縁。キャラ色は左端の太い差し色だけ
 	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.06, 0.05, 0.12, alpha)
-	s.border_color = col
-	s.border_width_left = 4
-	s.set_corner_radius_all(6)
+	s.bg_color = Color(0.05, 0.06, 0.15, alpha + 0.16)
+	s.border_color = Color(0.8, 0.66, 0.4, 0.85)
+	s.set_border_width_all(1)
+	s.border_width_left = 5
+	s.skew = Vector2(0.18, 0)
+	s.shadow_color = Color(0, 0, 0, 0.3); s.shadow_size = 4
 	s.content_margin_left = 10; s.content_margin_right = 10; s.content_margin_top = 6; s.content_margin_bottom = 6
 	return s
 
