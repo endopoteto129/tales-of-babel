@@ -71,13 +71,13 @@ static var _skin_cache := {}
 const WEAPON_MODELS := {
 	"sword": {"path": "res://assets/weapons/sword56.glb", "axis": Vector3(0, 1, 0), "side": Vector3(1, 0, 0)},
 	"rod": {"path": "res://assets/weapons/rod56.glb", "axis": Vector3(0, 1, 0), "side": Vector3(1, 0, 0)},
-	"gun": {"path": "res://assets/weapons/gun56.glb", "axis": Vector3(0, 1, 0), "side": Vector3(-1, 0, 0)},
+	"gun": {"path": "res://assets/weapons/gun56.glb", "axis": Vector3(1, 0, 0), "side": Vector3(0, -1, 0)},
 }
 # 動きの使う区間 [開始秒, 終了秒]。構えや戻りが長い動きは、当たる瞬間がゲームの当たり判定と合うよう切り出す
 const CLIP_SEG := {
 	"ual1/Punch_Jab": [0.15, 0.7], "ual1/Punch_Cross": [0.3, 0.8], "ual2/Melee_Hook": [0.0, 0.47],
 	"ual1/Sword_Attack": [0.3, 1.2], "ual2/Sword_Regular_C": [0.0, 1.1], "ual2/Sword_Regular_A": [0.0, 0.43],
-	"ual2/Sword_Regular_B": [0.0, 0.53], "ual1/Spell_Simple_Shoot": [0.0, 0.5], "ual1/Pistol_Shoot": [0.0, 0.45],
+	"ual2/Sword_Regular_B": [0.0, 0.53], "ual1/Spell_Simple_Shoot": [0.0, 0.5], "ual1/Pistol_Shoot": [0.0, 0.45], "toba/dual_shoot": [0.0, 0.45],
 	"ual1/Roll": [0.0, 1.2],
 }
 static var _libs := {}
@@ -234,6 +234,8 @@ func _use_vrm(char_id: String) -> void:
 		var B := sk.get_bone_global_rest(bi).basis.orthonormalized()
 		var D := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
 		var sx := -1.0 if side[0] == "RightHand" else 1.0
+		if look.weapon == "gun":   # 銃口は指の向き、グリップは小指の側
+			D = Basis(Vector3(0, -sx, 0), Vector3(-sx, 0, 0), Vector3(0, 0, -1))
 		w.transform = Transform3D(B.inverse() * D * Basis.from_euler(WEAPON_ROT * PI / 180.0), B.inverse() * (WEAPON_POS * Vector3(sx, 1, 1)))
 	if WEAPON_MODELS.has(look.weapon):
 		for w in [weapon, weapon_l]:
@@ -248,6 +250,12 @@ func _use_vrm(char_id: String) -> void:
 			_libs[lib] = (src.get_node("AnimationPlayer") as AnimationPlayer).get_animation_library("")
 			src.free()
 		ap.add_animation_library(lib, _libs[lib])
+	if rigged and look.weapon == "gun":
+		if not _libs.has("toba"):
+			var al := AnimationLibrary.new()
+			al.add_animation("dual_shoot", _dual_shoot(vrm.find_children("*", "Skeleton3D", true, false)[0]))
+			_libs["toba"] = al
+		ap.add_animation_library("toba", _libs["toba"])
 	_overlay = ShaderMaterial.new()
 	_overlay.shader = preload("res://shaders/flash_overlay.gdshader")
 	for mi in vrm.find_children("*", "MeshInstance3D", true, false):
@@ -362,6 +370,56 @@ func _rigged_tick(delta: float) -> void:
 	wind.y = clampf(wind.y, -0.3, 0.3)
 	_cloth.external_force = _cloth.external_force.lerp(wind, minf(1.0, delta * 6.0))
 
+# 二丁拳銃の射撃：元のクリップは両手で1丁を持つ構えで腕が交差するので、足腰だけ借りて両腕を前へ伸ばした動きを作る
+func _dual_shoot(sk: Skeleton3D) -> Animation:
+	var an := (ap.get_animation("ual1/Pistol_Shoot") as Animation).duplicate(true) as Animation
+	var arms := ["Spine", "Chest", "UpperChest", "Neck", "Head"]
+	for sd in ["Left", "Right"]:
+		for b in ["Shoulder", "UpperArm", "LowerArm", "Hand"]: arms.append(sd + b)
+	var hips := sk.get_bone_rest(sk.find_bone("Hips")).basis.get_rotation_quaternion()
+	for i in range(an.get_track_count() - 1, -1, -1):
+		var bn := String(an.track_get_path(i).get_concatenated_subnames())
+		if bn == "Hips" and an.track_get_type(i) == Animation.TYPE_ROTATION_3D:
+			hips = an.rotation_track_interpolate(i, 0.0)
+		if bn in arms:
+			an.remove_track(i)
+	var pre := String(an.track_get_path(0).get_concatenated_names())
+	var put := func(bone: String, keys: Array) -> void:
+		var tr := an.add_track(Animation.TYPE_ROTATION_3D)
+		an.track_set_path(tr, NodePath(pre + ":" + bone))
+		for q in keys: an.rotation_track_insert_key(tr, q[0], q[1])
+	# 上半身は正面へ向け直す：腰のひねりを背骨で打ち消す
+	var root := Quaternion.IDENTITY
+	var up := sk.get_bone_parent(sk.find_bone("Hips"))
+	if up >= 0: root = sk.get_bone_global_rest(up).basis.get_rotation_quaternion()
+	var par := root * hips
+	for b in ["Spine", "Chest", "UpperChest"]:
+		var g := sk.get_bone_global_rest(sk.find_bone(b)).basis.get_rotation_quaternion()
+		put.call(b, [[0.0, par.inverse() * g]])
+		par = g
+	for b in ["Neck", "Head"]:
+		put.call(b, [[0.0, sk.get_bone_rest(sk.find_bone(b)).basis.get_rotation_quaternion()]])
+	for sd in ["Left", "Right"]:
+		var m := 1.0 if sd == "Left" else -1.0   # 骨格空間は +X が左、+Z が前
+		var sh := sk.get_bone_global_rest(sk.find_bone(sd + "Shoulder")).basis.get_rotation_quaternion()
+		put.call(sd + "Shoulder", [[0.0, sk.get_bone_rest(sk.find_bone(sd + "Shoulder")).basis.get_rotation_quaternion()]])
+		var dirs := {"UpperArm": Vector3(0.22 * m, -0.30, 1.0), "LowerArm": Vector3(-0.10 * m, 0.14, 1.0), "Hand": Vector3(0.0, 0.0, 1.0)}
+		var roll := {"UpperArm": 35.0, "LowerArm": 65.0, "Hand": 90.0}
+		var kick := {"UpperArm": 5.0, "LowerArm": 16.0, "Hand": 30.0}
+		var d0 := 0.0 if sd == "Right" else 0.09   # 右、左の順に撃つ
+		var ks := {"UpperArm": [], "LowerArm": [], "Hand": []}
+		for q in [[0.0, 0.0], [0.03 + d0, 0.0], [0.07 + d0, 1.0], [0.20 + d0, 0.15], [0.34 + d0, 0.0]]:
+			var pg := sh
+			for b in ["UpperArm", "LowerArm", "Hand"]:
+				var g0 := sk.get_bone_global_rest(sk.find_bone(sd + b)).basis.get_rotation_quaternion()
+				var dir: Vector3 = (dirs[b] as Vector3).normalized()
+				var g := Quaternion(Vector3.RIGHT, deg_to_rad(-kick[b] * q[1])) * Quaternion(dir, deg_to_rad(roll[b] * ROLL_SIGN * m)) * Quaternion(Vector3(m, 0, 0), dir) * g0
+				ks[b].append([q[0], pg.inverse() * g])
+				pg = g
+		for b in ks: put.call(sd + b, ks[b])
+	return an
+
+const ROLL_SIGN := -1.0
 func _model_weapon(w: Node3D, d: Dictionary) -> void:
 	if not ResourceLoader.exists(d.path):
 		return
@@ -410,7 +468,7 @@ func _vrm_anim() -> void:
 	else:
 		c = CLIPS[anim]
 		var n := int(anim.right(1)) if anim.right(1).is_valid_int() else 1
-		if look.weapon == "gun" and anim.begins_with("atk"): c = "ual1/Pistol_Shoot"
+		if look.weapon == "gun" and (anim.begins_with("atk") or anim == "shoot"): c = "toba/dual_shoot" if ap.has_animation("toba/dual_shoot") else "ual1/Pistol_Shoot"
 		if look.weapon == "fists" and anim.begins_with("atk"): c = ["ual1/Punch_Jab", "ual1/Punch_Cross", "ual2/Melee_Hook", "ual1/Punch_Cross"][clamp(n - 1, 0, 3)]
 		if look.weapon == "rod" and anim.begins_with("atk"): c = "ual1/Spell_Simple_Shoot"
 		if look.weapon == "fists":
