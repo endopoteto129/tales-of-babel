@@ -96,6 +96,37 @@ func setup(char_id: String) -> Humanoid:
 	scale = Vector3.ONE * float(look.height)
 	return self
 
+# コンセプトアートの色に塗り替えた服・髪のテクスチャ（art_src/tools/vrm_recolor.py で作成）
+const RECOLOR := {
+	"ren": ["N00_007_01_Tops_01_CLOTH_01", "N00_001_02_Bottoms_01_CLOTH", "N00_000_Hair_00_HAIR"],
+	"john": ["N00_007_01_Tops_01_CLOTH_01", "N00_007_01_Tops_01_CLOTH_02"],
+	"sona": ["N00_000_Hair_00_HAIR", "N00_007_03_Tops_01_CLOTH_01", "N00_007_03_Tops_01_CLOTH_02", "N00_007_03_Tops_01_CLOTH_03", "N00_007_03_Tops_01_CLOTH_04", "N00_007_03_Tops_01_CLOTH_05"],
+}
+static var _recolor_cache := {}
+
+func _recolor(char_id: String) -> void:
+	for mi in vrm.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		for i in mesh.get_surface_count():
+			var m := mesh.surface_get_material(i) as ShaderMaterial
+			if m == null:
+				continue
+			for key in RECOLOR[char_id]:
+				if not m.resource_name.begins_with(key):
+					continue
+				var ck: String = char_id + "/" + key
+				if not _recolor_cache.has(ck):
+					var path := "res://assets/models/recolor/%s/%s.png" % [char_id, key]
+					if not ResourceLoader.exists(path):
+						continue
+					var tex: Texture2D = load(path)
+					var m2 := m.duplicate() as ShaderMaterial
+					m2.set_shader_parameter("_MainTex", tex)
+					if m2.get_shader_parameter("_ShadeTexture") != null:
+						m2.set_shader_parameter("_ShadeTexture", tex)
+					_recolor_cache[ck] = m2
+				(mi as MeshInstance3D).set_surface_override_material(i, _recolor_cache[ck])
+
 func _use_vrm(char_id: String) -> void:
 	# コード製の体は隠し、関節（ピボット）と武器だけ残す。武器はVRMの手の骨に付け替える
 	for mi in find_children("*", "MeshInstance3D", true, false):
@@ -110,6 +141,8 @@ func _use_vrm(char_id: String) -> void:
 	vrm.rotation_degrees.y = 180.0   # VRMは+Z向き、ゲームは-Z向き
 	if HIDE_SKIN.has(char_id):
 		_hide_skin(char_id)
+	if RECOLOR.has(char_id):
+		_recolor(char_id)
 	var sk: Skeleton3D = vrm.find_children("*", "Skeleton3D", true, false)[0]
 	for side in [["RightHand", weapon], ["LeftHand", weapon_l]]:
 		if side[1] == null:
