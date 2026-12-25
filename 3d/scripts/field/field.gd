@@ -653,6 +653,60 @@ func _hill() -> void:
 	_chest(root, "chest_hill")
 
 # 谷の斜面の森：道の縁は茂み・シダ・岩、その奥に木。見晴らしの先は低い茂みだけにして見通す
+# 古代の遺跡（塔の中の草原に残る石造り）：折れた柱・アーチ・崩れた壁。手描きの石テクスチャ
+static var _stone_m: ShaderMaterial
+func _stone_mat() -> ShaderMaterial:
+	if _stone_m == null:
+		_stone_m = Toon.mat(Color(0.78, 0.75, 0.68), 0.012)
+		_stone_m.set_shader_parameter("paint_tex", load("res://assets/painted/stone.png"))
+		_stone_m.set_shader_parameter("paint", 1.0)
+		_stone_m.set_shader_parameter("paint_scale", 0.45)
+		_stone_m.set_shader_parameter("shade", Color(0.6, 0.6, 0.8))
+	return _stone_m
+
+func _stone_box(p: Node3D, size: Vector3, at: Vector3, rot := Vector3.ZERO) -> void:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new(); bm.size = size
+	mi.mesh = bm
+	mi.material_override = _stone_mat()
+	mi.position = at
+	mi.rotation = rot
+	p.add_child(mi)
+
+func _pillar(p: Node3D, at: Vector3, h: float, rng: RandomNumberGenerator) -> void:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new(); cm.top_radius = 0.42; cm.bottom_radius = 0.48; cm.height = h; cm.radial_segments = 10
+	mi.mesh = cm
+	mi.material_override = _stone_mat()
+	mi.position = at + Vector3(0, h * 0.5, 0)
+	p.add_child(mi)
+	_stone_box(p, Vector3(1.2, 0.35, 1.2), at + Vector3(0, 0.1, 0), Vector3(0, rng.randf() * PI, 0))   # 台座
+
+func _ruin(root: Node3D, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var r := Node3D.new()
+	r.position = at - Vector3(0, 0.25, 0)
+	r.rotation.y = rng.randf() * TAU
+	root.add_child(r)
+	match rng.randi() % 3:
+		0:
+			# 折れた柱が2〜3本
+			for k in rng.randi_range(2, 3):
+				_pillar(r, Vector3(k * 2.4 - 2.4, 0, rng.randf_range(-0.4, 0.4)), rng.randf_range(1.2, 4.2), rng)
+		1:
+			# アーチ（2本柱に梁。片側が少し崩れている）
+			var h := rng.randf_range(3.6, 4.6)
+			_pillar(r, Vector3(-1.6, 0, 0), h, rng)
+			_pillar(r, Vector3(1.6, 0, 0), h * rng.randf_range(0.7, 1.0), rng)
+			_stone_box(r, Vector3(4.4, 0.7, 1.0), Vector3(0, h + 0.3, 0), Vector3(0, 0, rng.randf_range(-0.08, 0.08)))
+		_:
+			# 崩れた石壁：段ごとに短くなる石積み
+			var w := rng.randf_range(3.0, 5.0)
+			for k in 4:
+				var lw := w * (1.0 - k * rng.randf_range(0.12, 0.25))
+				_stone_box(r, Vector3(lw, 0.8, 0.9), Vector3(rng.randf_range(-0.3, 0.3), 0.4 + k * 0.8, 0))
+	for k in rng.randi_range(1, 3):
+		_stone_box(r, Vector3(0.8, 0.5, 0.6) * rng.randf_range(0.6, 1.2), Vector3(rng.randf_range(-3, 3), 0.15, rng.randf_range(-1.5, 1.5)), Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * PI, rng.randf_range(-0.3, 0.3)))   # 落ちた石材
+
 func _forest() -> void:
 	var root := Node3D.new()
 	add_child(root)
@@ -684,8 +738,12 @@ func _forest() -> void:
 					var nm: String = edge[rng.randi() % edge.size()]
 					Arena._place(root, nm, Vector3(px, -0.1, pz), rng.randf() * TAU, rng.randf_range(0.9, 1.5) if not nm.begins_with("Rock") else rng.randf_range(0.8, 1.4))
 			elif not open or rng.randf() < 0.2:
-				if rng.randf() < 0.82:
+				# キーアートの開けた草原：木は減らして間を空け、ところどころに古代の遺跡を置く
+				var rr := rng.randf()
+				if rr < 0.5:
 					Arena._place(root, trees[rng.randi() % trees.size()], Vector3(px, -0.3, pz), rng.randf() * TAU, rng.randf_range(1.2, 2.0))
+				elif rr < 0.58 and o > 5.0:
+					_ruin(root, Vector3(px, Terrain.ground(px, pz), pz), rng)
 		x += stp
 	# 崖（急斜面）には大小の岩を埋め込む：のっぺりした土の壁に見せない
 	var rocks := ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]

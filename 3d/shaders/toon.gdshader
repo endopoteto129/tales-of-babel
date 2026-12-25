@@ -25,7 +25,7 @@ void fragment() {
 	if (paint > 0.0) {
 		vec3 w = pow(tp_nrm, vec3(4.0)); w /= (w.x + w.y + w.z);
 		vec3 t = texture(paint_tex, tp_pos.zy * paint_scale).rgb * w.x + texture(paint_tex, tp_pos.xz * paint_scale).rgb * w.y + texture(paint_tex, tp_pos.xy * paint_scale).rgb * w.z;
-		ALBEDO = mix(albedo.rgb, albedo.rgb * t * 1.55, paint);
+		ALBEDO = mix(albedo.rgb, albedo.rgb * t * 1.25, paint);
 	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
