@@ -614,7 +614,7 @@ static func _spire(root: Node3D) -> void:
 static func _tower(root: Node3D) -> void:
 	var wall := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
-	cm.top_radius = 190.0; cm.bottom_radius = 190.0; cm.height = 160.0; cm.radial_segments = 48
+	cm.top_radius = 190.0; cm.bottom_radius = 190.0; cm.height = 120.0; cm.radial_segments = 48   # 画風C：上に紺の空が広く見える高さ
 	cm.cap_top = false; cm.cap_bottom = false
 	cm.flip_faces = true   # 内側から見る（負の拡大だと裏面扱いで消えていた）
 	wall.mesh = cm
@@ -628,9 +628,9 @@ static func _tower(root: Node3D) -> void:
 		m.set_shader_parameter("uv_tex", load(wall_tex))
 		m.set_shader_parameter("use_uv", 1.0)
 		m.set_shader_parameter("uv_scale", Vector2(8.0, 1.0))
-		m.set_shader_parameter("shade", Color(0.55, 0.58, 0.85))
+		m.set_shader_parameter("shade", Color(0.42, 0.45, 0.8))
 	wall.material_override = m
-	wall.position.y = 60.0
+	wall.position.y = 40.0
 	root.add_child(wall)
 	# 内壁の横帯（階層の継ぎ目）。絵を貼った壁では絵の中に段があるので出さない
 	for k in (0 if painted_wall else 4):

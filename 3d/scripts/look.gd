@@ -67,17 +67,17 @@ static func setup_env(e: Environment, sun: DirectionalLight3D) -> void:
 	# 空気遠近：遠いものほど空の色に溶ける。低いところに薄い霞
 	e.fog_enabled = true
 	e.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	e.fog_light_color = Color(0.64, 0.68, 0.88)   # 遠景は青紫の霞
+	e.fog_light_color = Color(0.86, 0.8, 0.68)   # 画風C：遠景は金がかったクリームの霞（青紫だと内壁が桃色に濁った）
 	e.fog_light_energy = 1.0
 	e.fog_sun_scatter = 0.25
-	e.fog_density = 0.0028
-	e.fog_aerial_perspective = 0.55
+	e.fog_density = 0.0018
+	e.fog_aerial_perspective = 0.3
 	e.fog_sky_affect = 0.12
 	e.fog_height = 1.5
 	e.fog_height_density = 0.01
 	e.volumetric_fog_enabled = true
 	e.volumetric_fog_density = 0.0025
-	e.volumetric_fog_albedo = Color(0.9, 0.92, 1.0)
+	e.volumetric_fog_albedo = Color(1.0, 0.95, 0.85)
 	e.volumetric_fog_anisotropy = 0.6
 	e.volumetric_fog_length = 70.0
 	e.volumetric_fog_sky_affect = 0.0
