@@ -23,9 +23,8 @@ const MODELS := {
 	# 設定画から直接作ったモデル（art_src/models/beast56）。toon=専用シェーダーとアトラスで描く
 	"wolf": {"path": "res://assets/enemies/wolf56.glb", "scale": 1.0, "yaw": 180.0, "y": 0.0, "toon": "res://assets/enemies/wolf56_atlas.png",
 		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt"}},
-	"bat": {"path": "res://assets/enemies/Bat.fbx", "scale": 0.3, "yaw": 180.0, "y": 0.0,
-		"clips": {"idle": "BatArmature|Bat_Flying", "walk": "BatArmature|Bat_Flying", "windup": "BatArmature|Bat_Attack",
-			"attack": "BatArmature|Bat_Attack2", "hurt": "BatArmature|Bat_Hit", "die": "BatArmature|Bat_Death"}},
+	"bat": {"path": "res://assets/enemies/bat56.glb", "scale": 1.0, "yaw": 180.0, "y": -0.81, "toon": "res://assets/enemies/bat56_atlas.png",
+		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt"}},
 	"golem": {"path": "res://assets/enemies/golem.gltf", "scale": 1.9, "yaw": 180.0, "y": -1.1, "plain": Color(0.44, 0.52, 0.4),
 		"clips": {"idle": "walk", "walk": "walk", "windup": "heavy_hit", "attack": "heavy_hit", "hurt": "hurt"}},
 }
@@ -372,8 +371,8 @@ func _process(delta: float) -> void:
 			var f := 16.0 if anim != "windup" else 26.0
 			for i in wings.size():
 				wings[i].rotation_degrees.z = sin(t * f) * 40 * (1 if i == 0 else -1)
-			var y := 1.3 + sin(t * 3.0) * 0.12
-			if anim == "attack": y = 0.7
+			var y := 1.4 + sin(t * 3.0) * 0.1
+			if anim == "attack": y = 1.05
 			body.position.y = lerp(body.position.y, y, k)
 		"wisp":
 			var y := 1.5 + sin(t * 2.2) * 0.18

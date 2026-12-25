@@ -29,6 +29,8 @@ ar=np.linalg.norm(np.cross(VV[FF[:,1]]-VV[FF[:,0]],VV[FF[:,2]]-VV[FF[:,0]]),axis
 rx=lambda a:Ro.from_euler('x',a,degrees=True)
 def solve(p):
     q={n:Ro.identity() for n in B}; t={n:C(J[n])-(C(J[par[n]]) if par[n] else 0) for n in B}
+    if hasattr(c,'pose'):   # 骨ごとの角度(x,y,z)をそのまま使うモデル
+        t['Hips']=t['Hips']+C(p['root']); q.update({n:Ro.from_euler('xyz',v,degrees=True) for n,v in p.items() if n!='root'}); return q,t
     t['Hips']=t['Hips']+C(p['root']); q['Hips']=Ro.from_euler('zx',[p['roll'],p['pitch']],degrees=True); q['Chest']=rx(p['chest']); q['Neck']=Ro.from_euler('yx',[p['yaw'],p['neck']],degrees=True); q['Head']=Ro.from_euler('yx',[p['yaw']*.5,p['head']],degrees=True)
     for i in range(5): q['T%d'%i]=Ro.from_euler('yx',[p['wag'][i],p['tail'][i]],degrees=True)
     G={}
