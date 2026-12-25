@@ -97,7 +97,7 @@ const ENEMIES := {
 			{"id": "ray", "name": "灯火の矢", "range": 9.0, "windup": 0.9, "active": 0.2, "recovery": 0.8, "power": 1.0, "shape": "line", "size": 1.2, "length": 9.0, "cool": 2.6},
 			{"id": "flare", "name": "明滅", "range": 2.6, "windup": 0.7, "active": 0.2, "recovery": 0.9, "power": 0.9, "shape": "circle", "size": 3.2, "offset": 0.0, "cool": 3.0},
 		]},
-	"golem": {"name": "苔むしたゴーレム", "model": "golem", "hp": 5200, "atk": 80, "speed": 2.2, "radius": 1.2, "type": "armor", "armor": 100.0,
+	"golem": {"name": "苔むしたゴーレム", "model": "golem", "hp": 5200, "atk": 80, "speed": 2.2, "radius": 1.5, "type": "armor", "armor": 100.0,
 		"attacks": [
 			{"id": "slam", "name": "岩拳", "range": 3.2, "windup": 1.1, "active": 0.2, "recovery": 1.2, "power": 1.6, "shape": "circle", "size": 3.6, "offset": 1.8, "cool": 2.4},
 		]},

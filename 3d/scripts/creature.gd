@@ -328,7 +328,7 @@ func _process(delta: float) -> void:
 	if flash > 0.0:
 		flash = max(0.0, flash - delta * 6.0)
 		for m in _mats:
-			m.set_shader_parameter("flash", flash * (0.35 + 0.4 * flash))
+			m.set_shader_parameter("flash", flash * (0.12 + 0.26 * flash))
 	var k := 1.0 - exp(-delta * 14.0)
 	if model:
 		_model_anim()

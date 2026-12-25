@@ -6,7 +6,7 @@ def body():
     b=Body()
     b.add([(0,20,262,52,62),(0,-60,268,56,66),(0,-140,278,50,58),(0,-205,292,46,48),(0,-245,300,34,38)],12)   # 胴
     b.add([(0,20,275,50,58),(0,75,300,42,54),(0,125,345,36,44),(0,150,362,34,38)],14)                          # 首
-    b.add([(0,148,366,36,36),(0,180,368,30,29)],10); b.add([(0,180,356,22,22),(0,212,346,15,15),(0,240,342,10.5,10)],10); b.add([(22,160,352,18,22),(26,140,350,16,24)],10); b.add([(-22,160,352,18,22),(-26,140,350,16,24)],10)
+    b.add([(0,148,366,36,36),(0,180,368,30,29)],10); b.add([(0,180,358,22,20),(0,212,350,15,11.5),(0,240,345,10.5,7.5)],8); b.add([(22,160,352,18,22),(26,140,350,16,24)],10); b.add([(-22,160,352,18,22),(-26,140,350,16,24)],10)
     for m in (1,-1):
         b.add([(m*40,36,262,26,46),(m*46,30,215,24,34),(m*49,23,182,18,22),(m*51,26,130,13.5,16),(m*52,28,80,12.5,15),(m*53,34,42,14,16)],12)
         b.add([(m*53,40,24,21,20),(m*54,64,17,21,15)],8)
@@ -76,10 +76,14 @@ def parts():
         for off,w,mt,s in ((0,46,'tuft',1.0),(15,27,'earin',.80)):
             base=np.array([m*25,146+off,388.]); tip=base+np.array([m*17,-6,72])*s; T([base-np.array([0,0,10]),base+np.array([m*13,3,32])*s,tip],(m*.25,1,.1),w,mt,'head',th=0.14 if off else 0.42,wide=0.28)
     # 鼻、口の線、目
+    jb=Body().add([(0,172,347,12,7),(0,200,337,12,7),(0,229,335,8,5)],5); v,f,n=jb.mesh(2.2,.6); q=Part('jaw',v,f,'side',np.stack([(330-v[:,1])/1000,1-(479-v[:,2])/500],1),n,.8); q.grp='jaw'; P.append(q)   # 下あご。閉じているときは上あごに隠れる
+    mb=Body().add([(0,172,346,12,7),(0,205,342,10,3.5),(0,226,340,6,2)],3); v,f,n=mb.mesh(2,.6); q=Part('tongue',v,f,'tongue',None,n,0.); q.grp='jaw'; P.append(q)
+    for m in (1,-1):
+        for x,y,z,L,g,s in ((7.5,234,343,13,'head',-1),(6.5,226,338,10,'jaw',1),(11,216,344,7,'head',-1),(12.5,204,345,7,'head',-1),(9,212,338,6,'jaw',1)): q=tuft([(m*x,y,z-s*3),(m*x,y+1,z+s*L*.5),(m*x*.95,y-1,z+s*L)],(m*.4,1,0),5.5 if L>9 else 4.5,'white',th=.5,n=6,wide=.12,ol=.3,name='tooth'); q.grp=g; P.append(q)
     nb=Body().add([(4.5,250,347,6.5,5.5),(-4.5,250,347,6.5,5.5)],4); v,f,n=nb.mesh(1.6,0.6); P.append(Part('nose',v,f,'dark',None,n,0.5))
     for m in (1,-1):
         l=[]
-        for y,z in ((243,339),(234,336.5),(222,335.5),(208,336),(196,339),(187,346)): p,nn=b.hit((m*70,y,z),(-m,0,0)); l.append((p,nn))
+        for y,z in ((243,341.5),(234,341),(222,341.5),(208,343),(196,346),(187,351)): p,nn=b.hit((m*70,y,z),(-m,0,0)); l.append((p,nn))
         from cloth import ribbon
         P+=ribbon('mouth',np.array([p for p,_ in l]),np.array([n for _,n in l]),2.0,0.8,'dark',0.0); P+=eye(b,m)
         # 爪
@@ -93,11 +97,11 @@ def parts():
 def specs():
     S={'side':{'tex':'/tmp/wolf_side.png','mul':'#7f7da8','th':0.02}}
     for n,m in (('tuft','#7f7da8'),('tuftw','#7f7da8'),('tuftc','#c0a0a4')): S[n]={'tex':'/tmp/wolf_%s.png'%n,'mul':m,'th':0.05}
-    for n,b,s in (('dark','#1d2036','#14152a'),('eye','#ffc233','#e0921e'),('white','#fffaf0','#fffaf0'),('earin','#e6c3b4','#a8848a'),('cr_lit','#ffe49a','#e9b650'),('cr_mid','#efb142','#c97a34'),('cr_dark','#d2693f','#9c3a3c')): S[n]={'base':b,'shade':s,'th':0.02}
+    for n,b,s in (('dark','#1d2036','#14152a'),('eye','#ffc233','#e0921e'),('white','#fffaf0','#fffaf0'),('tongue','#b8505c','#7a3348'),('earin','#e6c3b4','#a8848a'),('cr_lit','#ffe49a','#e9b650'),('cr_mid','#efb142','#c97a34'),('cr_dark','#d2693f','#9c3a3c')): S[n]={'base':b,'shade':s,'th':0.02}
     return S
 # ---------- 骨と動き（export.py が使う）
 SC=1.05/340; NAME='wolf'; SZ={'side':(2000,1000)}
-BONES=[('Root',None,(0,0,0)),('Hips','Root',(0,-215,295)),('Spine','Hips',(0,-140,282)),('Chest','Spine',(0,-40,275)),('Neck','Chest',(0,60,300)),('Head','Neck',(0,142,362))]
+BONES=[('Root',None,(0,0,0)),('Hips','Root',(0,-215,295)),('Spine','Hips',(0,-140,282)),('Chest','Spine',(0,-40,275)),('Neck','Chest',(0,60,300)),('Head','Neck',(0,142,362)),('Jaw','Head',(0,170,350))]
 LEG={}
 for m,s in ((1,'L'),(-1,'R')):
     BONES+=[('F1'+s,'Chest',(m*45,30,240)),('F2'+s,'F1'+s,(m*50,20,186)),('F3'+s,'F2'+s,(m*52,30,52)),('H1'+s,'Hips',(m*42,-222,292)),('H2'+s,'H1'+s,(m*50,-226,212)),('H3'+s,'H2'+s,(m*67,-304,146)),('H4'+s,'H3'+s,(m*73,-306,42))]
@@ -112,7 +116,7 @@ def weight(p,bi):
         q=np.array(_tl+[(0,-606,98)],float); y=np.stack([np.linalg.norm(V[:,1:]-c,axis=1) for c in path3(q,51)[:,1:]],1).argmin(1)/10.
         for i in range(5): W[:,bi['T%d'%i]]=np.maximum(0,1-np.abs(np.clip(y,0.5,4.5)-0.5-i))
         return W
-    fix={'head':'Head','mane0':'Neck','chest':'Chest','ff1':'F3L','ff-1':'F3R','hf1':'H4L','hf-1':'H4R'}
+    fix={'head':'Head','jaw':'Jaw','mane0':'Neck','chest':'Chest','ff1':'F3L','ff-1':'F3R','hf1':'H4L','hf-1':'H4R'}
     if g in fix: W[:,bi[fix[g]]]=1; return W
     R=V if g=='skin' else np.repeat(p.root[None],len(V),0)
     for n,a,b,r in SEG:
@@ -123,16 +127,16 @@ def weight(p,bi):
 def rest(): return dict(root=(0,0,0),pitch=0,chest=0,neck=0,head=0,yaw=0,roll=0,tail=[0]*5,wag=[0]*5,**{k:(0,0,0) for k in ('FL','FR','HL','HR')})
 def clips():   # 名前: (長さ, [(時刻, 姿勢)])。足は休止位置からのずれ(y,z)と爪先の傾き
     S,Cs=np.sin,np.cos; O={}
-    def mk(**k): d=rest(); d.update(k); return d
+    def mk(jaw=0,**k): d=rest(); d.update(k); d['x']={'Jaw':(jaw,0,0)}; return d
     n=12; O['idle']=(2.4,[(2.4*i/n,mk(root=(0,0,-2.5+2.5*Cs(a)),chest=1.5*S(a),neck=2*S(a-.6),head=-2*S(a-1.0),yaw=3*S(a),tail=[4*S(a-.5*j) for j in range(5)],wag=[7*S(a-.7*j) for j in range(5)])) for i in range(n+1) for a in [2*np.pi*i/n]])
     def step(f,st,h):   # f:0..1  前半は接地して後ろへ、後半は持ち上げて前へ
         f%=1
         return (st*(1-4*f),0,0) if f<0.5 else (-st+2*st*(1-Cs((f-.5)*2*np.pi))/2,h*S((f-.5)*2*np.pi),32*S((f-.5)*2*np.pi))
     n=16; O['walk']=(0.56,[(0.56*i/n,mk(root=(0,0,-14+7*Cs(4*np.pi*f+.6)),pitch=2.5*S(4*np.pi*f),neck=6+3*S(4*np.pi*f),head=-4-3*S(4*np.pi*f),FL=step(f,62,48),HR=step(f+.04,62,44),FR=step(f+.5,62,48),HL=step(f+.54,62,44),tail=[6-2*j+4*S(4*np.pi*f-.6*j) for j in range(5)],wag=[5*S(2*np.pi*f-.7*j) for j in range(5)])) for i in range(n+1) for f in [i/n]])
-    cr=mk(root=(0,-34,-62),pitch=9,chest=4,neck=14,head=-24,FL=(24,0,0),FR=(10,0,0),HL=(-6,0,0),HR=(8,0,0),tail=[14,8,2,-4,-6])
+    cr=mk(8,root=(0,-34,-62),pitch=9,chest=4,neck=14,head=-24,FL=(24,0,0),FR=(10,0,0),HL=(-6,0,0),HR=(8,0,0),tail=[14,8,2,-4,-6])
     O['windup']=(0.42,[(0,rest()),(0.20,cr),(0.42,dict(cr,root=(0,-44,-72),pitch=11))])
-    lp=mk(root=(0,56,24),pitch=-15,chest=-9,neck=-6,head=10,FL=(120,96,-30),FR=(98,74,-30),HL=(-66,-4,40),HR=(-52,0,34),tail=[22,10,4,0,-4])
-    bt=mk(root=(0,78,-34),pitch=11,chest=5,neck=16,head=16,FL=(86,0,0),FR=(66,0,0),HL=(24,0,10),HR=(6,0,10),tail=[16,10,6,2,0])
+    lp=mk(34,root=(0,56,24),pitch=-15,chest=-9,neck=-6,head=10,FL=(120,96,-30),FR=(98,74,-30),HL=(-66,-4,40),HR=(-52,0,34),tail=[22,10,4,0,-4])
+    bt=mk(6,root=(0,78,-34),pitch=11,chest=5,neck=16,head=16,FL=(86,0,0),FR=(66,0,0),HL=(24,0,10),HR=(6,0,10),tail=[16,10,6,2,0])
     O['attack']=(0.62,[(0,cr),(0.11,lp),(0.22,bt),(0.36,dict(bt,root=(0,66,-38))),(0.62,rest())])
-    hu=mk(root=(0,-26,-22),pitch=-7,chest=-8,neck=-20,head=24,yaw=16,roll=7,FL=(16,14,20),tail=[-10,6,8,6,4]); O['hurt']=(0.4,[(0,rest()),(0.07,hu),(0.2,dict(hu,root=(0,-22,-20))),(0.4,rest())])
+    hu=mk(16,root=(0,-26,-22),pitch=-7,chest=-8,neck=-20,head=24,yaw=16,roll=7,FL=(16,14,20),tail=[-10,6,8,6,4]); O['hurt']=(0.4,[(0,rest()),(0.07,hu),(0.2,dict(hu,root=(0,-22,-20))),(0.4,rest())])
     return O

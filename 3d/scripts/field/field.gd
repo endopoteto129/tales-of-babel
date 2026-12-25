@@ -74,7 +74,7 @@ var party: Array = []          # Humanoid（先頭がレン）
 var roster: Array = []         # party と同じ順のキャラid
 var pots: Creature
 var nine: Humanoid
-const HELD := Vector3(0, -1.3, 0.2)   # 爪の間に胸が来る高さ
+const HELD := Vector3(0, -1.0, 0.34)   # 背中から掴まれ、頭と体が爪の前に見える位置
 var beast: Creature            # ナイン救出の場面だけに出る、弱った巨獣
 var nine_held := false
 var trail: Array = []          # レンの足跡（ついてくる仲間用）
@@ -1612,7 +1612,7 @@ func _rescue() -> void:
 	_shot(ren.global_position + Vector3(-1.0, 1.0, 1.6), beast.claw_point() + Vector3(0, -1.0, 0.8), 0.0)
 	await _say("pots", "警告。ナインが捕獲されました。")
 	# レンの寄り
-	_shot(ren.global_position + Vector3(-1.4, 1.7, 2.2), ren.global_position + Vector3(0, 1.5, 0), 0.0)
+	_shot(ren.global_position + Vector3(0.75, 1.35, -1.7), ren.global_position + Vector3(-0.25, 1.42, 0), 0.0)
 	await _say("ren", "――ナインを、離せ！！")
 	# 一閃：踏み込み → 赤い閃光 → 腕が落ちる
 	ren.play("atk4", 0.6)
