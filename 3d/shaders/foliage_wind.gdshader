@@ -28,6 +28,8 @@ void vertex() {
 
 void fragment() {
 	vec4 c = texture(albedo_tex, UV) * tint;
+	// 葉の塊に手描きの筆致（黄緑の明部と青緑の影のむら）を乗せる
+	c.rgb *= mix(vec3(0.86, 0.94, 0.8), vec3(1.12, 1.08, 0.86), smoothstep(0.35, 0.75, fract(sin(dot(floor(UV * 9.0), vec2(12.9, 78.2))) * 43758.5)));
 	ALBEDO = c.rgb;
 	if (c.a < cutoff) discard;
 	ROUGHNESS = 0.97;   // 画面仕上げの輪郭線を植物には引かない目印

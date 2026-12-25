@@ -622,7 +622,7 @@ func _bridge() -> void:
 static var _rock_m: Material
 func _rock_mat(n: Node) -> void:
 	if _rock_m == null:
-		_rock_m = Toon.mat(Color(0.5, 0.49, 0.46), 0.01)
+		_rock_m = Toon.rock_mat()
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).material_override = _rock_m
 
@@ -658,7 +658,7 @@ func _forest() -> void:
 	add_child(root)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
-	var trees := ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "CommonTree_5", "Pine_1", "Pine_2", "Pine_3", "TwistedTree_1", "CommonTree_2"]
+	var trees := ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "CommonTree_5", "Pine_1", "Pine_2", "Pine_3", "CommonTree_4", "CommonTree_2"]
 	var edge := ["Bush_Common", "Bush_Common_Flowers", "Fern_1", "Plant_1_Big", "Bush_Common", "Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]
 	var stp := 3.6
 	var x := -50.0

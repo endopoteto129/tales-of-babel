@@ -36,12 +36,14 @@ static func setup_env(e: Environment, sun: DirectionalLight3D) -> void:
 	var sky := Sky.new()
 	var sm := ShaderMaterial.new()
 	sm.shader = load("res://shaders/sky.gdshader")
+	sm.set_shader_parameter("pano", load("res://assets/painted/sky_f1.png"))
+	sm.set_shader_parameter("use_pano", 1.0)
 	sky.sky_material = sm
 	e.sky = sky
 	e.background_mode = Environment.BG_SKY
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_sky_contribution = 0.55
-	e.ambient_light_color = Color(0.6, 0.66, 0.86)
+	e.ambient_light_sky_contribution = 0.45
+	e.ambient_light_color = Color(0.58, 0.62, 0.86)
 	e.ambient_light_energy = 0.55
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_AGX
@@ -54,12 +56,12 @@ static func setup_env(e: Environment, sun: DirectionalLight3D) -> void:
 	# 空気遠近：遠いものほど空の色に溶ける。低いところに薄い霞
 	e.fog_enabled = true
 	e.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	e.fog_light_color = Color(0.66, 0.76, 0.92)
+	e.fog_light_color = Color(0.64, 0.68, 0.88)   # 遠景は青紫の霞
 	e.fog_light_energy = 1.0
 	e.fog_sun_scatter = 0.25
 	e.fog_density = 0.0028
 	e.fog_aerial_perspective = 0.55
-	e.fog_sky_affect = 0.35
+	e.fog_sky_affect = 0.12
 	e.fog_height = 1.5
 	e.fog_height_density = 0.01
 	e.volumetric_fog_enabled = true
@@ -86,8 +88,8 @@ static func setup_env(e: Environment, sun: DirectionalLight3D) -> void:
 	e.ssao_light_affect = 0.15
 	e.ssil_enabled = true
 	e.ssil_intensity = 0.8
-	sun.light_color = Color(1.0, 0.9, 0.76)
-	sun.light_energy = 1.55
+	sun.light_color = Color(1.0, 0.83, 0.62)   # キーアートの夕方の金色
+	sun.light_energy = 1.7
 	sun.rotation_degrees = Vector3(-38, 35, 0)
 	sun.shadow_blur = 1.2
 	sun.light_angular_distance = 1.2

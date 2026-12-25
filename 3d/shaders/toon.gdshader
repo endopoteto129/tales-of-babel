@@ -8,9 +8,25 @@ uniform float rim = 0.28;
 uniform float glow = 0.0;
 uniform float flash = 0.0;          // 被弾フラッシュ
 uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+// 手描きテクスチャを世界座標で3方向から貼る（岩・石材用。コンセプトアートの筆致）
+uniform sampler2D paint_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform float paint = 0.0;
+uniform float paint_scale = 0.3;
+varying vec3 tp_pos;
+varying vec3 tp_nrm;
+
+void vertex() {
+	tp_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	tp_nrm = abs(normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz));
+}
 
 void fragment() {
 	ALBEDO = albedo.rgb;
+	if (paint > 0.0) {
+		vec3 w = pow(tp_nrm, vec3(4.0)); w /= (w.x + w.y + w.z);
+		vec3 t = texture(paint_tex, tp_pos.zy * paint_scale).rgb * w.x + texture(paint_tex, tp_pos.xz * paint_scale).rgb * w.y + texture(paint_tex, tp_pos.xy * paint_scale).rgb * w.z;
+		ALBEDO = mix(albedo.rgb, albedo.rgb * t * 1.55, paint);
+	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	float r = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);

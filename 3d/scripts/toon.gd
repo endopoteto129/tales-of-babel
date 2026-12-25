@@ -7,6 +7,17 @@ static var _outline: Shader = preload("res://shaders/outline.gdshader")
 static var _add: Shader = preload("res://shaders/additive.gdshader")
 static var _cache := {}
 
+# 岩・石材：手描きテクスチャを貼ったトゥーン材質（共通）
+static var _rock_painted: ShaderMaterial
+static func rock_mat() -> ShaderMaterial:
+	if _rock_painted == null:
+		_rock_painted = mat(Color(0.7, 0.67, 0.62), 0.01)
+		_rock_painted.set_shader_parameter("paint_tex", load("res://assets/painted/rock.png"))
+		_rock_painted.set_shader_parameter("paint", 1.0)
+		_rock_painted.set_shader_parameter("paint_scale", 0.35)
+		_rock_painted.set_shader_parameter("shade", Color(0.62, 0.6, 0.8))
+	return _rock_painted
+
 static func mat(c: Color, outline := 0.012, glow := 0.0, rim := 0.28) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _toon

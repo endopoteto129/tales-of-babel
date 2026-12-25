@@ -2,7 +2,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 
-uniform vec4 root_col : source_color = vec4(0.16, 0.27, 0.13, 1.0);
+uniform vec4 root_col : source_color = vec4(0.27, 0.4, 0.15, 1.0);
 uniform vec4 tip_col : source_color = vec4(0.58, 0.7, 0.3, 1.0);
 uniform vec4 tip_col2 : source_color = vec4(0.7, 0.68, 0.34, 1.0);
 uniform vec4 shade : source_color = vec4(0.5, 0.56, 0.75, 1.0);

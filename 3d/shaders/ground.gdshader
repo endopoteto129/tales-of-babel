@@ -9,6 +9,11 @@ uniform vec4 rock_col : source_color = vec4(0.46, 0.43, 0.4, 1.0);
 uniform vec4 bed_col : source_color = vec4(0.36, 0.33, 0.27, 1.0);
 uniform sampler2D trail_mask : hint_default_black, filter_linear, repeat_disable;
 uniform float use_trail = 0.0;
+// 手描きテクスチャ（コンセプトアートの筆致）。2つの縮尺で重ねて繰り返しを目立たせない
+uniform sampler2D grass_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D path_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float use_paint = 0.0;
 uniform float trail_half = 56.0;
 // 岩肌になる斜面の向き（上向き成分）。フィールドの谷は草の斜面にしたいので低めにする
 uniform float rock_hi = 0.82;
@@ -50,6 +55,13 @@ void fragment() {
 	float mott = noise(wpos.xz * 0.6) * 0.6 + noise(wpos.xz * 3.1) * 0.4;
 	vec3 dirt = path_col.rgb * (0.82 + mott * 0.3);
 	dirt = mix(dirt, g * 0.9, smoothstep(0.55, 0.85, noise(wpos.xz * 2.3)) * (1.0 - pathv) * 0.8);
+	if (use_paint > 0.5) {
+		float mix2 = noise(wpos.xz * 0.07);
+		vec3 gt = mix(texture(grass_tex, wpos.xz / 5.0).rgb, texture(grass_tex, wpos.xz / 13.0 + 0.37).rgb, 0.35 + mix2 * 0.3);
+		g = gt * (0.88 + n * 0.24);
+		vec3 dt = mix(texture(path_tex, wpos.xz / 4.0).rgb, texture(path_tex, wpos.xz / 11.0 + 0.61).rgb, 0.3);
+		dirt = mix(dt * (0.92 + mott * 0.16), g * 0.95, smoothstep(0.6, 0.9, noise(wpos.xz * 2.3)) * (1.0 - pathv) * 0.6);
+	}
 	vec3 col = mix(g, dirt, p);
 	// 起伏のあるフィールド用：急な斜面は岩肌（横縞の地層）、水の下は川底の砂利
 	float strata = noise(vec2(wpos.x * 0.4 + wpos.z * 0.4, wpos.y * 3.5)) * 0.5 + noise(wpos.xz * 1.3) * 0.5;
@@ -57,6 +69,13 @@ void fragment() {
 	// 岩肌の色むら：大きな斑と苔の緑をまぜる（一色の壁に見せない）
 	rock *= mix(0.82, 1.12, noise(wpos.xz * 0.22 + vec2(wpos.y * 0.35)));
 	rock = mix(rock, g * 0.75, smoothstep(0.62, 0.8, noise(wpos.xz * 0.7 + 11.0)) * 0.55);
+	if (use_paint > 0.5) {
+		// 斜面は横から貼る（x と z のどちらに向いているかで切り替え）
+		vec3 rx = texture(rock_tex, vec2(wpos.z, wpos.y) / 4.0).rgb;
+		vec3 rz = texture(rock_tex, vec2(wpos.x, wpos.y) / 4.0).rgb;
+		float bx = smoothstep(0.3, 0.7, abs(normalize(cross(dFdx(wpos), dFdy(wpos))).x));
+		rock = mix(rz, rx, bx) * (0.9 + strata * 0.2);
+	}
 	// 岩棚：高さ0.7mごとの段に、上面は明るく下端は暗い帯（地層の段差に見せる）
 	float ly = wpos.y * 1.45 + noise(wpos.xz * 0.5) * 0.6;
 	float lf = fract(ly);

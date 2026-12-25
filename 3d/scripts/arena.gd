@@ -98,6 +98,16 @@ static func build(root: Node3D) -> void:
 		sun.light_volumetric_fog_energy = 0.6   # 木の影が霧の粗い格子で地面に四角く出るのを抑える
 	if Look.is_pc():
 		Look.setup_env(e, sun)
+	else:
+		# Web版も手描きの空（塔の内壁）を出す
+		var ssm := ShaderMaterial.new()
+		ssm.shader = load("res://shaders/sky.gdshader")
+		ssm.set_shader_parameter("pano", load("res://assets/painted/sky_f1.png"))
+		ssm.set_shader_parameter("use_pano", 1.0)
+		sky.sky_material = ssm
+		sun.light_color = Color(1.0, 0.85, 0.66)
+		e.fog_light_color = Color(0.64, 0.68, 0.88)
+		e.fog_sky_affect = 0.1
 	# 画質の切り分け用（テストのみ）
 	var ua := OS.get_cmdline_user_args()
 	if "--no_vfog" in ua: e.volumetric_fog_enabled = false
@@ -128,8 +138,16 @@ static func _ground(root: Node3D) -> void:
 	mi.mesh = pm
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/ground.gdshader")
+	_paint_ground(m)
 	mi.material_override = m
 	root.add_child(mi)
+
+# コンセプトアートの手描きテクスチャを地面に貼る
+static func _paint_ground(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("grass_tex", load("res://assets/painted/grass.png"))
+	m.set_shader_parameter("path_tex", load("res://assets/painted/path.png"))
+	m.set_shader_parameter("rock_tex", load("res://assets/painted/rock.png"))
+	m.set_shader_parameter("use_paint", 1.0)
 
 # 起伏のある地面：中央 ±54m を 0.5m 格子の高さ場で、その外は平らな帯で囲む
 static func _ground_hf(root: Node3D) -> void:
@@ -173,6 +191,7 @@ static func _ground_hf(root: Node3D) -> void:
 	mi.mesh = st.commit()
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/ground.gdshader")
+	_paint_ground(m)
 	if trail_tex:
 		m.set_shader_parameter("trail_mask", trail_tex)
 		m.set_shader_parameter("use_trail", 1.0)
@@ -340,21 +359,11 @@ static func _grass_pc(root: Node3D) -> void:
 const NAT := "res://assets/nature/"
 const WIND_MATS := ["Leaves", "Leaf", "Grass", "Flower", "Fern", "Plant", "Clover", "Bush"]
 static var _wind_cache := {}
-static var _rock_cache := {}
 
 # 岩の青灰色を、草原と崖の暖かい土色に寄せる（元のテクスチャに色を掛ける）
 static func _warm_rock(n: Node) -> void:
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
-		var mesh: Mesh = (mi as MeshInstance3D).mesh
-		for i in mesh.get_surface_count():
-			var m := mesh.surface_get_material(i) as BaseMaterial3D
-			if m == null:
-				continue
-			if not _rock_cache.has(m):
-				var w := m.duplicate() as BaseMaterial3D
-				w.albedo_color = m.albedo_color * Color(1.3, 1.17, 0.98)
-				_rock_cache[m] = w
-			(mi as MeshInstance3D).set_surface_override_material(i, _rock_cache[m])
+		(mi as MeshInstance3D).material_override = Toon.rock_mat()
 
 # 葉や草花のマテリアルを、風で揺れるシェーダーに差し替える（元テクスチャはそのまま使う）
 static func _windify(n: Node, amp: float) -> void:
@@ -462,7 +471,7 @@ static func _stones(root: Node3D) -> void:
 static func _trees(root: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
-	var trees := ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "CommonTree_5", "CommonTree_1", "CommonTree_3", "TwistedTree_1", "Pine_1", "Pine_2", "Pine_3"]
+	var trees := ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "CommonTree_5", "CommonTree_1", "CommonTree_3", "CommonTree_4", "Pine_1", "Pine_2", "Pine_3"]
 	for i in 70:
 		var a := rng.randf() * TAU
 		var d := rng.randf_range(30.0, 80.0)
