@@ -302,7 +302,8 @@ static func _grass_pc(root: Node3D) -> void:
 				# フィールドでは草の密度にムラ（均一な水玉模様にしない）：大きなノイズで疎な所をつくる
 				if trail.is_valid():
 					var dn := (fn.get_noise_2d(p.x * 0.35 + 91.0, p.y * 0.35 - 37.0) + 1.0) * 0.5
-					if rng.randf() > lerp(0.3, 1.0, smoothstep(0.3, 0.62, dn)):
+					# 疎な所は地面がのぞく（0）〜濃い所（1）まで、強弱をはっきり
+					if rng.randf() > smoothstep(0.32, 0.6, dn):
 						continue
 				var hs: float = lerp(0.75, 1.45, smoothstep(0.25, 0.75, cl)) * (0.85 if r < 21.0 else 1.0) * lerp(0.35, 1.0, edge)
 				if battle_ring:

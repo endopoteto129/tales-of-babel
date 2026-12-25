@@ -336,8 +336,20 @@ func _camp() -> void:
 			var tang := Vector3(-sin(a), 0, cos(a))
 			seat.basis = Basis.looking_at(tang) * Basis(Vector3.RIGHT, PI * 0.5)
 		seat.material_override = wood
+		seat.position.y -= 0.05   # 少し地面に沈めて置いた重みを出す
 		root.add_child(seat)
+		# 丸太・切り株の下の接地影
+		var sp := Vector3(cos(a), 0, sin(a)) * SEAT_R
+		if st.get("stump", false):
+			_blob(root, 0.45, sp)
+		else:
+			var dc_parent := Node3D.new()
+			dc_parent.position = sp
+			dc_parent.rotation.y = -a - PI * 0.5   # 長い影を丸太の向き（接線）にそろえる
+			root.add_child(dc_parent)
+			_blob(dc_parent, 0.42, Vector3.ZERO, 1.0 + 0.7 * st.who.size())
 	_dirt(root, 6.0, 0.6)
+	_blob(root, 0.85)
 	# 炎：揺らめく炎のシェーダーを大小重ね、少しずつずらして立体に見せる（外側→内側の順に）
 	var flames := [[Vector2(0.8, 0.95), Vector3(0, 0.12, 0), 0.75], [Vector2(0.6, 0.78), Vector3(0.12, 0.14, 0.08), 0.9],
 		[Vector2(0.56, 0.72), Vector3(-0.13, 0.13, -0.05), 0.85], [Vector2(0.38, 0.52), Vector3(0, 0.15, 0.02), 1.0]]
@@ -457,7 +469,8 @@ func _symbols() -> void:
 			var c := Creature.new().setup(kinds[j])
 			node.add_child(c)
 			var a := j * TAU / kinds.size()
-			c.position = Vector3(cos(a), 0, sin(a)) * (0.0 if kinds.size() == 1 else 1.6)
+			# 群れの間隔：ゴーレムのいる群れは広く（体が重ならないように）
+			c.position = Vector3(cos(a), 0, sin(a)) * (0.0 if kinds.size() == 1 else (2.4 if kinds.has("golem") else 1.6))
 			if kinds[j] == "bat":
 				c.position.y = 0.0
 			c.rotation.y = randf() * TAU
@@ -469,7 +482,7 @@ func _symbols() -> void:
 
 # 足元の接地影（地面だけに落ちる柔らかい円）。草の上の敵が浮いて見えないように
 static var _blob_tex: Texture2D
-func _blob(c: Node3D, r: float) -> void:
+func _blob(c: Node3D, r: float, at := Vector3.ZERO, stretch := 1.0) -> void:
 	if not Look.is_pc():
 		return
 	if _blob_tex == null:
@@ -485,8 +498,8 @@ func _blob(c: Node3D, r: float) -> void:
 		_blob_tex = gt
 	var dc := Decal.new()
 	dc.texture_albedo = _blob_tex
-	dc.size = Vector3(r * 2.0, 4.0, r * 2.0)
-	dc.position = Vector3(0, 0.3, 0)
+	dc.size = Vector3(r * 2.0 * stretch, 4.0, r * 2.0)
+	dc.position = at + Vector3(0, 0.3, 0)
 	dc.upper_fade = 0.2
 	dc.lower_fade = 0.3
 	dc.cull_mask = 1
@@ -580,6 +593,19 @@ func _bridge() -> void:
 			var b := Vector3(bx + sx * 0.8, Terrain.deck(z1) - 0.14, z1)
 			var beam := Toon.part(root, Toon.box(Vector3(0.14, 0.14, a.distance_to(b) + 0.05)), dark, (a + b) * 0.5)
 			beam.look_at_from_position((a + b) * 0.5, b, Vector3.UP)
+	# 両岸の石の土台：橋のたもとを岩で受けて、板が岸に浮いて見えないように
+	var rk := 0
+	for ez in [-1.0, 1.0]:
+		for sx in [-1.0, 1.0]:
+			for j in 2:
+				var px: float = bx + sx * (Terrain.BRIDGE_W + 0.45 + 0.5 * j)
+				var pz: float = c + ez * (L - 0.9 - 0.9 * j)
+				var r := (load(Arena.NAT + ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"][rk % 3] + ".gltf") as PackedScene).instantiate() as Node3D
+				r.position = Vector3(px, min(Terrain.ground(px, pz), Terrain.deck(pz)) - 0.25, pz)
+				r.rotation.y = rk * 1.9
+				r.scale = Vector3.ONE * (0.5 - 0.1 * j)
+				root.add_child(r)
+				rk += 1
 
 func _hill() -> void:
 	var root := Node3D.new()
@@ -638,6 +664,27 @@ func _forest() -> void:
 				if rng.randf() < 0.82:
 					Arena._place(root, trees[rng.randi() % trees.size()], Vector3(px, -0.3, pz), rng.randf() * TAU, rng.randf_range(1.2, 2.0))
 		x += stp
+	# 崖（急斜面）には大小の岩を埋め込む：のっぺりした土の壁に見せない
+	var rocks := ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]
+	var cx := -50.0
+	while cx <= 50.0:
+		var cz := -50.0
+		while cz <= 50.0:
+			var px := cx + rng.randf_range(-0.7, 0.7)
+			var pz := cz + rng.randf_range(-0.7, 0.7)
+			cz += 1.6
+			var o := Level1.off(px, pz)
+			if o < 0.5 or o > 9.0 or Terrain.slope(px, pz) < 0.85 or Terrain.ground(px, pz) < -0.3:
+				continue
+			if rng.randf() > 0.25:
+				continue
+			var sc := rng.randf_range(0.45, 1.05)
+			var r := (load(Arena.NAT + rocks[rng.randi() % 3] + ".gltf") as PackedScene).instantiate() as Node3D
+			r.position = Vector3(px, Terrain.ground(px, pz) - 0.3 * sc, pz)
+			r.rotation = Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3))
+			r.scale = Vector3(sc, sc * rng.randf_range(0.7, 1.1), sc)
+			root.add_child(r)
+		cx += 1.6
 	# 寝床手前の岩山：木立で巨獣を隠す（橋を渡った正面から見えないように）
 	var oc: Vector2 = Level1.OUTCROP[0]
 	var keep_ok := Arena.solid_ok
