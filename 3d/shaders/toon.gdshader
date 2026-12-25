@@ -16,6 +16,7 @@ uniform float paint_scale = 0.3;
 uniform sampler2D uv_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform float use_uv = 0.0;
 uniform vec2 uv_scale = vec2(1.0);
+uniform float uv_contrast = 1.0;   // 遠くの壁が霞で平たく見えないよう、絵の明暗を強める
 varying vec3 tp_pos;
 varying vec3 tp_nrm;
 
@@ -32,7 +33,8 @@ void fragment() {
 		ALBEDO = mix(albedo.rgb, albedo.rgb * t * 1.25, paint);
 	}
 	if (use_uv > 0.0) {
-		ALBEDO = mix(ALBEDO, albedo.rgb * texture(uv_tex, UV * uv_scale).rgb, use_uv);
+		vec3 ut = pow(texture(uv_tex, UV * uv_scale).rgb, vec3(uv_contrast));
+		ALBEDO = mix(ALBEDO, albedo.rgb * ut, use_uv);
 	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

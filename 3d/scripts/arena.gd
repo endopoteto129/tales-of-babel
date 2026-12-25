@@ -624,10 +624,11 @@ static func _tower(root: Node3D) -> void:
 	var wall_tex := "res://assets/painted/wall_C.png"
 	var painted_wall := ResourceLoader.exists(wall_tex)
 	if painted_wall:
-		m.set_shader_parameter("albedo", Color(0.78, 0.76, 0.74))
+		m.set_shader_parameter("albedo", Color(1.0, 0.97, 0.93))
 		m.set_shader_parameter("uv_tex", load(wall_tex))
 		m.set_shader_parameter("use_uv", 1.0)
 		m.set_shader_parameter("uv_scale", Vector2(8.0, 1.0))
+		m.set_shader_parameter("uv_contrast", 1.4)
 		m.set_shader_parameter("shade", Color(0.42, 0.45, 0.8))
 	wall.material_override = m
 	wall.position.y = 40.0

@@ -72,6 +72,11 @@ func _tex_style(part: String, l: int, t: int, r: int, b: int, cm := Vector4(0, 0
 	st.content_margin_left = cm.x; st.content_margin_top = cm.y; st.content_margin_right = cm.z; st.content_margin_bottom = cm.w
 	return st
 
+# 画風Cの限られた色だけで組む：クリーム・金・深紅・紺
+const C_CREAM := Color(1.0, 0.94, 0.8)
+const C_GOLD := Color(0.95, 0.75, 0.36)
+const C_CRIMSON := Color(0.8, 0.16, 0.22)
+
 func _slim_bar(col: Color, w: float, h: float) -> ProgressBar:
 	# 細い1本のゲージ。溝は薄い黒
 	var b := ProgressBar.new()
@@ -167,7 +172,7 @@ func _build() -> void:
 		hpn.custom_minimum_size = Vector2(110, 0)
 		hpn.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		p.add_child(hpn)
-		var hb := _slim_bar(Color(0.5, 0.95, 0.6), PW - 48, 4)
+		var hb := _slim_bar(C_CREAM, PW - 48, 4)
 		hb.position = Vector2(48, 24)
 		p.add_child(hb)
 		var bb := _slim_bar(c.color, PW - 48, 2)
@@ -245,10 +250,10 @@ func _build() -> void:
 	target_name.custom_minimum_size = Vector2(520, 0)
 	target_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	target_box.add_child(target_name)
-	target_bar = _slim_bar(Color(0.95, 0.35, 0.3), 520, 5)
+	target_bar = _slim_bar(C_CRIMSON.lightened(0.1), 520, 5)
 	target_bar.position = Vector2(0, 30)
 	target_box.add_child(target_bar)
-	target_armor = _slim_bar(Color(0.95, 0.8, 0.35), 520, 3)
+	target_armor = _slim_bar(C_GOLD, 520, 3)
 	target_armor.position = Vector2(0, 38)
 	target_box.add_child(target_armor)
 	var bl := Label.new()
@@ -435,6 +440,8 @@ func refresh() -> void:
 		p.panel.offset_right = p.panel.offset_left + PW
 		p.panel.modulate = Color(1, 1, 1, 1) if not f.dead else Color(0.6, 0.5, 0.5, 0.8)
 		p.name.text = f.disp_name
+		# 残り3割を切ったら深紅にして、色だけで危険が分かるように
+		(p.hp.get_theme_stylebox("fill") as StyleBoxFlat).bg_color = C_CRIMSON.lightened(0.15) if p.hp.value < p.hp.max_value * 0.3 else C_CREAM
 		p.panel.modulate.a = (1.0 if sel else 0.78) * (1.0 if not f.dead else 0.6)
 	var c: Fighter = battle.ctrl
 	var cm: int = int(c.ag_max())
@@ -445,7 +452,7 @@ func refresh() -> void:
 		pb.value = clamp(c.ag - k, 0.0, 1.0)
 		var full: bool = c.ag >= k + 1.0
 		var fg: StyleBoxFlat = pb.get_theme_stylebox("fill")
-		fg.bg_color = c.data.color.lerp(Color.WHITE, 0.45) if full else c.data.color.lerp(Color(0.3, 0.3, 0.4), 0.55)
+		fg.bg_color = C_GOLD.lightened(0.15) if full else C_GOLD.darkened(0.4)
 		var bgs: StyleBoxFlat = pb.get_theme_stylebox("background")
 		if bgs:
 			bgs.bg_color = Color(0.9, 0.15, 0.1, 0.85) if ag_warn > 0.0 and fmod(ag_warn, 0.15) > 0.07 else Color(0.06, 0.05, 0.1, 0.7)

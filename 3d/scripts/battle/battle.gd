@@ -541,7 +541,7 @@ func resolve_hit(att: Fighter, e: Enemy, power: float, cls: String, kb: Vector3,
 	if cls == "crit":
 		Game.sfx("crit", -8 if att == ctrl else -14)
 	if mult < 0.5 and att == ctrl and randf() < 0.15:
-		hud.hint("飛んでいる敵には近接が効きにくい。R1 でソナに交代して撃ち落とせ", Color(0.7, 1.0, 0.95))
+		hud.hint("飛ぶ敵には R1 でソナに交代", Color(1.0, 0.94, 0.8))
 
 # AG が1段たまった（満タンなら強く光る）
 func on_ag_step(f: Fighter, n: int, full: bool) -> void:

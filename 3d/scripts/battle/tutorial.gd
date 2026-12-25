@@ -3,7 +3,7 @@ extends Node
 
 const STEPS := {
 	1: [
-		{"key": "hit", "n": 3, "text": "□：通常攻撃　当てると AG（左下のゲージ）がたまる", "solo": true},
+		{"key": "hit", "n": 3, "text": "□：通常攻撃　当てると AG（画面下のゲージ）がたまる", "solo": true},
 		{"key": "ag", "n": 1, "text": "□ を当て続けて AG を1段ためよう", "solo": true},
 		{"key": "arte", "n": 1, "text": "△：術技　AG 1段で1つ出せる", "solo": true},
 		{"key": "win", "n": 1, "text": "残りの敵を倒そう"},
@@ -45,22 +45,23 @@ func _ready() -> void:
 	add_child(layer)
 	panel = Panel.new()
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.04, 0.05, 0.1, 0.72)
-	st.set_corner_radius_all(10)
-	st.border_color = Color(1.0, 0.85, 0.4, 0.6)
+	st.bg_color = Color(0.06, 0.07, 0.17, 0.62)
+	st.border_color = Color(0.8, 0.16, 0.22, 0.95)
 	st.border_width_left = 4
 	panel.add_theme_stylebox_override("panel", st)
 	# 右上：中央上の敵の体力バー、左上のヒット数と重ならない位置
 	panel.anchor_left = 1.0; panel.anchor_right = 1.0
 	panel.position = Vector2(-520, 84)
-	panel.size = Vector2(500, 74)
+	panel.size = Vector2(500, 96)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(panel)
 	head = _lbl(17, Color(1.0, 0.85, 0.4))
 	head.position = Vector2(18, 6)
 	panel.add_child(head)
-	body = _lbl(24, Color.WHITE)
+	body = _lbl(20, Color.WHITE)
 	body.position = Vector2(18, 30)
+	body.size = Vector2(466, 60)
+	body.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY   # 長い説明が画面の右に切れていた
 	panel.add_child(body)
 	_show()
 
@@ -113,7 +114,7 @@ func note(key: String) -> void:
 	if count >= int(s.n) or key == "win":
 		print("TUT %d step %d done (%s)" % [steps.size(), i + 1, key])
 		body.text = "✓ " + s.text
-		body.add_theme_color_override("font_color", Color(0.6, 1.0, 0.65))
+		body.add_theme_color_override("font_color", Color(1.0, 0.82, 0.42))
 		Game.sfx("select", -4, 1.4)
 		next_t = 0.9 if key != "win" else 99.0
 
