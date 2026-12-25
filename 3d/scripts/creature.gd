@@ -290,6 +290,7 @@ func _beast() -> void:
 		Toon.part(claw, Toon.cyl(0.0, 0.1, 0.4, 4), horn, Vector3(-0.15 + i * 0.15, -0.15, -0.15), Vector3(150, 0, 0))
 	Toon.part(body, Toon.cyl(0.1, 0.35, 1.6, 8), fur, Vector3(0, 2.4, 2.2), Vector3(-60, 0, 0))
 
+var flinch := 0.0
 func play(a: String) -> void:
 	anim = a
 	anim_t = 0.0
@@ -309,6 +310,14 @@ func _process(delta: float) -> void:
 	var k := 1.0 - exp(-delta * 14.0)
 	if model:
 		_model_anim()
+		# 被弾ののけぞり：モデルに「被弾」の動きがない敵も、後ろへ反って縮み、すぐ戻る（ヒットストップなしで当たりを見せる）
+		flinch = 0.0
+		if anim == "hurt" and anim_t < 0.32:
+			flinch = sin(anim_t / 0.32 * PI) * (1.0 - anim_t / 0.32 * 0.4)
+		if kind != "wolf":
+			body.rotation.x = lerp(body.rotation.x, -0.38 * flinch, 1.0 - exp(-delta * 30.0))
+		var sq := 1.0 - 0.12 * flinch
+		body.scale = Vector3(1.0 / sqrt(sq), sq, 1.0 / sqrt(sq))
 	match kind:
 		"pots":
 			body.position.y = 1.35 + sin(t * 2.4) * 0.06
@@ -331,6 +340,7 @@ func _process(delta: float) -> void:
 			var pitch := 0.0
 			if anim == "windup": pitch = -12.0
 			elif anim == "attack": pitch = 8.0
+			pitch -= 24.0 * flinch
 			body.rotation_degrees.x = lerp(body.rotation_degrees.x, pitch, k)
 			body.position.y = abs(cos(t * 14.0)) * 0.06 * moving
 			var tl := body.get_node_or_null("tail")

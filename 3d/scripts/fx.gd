@@ -205,10 +205,14 @@ static func number(pos: Vector3, text: String, color: Color, size := 64, dur := 
 		to_cam = (cam.global_position - pos); to_cam.y = 0
 		to_cam = to_cam.normalized()
 		side = cam.global_basis.x
-	l.global_position = pos + to_cam * 1.2 + side * ((-0.55 if k % 2 == 1 else 0.55) * (1.0 if k > 0 else 0.0)) + Vector3(0, k * 0.42, 0)
-	l.scale = Vector3.ONE * 1.6
+	l.global_position = pos + to_cam * 1.2 + side * ((-0.55 if k % 2 == 1 else 0.55) * (1.0 if k > 0 else 0.0)) + Vector3(0, k * 0.55, 0)
+	# カメラのすぐ前で出た数字は小さく（画面いっぱいの巨大な数字にしない）
+	var ds := 1.0
+	if cam:
+		ds = clamp(cam.global_position.distance_to(l.global_position) / 6.0, 0.3, 1.0)
+	l.scale = Vector3.ONE * 1.6 * ds
 	var tw := l.create_tween()
-	tw.tween_property(l, "scale", Vector3.ONE, 0.1)
+	tw.tween_property(l, "scale", Vector3.ONE * ds, 0.1)
 	tw.tween_property(l, "global_position", l.global_position + Vector3(0, 0.7, 0), dur).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(l, "modulate:a", 0.0, dur * 0.4).set_delay(dur * 0.65)
 	tw.parallel().tween_property(l, "outline_modulate:a", 0.0, dur * 0.35).set_delay(dur * 0.7)

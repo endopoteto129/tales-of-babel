@@ -102,28 +102,41 @@ func _build() -> void:
 		var bb := _bar(c.color, 226, 6)
 		bb.position = Vector2(12, 48)
 		p.add_child(bb)
-		var ready := _lbl("", 15, c.color.lerp(Color.WHITE, 0.4), 4)
-		ready.position = Vector2(-212, 40)
-		ready.custom_minimum_size = Vector2(176, 0)
-		ready.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		# 「次に交代する人」の札は枠の上辺に小さく載せる（枠の外に浮かせない）
+		var ready := _lbl("", 13, c.color.lerp(Color.WHITE, 0.5), 4)
+		ready.position = Vector2(118, -13)
+		ready.custom_minimum_size = Vector2(124, 0)
+		ready.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var rplate := StyleBoxFlat.new()
+		rplate.bg_color = Color(0.04, 0.03, 0.08, 0.85)
+		rplate.set_corner_radius_all(5)
+		rplate.border_color = c.color; rplate.set_border_width_all(1)
+		ready.add_theme_stylebox_override("normal", rplate)
 		p.add_child(ready)
 		panels[cid] = {"panel": p, "hp": hb, "hpn": hpn, "boost": bb, "ready": ready, "name": nm, "key": key, "was_ready": false}
 	# ため段階と操作（左下）。表示は PS4 コントローラーのボタン
 	var ab := VBoxContainer.new()
 	ab.anchor_top = 1.0; ab.anchor_bottom = 1.0
-	ab.position = Vector2(24, -128)
+	ab.position = Vector2(24, -96)
 	ab.add_theme_constant_override("separation", 2)
 	ab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(ab)
+	# AG（いちばん大事な資源）は画面下の中央に大きく
 	var agrow := HBoxContainer.new()
-	agrow.add_theme_constant_override("separation", 6)
-	var agl := _lbl("AG", 20, Color(1.0, 0.88, 0.55), 6)
+	agrow.add_theme_constant_override("separation", 5)
+	agrow.anchor_left = 0.5; agrow.anchor_right = 0.5; agrow.anchor_top = 1.0; agrow.anchor_bottom = 1.0
+	agrow.position = Vector2(-150, -124)   # 左下の操作説明（最初の12秒）と重ならない高さ
+	agrow.pivot_offset = Vector2(196, 12)
+	agrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var agl := _lbl("AG", 22, Color(1.0, 0.88, 0.55), 6)
+	agl.custom_minimum_size = Vector2(36, 0)
 	agrow.add_child(agl)
 	for k in 3:
-		var pip := _bar(Color(1, 1, 1), 64, 16)
+		var pip := _bar(Color(1, 1, 1), 112, 18)
+		pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		agrow.add_child(pip)
 		ag_pips.append(pip)
-	ab.add_child(agrow)
+	root.add_child(agrow)
 	for k in 2:
 		var l := RichTextLabel.new()
 		l.bbcode_enabled = true
@@ -158,15 +171,15 @@ func _build() -> void:
 	bl.name = "armor_lbl"
 	target_box.add_child(bl)
 	# コンボ（左）
-	combo_lbl = _lbl("", 54, Color(1.0, 0.9, 0.5), 10)
+	combo_lbl = _lbl("", 40, Color(1.0, 0.9, 0.5), 9)
 	combo_lbl.position = Vector2(40, 210)
 	root.add_child(combo_lbl)
-	combo_dmg_lbl = _lbl("", 22, Color(1, 1, 1, 0.9), 6)
-	combo_dmg_lbl.position = Vector2(44, 280)
+	combo_dmg_lbl = _lbl("", 18, Color(1, 1, 1, 0.9), 5)
+	combo_dmg_lbl.position = Vector2(44, 262)
 	root.add_child(combo_dmg_lbl)
 	# 掛け合い（左上）
 	chat_box = Panel.new()
-	chat_box.add_theme_stylebox_override("panel", _panel_style(Color.WHITE, 0.7))
+	chat_box.add_theme_stylebox_override("panel", _panel_style(Color.WHITE, 0.84))
 	# ボスのHPバーと重ならないよう、その下の段に出す
 	chat_box.position = Vector2(24, 108)
 	chat_box.size = Vector2(470, 70)
@@ -190,17 +203,25 @@ func _build() -> void:
 	chat_text.position = Vector2(76, 28)
 	chat_box.add_child(chat_text)
 	# 中央の案内
-	hint_lbl = _lbl("", 26, Color.WHITE, 8)
-	hint_lbl.anchor_left = 0.5; hint_lbl.anchor_right = 0.5; hint_lbl.anchor_top = 0.5; hint_lbl.anchor_bottom = 0.5
-	hint_lbl.position = Vector2(-400, 130)
-	hint_lbl.custom_minimum_size = Vector2(800, 0)
+	# 中央下の案内は1か所の帯にまとめる（AGゲージのすぐ上。パーティ欄に届かない幅）
+	hint_lbl = _lbl("", 24, Color.WHITE, 7)
+	hint_lbl.anchor_left = 0.5; hint_lbl.anchor_right = 0.5; hint_lbl.anchor_top = 1.0; hint_lbl.anchor_bottom = 1.0
+	hint_lbl.position = Vector2(-300, -178)
+	hint_lbl.custom_minimum_size = Vector2(600, 0)
+	hint_lbl.size = Vector2(600, 0)
+	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY   # 長い案内は折り返して、右のパーティ欄へはみ出さない
+	var hplate := StyleBoxFlat.new()
+	hplate.bg_color = Color(0.04, 0.03, 0.08, 0.6)
+	hplate.set_corner_radius_all(8)
+	hplate.content_margin_top = 3; hplate.content_margin_bottom = 5
+	hint_lbl.add_theme_stylebox_override("normal", hplate)
 	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(hint_lbl)
 	prompt_lbl = _lbl("", 34, Color(1.0, 0.85, 0.4), 10)
 	# 画面下に固定し、黒い帯を敷いてエフェクトの上でも読めるように
 	prompt_lbl.anchor_left = 0.5; prompt_lbl.anchor_right = 0.5; prompt_lbl.anchor_top = 1.0; prompt_lbl.anchor_bottom = 1.0
-	prompt_lbl.position = Vector2(-340, -205)
-	prompt_lbl.custom_minimum_size = Vector2(680, 0)
+	prompt_lbl.position = Vector2(-300, -232)
+	prompt_lbl.custom_minimum_size = Vector2(600, 0)
 	var plate := StyleBoxFlat.new()
 	plate.bg_color = Color(0.04, 0.03, 0.08, 0.62)
 	plate.set_corner_radius_all(10)
@@ -211,8 +232,8 @@ func _build() -> void:
 	root.add_child(prompt_lbl)
 	arte_lbl = _lbl("", 30, Color.WHITE, 9)
 	arte_lbl.anchor_left = 0.5; arte_lbl.anchor_right = 0.5
-	arte_lbl.position = Vector2(-300, 96)
-	arte_lbl.custom_minimum_size = Vector2(600, 0)
+	arte_lbl.position = Vector2(-200, 96)   # 幅を絞って、左上の掛け合いの枠に重ねない
+	arte_lbl.custom_minimum_size = Vector2(400, 0)
 	arte_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(arte_lbl)
 	wave_lbl = _lbl("", 64, Color(1, 0.95, 0.85), 12)
@@ -268,7 +289,7 @@ func _build() -> void:
 	link_lbl.add_theme_constant_override("outline_size", 9)
 	link_lbl.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.0, 0.95))
 	link_lbl.anchor_top = 1.0; link_lbl.anchor_bottom = 1.0
-	link_lbl.position = Vector2(24, -178)
+	link_lbl.position = Vector2(24, -272)   # 中央下の案内の帯（-178/-232）より上に出して重ねない
 	link_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	link_lbl.visible = false
 	root.add_child(link_lbl)
@@ -298,7 +319,7 @@ func refresh() -> void:
 		var ready: bool = f.boost >= 100.0 and not f.dead and f != battle.ctrl
 		var is_next: bool = f == battle._next_alive(battle.ctrl) and f != battle.ctrl
 		p.ready.visible = is_next and not prompt_lbl.visible and not link_on
-		p.ready.text = "R1で交代 → 交代攻撃" if ready else "R1で交代"
+		p.ready.text = "R1 交代攻撃OK" if ready else "R1 次に交代"
 		p.ready.modulate.a = 0.6 + 0.4 * sin(battle.elapsed * 8.0)
 		var pulse: float = 0.5 + 0.5 * sin(battle.elapsed * 9.0)
 		p.key.scale = Vector2.ONE * (1.0 + (0.45 * pulse if ready else 0.0))
@@ -326,6 +347,9 @@ func refresh() -> void:
 		var full: bool = c.ag >= k + 1.0
 		var fg: StyleBoxFlat = pb.get_theme_stylebox("fill")
 		fg.bg_color = c.data.color.lerp(Color.WHITE, 0.45) if full else c.data.color.lerp(Color(0.3, 0.3, 0.4), 0.55)
+		var bgs: StyleBoxFlat = pb.get_theme_stylebox("background")
+		if bgs:
+			bgs.bg_color = Color(0.9, 0.15, 0.1, 0.85) if ag_warn > 0.0 and fmod(ag_warn, 0.15) > 0.07 else Color(0.06, 0.05, 0.1, 0.7)
 	var names := []
 	for k in cm:
 		names.append(c.data.artes[k % c.data.artes.size()].name)
@@ -334,8 +358,15 @@ func refresh() -> void:
 		"%s 攻撃でAGをためる → %s 連打：[color=#ffe6a0]%s[/color]" % [btn("□"), btn("△"), "→".join(names)],
 		"%s 回避（ジャストでAG最大）　%s 交代%s　%s 連携" % [btn("×"), btn("R1"), ("（%s）" % nx.disp_name) if nx and nx != c else "", btn("L1")],
 	]
+	# 操作の説明は戦闘の最初（とガイド中）だけ2行。そのあとは1行の短い表示に畳む
+	var full_help: bool = battle.elapsed < 12.0 or battle.tut != null
+	if not full_help:
+		lines = ["%s AG　%s 術技　%s 回避　%s 交代　%s 連携" % [btn("□"), btn("△"), btn("×"), btn("R1"), btn("L1")], ""]
 	for k in 2:
 		arte_lbls[k].text = lines[k]
+		arte_lbls[k].visible = lines[k] != ""
+	arte_lbls[0].modulate.a = 1.0 if full_help else 0.7
+	ag_warn = max(0.0, ag_warn - dt)
 	# ため段階の光り（上がった瞬間に大きく）
 	charge_flash = max(0.0, charge_flash - dt * 3.0)
 	ag_pips[0].get_parent().scale = Vector2.ONE * (1.0 + charge_flash * 0.25)
@@ -439,7 +470,10 @@ static func btn(b: String) -> String:
 	var w := 26 if b.length() == 1 or f == "rstick" else 39
 	return "[img width=%d height=26]res://assets/ui/btn_%s.png[/img]" % [w, f]
 
+var ag_warn := 0.0
 func hint(text: String, col: Color) -> void:
+	if text.begins_with("AGが足りない"):
+		ag_warn = 0.45   # AGゲージを赤く点滅させて、どこを見ればいいか示す
 	hint_lbl.text = text
 	hint_lbl.add_theme_color_override("font_color", col)
 	hint_t = 2.0
