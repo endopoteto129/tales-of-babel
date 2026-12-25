@@ -16,7 +16,7 @@ def head():
     sm=lambda f:np.interp(z,fine,gaussian_filter1d(f(np.clip(fine,-2,250)),4.0,mode='nearest'))
     w,fr,bk=sm(W),sm(F),sm(B); rd=np.sqrt(np.clip(1-((CHIN-z)/(CHIN+1.4)).clip(0,1)**2,.02,1)); w=w*rd; cc=fr-12; fr=cc+(fr-cc)*(.35+.65*rd); b9=np.interp(CHIN,z,bk); bk=np.where(z<CHIN,cc-(cc-b9)*rd,bk); low=bk+(fr-bk)*.28
     m=np.where(z<60,low,np.interp(z,[60,84,120,170],[np.interp(60,z,low),M_FACE,M_FACE-4,-8])); m=np.minimum(m,fr-14)
-    pf=np.interp(z,[-2,30,60,125,170,250],[2.0,2.05,P_FACE,P_FACE,2.1,2.0])
+    pf=np.interp(z,[-2,30,60,125,170,250],[P_JAW-.05,P_JAW,P_FACE,P_FACE,2.1,2.0])
     c=np.r_[np.linspace(0,.16,9),np.linspace(.16,.86,22)[1:],[.9,.94,.97,.99,1.0]]; c=np.r_[-c[:0:-1],c]; bt=np.linspace(np.pi/2,3*np.pi/2,34)[1:-1]
     nf,na=len(c),len(c)+len(bt); V=np.zeros((len(z),na,3)); V[:,:,2]=z[:,None]
     V[:,:nf,0]=w[:,None]*c; fy=(1-np.abs(c)[None,:]**pf[:,None])**(1/pf[:,None]); V[:,:nf,1]=m[:,None]+(fr-m)[:,None]*fy
@@ -42,15 +42,16 @@ def head():
     e=np.stack([v[:,0]/95**2,(v[:,1]+10)/120**2,(v[:,2]-95)/190**2],1); e/=np.linalg.norm(e,axis=1,keepdims=True)
     k=np.clip((n[:,2]+.8)/.25,0,1)*np.clip((v[:,1]-5)/25,0,1)
     n=n*(1-k[:,None])+e*k[:,None]; n/=np.linalg.norm(n,axis=1,keepdims=True)
-    uv=np.stack([(v[:,0]+100)/200,(v[:,2]+60)/320],1); uv[v[:,1]<20]=(0.02,0.02)
+    uv=np.stack([(v[:,0]+100)/200,(v[:,2]+60)/320],1); b_=v[:,1]<20; uv[b_,0]=np.where(v[b_,0]>0,.99,.01)   # 横から後ろは絵の端（肌色）を引き伸ばす
     p=Part('head',v,f,'face',uv,n); p.olw=1-0.45*((np.abs(v[:,0])<12)&(v[:,2]>NR[0]-3)&(v[:,2]<NR[1]+3)&(v[:,1]>85)); return p
+NBD=(-10,14,7); NMAT='skin'; NTOP=62.; P_JAW=2.05   # 首に落ちるあごの影の境目（中央の高さ、前の下がり、左右の傾き）と、その材質
 def neck():
     """首。あごの下に落ちる影は、いつも影色になる別の面として作る（斜めの境目）"""
-    a=np.linspace(0,2*np.pi,32,endpoint=False); bd=-10-14*np.cos(a)-7*np.sin(a); out=[]
-    for nm,zz,sh in (('neck',[np.full(32,-60.),np.full(32,-45.),bd],None),('neck_sh',[bd,bd*.4+10,np.full(32,40.),np.full(32,62.)],2.0)):
+    a=np.linspace(0,2*np.pi,32,endpoint=False); bd=NBD[0]-NBD[1]*np.cos(a)-NBD[2]*np.sin(a); out=[]
+    for nm,zz,sh in (('neck',[np.full(32,-60.),np.full(32,-45.),bd],None),('neck_sh',[bd,bd*.4+10,np.full(32,40.),np.full(32,NTOP)],2.0)):
         V=np.array([(NECK[0]*np.sin(t),NCY+4-8*np.clip((z[i]+60)/100,0,1)+NECK[1]*np.cos(t),z[i]) for z in zz for i,t in enumerate(a)]); F_=[(i*32+j,i*32+(j+1)%32,(i+1)*32+(j+1)%32,(i+1)*32+j) for i in range(len(zz)-1) for j in range(32)]
         if (normals(V,F_)*((V-[0,NCY,0])*[1,1,0])).sum()<0: F_=[t[::-1] for t in F_]
-        n=(V-[0,NCY,0])*[1,1,0]; p=Part(nm,V,F_,'skin',None,n/np.linalg.norm(n,axis=1,keepdims=True)); p.th=sh; out.append(p)
+        n=(V-[0,NCY,0])*[1,1,0]; p=Part(nm,V,F_,NMAT if sh else 'skin',None,n/np.linalg.norm(n,axis=1,keepdims=True)); p.th=sh; out.append(p)
     return out
 EARL=[(3,22),(-4,28),(-12,27),(-19,18),(-20,4),(-15,-10),(-7,-24),(-1,-31),(4,-29),(5,-18),(3,-4),(4,10)]; EARK=1.0   # 耳の輪郭（横図から。y, z）
 def ears():

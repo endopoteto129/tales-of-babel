@@ -128,7 +128,7 @@ for n,i in im:
     e=Image.fromarray(np.pad(np.array(i),((g,g),(g,g),(0,0)),'edge')); at.paste(e,(X,Y)); pos[n]=(X+g,Y+g,i.width,i.height); X+=e.width; h=max(h,e.height)
 assert Y+h<=A,(Y,h)
 # ---------- 1つのメッシュへ
-KIND={'face':2.0,'skin':1.0,'hair':0.5,'hairdark':0.5,'hairline':0.5}
+KIND={'face':2.0,'skin':1.0,'neckd':1.0,'hair':0.5,'hairdark':0.5,'hairline':0.5}
 KIND.update(getattr(char,'KINDS',{}))   # 髪の明るさをキャラごとに変えるとき（shaderのhair_gainに掛かる）
 VV=[];NN=[];T0=[];T1=[];CO=[];JJ=[];WW=[];FF=[];o=0
 for p in P:
@@ -138,7 +138,7 @@ for p in P:
     if p.mat=='face': T=np.stack([uv[:,0],1-uv[:,1]],1)   # 顔だけは表情シート(4x2)を専用のUVで貼る
     else: T=np.stack([(x+uv[:,0]*w)/A,(y+(1-uv[:,1])*hh)/A],1)
     VV.append(C(p.v)); NN.append(np.nan_to_num(C(n)/SC)); T0.append(T); T1.append(np.tile([-0.35 if p.mat=='face' else p.th if p.mat=='skin' and getattr(p,'th',None) else s.get('th',0.02),0.1 if p.name.startswith(char.THIN) else KIND.get(p.mat,0.0)],(len(p.v),1)))
-    ol=p.ol*getattr(p,'olw',np.ones(len(p.v))); CO.append(np.c_[np.tile(sh,(len(p.v),1)),np.clip(ol/2,0,1)]); JJ.append(j); WW.append(wt); FF.append(tri(p.f)[:,::-1]+o); o+=len(p.v)
+    ol=p.ol*getattr(p,'olw',np.ones(len(p.v))); ol=np.maximum(ol,.05) if ol.max()>.05 else ol; CO.append(np.c_[np.tile(sh,(len(p.v),1)),np.clip(ol/2,0,1)]); JJ.append(j); WW.append(wt); FF.append(tri(p.f)[:,::-1]+o); o+=len(p.v)
 VV,NN,T0,T1,CO,JJ,WW,FF=[np.concatenate(q) for q in (VV,NN,T0,T1,CO,JJ,WW,FF)]
 NN/=np.maximum(np.linalg.norm(NN,axis=1,keepdims=True),1e-9); NN[np.linalg.norm(NN,axis=1)<.5]=[0,1,0]
 ar=np.linalg.norm(np.cross(VV[FF[:,1]]-VV[FF[:,0]],VV[FF[:,2]]-VV[FF[:,0]]),axis=1); FF=FF[ar>1e-12]; print('verts',len(VV),'tris',len(FF))
