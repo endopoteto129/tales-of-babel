@@ -12,6 +12,10 @@ uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform sampler2D paint_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform float paint = 0.0;
 uniform float paint_scale = 0.3;
+// UVで貼る絵（塔の内壁など、メッシュに沿って描いた絵）
+uniform sampler2D uv_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform float use_uv = 0.0;
+uniform vec2 uv_scale = vec2(1.0);
 varying vec3 tp_pos;
 varying vec3 tp_nrm;
 
@@ -26,6 +30,9 @@ void fragment() {
 		vec3 w = pow(tp_nrm, vec3(4.0)); w /= (w.x + w.y + w.z);
 		vec3 t = texture(paint_tex, tp_pos.zy * paint_scale).rgb * w.x + texture(paint_tex, tp_pos.xz * paint_scale).rgb * w.y + texture(paint_tex, tp_pos.xy * paint_scale).rgb * w.z;
 		ALBEDO = mix(albedo.rgb, albedo.rgb * t * 1.25, paint);
+	}
+	if (use_uv > 0.0) {
+		ALBEDO = mix(ALBEDO, albedo.rgb * texture(uv_tex, UV * uv_scale).rgb, use_uv);
 	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

@@ -616,15 +616,24 @@ static func _tower(root: Node3D) -> void:
 	var cm := CylinderMesh.new()
 	cm.top_radius = 190.0; cm.bottom_radius = 190.0; cm.height = 160.0; cm.radial_segments = 48
 	cm.cap_top = false; cm.cap_bottom = false
+	cm.flip_faces = true   # 内側から見る（負の拡大だと裏面扱いで消えていた）
 	wall.mesh = cm
 	var m := Toon.mat(Color(0.62, 0.6, 0.66), 0.0)
 	m.set_shader_parameter("rim", 0.0)
+	# 画風C：内壁にアーチの段が重なる塔の壁面の絵を貼る（円周に8回くり返す）
+	var wall_tex := "res://assets/painted/wall_C.png"
+	var painted_wall := ResourceLoader.exists(wall_tex)
+	if painted_wall:
+		m.set_shader_parameter("albedo", Color(0.78, 0.76, 0.74))
+		m.set_shader_parameter("uv_tex", load(wall_tex))
+		m.set_shader_parameter("use_uv", 1.0)
+		m.set_shader_parameter("uv_scale", Vector2(8.0, 1.0))
+		m.set_shader_parameter("shade", Color(0.55, 0.58, 0.85))
 	wall.material_override = m
 	wall.position.y = 60.0
-	wall.scale = Vector3(-1, 1, 1)   # 内側を向ける
 	root.add_child(wall)
-	# 内壁の横帯（階層の継ぎ目）
-	for k in 4:
+	# 内壁の横帯（階層の継ぎ目）。絵を貼った壁では絵の中に段があるので出さない
+	for k in (0 if painted_wall else 4):
 		var band := MeshInstance3D.new()
 		var b := CylinderMesh.new()
 		b.top_radius = 188.0; b.bottom_radius = 188.0; b.height = 2.0; b.radial_segments = 48; b.cap_top = false; b.cap_bottom = false

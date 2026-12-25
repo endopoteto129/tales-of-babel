@@ -6,18 +6,29 @@ extends RefCounted
 static func is_pc() -> bool:
 	return RenderingServer.get_current_rendering_method() != "gl_compatibility"
 
-# 色の方向性：影は青紫、光は暖色。草の黄緑を少し落ち着かせ、軽いS字カーブ
+# 色の方向性（画風C「色数を絞ったグラフィック」12-25 決定）：
+# 影は紺、光はクリームと金。草の黄緑はオリーブへ寄せ、彩度を全体に絞ってコントラストを強める
+const NAVY := Vector3(0.10, 0.11, 0.24)
+const CREAM := Vector3(1.0, 0.93, 0.78)
 static func _grade(c: Color) -> Color:
 	var v := Vector3(c.r, c.g, c.b)
 	var l := v.dot(Vector3(0.2126, 0.7152, 0.0722))
-	v += Vector3(-0.025, -0.01, 0.06) * pow(1.0 - l, 2.0)
-	v += Vector3(0.045, 0.02, -0.035) * pow(l, 2.0)
+	# 黄緑→オリーブ：緑が勝っている分だけ灰色へ寄せ、赤を足して黄みに
 	var dg: float = max(0.0, v.y - max(v.x, v.z))
-	v = v.lerp(Vector3(l, l, l), clamp(dg * 0.6, 0.0, 0.2))
-	v.x += dg * 0.08
+	v = v.lerp(Vector3(l, l, l), clamp(dg * 2.6, 0.0, 0.6))
+	v.x += dg * 0.35
+	v.z -= dg * 0.04
+	# 全体の彩度を少し落とし、色数が少なく見えるように
+	v = v.lerp(Vector3(l, l, l), 0.14)
+	# 影を紺へ、明部をクリームへ（スプリットトーン）
+	var sh: float = pow(1.0 - clamp(l * 1.6, 0.0, 1.0), 2.0)
+	v = v.lerp(NAVY + v * 0.55, sh * 0.6)
+	var hi: float = pow(clamp((l - 0.55) / 0.45, 0.0, 1.0), 1.5)
+	v = v.lerp(v * CREAM, hi * 0.35)
 	v = v.clamp(Vector3.ZERO, Vector3.ONE)
+	# 強めのS字：平らな面をはっきり分ける
 	var s := v * v * (Vector3.ONE * 3.0 - v * 2.0)
-	v = v.lerp(s, 0.22)
+	v = v.lerp(s, 0.32)
 	return Color(v.x, v.y, v.z)
 
 static func lut(n := 32) -> ImageTexture3D:
@@ -50,8 +61,8 @@ static func setup_env(e: Environment, sun: DirectionalLight3D) -> void:
 	e.tonemap_exposure = 1.15
 	e.tonemap_white = 6.0
 	e.adjustment_enabled = true
-	e.adjustment_saturation = 1.12
-	e.adjustment_contrast = 1.02
+	e.adjustment_saturation = 1.0
+	e.adjustment_contrast = 1.05
 	e.adjustment_color_correction = lut()
 	# 空気遠近：遠いものほど空の色に溶ける。低いところに薄い霞
 	e.fog_enabled = true
