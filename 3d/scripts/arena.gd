@@ -591,57 +591,58 @@ static func _monument_mat(haze_top: float, wash: float) -> ShaderMaterial:
 	return m
 
 static func _spire(root: Node3D) -> void:
-	const TURNS := 6.0
+	const TURNS := 2.75        # 2本の回廊が互い違いに巻き上がる（1本だと傾きが浅く、ただの段に見える）
 	const SEG := 96            # 1周の分割
-	const HEIGHT := 250.0
+	const HEIGHT := 270.0
 	const BASE_R := 140.0
 	var y_at := func(s: float) -> float: return HEIGHT * (1.0 - pow(1.0 - s, 1.3))       # 上ほど段が詰まる
 	var r_at := func(s: float) -> float: return lerpf(BASE_R, 9.0, pow(s, 0.8))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := int(TURNS * SEG)
-	var u := 0.0
-	for i in n:
-		var ring: Array = []
-		var u0 := u
-		for k in 2:
-			var s := float(i + k) / n
-			var s2: float = min(1.0, s + 1.0 / TURNS)
-			var a := TAU * TURNS * s
-			var d := Vector3(cos(a), 0, sin(a))
-			var y0: float = y_at.call(s)
-			var y1: float = max(y_at.call(s2), y0 + 6.0)
-			var r0: float = r_at.call(s)
-			var r1: float = r_at.call(s2)
-			ring.append([d, y0, y1, r0, r1])
-		var w: float = ring[0][3] * TAU / SEG
-		u += w / (ring[0][2] - ring[0][1]) * 0.125      # 1階ぶんの絵は幅が高さの8倍
-		# 壁（1階ぶんの絵）。上へ少し内に倒す
-		var row := 0.25 * (int(i / SEG) % 3)
-		var p := func(k: int, top: bool) -> Vector3:
-			var q: Array = ring[k]
-			return q[0] * (q[3] * (0.965 if top else 1.0)) + Vector3(0, q[2] - 0.0 if top else q[1], 0)
-		var nm: Vector3 = ring[0][0]
-		for v in [[0, false], [0, true], [1, true], [0, false], [1, true], [1, false]]:
-			st.set_color(Color.WHITE)
-			st.set_normal((nm + Vector3(0, 0.05, 0)).normalized())
-			st.set_uv(Vector2(u0 if v[0] == 0 else u, row + (0.004 if v[1] else 0.246)))
-			st.add_vertex(p.call(v[0], v[1]))
-		# 張り出した回廊の縁と、その上の道（明るいクリームの帯が螺旋を描く）
-		var lip := 1.03
-		var th := 3.2
-		for v in [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]:
-			var q: Array = ring[v[0]]
-			st.set_color(Color.WHITE)
-			st.set_normal(nm)
-			st.set_uv(Vector2(u0 if v[0] == 0 else u, 0.0 if v[1] == 1 else 0.022))
-			st.add_vertex(q[0] * (q[3] * lip) + Vector3(0, q[1] + (th if v[1] == 1 else -1.0), 0))
-		for v in [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]:
-			var q: Array = ring[v[0]]
-			st.set_color(Color.WHITE)
-			st.set_normal(Vector3.UP)
-			st.set_uv(Vector2(u0 if v[0] == 0 else u, 0.012))
-			st.add_vertex(q[0] * (q[3] * (lip if v[1] == 0 else 0.9)) + Vector3(0, q[1] + th, 0))
+	for strand in 2:
+		var u := 0.0
+		for i in n:
+			var ring: Array = []
+			var u0 := u
+			for k in 2:
+				var s := float(i + k) / n
+				var s2: float = min(1.0, s + 0.5 / TURNS)
+				var a := TAU * TURNS * s + PI * strand
+				var d := Vector3(cos(a), 0, sin(a))
+				var y0: float = y_at.call(s)
+				var y1: float = max(y_at.call(s2), y0 + 6.0)
+				var r0: float = r_at.call(s)
+				var r1: float = r_at.call(s2)
+				ring.append([d, y0, y1, r0, r1])
+			var w: float = ring[0][3] * TAU / SEG
+			u += w / (ring[0][2] - ring[0][1]) * 0.25      # 2階ぶんの絵は幅が高さの4倍
+			# 壁（1階ぶんの絵）。上へ少し内に倒す
+			var row := 0.25 * strand
+			var p := func(k: int, top: bool) -> Vector3:
+				var q: Array = ring[k]
+				return q[0] * (q[3] * (0.965 if top else 1.0)) + Vector3(0, q[2] - 0.0 if top else q[1], 0)
+			var nm: Vector3 = ring[0][0]
+			for v in [[0, false], [0, true], [1, true], [0, false], [1, true], [1, false]]:
+				st.set_color(Color(1.0 if v[1] else 0.55, 1, 1))   # 回廊の上の壁は、足元ほど陰る
+				st.set_normal((nm + Vector3(0, 0.05, 0)).normalized())
+				st.set_uv(Vector2(u0 if v[0] == 0 else u, row + (0.004 if v[1] else 0.496)))
+				st.add_vertex(p.call(v[0], v[1]))
+			# 張り出した回廊の縁と、その上の道（明るいクリームの帯が螺旋を描く）
+			var lip := 1.07
+			var th := 5.0
+			for v in [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]:
+				var q: Array = ring[v[0]]
+				st.set_color(Color.WHITE)
+				st.set_normal(nm)
+				st.set_uv(Vector2(u0 if v[0] == 0 else u, 0.0 if v[1] == 1 else 0.022))
+				st.add_vertex(q[0] * (q[3] * lip) + Vector3(0, q[1] + (th if v[1] == 1 else -1.0), 0))
+			for v in [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]:
+				var q: Array = ring[v[0]]
+				st.set_color(Color.WHITE)
+				st.set_normal(Vector3.UP)
+				st.set_uv(Vector2(u0 if v[0] == 0 else u, 0.012))
+				st.add_vertex(q[0] * (q[3] * (lip if v[1] == 0 else 0.9)) + Vector3(0, q[1] + th, 0))
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = _monument_mat(100.0, 0.2)

@@ -39,8 +39,8 @@ func _ready() -> void:
 	var shade := TextureRect.new()
 	var gt := GradientTexture2D.new()
 	var gr := Gradient.new()
-	gr.set_color(0, Color(0.03, 0.04, 0.1, 0.0)); gr.set_color(1, Color(0.03, 0.04, 0.1, 0.55))
-	gt.gradient = gr; gt.fill_from = Vector2(0.35, 0); gt.fill_to = Vector2(1, 0)
+	gr.set_color(0, Color(0.06, 0.07, 0.2, 0.0)); gr.set_color(1, Color(0.06, 0.07, 0.2, 0.92))
+	gt.gradient = gr; gt.fill_from = Vector2(0.38, 0); gt.fill_to = Vector2(0.85, 0)
 	shade.texture = gt
 	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -62,17 +62,26 @@ func _ready() -> void:
 	gap.custom_minimum_size = Vector2(0, 18)
 	right.add_child(gap)
 	for i in ITEMS.size():
+		# 枠は描かず、文字と赤い線だけ。説明は選んでいる項目の下にだけ出す
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		card.custom_minimum_size = Vector2(520, 0)
+		card.custom_minimum_size = Vector2(460, 0)
+		card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 		var box := VBoxContainer.new()
-		box.add_theme_constant_override("separation", 0)
+		box.add_theme_constant_override("separation", 2)
 		card.add_child(box)
-		var head := _lbl(ITEMS[i][0], 32, Color.WHITE, 6)
+		var head := _lbl(ITEMS[i][0], 30, Color.WHITE, 0)
 		head.name = "head"
 		box.add_child(head)
-		var sub := _lbl(ITEMS[i][1], 15, Color(0.86, 0.87, 0.93))
+		var bar := ColorRect.new()
+		bar.name = "bar"
+		bar.color = Color(0.86, 0.2, 0.24)
+		bar.custom_minimum_size = Vector2(150, 3)
+		bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(bar)
+		var sub := _lbl(ITEMS[i][1], 15, Color(1.0, 0.96, 0.86))
 		sub.name = "sub"
+		sub.custom_minimum_size = Vector2(0, 26)
 		box.add_child(sub)
 		card.gui_input.connect(func(ev: InputEvent):
 			if ev is InputEventMouseButton and ev.pressed:
@@ -82,10 +91,12 @@ func _ready() -> void:
 			_refresh())
 		right.add_child(card)
 		cards.append(card)
-	var help := _lbl("十字キー／左スティックで選んで × で決定（キーボード：↑↓ と Enter、B で体験版）\n□ 攻撃　△ 術技　× 回避　R1 交代　L1 連携　R3 ロックオン", 15, Color(0.92, 0.88, 0.78), 4)
+	var help := _lbl("↑↓ 選ぶ　　× 決定", 15, Color(1.0, 0.96, 0.86, 0.8))
+	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	help.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	help.offset_top = -64
-	help.offset_bottom = -16
+	help.offset_top = -44
+	help.offset_bottom = -18
+	help.offset_right = -48
 	add_child(help)
 	_refresh()
 	Game.bgm("title", -10)
@@ -93,19 +104,10 @@ func _ready() -> void:
 func _refresh() -> void:
 	for i in cards.size():
 		var on := i == sel
-		# 斜めの帯：選択中は深紅、ほかは紺。金の細い縁
-		var st := StyleBoxFlat.new()
-		st.bg_color = Color(0.55, 0.08, 0.12, 0.92) if on else Color(0.06, 0.08, 0.18, 0.78)
-		st.border_color = Color(0.95, 0.8, 0.45) if on else Color(0.75, 0.62, 0.36, 0.7)
-		st.set_border_width_all(2 if on else 1)
-		st.skew = Vector2(0.25, 0)
-		st.content_margin_left = 28; st.content_margin_right = 28
-		st.content_margin_top = 8; st.content_margin_bottom = 10
-		st.shadow_color = Color(0, 0, 0, 0.35); st.shadow_size = 6
-		cards[i].add_theme_stylebox_override("panel", st)
-		var head: Label = cards[i].get_child(0).get_node("head")
-		head.text = ("◆ " if on else "") + ITEMS[i][0]
-		head.add_theme_color_override("font_color", Color(1, 0.93, 0.7) if on else Color(0.88, 0.88, 0.93))
+		var box := cards[i].get_child(0) as VBoxContainer
+		box.get_node("bar").modulate.a = 1.0 if on else 0.0
+		box.get_node("sub").modulate.a = 1.0 if on else 0.0
+		box.get_node("head").add_theme_color_override("font_color", Color(1.0, 0.97, 0.88) if on else Color(1.0, 0.97, 0.88, 0.55))
 
 func _input(ev: InputEvent) -> void:
 	if ev.is_action_pressed("move_up") or ev.is_action_pressed("move_down"):

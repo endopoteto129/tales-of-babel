@@ -112,7 +112,7 @@ func near_fade(to: float, delta: float) -> void:
 	if path != "" and _toons.has(path):
 		for m in [_toons[path], _toons[path].next_pass] + _mats:
 			m.set_shader_parameter("near_cut", _near)
-			m.set_shader_parameter("near_min", 0.55)
+			m.set_shader_parameter("near_min", 0.45)
 
 static func _toon_mat(path: String, near_cut := 0.0) -> ShaderMaterial:   # near_cut：大きな敵だけ、カメラが中に入ったとき透かす
 	if not _toons.has(path):
