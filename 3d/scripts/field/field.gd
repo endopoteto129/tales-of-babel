@@ -470,7 +470,10 @@ func _symbols() -> void:
 			node.add_child(c)
 			var a := j * TAU / kinds.size()
 			# 群れの間隔：ゴーレムのいる群れは広く（体が重ならないように）
-			c.position = Vector3(cos(a), 0, sin(a)) * (0.0 if kinds.size() == 1 else (2.4 if kinds.has("golem") else 1.6))
+			c.position = Vector3(cos(a), 0, sin(a)) * (0.0 if kinds.size() == 1 else 1.6)
+			if id == "g_golem":
+				# ゴーレムは道の脇に寄せ、狼は反対の脇へ：宝箱の光の柱を正面からふさがない
+				c.position = Vector3(0, 0, -2.2) if kinds[j] == "golem" else Vector3(0.5, 0, 2.6)
 			if kinds[j] == "bat":
 				c.position.y = 0.0
 			c.rotation.y = randf() * TAU
@@ -604,8 +607,17 @@ func _bridge() -> void:
 				r.position = Vector3(px, min(Terrain.ground(px, pz), Terrain.deck(pz)) - 0.25, pz)
 				r.rotation.y = rk * 1.9
 				r.scale = Vector3.ONE * (0.5 - 0.1 * j)
+				_rock_mat(r)
 				root.add_child(r)
 				rk += 1
+
+# 崖や土台の岩は明るい灰色のトゥーン材質にそろえる（影の中で紺色の塊に見えないように）
+static var _rock_m: Material
+func _rock_mat(n: Node) -> void:
+	if _rock_m == null:
+		_rock_m = Toon.mat(Color(0.6, 0.58, 0.54), 0.01)
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_override = _rock_m
 
 func _hill() -> void:
 	var root := Node3D.new()
@@ -674,15 +686,16 @@ func _forest() -> void:
 			var pz := cz + rng.randf_range(-0.7, 0.7)
 			cz += 1.6
 			var o := Level1.off(px, pz)
-			if o < 0.5 or o > 9.0 or Terrain.slope(px, pz) < 0.85 or Terrain.ground(px, pz) < -0.3:
+			if o < 1.2 or o > 9.0 or Terrain.slope(px, pz) < 0.85 or Terrain.ground(px, pz) < -0.3:
 				continue
-			if rng.randf() > 0.25:
+			if rng.randf() > 0.16:
 				continue
 			var sc := rng.randf_range(0.45, 1.05)
 			var r := (load(Arena.NAT + rocks[rng.randi() % 3] + ".gltf") as PackedScene).instantiate() as Node3D
 			r.position = Vector3(px, Terrain.ground(px, pz) - 0.3 * sc, pz)
 			r.rotation = Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3))
 			r.scale = Vector3(sc, sc * rng.randf_range(0.7, 1.1), sc)
+			_rock_mat(r)
 			root.add_child(r)
 		cx += 1.6
 	# 寝床手前の岩山：木立で巨獣を隠す（橋を渡った正面から見えないように）
