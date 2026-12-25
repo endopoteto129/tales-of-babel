@@ -683,8 +683,9 @@ func _pillar(p: Node3D, at: Vector3, h: float, rng: RandomNumberGenerator) -> vo
 	p.add_child(mi)
 	_stone_box(p, Vector3(1.2, 0.35, 1.2), at + Vector3(0, 0.1, 0), Vector3(0, rng.randf() * PI, 0))   # 台座
 
-func _ruin(root: Node3D, at: Vector3, rng: RandomNumberGenerator) -> void:
+func _ruin(root: Node3D, at: Vector3, rng: RandomNumberGenerator, big := 1.0) -> void:
 	var r := Node3D.new()
+	r.scale = Vector3.ONE * big   # 道から遠い遺跡は大きく（中景の目印）
 	r.position = at - Vector3(0, 0.25, 0)
 	r.rotation.y = rng.randf() * TAU
 	root.add_child(r)
@@ -756,7 +757,7 @@ func _forest() -> void:
 	add_child(root)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
-	var trees := ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "CommonTree_5", "Pine_1", "Pine_2", "Pine_3", "CommonTree_4", "CommonTree_2"]
+	var trees := ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "CommonTree_5", "CommonTree_1", "CommonTree_3", "Pine_2", "CommonTree_4", "CommonTree_2"]   # キーアートに針葉樹はほぼない
 	var edge := ["Bush_Common", "Bush_Common_Flowers", "Fern_1", "Plant_1_Big", "Bush_Common", "Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]
 	var stp := 3.6
 	var x := -50.0
@@ -786,8 +787,8 @@ func _forest() -> void:
 				var rr := rng.randf()
 				if rr < 0.5:
 					Arena._place(root, trees[rng.randi() % trees.size()], Vector3(px, -0.3, pz), rng.randf() * TAU, rng.randf_range(1.2, 2.0))
-				elif rr < 0.58 and o > 5.0:
-					_ruin(root, Vector3(px, Terrain.ground(px, pz), pz), rng)
+				elif rr < 0.62 and o > 5.0:
+					_ruin(root, Vector3(px, Terrain.ground(px, pz), pz), rng, 1.0 if o < 9.0 else 1.7)
 		x += stp
 	# 崖（急斜面）には大小の岩を埋め込む：のっぺりした土の壁に見せない
 	var rocks := ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]

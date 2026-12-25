@@ -449,7 +449,7 @@ static func _place(root: Node3D, name: String, pos: Vector3, yaw: float, sc: flo
 		return n
 	# 木は幹がしならないよう控えめ、草花は大きめに揺らす
 	_windify(n, 0.012 if name.contains("Tree") or name.begins_with("Pine") else 0.09)
-	if name.begins_with("CommonTree"):
+	if name.begins_with("CommonTree") or name.begins_with("Bush_Common"):
 		_paint_canopy(n, int(pos.x * 13.0 + pos.z * 7.0))
 	return n
 
