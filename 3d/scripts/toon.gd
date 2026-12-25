@@ -43,6 +43,16 @@ static func add_mat(c: Color, shape := 0, alpha := 1.0) -> ShaderMaterial:
 	m.set_shader_parameter("alpha", alpha)
 	return m
 
+# 画風Cの平塗りエフェクト。shape は shaders/fx_graphic.gdshader
+static func fx_mat(c: Color, shape := 1, alpha := 1.0) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/fx_graphic.gdshader")
+	m.set_shader_parameter("color", c)
+	m.set_shader_parameter("shape", shape)
+	m.set_shader_parameter("alpha", alpha)
+	m.set_shader_parameter("seed", randf())
+	return m
+
 static func sphere(r: float, rings := 10, segs := 16) -> SphereMesh:
 	var key := "s%.3f_%d_%d" % [r, rings, segs]
 	if not _cache.has(key):

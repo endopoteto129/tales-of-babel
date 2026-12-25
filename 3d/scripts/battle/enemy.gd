@@ -212,7 +212,7 @@ func _make_telegraph(a: Dictionary) -> void:
 		var beam := MeshInstance3D.new()
 		var cy := CylinderMesh.new(); cy.top_radius = 0.22; cy.bottom_radius = 0.4; cy.height = 9.0; cy.cap_top = false; cy.cap_bottom = false
 		beam.mesh = cy
-		var bm := Toon.add_mat(Color(1.0, 0.4, 0.28), 6, 0.45)
+		var bm := Toon.fx_mat(Color(1.0, 0.25, 0.22), 11)
 		beam.material_override = bm
 		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		tele.add_child(beam)
@@ -221,7 +221,8 @@ func _make_telegraph(a: Dictionary) -> void:
 		var ring := MeshInstance3D.new()
 		var rq := QuadMesh.new(); rq.size = Vector2.ONE * float(a.size) * 2.2
 		ring.mesh = rq
-		var rm := Toon.add_mat(Color(1.0, 0.5, 0.35), 2)
+		var rm := Toon.fx_mat(Color(1.0, 0.25, 0.22), 2)
+		rm.set_shader_parameter("thick", clampf(1.6 / rq.size.x, 0.08, 1.0))
 		ring.material_override = rm
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		tele.add_child(ring)

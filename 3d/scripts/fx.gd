@@ -1,4 +1,4 @@
-# 戦闘エフェクト。すべて加算合成の板とメッシュで作る（Compatibility でも軽い）
+# 戦闘エフェクト。縁のはっきりした平塗りの板とメッシュで作る（画風C。Compatibility でも軽い）
 class_name Fx
 extends RefCounted
 
@@ -33,20 +33,20 @@ static func _add(n: Node3D) -> void:
 static func slash(xf: Transform3D, color: Color, radius := 1.4, angle := 2.4, roll := 0.0, width := 0.55, dur := 0.22) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _arc_mesh(radius, width, angle)
-	var m := Toon.add_mat(color, 4)
+	var m := Toon.fx_mat(color, 4)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_add(mi)
 	mi.global_transform = xf * Transform3D(Basis(Vector3(0, 0, 1), roll), Vector3.ZERO)
 	var tw := mi.create_tween()
-	tw.tween_method(func(v): m.set_shader_parameter("progress", v), 0.0, 1.6, dur)
+	tw.tween_method(func(v): m.set_shader_parameter("progress", v), 0.15, 2.0, dur)
 	tw.parallel().tween_property(mi, "scale", Vector3.ONE * 1.08, dur)
 	tw.tween_callback(mi.queue_free)
 
 static func burst(pos: Vector3, color: Color, size := 1.0, dur := 0.25) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _quad(Vector2.ONE * size)
-	var m := Toon.add_mat(color, 1)
+	var m := Toon.fx_mat(color, 8)
 	m.set_shader_parameter("alpha", 1.0)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -69,7 +69,7 @@ static func _billboard(mi: MeshInstance3D) -> void:
 static func streak(pos: Vector3, color: Color, dir: Vector3) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _quad(Vector2(0.9, 1.7))
-	var m := Toon.add_mat(color.lerp(Color.WHITE, 0.35), 3)
+	var m := Toon.fx_mat(color, 3)
 	m.set_shader_parameter("alpha", 0.55)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -85,7 +85,8 @@ static func streak(pos: Vector3, color: Color, dir: Vector3) -> void:
 static func ring(pos: Vector3, color: Color, size := 2.0, dur := 0.35, flat := true) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _quad(Vector2.ONE * size)
-	var m := Toon.add_mat(color, 2)
+	var m := Toon.fx_mat(color, 2)
+	m.set_shader_parameter("thick", clampf(2.4 / size, 0.15, 1.0))
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_add(mi)
@@ -105,7 +106,7 @@ static func pillar(pos: Vector3, color: Color, radius := 1.0, height := 6.0, dur
 	var mi := MeshInstance3D.new()
 	var c := CylinderMesh.new(); c.top_radius = radius; c.bottom_radius = radius; c.height = height; c.cap_top = false; c.cap_bottom = false; c.radial_segments = 20
 	mi.mesh = c
-	var m := Toon.add_mat(color, 3, 0.45)
+	var m := Toon.fx_mat(color, 3)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_add(mi)
@@ -113,7 +114,7 @@ static func pillar(pos: Vector3, color: Color, radius := 1.0, height := 6.0, dur
 	mi.scale = Vector3(0.2, 1, 0.2)
 	var tw := mi.create_tween()
 	tw.tween_property(mi, "scale", Vector3(1, 1, 1), dur * 0.3).set_ease(Tween.EASE_OUT)
-	tw.tween_method(func(v): m.set_shader_parameter("alpha", v), 0.45, 0.0, dur * 0.7)
+	tw.tween_method(func(v): m.set_shader_parameter("alpha", v), 1.0, 0.0, dur * 0.7)
 	tw.tween_callback(mi.queue_free)
 
 # 火柱：揺らめく炎の板を輪に並べて噴き上げる（焚き火と同じ炎シェーダー）
@@ -154,7 +155,7 @@ static func sparks(pos: Vector3, color: Color, n := 8, spd := 6.0) -> void:
 	for i in n:
 		var mi := MeshInstance3D.new()
 		mi.mesh = _quad(Vector2(0.07, 0.4))
-		var m := Toon.add_mat(color, 1)
+		var m := Toon.fx_mat(color, 9)
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_add(mi)
@@ -206,7 +207,10 @@ static func number(pos: Vector3, text: String, color: Color, size := 64, dur := 
 		to_cam = (cam.global_position - pos); to_cam.y = 0
 		to_cam = to_cam.normalized()
 		side = cam.global_basis.x
-	l.global_position = pos + to_cam * 1.2 + side * ((-0.55 if k % 2 == 1 else 0.55) * (1.0 if k > 0 else 0.0)) + Vector3(0, k * 0.55, 0)
+	var far := 1.0   # 遠いほど間隔を広げ、数字どうしが重ならないように
+	if cam:
+		far = clampf(cam.global_position.distance_to(pos) / 5.0, 1.0, 2.4)
+	l.global_position = pos + to_cam * 1.2 + (side * ((-0.6 if k % 2 == 1 else 0.6) * (1.0 if k > 0 else 0.0)) + Vector3(0, k * 0.5, 0)) * far
 	# カメラのすぐ前で出た数字は小さく（画面いっぱいの巨大な数字にしない）
 	var ds := 1.0
 	if cam:
@@ -223,7 +227,7 @@ static func number(pos: Vector3, text: String, color: Color, size := 64, dur := 
 static func circle(pos: Vector3, color: Color, size := 2.0, dur := 0.6) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _quad(Vector2.ONE * size)
-	var m := Toon.add_mat(color, 2)
+	var m := Toon.fx_mat(color, 10)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_add(mi)
@@ -237,26 +241,27 @@ static func circle(pos: Vector3, color: Color, size := 2.0, dur := 0.6) -> MeshI
 
 # 土煙：地面に広がる茶色い円と、舞い上がる粒
 static func dust(pos: Vector3, size := 1.0) -> void:
-	var col := Color(0.75, 0.62, 0.45)
+	var col := Color(0.93, 0.80, 0.60)
 	ring(pos, col, size * 3.0, 0.45)
-	for i in int(6 + size * 4):
+	# 大きな土煙は、玉を大きくせず数を増やして輪の上に並べる（画面をふさがない）
+	var ball: float = minf(size, 1.0)
+	for i in int(6 + minf(size, 4.0) * 5):
 		var mi := MeshInstance3D.new()
-		mi.mesh = _quad(Vector2.ONE * randf_range(0.6, 1.1) * size)
-		var m := Toon.add_mat(col, 1)
-		m.set_shader_parameter("alpha", 0.5)
+		mi.mesh = _quad(Vector2.ONE * randf_range(0.45, 0.9) * ball)
+		var m := Toon.fx_mat(col, 1)
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_add(mi)
 		var a := randf() * TAU
 		var d := Vector3(cos(a), 0, sin(a))
-		mi.global_position = pos + d * 0.3 * size + Vector3(0, 0.2, 0)
+		mi.global_position = pos + d * 0.55 * size + Vector3(0, 0.2, 0)
 		_billboard(mi)
-		var to := pos + d * randf_range(1.0, 1.8) * size + Vector3(0, randf_range(0.3, 0.9), 0)
+		var to := pos + d * randf_range(1.0, 1.8) * size + Vector3(0, randf_range(0.3, 0.9) * ball, 0)
 		var dur := randf_range(0.35, 0.55)
 		var tw := mi.create_tween()
 		tw.tween_property(mi, "global_position", to, dur).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 		tw.parallel().tween_property(mi, "scale", Vector3.ONE * 1.8, dur)
-		tw.parallel().tween_method(func(v): m.set_shader_parameter("alpha", v), 0.5, 0.0, dur)
+		tw.parallel().tween_method(func(v): m.set_shader_parameter("alpha", v), 1.0, 0.0, dur)
 		tw.tween_callback(mi.queue_free)
 
 # 打ち上げ技：上へ噴き上がる火の粉
@@ -264,7 +269,7 @@ static func rise_sparks(pos: Vector3, color: Color, n := 10) -> void:
 	for i in n:
 		var mi := MeshInstance3D.new()
 		mi.mesh = _quad(Vector2(0.16, 0.9))
-		var m := Toon.add_mat(color.lerp(Color.WHITE, 0.3), 1)
+		var m := Toon.fx_mat(color, 9)
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_add(mi)
@@ -289,10 +294,10 @@ static func bolt(pos: Vector3, color: Color, height := 12.0) -> void:
 		var y := height * (1.0 - float(i) / segs)
 		var off := 0.0 if i == 0 or i == segs else randf_range(-0.9, 0.9)
 		pts.append(Vector3(off, y, 0))
-	for k in 2:
+	for k in 1:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var w := 0.4 if k == 0 else 0.1
+		var w := 0.3
 		for i in segs:
 			var a := pts[i]; var b := pts[i + 1]
 			var v := [a + Vector3(-w, 0, 0), a + Vector3(w, 0, 0), b + Vector3(w, 0, 0), b + Vector3(-w, 0, 0)]
@@ -301,7 +306,7 @@ static func bolt(pos: Vector3, color: Color, height := 12.0) -> void:
 				st.set_uv(uv[idx]); st.add_vertex(v[idx])
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
-		var m := Toon.add_mat(color if k == 0 else Color(1, 1, 1), 5)
+		var m := Toon.fx_mat(color, 5)
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_add(mi)

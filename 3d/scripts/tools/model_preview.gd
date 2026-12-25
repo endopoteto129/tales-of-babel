@@ -143,6 +143,26 @@ func _ready() -> void:
 			cam.fov = 22 if view == "vsface" else 30
 			cam.position = Vector3(0, 1.62, 1.7) if view == "vsface" else Vector3(0, 1.15, 4.2)
 			cam.look_at(Vector3(0, 1.58, 0) if view == "vsface" else Vector3(0, 0.95, 0))
+		"fx":
+			# 技の演出を種類ごとに並べ、同じものを時間差で2段に出す
+			Fx.root = self
+			for r in 2:
+				var tm := get_tree().create_timer(0.36 if r == 0 else 0.48)
+				tm.timeout.connect(func():
+					var z := -r * 3.2
+					var at := func(i: int) -> Vector3: return Vector3((i - 3.5) * 2.1, 0.0, z)
+					Fx.slash(Transform3D(Basis.looking_at(Vector3(0, -0.8, -1)), at.call(0) + Vector3(0, 1, 0)), Color(1.0, 0.45, 0.35), 1.2, 2.4, 0.4)
+					Fx.burst(at.call(1) + Vector3(0, 1, 0), Color(1.0, 0.75, 0.3), 1.2)
+					Fx.sparks(at.call(1) + Vector3(0, 1, 0), Color(1.0, 0.75, 0.3), 8)
+					Fx.ring(at.call(2), Color(0.5, 0.8, 1.0), 2.0)
+					Fx.pillar(at.call(3), Color(0.4, 0.9, 0.6), 1.0, 3.0)
+					Fx.fire_pillar(at.call(4), 1.0, 3.0)
+					Fx.circle(at.call(5), Color(1.0, 0.5, 0.9), 2.2)
+					Fx.dust(at.call(6), 0.6)
+					Fx.bolt(at.call(7), Color(0.6, 0.6, 1.0), 4.0))
+			cam.fov = 40
+			cam.position = Vector3(0, 4.6, 11.0)
+			cam.look_at(Vector3(0, 0.9, -1.0))
 		"clips":
 			# 1人の動きを6つの場面で並べる（--anim=<clip> --yaw=度）。揺れものも動かしたまま撮る
 			var an := OS.get_environment("ANIM") if OS.get_environment("ANIM") != "" else "atk1"
