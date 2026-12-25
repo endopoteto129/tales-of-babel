@@ -295,8 +295,10 @@ func play(a: String) -> void:
 	anim = a
 	anim_t = 0.0
 
+var pop := 0.0   # 被弾の揺れ（見た目だけ。AIのタイマーには触らない）
 func hit_flash(c := Color(1, 1, 1)) -> void:
 	flash = 1.0
+	pop = 0.16
 	for m in _mats:
 		m.set_shader_parameter("flash_color", c)
 
@@ -306,7 +308,7 @@ func _process(delta: float) -> void:
 	if flash > 0.0:
 		flash = max(0.0, flash - delta * 6.0)
 		for m in _mats:
-			m.set_shader_parameter("flash", flash * 0.35)
+			m.set_shader_parameter("flash", flash * (0.35 + 0.4 * flash))
 	var k := 1.0 - exp(-delta * 14.0)
 	if model:
 		_model_anim()
@@ -314,6 +316,10 @@ func _process(delta: float) -> void:
 		flinch = 0.0
 		if anim == "hurt" and anim_t < 0.32:
 			flinch = sin(anim_t / 0.32 * PI) * (1.0 - anim_t / 0.32 * 0.4)
+		if pop > 0.0:
+			pop = max(0.0, pop - delta)
+			flinch = max(flinch, 0.45 * sin(pop / 0.16 * PI))
+			body.rotation.z = sin(t * 90.0) * 0.06 * pop / 0.16 if pop > 0.0 else 0.0
 		if kind != "wolf":
 			body.rotation.x = lerp(body.rotation.x, -0.38 * flinch, 1.0 - exp(-delta * 30.0))
 		var sq := 1.0 - 0.12 * flinch

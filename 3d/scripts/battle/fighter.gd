@@ -250,6 +250,9 @@ func _start_arte(ar: Dictionary, free := false) -> void:
 	Fx.ring(global_position, ar.color, 3.0, 0.3)
 	Fx.burst(center(), ar.color, 0.9, 0.14)
 
+var magnet_t := 0.0
+var magnet_v := Vector3.ZERO
+
 func _begin_move() -> void:
 	_face_target_now()
 	state = "move"
@@ -261,6 +264,16 @@ func _begin_move() -> void:
 	body.play(anim, float(cur.len))
 	if cur.has("dash"):
 		vel = forward() * float(cur.dash)
+	# 吸い付き踏み込み：近接技は、届きそうで届かない敵へ最初の0.14秒で間合いを詰める（空振りに見せない）
+	magnet_t = 0.0
+	if data.role != "gunner" and not cur.has("proj") and not cur.has("heal") and target and is_instance_valid(target) and target.alive():
+		var to: Vector3 = target.global_position - global_position
+		to.y = 0
+		var dist := to.length() - float(target.radius)
+		var reach := float(cur.get("reach", 2.0))
+		if dist > reach * 0.6 and dist < reach + 3.0 and forward().dot(to.normalized()) > 0.5:
+			magnet_t = 0.14
+			magnet_v = to.normalized() * min(dist - reach * 0.55, 2.6) / magnet_t
 
 func _cast(delta: float) -> void:
 	if move_in.length() > 0.1 and controlled:
@@ -270,6 +283,10 @@ func _cast(delta: float) -> void:
 
 func _move(delta: float) -> void:
 	var hits: Array = cur.hit
+	if magnet_t > 0.0:
+		var dt: float = min(delta, magnet_t)
+		position += magnet_v * dt * (magnet_t / 0.14) * 2.0
+		magnet_t -= delta
 	if cur.has("lunge") and st_t < float(cur.len) * 0.6:
 		position += forward() * float(cur.lunge) * delta
 	if cur.get("alt_anim", false):
