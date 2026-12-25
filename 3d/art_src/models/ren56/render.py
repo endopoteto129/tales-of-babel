@@ -3,14 +3,16 @@ from core import normals
 def srgb(h):
     c=[int(h[i:i+2],16)/255 for i in (1,3,5)]
     return tuple((x/12.92 if x<=0.04045 else ((x+0.055)/1.055)**2.4) for x in c)+(1,)
+LN=[]
 def reset():
+    LN.clear()
     bpy.ops.wm.read_factory_settings(use_empty=True)
 def toon(name, spec, light):
     m=bpy.data.materials.new(name); m.use_nodes=True; nt=m.node_tree; nt.nodes.clear()
     N=nt.nodes.new; L=nt.links.new
     out=N('ShaderNodeOutputMaterial'); em=N('ShaderNodeEmission'); L(em.outputs[0],out.inputs[0])
     geo=N('ShaderNodeNewGeometry'); dot=N('ShaderNodeVectorMath'); dot.operation='DOT_PRODUCT'
-    dot.inputs[1].default_value=light; L(geo.outputs['Normal'],dot.inputs[0])
+    L(geo.outputs['Normal'],dot.inputs[0]); LN.append((dot,light))
     st=N('ShaderNodeMapRange'); st.inputs[1].default_value=spec.get('th',0.0)-0.02; st.inputs[2].default_value=spec.get('th',0.0)+0.02; L(dot.outputs['Value'],st.inputs[0])
     mix=N('ShaderNodeMix'); mix.data_type='RGBA'; L(st.outputs[0],mix.inputs[0])
     if 'tex' in spec:
@@ -47,5 +49,6 @@ def shot(path,center,height,yaw,res=(900,900),samples=6,bg='#e2e6f0'):
         cam=bpy.data.objects.new('c',bpy.data.cameras.new('c')); bpy.context.collection.objects.link(cam); sc.camera=cam
     cam.data.type='ORTHO'; cam.data.ortho_scale=height*max(1,res[0]/res[1]); cam.data.clip_end=5000
     a=math.radians(yaw); d=(math.sin(a),-math.cos(a)); c=(center[0],-center[1],center[2])
+    for dn,l in LN: dn.inputs[1].default_value=(l[0]*math.cos(a)-l[1]*math.sin(a),l[0]*math.sin(a)+l[1]*math.cos(a),l[2])   # 比較用：光をカメラと一緒に回す
     cam.location=(c[0]+d[0]*2000,c[1]+d[1]*2000,c[2]); cam.rotation_euler=(math.pi/2,0,a)
     sc.render.filepath=path; bpy.ops.render.render(write_still=True)

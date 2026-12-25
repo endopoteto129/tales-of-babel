@@ -1,0 +1,111 @@
+# 布と筒：u=横, v=上から下 の格子で面を作り、飾りはUV上に描く
+import numpy as np
+from PIL import Image, ImageDraw
+from core import *
+GOLD='#f0b24c'; NAVY='#2c2a45'; RED='#a81e33'; BLACK='#2b2730'; BROWN='#5b3d36'; CUFF='#75697c'
+def U(a): return a/np.maximum(np.linalg.norm(a,axis=-1,keepdims=True),1e-9)
+def sheet(name,fn,nu,nv,mat,back=None,th=1.6,closed=False,out=None,ol=1.0):
+    """fn(u,v)->(3,) を格子で評価。back=裏地の材質なら厚みを付けて裏も作る。out=外向きの基準点を返す関数"""
+    us=np.linspace(0,1,nu); vs=np.linspace(0,1,nv)
+    G=np.array([[fn(u,v) for u in us] for v in vs],float)
+    V=G.reshape(-1,3); uv=np.array([[u,1-v] for v in vs for u in us])
+    F=[(i*nu+j,i*nu+j+1,(i+1)*nu+j+1,(i+1)*nu+j) for i in range(nv-1) for j in range(nu-1)]
+    n=normals(V,F)
+    if closed:
+        a=np.arange(nv)*nu; m=U(n[a]+n[a+nu-1]); n[a]=m; n[a+nu-1]=m
+    ref=np.array([0,-5,0]) if out is None else out
+    d=(V-(ref(V) if callable(ref) else ref)); 
+    if not callable(ref): d[:,2]=0
+    if (d*n).sum()<0: F=[q[::-1] for q in F]; n=-n
+    p=Part(name,V,F,mat,uv,n,ol); p.grid=G; P=[p]
+    if back:
+        W=V-n*th; P.append(Part(name+'_in',W,[q[::-1] for q in F],back,uv.copy(),-n,0.0 if closed else ol*0.8))
+        rim=[i*nu for i in range(nv)]; e=[]
+        loops=[] if closed else [[i*nu for i in range(nv)],[i*nu+nu-1 for i in range(nv)]]
+        loops+=[[j for j in range(nu)],[(nv-1)*nu+j for j in range(nu)]]
+        for l in loops:
+            vv=np.concatenate([V[l],W[l]]); k=len(l); ff=[(i,i+1,k+i+1,k+i) for i in range(k-1)]; ff+=[q[::-1] for q in ff]
+            P.append(Part(name+'_rim',vv,ff,'gold_flat' if mat!='skin' else 'skin',None,None,0.0))
+    return P
+def path3(pts,n):
+    from scipy.interpolate import CubicSpline
+    pts=np.array(pts,float); t=np.r_[0,np.cumsum(np.linalg.norm(np.diff(pts[:,:3],axis=0),axis=1))]; t/=t[-1]
+    return CubicSpline(t,pts)(np.linspace(0,1,n)) if len(pts)>2 else np.stack([np.interp(np.linspace(0,1,n),t,pts[:,k]) for k in range(pts.shape[1])],1)
+def tube(name,pts,mat,nu=20,nv=24,ref=(0,1,0),wob=None,cap=True,ol=1.0,tilt=None):
+    """pts: (x,y,z,rx,ry) の列。ref=断面の縦方向"""
+    from scipy.interpolate import PchipInterpolator
+    p=np.array(pts,float); t=np.r_[0,np.cumsum(np.linalg.norm(np.diff(p[:,:3],axis=0),axis=1))]; t/=t[-1]
+    q=PchipInterpolator(t,p)(np.linspace(0,1,nv)); c=q[:,:3]; tan=U(np.gradient(c,axis=0)); ref=np.array(ref,float)
+    s=U(np.cross(tan,ref)); b=np.cross(s,tan)
+    V=[];uv=[]
+    for i in range(nv):
+        for j in range(nu+1):
+            a=2*np.pi*j/nu; r=1+(wob(j/nu,i/(nv-1)) if wob else 0); o=tilt(j/nu)*tan[i] if tilt and False else 0
+            V.append(c[i]+s[i]*np.cos(a)*q[i,3]*r+b[i]*np.sin(a)*q[i,4]*r); uv.append((j/nu,1-i/(nv-1)))
+    V=np.array(V); F=[(i*(nu+1)+j,i*(nu+1)+j+1,(i+1)*(nu+1)+j+1,(i+1)*(nu+1)+j) for i in range(nv-1) for j in range(nu)]
+    n=normals(V,F); a=np.arange(nv)*(nu+1); m=U(n[a]+n[a+nu]); n[a]=m; n[a+nu]=m
+    if ((V-np.repeat(c,nu+1,0))*n).sum()<0: F=[f[::-1] for f in F]; n=-n
+    P=[Part(name,V,F,mat,np.array(uv),n,ol)]; P[0].grid=V.reshape(nv,nu+1,3)
+    if cap:
+        for i,sg in ((0,-1),(nv-1,1)):
+            r=V[i*(nu+1):i*(nu+1)+nu]; vv=np.vstack([r,c[i]]); ff=[(j,(j+1)%nu,nu) for j in range(nu)]
+            if (normals(vv,ff).sum(0)@tan[i])*sg<0: ff=[f[::-1] for f in ff]
+            P.append(Part(name+'_cap',vv,ff,mat if mat in('skin','black','brown') else 'black',None,None,0.0))
+    return P
+def ribbon(name,path,nrm,w,th,mat,ol=0.7,closed=False):
+    """面に沿う帯（ベルト、鎖、縁飾り）。path (n,3), nrm=表の向き (n,3)"""
+    path=np.asarray(path,float); nrm=U(np.asarray(nrm,float)); tan=np.gradient(path,axis=0)
+    if closed: tan[0]=tan[-1]=path[1]-path[-2]
+    tan=U(tan); s=U(np.cross(tan,nrm)); nrm=np.cross(s,tan); w=np.broadcast_to(w,(len(path),))
+    P=[(-.5,0),(-.5,.7),(-.4,1),(.4,1),(.5,.7),(.5,0)]; V=[];uv=[]
+    for i in range(len(path)):
+        for k,(a,b) in enumerate(P): V.append(path[i]+s[i]*a*w[i]+nrm[i]*b*th); uv.append((i/(len(path)-1),k/5))
+    m=6; F=[(i*m+k,i*m+(k+1)%m,(i+1)*m+(k+1)%m,(i+1)*m+k) for i in range(len(path)-1) for k in range(m)]
+    if not closed: F+=[tuple(range(m))[::-1],tuple((len(path)-1)*m+k for k in range(m))]
+    V=np.array(V); n=normals(V,F)
+    if ((V-np.repeat(path+nrm*th*0.5,m,0))*n).sum()<0: F=[f[::-1] for f in F]
+    return [Part(name,V,F,mat,np.array(uv),None,ol)]
+def boxframe(c,ax,ay,az,w,h,t,d,mat='gold'):
+    """バックル：四角い枠"""
+    c,ax,ay,az=[np.array(k,float) for k in (c,ax,ay,az)]; P=[]
+    for (ox,oy,sx,sy) in ((0,h/2-t/2,w,t),(0,-h/2+t/2,w,t),(-w/2+t/2,0,t,h-2*t),(w/2-t/2,0,t,h-2*t),(0.12*w,0,w*0.5,t*0.6)):
+        v=[c+ax*(ox+a*sx/2)+ay*(oy+b*sy/2)+az*(e*d) for e in(0,1) for a,b in((-1,-1),(1,-1),(1,1),(-1,1))]
+        f=[(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)]; v=np.array(v)
+        if normals(v,f)[4:].sum(0)@az<0: f=[q[::-1] for q in f]
+        P.append(Part('buckle',v,f,mat,None,None,0.6))
+    return P
+class Paint:
+    """sheet/tube の格子の実寸を使って、世界の太さで線を引く"""
+    def __init__(s,grid,base,size=(1024,1024),ss=2):
+        s.G=grid; s.W,s.H=size[0]*ss,size[1]*ss; s.ss=ss; s.im=Image.new('RGB',(s.W,s.H),base); s.d=ImageDraw.Draw(s.im)
+        s.lu=np.linalg.norm(np.diff(grid,axis=1),axis=2).sum(1); s.lv=np.linalg.norm(np.diff(grid,axis=0),axis=2).sum(0)
+    def LU(s,v): return np.interp(v,np.linspace(0,1,len(s.lu)),s.lu)
+    def LV(s,u): return np.interp(u,np.linspace(0,1,len(s.lv)),s.lv)
+    def px(s,p): return [(u*s.W,v*s.H) for u,v in p]
+    def poly(s,p,c): s.d.polygon(s.px(p),fill=c)
+    def line(s,p,w,c=GOLD,taper=False):
+        p=np.array(p,float); L=[];R=[]; n=len(p)
+        for i in range(n):
+            a,b=p[max(0,i-1)],p[min(n-1,i+1)]; lu,lv=s.LU(p[i,1]),s.LV(p[i,0]); t=np.array([(b[0]-a[0])*lu,(b[1]-a[1])*lv]); t/=max(np.linalg.norm(t),1e-9)
+            k=w/2*(1 if not taper else np.interp(i/(n-1),[0,0.5,1],[0.15,1,0.15] if taper=='both' else [1,0.8,0.05])); q=np.array([-t[1]*k/lu,t[0]*k/lv]); L.append(p[i]+q); R.append(p[i]-q)
+        s.poly(L+R[::-1],c)
+    def border(s,w,sides,c=GOLD,ink=0.9):
+        vs=np.linspace(0,1,60)
+        for ww,cc in ((w+ink,'#1a1424'),(w,c)):
+            if 'l' in sides: s.poly([(0,v) for v in vs]+[(ww/s.LU(v),v) for v in vs[::-1]],cc)
+            if 'r' in sides: s.poly([(1,v) for v in vs]+[(1-ww/s.LU(v),v) for v in vs[::-1]],cc)
+            if 'b' in sides: s.poly([(u,1) for u in vs]+[(u,1-ww/s.LV(u)) for u in vs[::-1]],cc)
+            if 't' in sides: s.poly([(u,0) for u in vs]+[(u,ww/s.LV(u)) for u in vs[::-1]],cc)
+    def loc(s,o,q):   # o=(u,v) からの実寸ずれ q=(右,上)
+        return (o[0]+q[0]/s.LU(o[1]), o[1]-q[1]/s.LV(o[0]))
+    def fleur(s,o,k=1.0,c=GOLD,flip=1):
+        """百合の紋：中央の槍と左右の巻き"""
+        g=lambda l:[s.loc(o,(flip*x*k,y*k)) for x,y in l]
+        s.poly(g([(0,34),(4,22),(2,15),(0,4),(-2,15),(-4,22)]),c)
+        for m in (1,-1):
+            from facetex import smooth
+            s.line(g([(m*x,y) for x,y in smooth([(1,2),(7,6),(12,13),(9,18),(6,14)])]),2.4*k,c,True)
+            s.line(g([(m*x,y) for x,y in smooth([(0,-2),(8,-1),(15,-6),(19,-12)])]),2.2*k,c,True)
+            s.poly(g([(m*13,2),(m*16,6),(m*19,3),(m*16,0)]),c)
+        s.poly(g([(0,-2),(2.6,-6),(0,-11),(-2.6,-6)]),c)
+    def save(s,p): s.im.resize((s.W//s.ss,s.H//s.ss),Image.LANCZOS).save(p)
