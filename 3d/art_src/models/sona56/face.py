@@ -9,6 +9,7 @@ def sheet(path,w=800,h=1280):
     im=Image.new('RGB',(w*4,h*2))
     for i,f in enumerate(FACES): im.paste(draw(None,*f).resize((w,h),Image.LANCZOS),((i%4)*w,(i//4)*h))
     im.save(path)
+EYE=None
 def draw(path,mode='open',bup=0,btilt=0,mouth='line'):
     im=Image.new('RGB',(WPX,HPX),SKIN)
     def eye(mir):   # 画面左の目（本人の右目）を描いて、反対側は左右反転
@@ -34,6 +35,8 @@ def draw(path,mode='open',bup=0,btilt=0,mouth='line'):
         else: G([(-62,99),(-44,91),(-20,87)],[(-20,87),(-42,79),(-60,76)]); G([(-60,76),(-42,83),(-28,87)],[(-28,87),(-46,95),(-62,99),(-60,76)],SKIN)
         br=lambda pts:[(x,z+bup-btilt*np.clip(1-(abs(x)-18)/44,0,1)*1.6) for x,z in pts]
         d.polygon(P(br(smooth([(-74,112),(-60,119.5),(-46,122),(-32,120),(-20,115.5)])+smooth([(-20,115.5),(-32,117.6),(-46,119.3),(-60,117),(-74,112)]))),fill=BROW)
+        if EYE:   # 目を大きくする：(横倍率, 縦倍率, 横ずれ, 縦ずれ)
+            sx,sz,dx,dz=EYE; ox,oy=(-39+100)*S,(260-88)*S; lay=lay.transform(lay.size,Image.AFFINE,(1/sx,0,ox-(ox+dx*S)/sx,0,1/sz,oy-(oy-dz*S)/sz),Image.BICUBIC)
         if mir: lay=lay.transpose(Image.FLIP_LEFT_RIGHT)
         im.paste(lay,(0,0),lay)
     eye(False); eye(True); d=ImageDraw.Draw(im)
@@ -44,7 +47,8 @@ def draw(path,mode='open',bup=0,btilt=0,mouth='line'):
         if teeth: d.polygon(P(smooth(teeth)),fill='#fff6ee')
         if tongue: d.polygon(P(smooth(tongue)),fill='#d9646c')
         d.line(P(q),fill='#6b2f30',width=int(0.8*S),joint='curve')
-    if mouth=='flat': L([(-13,33.2),(-6,34.6),(0,34.8),(6,34.6),(13,33.4)])
+    if mouth=='soft': L([(-13,37.5),(-6,34.2),(0,33.4),(6,34.2),(13,37.5)])
+    elif mouth=='flat': L([(-13,33.2),(-6,34.6),(0,34.8),(6,34.6),(13,33.4)])
     elif mouth=='line': L([(-15,35),(-8,32.8),(0,32),(8,32.8),(15,35.5)])
     elif mouth=='smirk': L([(-13,33),(-4,31.8),(6,33),(16,38)])
     elif mouth=='smile': hole([(-15,37),(-6,34.5),(6,34.5),(15,37)],[(15,37),(9,26),(0,22.5),(-9,26),(-15,37)],tongue=[(-8,25.5),(0,29),(8,25.5),(0,22.8),(-8,25.5)])

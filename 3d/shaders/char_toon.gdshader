@@ -21,7 +21,7 @@ void vertex() {
 void fragment() {
 	// ゲームの光は設定画の「明るい面=元の色」より強いので、種類ごとに元の色を抑える
 	vec3 c = kind > 1.5 ? texture(faces, (clamp(UV, vec2(0.01), vec2(0.99)) + vec2(float(face_id % 4), float(face_id / 4))) / vec2(4.0, 2.0)).rgb : texture(atlas, UV).rgb;
-	ALBEDO = kind > 0.7 ? pow(c, vec3(1.2)) * skin_gain : c * (kind > 0.3 ? hair_gain : cloth_gain);
+	ALBEDO = kind > 0.7 ? pow(c, vec3(1.2)) * skin_gain : c * (kind > 0.3 ? hair_gain * kind * 2.0 : cloth_gain);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	float r = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);

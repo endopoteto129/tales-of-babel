@@ -129,6 +129,7 @@ for n,i in im:
 assert Y+h<=A,(Y,h)
 # ---------- 1つのメッシュへ
 KIND={'face':2.0,'skin':1.0,'hair':0.5,'hairdark':0.5,'hairline':0.5}
+KIND.update(getattr(char,'KINDS',{}))   # 髪の明るさをキャラごとに変えるとき（shaderのhair_gainに掛かる）
 VV=[];NN=[];T0=[];T1=[];CO=[];JJ=[];WW=[];FF=[];o=0
 for p in P:
     n=p.n if p.n is not None else normals(p.v,p.f); x,y,w,hh=pos[p.mat]; uv=p.uv if (p.uv is not None and 'tex' in S[p.mat]) else np.full((len(p.v),2),0.5); uv=np.clip(uv,0,1)
