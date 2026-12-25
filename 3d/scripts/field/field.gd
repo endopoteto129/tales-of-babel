@@ -22,7 +22,7 @@ var GROUPS := {
 	"g_golem": {"pos": Vector3(27, 0, 26.5), "waves": [{"label": "ENCOUNTER", "enemies": ["golem", "wolf"]}], "aggro": 8.0},
 	"g_ramp": {"pos": Vector3(11.5, 0, 3.8), "waves": [{"label": "ENCOUNTER", "enemies": ["bat", "bat"]}], "aggro": 6.5},
 	"g_west": {"pos": Vector3(-30, 0, -3), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "wolf", "bat"]}], "aggro": 8.0},
-	"g_boss": {"pos": Vector3(-5, 0, -35), "waves": [{"label": "BOSS", "enemies": ["beast"]}], "aggro": 11.0},
+	"g_boss": {"pos": Vector3(-7, 0, -41.5), "waves": [{"label": "BOSS", "enemies": ["beast"]}], "aggro": 11.0},
 }
 # 焚き火の座席：丸太(2人がけ/1人がけ)と、ナインの切り株。a=火から見た角度、top=座面の高さ
 # 寄り道：高台の宝箱と見晴らし（Terrain の高台の上）
@@ -38,7 +38,7 @@ const VIEW := Vector3(29.0, 0, -0.6)
 # テスト用の歩く道順（--fieldgo=hill / bridge）
 const AUTO_PATHS := {
 	"hill": [Vector3(9, 0, 8), Vector3(12, 0, 5), Vector3(24, 0, 5), Vector3(31.5, 0, 3.3), Vector3(29.0, 0, 0.4)],
-	"bridge": [Vector3(-6, 0, -12), Vector3(-4, 0, -17), Vector3(-4, 0, -28)],
+	"bridge": [Vector3(-6, 0, -12), Vector3(-4, 0, -17), Vector3(-4, 0, -26)],
 }
 const SEAT_R := 2.4
 const SEATS := [
@@ -214,6 +214,8 @@ func _terrain_setup() -> void:
 	Arena.solid_ok = func(x: float, z: float) -> bool:
 		return Level1.off(x, z) > 2.0   # 当たり判定の半径ぶん、道の縁から離す
 	Arena.trail = Level1.trail
+	Arena.grass_h = func(x: float, z: float) -> float:
+		return lerp(0.55, 1.0, smoothstep(-0.5, 2.5, Level1.off(x, z)))
 	Arena.trail_tex = Level1.trail_texture()
 
 func _stage() -> void:
@@ -281,7 +283,15 @@ func _camp() -> void:
 	var root := Node3D.new()
 	root.position = CAMP
 	add_child(root)
-	var wood := Toon.mat(Color(0.42, 0.28, 0.18), 0.01)
+	var wood := _bark()
+	# 焚き火を囲む石
+	for k in 9:
+		var a := TAU * k / 9.0 + 0.2
+		var pb := (load(Arena.NAT + ["Pebble_Round_1", "Pebble_Round_2", "Pebble_Square_1"][k % 3] + ".gltf") as PackedScene).instantiate() as Node3D
+		pb.position = Vector3(cos(a) * 0.62, -0.02, sin(a) * 0.62)
+		pb.rotation.y = a * 2.3
+		pb.scale = Vector3.ONE * (1.6 + 0.3 * sin(k * 1.7))
+		root.add_child(pb)
 	for k in 4:
 		var log := MeshInstance3D.new()
 		var cm := CylinderMesh.new(); cm.top_radius = 0.09; cm.bottom_radius = 0.1; cm.height = 0.9
@@ -310,7 +320,7 @@ func _camp() -> void:
 			seat.basis = Basis.looking_at(tang) * Basis(Vector3.RIGHT, PI * 0.5)
 		seat.material_override = wood
 		root.add_child(seat)
-	_dirt(root, 8.0)
+	_dirt(root, 6.0, 0.6)
 	# 炎：揺らめく炎のシェーダーを大小重ね、少しずつずらして立体に見せる（外側→内側の順に）
 	var flames := [[Vector2(0.8, 0.95), Vector3(0, 0.12, 0), 0.75], [Vector2(0.6, 0.78), Vector3(0.12, 0.14, 0.08), 0.9],
 		[Vector2(0.56, 0.72), Vector3(-0.13, 0.13, -0.05), 0.85], [Vector2(0.38, 0.52), Vector3(0, 0.15, 0.02), 1.0]]
@@ -363,7 +373,7 @@ func _camp() -> void:
 	root.add_child(em)
 	fire_light = OmniLight3D.new()
 	fire_light.light_color = Color(1.0, 0.6, 0.3)
-	fire_light.light_energy = 2.2
+	fire_light.light_energy = 1.4   # 昼の草原なので控えめ（地面が橙に焼けないように）
 	fire_light.omni_range = 7.0
 	fire_light.light_volumetric_fog_energy = 0.0  # 体積フォグに入れると粗い四角が地面に出る
 	fire_light.position = Vector3(0, 0.8, 0)
@@ -378,16 +388,37 @@ func _layer2(n: Node) -> void:
 	for gi in n.find_children("*", "GeometryInstance3D", true, false):
 		(gi as GeometryInstance3D).layers = 2
 
+# 丸太の樹皮：縦に流れる筋のノイズ（単色の円柱に見えないように）
+func _bark() -> StandardMaterial3D:
+	var fn := FastNoiseLite.new()
+	fn.seed = 9
+	fn.frequency = 0.02
+	fn.fractal_octaves = 3
+	var nt := NoiseTexture2D.new()
+	nt.width = 256; nt.height = 256
+	nt.seamless = true
+	nt.noise = fn
+	var g := Gradient.new()
+	g.set_color(0, Color(0.2, 0.13, 0.08))
+	g.add_point(0.5, Color(0.38, 0.26, 0.16))
+	g.set_color(g.get_point_count() - 1, Color(0.52, 0.38, 0.24))
+	nt.color_ramp = g
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = nt
+	m.uv1_scale = Vector3(3.0, 0.35, 1.0)   # 縦長に引き伸ばして木目の筋にする
+	m.roughness = 0.95
+	return m
+
 # 草を生やさない輪に、土の色をやわらかく落とす（キャラはレイヤー2なので映り込まない）
-func _dirt(parent: Node3D, size: float) -> void:
+func _dirt(parent: Node3D, size: float, alpha := 1.0) -> void:
 	var dirt := Decal.new()
 	dirt.size = Vector3(size, 2.0, size)
 	var gt := GradientTexture2D.new()
 	gt.fill = GradientTexture2D.FILL_RADIAL
 	gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1.0, 0.5)
 	var gg := Gradient.new()
-	gg.set_color(0, Color(0.42, 0.33, 0.24, 1.0))
-	gg.add_point(0.6, Color(0.42, 0.33, 0.24, 0.9))
+	gg.set_color(0, Color(0.42, 0.33, 0.24, 1.0 * alpha))
+	gg.add_point(0.6, Color(0.42, 0.33, 0.24, 0.9 * alpha))
 	gg.set_color(gg.get_point_count() - 1, Color(0.42, 0.33, 0.24, 0.0))
 	gt.gradient = gg
 	gt.width = 128; gt.height = 128
@@ -414,9 +445,35 @@ func _symbols() -> void:
 				c.position.y = 0.0
 			c.rotation.y = randf() * TAU
 			_layer2(c)
+			_blob(c, 1.6 if kinds[j] == "golem" else 1.1)
 			members.append(c)
 		symbols[id] = {"node": node, "home": g.pos, "members": members, "wander": randf() * TAU, "aggro": g.aggro}
 
+
+# 足元の接地影（地面だけに落ちる柔らかい円）。草の上の敵が浮いて見えないように
+static var _blob_tex: Texture2D
+func _blob(c: Node3D, r: float) -> void:
+	if not Look.is_pc():
+		return
+	if _blob_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(0, 0, 0, 0.5))
+		g.set_color(1, Color(0, 0, 0, 0))
+		var gt := GradientTexture2D.new()
+		gt.gradient = g
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(1.0, 0.5)
+		gt.width = 64; gt.height = 64
+		_blob_tex = gt
+	var dc := Decal.new()
+	dc.texture_albedo = _blob_tex
+	dc.size = Vector3(r * 2.0, 4.0, r * 2.0)
+	dc.position = Vector3(0, 0.3, 0)
+	dc.upper_fade = 0.2
+	dc.lower_fade = 0.3
+	dc.cull_mask = 1
+	c.add_child(dc)
 
 # ---------------- 川・橋・高台
 func _river() -> void:
@@ -564,6 +621,18 @@ func _forest() -> void:
 				if rng.randf() < 0.82:
 					Arena._place(root, trees[rng.randi() % trees.size()], Vector3(px, -0.3, pz), rng.randf() * TAU, rng.randf_range(1.2, 2.0))
 		x += stp
+	# 寝床手前の岩山：木立で巨獣を隠す（橋を渡った正面から見えないように）
+	var oc: Vector2 = Level1.OUTCROP[0]
+	for k in 7:
+		var a := TAU * k / 7.0 + 0.4
+		var r := 1.0 + 1.6 * float(k % 2)
+		var q := oc + Vector2(cos(a), sin(a)) * r
+		var t := Arena._place(root, trees[k % trees.size()], Vector3(q.x, -0.3, q.y), a * 3.0, 1.5 + 0.3 * float(k % 3))
+		if t == null:
+			Arena._place(root, "Pine_" + str(1 + k % 3), Vector3(q.x, -0.3, q.y), a, 1.6)
+	for k in 5:
+		var a := TAU * k / 5.0 + 1.1
+		Arena._place(root, ["Rock_Medium_1", "Bush_Common", "Rock_Medium_3", "Fern_1", "Bush_Common"][k], Vector3(oc.x + cos(a) * 3.2, -0.1, oc.y + sin(a) * 3.2), a, 1.2)
 
 # 小物のモデルを読み、横幅を w メートルに合わせて足元を y=0 にそろえる
 func _prop(path: String, w: float) -> Node3D:
@@ -640,6 +709,30 @@ func _chest(parent: Node3D, id: String) -> void:
 		grad.set_color(grad.get_point_count() - 1, Color(1, 1, 1, 0))
 		sp.color_ramp = grad
 		c.add_child(sp)
+		# 細い光の柱（上へ行くほど消える）：20m先の茂みの向こうからでも宝箱の場所が分かる
+		var beam := MeshInstance3D.new()
+		beam.name = "beam"
+		var cy := CylinderMesh.new()
+		cy.top_radius = 0.22; cy.bottom_radius = 0.32; cy.height = 7.0
+		cy.cap_top = false; cy.cap_bottom = false
+		beam.mesh = cy
+		beam.position = Vector3(0, 3.6, 0)
+		beam.layers = 2   # 地面のデカールを受けない
+		var bsh := Shader.new()
+		bsh.code = """shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+void fragment() {
+	float v = UV.y;   // 0 = 上, 1 = 下
+	float fade = smoothstep(0.0, 0.85, v) * (1.0 - smoothstep(0.93, 1.0, v));
+	float rim = pow(1.0 - abs(dot(NORMAL, VIEW)), 1.5);
+	float flick = 0.85 + 0.15 * sin(TIME * 2.4 + v * 9.0);
+	ALBEDO = vec3(1.0, 0.78, 0.38) * 0.55 * fade * (0.35 + rim) * flick;
+}"""
+		var bm := ShaderMaterial.new()
+		bm.shader = bsh
+		beam.material_override = bm
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		c.add_child(beam)
 		var gl := OmniLight3D.new()
 		gl.name = "glow"
 		gl.light_color = Color(1.0, 0.8, 0.45)
@@ -677,7 +770,7 @@ func _check_spots() -> void:
 		om.scale = base * Vector3(1.15, 0.8, 1.15)
 		var tw := create_tween()
 		tw.tween_property(om, "scale", base, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		for nm in ["glint", "glow"]:
+		for nm in ["glint", "glow", "beam"]:
 			if cnode.has_node(nm):
 				cnode.get_node(nm).queue_free()
 		Fx.burst(cp + Vector3(0, Terrain.ground(cp.x, cp.z) + 0.7, 0), Color(1.0, 0.9, 0.5), 1.0, 0.25)
@@ -871,7 +964,7 @@ func _process(delta: float) -> void:
 
 func _fire(_delta: float) -> void:
 	if fire_light:
-		fire_light.light_energy = 2.0 + sin(t * 13.0) * 0.25 + sin(t * 7.3) * 0.3
+		fire_light.light_energy = 1.3 + sin(t * 13.0) * 0.18 + sin(t * 7.3) * 0.22
 
 func _goal_pos(g: String) -> Vector3:
 	if g == "camp": return CAMP

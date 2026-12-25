@@ -57,7 +57,7 @@ void fragment() {
 	// 岩棚：高さ0.7mごとの段に、上面は明るく下端は暗い帯（地層の段差に見せる）
 	float ly = wpos.y * 1.45 + noise(wpos.xz * 0.5) * 0.6;
 	float lf = fract(ly);
-	rock *= mix(0.72, 1.08, smoothstep(0.0, 0.18, lf)) * mix(1.0, 0.85, smoothstep(0.82, 1.0, lf));
+	rock *= mix(0.86, 1.04, smoothstep(0.0, 0.35, lf)) * mix(1.0, 0.93, smoothstep(0.7, 1.0, lf));
 	// 割れ目：縦の細い暗線
 	float crack = smoothstep(0.93, 0.98, noise(vec2((wpos.x - wpos.z) * 2.2, wpos.y * 0.6)));
 	rock *= 1.0 - crack * 0.35;

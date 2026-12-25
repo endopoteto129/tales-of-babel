@@ -57,6 +57,7 @@ func _ready() -> void:
 	Arena.solid_ok = Callable()
 	Arena.trail = Callable()
 	Arena.trail_tex = null
+	Arena.grass_h = Callable()
 	Arena.battle_ring = true
 	Arena.build(self)
 	cam = Camera3D.new()

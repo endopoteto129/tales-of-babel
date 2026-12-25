@@ -8,8 +8,10 @@ extends RefCounted
 const MAIN := [
 	Vector2(0, 47), Vector2(-6, 39), Vector2(-5, 30), Vector2(1, 22), Vector2(6, 14),
 	Vector2(2, 6), Vector2(-8, 1), Vector2(-12, -6), Vector2(-6, -12), Vector2(-4, -20),
-	Vector2(-4, -28), Vector2(-5, -37),
+	Vector2(-4, -26), Vector2(-11, -31), Vector2(-9, -38),
 ]
+# 橋を渡ってすぐ巨獣が見えないよう、道は木の茂る岩山を回り込んでから寝床へ開ける
+const OUTCROP := [Vector2(-4.0, -33.0), 3.6]
 # 脇道（最初の点は本道の点と同じ）
 const BRANCHES := [
 	# 東の行き止まり：ゴーレムが宝箱の前をふさぐ
@@ -27,18 +29,24 @@ const GLADES := [
 	[Vector2(-8, 1), 9.5],      # チュートリアル2
 	[Vector2(35, 29), 6.0],     # 東の宝箱
 	[Vector2(-37, 5), 6.5],     # 西の宝箱
-	[Vector2(-5, -36), 12.5],   # 巨獣の寝床
+	[Vector2(-7, -41.5), 9.0],    # 巨獣の寝床（岩山の陰）
 	[Vector2(-4, -20), 3.0],    # 橋のたもと（川の両岸）
 ]
 
-static var _segs: Array = []   # [a, b] の線分の一覧
+static var _segs: Array = []   # [a, b, 幅の倍率] の線分の一覧
+# 本道は広く、行き止まりの脇道は狭く：遠目にも「こっちが本筋」と読めるように（高台への坂は据え置き）
+const MAIN_W := 1.2
+const BRANCH_W := [0.72, 1.0, 0.72]
 
 static func _build() -> void:
 	if not _segs.is_empty():
 		return
-	for line in [MAIN] + BRANCHES:
+	for i in MAIN.size() - 1:
+		_segs.append([MAIN[i], MAIN[i + 1], MAIN_W])
+	for b in BRANCHES.size():
+		var line: Array = BRANCHES[b]
 		for i in line.size() - 1:
-			_segs.append([line[i], line[i + 1]])
+			_segs.append([line[i], line[i + 1], BRANCH_W[b]])
 
 static func _seg_d(p: Vector2, a: Vector2, b: Vector2) -> float:
 	var ab := b - a
@@ -55,7 +63,7 @@ static func outside(x: float, z: float) -> float:
 	var p := Vector2(x, z)
 	var d := 1e9
 	for s in _segs:
-		d = min(d, _seg_d(p, s[0], s[1]) - _hw(p))
+		d = min(d, _seg_d(p, s[0], s[1]) - _hw(p) * float(s[2]))
 	for g in GLADES:
 		# 広場の縁もゆらがせる
 		var ang := atan2(p.y - g[0].y, p.x - g[0].x)
@@ -63,6 +71,8 @@ static func outside(x: float, z: float) -> float:
 		d = min(d, p.distance_to(g[0]) - (float(g[1]) + wob))
 	# 高台の上
 	d = min(d, p.distance_to(Terrain.HILL) - Terrain.HILL_R + 0.5)
+	# 寝床手前の岩山は通れない
+	d = max(d, float(OUTCROP[1]) - p.distance_to(OUTCROP[0]))
 	return d
 
 # outside() は重いので、0.5m 格子に一度だけ計算して補間で引く
@@ -129,7 +139,7 @@ static func off(x: float, z: float) -> float:
 
 static func _seg_view(p: Vector2) -> float:
 	# 高台から寝床へ向かう見通し（ここは低い草地にして、木も減らす）
-	return min(_seg_d(p, Terrain.HILL, Vector2(-5, -36)), _seg_d(p, Terrain.HILL, Vector2(16, -34)))
+	return min(_seg_d(p, Terrain.HILL, Vector2(-7, -41.5)), _seg_d(p, Terrain.HILL, Vector2(16, -34)))
 
 # 道の外の斜面の高さ。見晴らしの先は低く、外周（±54m の地面の端）では 0 に戻す
 static func rise(x: float, z: float) -> float:

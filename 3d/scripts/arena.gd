@@ -15,6 +15,7 @@ static var solid_ok: Callable
 # 踏み固められた道（0〜1）。フィールドが渡すと、地面の土の筋と草の薄さに使う（戦闘場の中央の土の広場は消す）
 static var trail: Callable
 static var trail_tex: Texture2D
+static var grass_h: Callable
 const TRAIL_HALF := 56.0
 static var battle_ring := false   # 戦闘場：輪の中の草を短くして足元を見せる
 static var height: Callable = Callable()
@@ -270,9 +271,12 @@ static func _grass_pc(root: Node3D) -> void:
 				var edge := smoothstep(6.3, 10.0, r) if not trail.is_valid() else 1.0   # 土の広場の縁ほど低く（境目をなじませる）
 				if trail.is_valid():
 					var tv: float = trail.call(p.x, p.y)
-					if rng.randf() < tv * 0.92:
-						continue
+					if tv > 0.5 or rng.randf() < tv * 1.4:
+						continue   # 道の上は草なし、縁で段階的に生える
 					edge = 1.0 - tv * 0.75
+					# 歩く所（道と広場）は草を低めに：足元とキャラが草に埋もれないように
+					if grass_h.is_valid():
+						edge *= float(grass_h.call(p.x, p.y))
 				for z in grass_clear:
 					var dz: float = p.distance_to(z[0])
 					if dz < z[1] and rng.randf() > smoothstep(z[1] - 1.0, z[1], dz):
@@ -284,6 +288,11 @@ static func _grass_pc(root: Node3D) -> void:
 				if not trail.is_valid() and r < 9.5 and rng.randf() > smoothstep(6.3, 9.5, r):
 					continue
 				var cl := (fn.get_noise_2d(p.x, p.y) + 1.0) * 0.5
+				# フィールドでは草の密度にムラ（均一な水玉模様にしない）：大きなノイズで疎な所をつくる
+				if trail.is_valid():
+					var dn := (fn.get_noise_2d(p.x * 0.35 + 91.0, p.y * 0.35 - 37.0) + 1.0) * 0.5
+					if rng.randf() > lerp(0.3, 1.0, smoothstep(0.3, 0.62, dn)):
+						continue
 				var hs: float = lerp(0.75, 1.45, smoothstep(0.25, 0.75, cl)) * (0.85 if r < 21.0 else 1.0) * lerp(0.35, 1.0, edge)
 				if battle_ring:
 					hs *= lerp(0.38, 1.0, smoothstep(15.0, 21.0, r))
@@ -377,7 +386,24 @@ static func _place(root: Node3D, name: String, pos: Vector3, yaw: float, sc: flo
 	for z in prop_clear:
 		if Vector2(pos.x, pos.z).distance_to(z[0]) < z[1]:
 			return null
-	pos.y += h(pos.x, pos.z)
+	# 草花は踏み固められた道の上には置かない
+	if trail.is_valid() and not (name.contains("Tree") or name.begins_with("Pine") or name.begins_with("Rock") or name.begins_with("Bush") or name.begins_with("Pebble")) and float(trail.call(pos.x, pos.z)) > 0.25:
+		return null
+	var base_h := h(pos.x, pos.z)
+	if name.begins_with("Rock") and trail.is_valid():
+		# 岩は足場の一番低い所まで沈め、急斜面の上には置かない（浮いて見えるため）
+		var lo := base_h
+		var hi := base_h
+		for k in 6:
+			var a := TAU * k / 6.0
+			var q := h(pos.x + cos(a) * sc, pos.z + sin(a) * sc)
+			lo = min(lo, q); hi = max(hi, q)
+		if hi - lo > 1.1 * sc:
+			return null
+		base_h = lo - 0.18 * sc
+	pos.y += base_h
+	if trail.is_valid() and (name.begins_with("Flower") or name.contains("Tall")):
+		sc *= 0.6   # 草花はキャラより小さく（手前で狼を隠さない）
 	var solid := name.contains("Tree") or name.begins_with("Pine") or name.begins_with("Rock") or name.begins_with("Bush")
 	if solid:
 		if solid_ok.is_valid() and not solid_ok.call(pos.x, pos.z):

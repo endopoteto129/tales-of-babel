@@ -278,6 +278,7 @@ func _terrain_setup() -> void:
 	Arena.solid_ok = Callable()
 	Arena.trail = Callable()
 	Arena.trail_tex = null
+	Arena.grass_h = Callable()
 	Arena.bare_rects = [TOWN.grow(1.5)]
 	# 入口の後ろ（カメラの位置）に背の高い草木を置かない：画面の手前をふさぐため
 	Arena.prop_clear = [[Vector2(START.x, START.z + 7.0), 7.0], [Vector2(START.x, START.z + 14.0), 7.0]]
