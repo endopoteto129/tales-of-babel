@@ -3,6 +3,7 @@ extends SkeletonModifier3D
 # 走りは腕を後ろへ下ろして剣を引き、立ちは切っ先を下げて体の横に持つ
 # 骨格の座標：前=+Z、右手側=-X、上=+Y
 var blade: Node3D          # 剣（切っ先が -Y）
+var run_dir := Vector3(-0.42, -0.3, -0.85)   # 走りの時の切っ先の向き
 var run_w := 0.0
 var idle_w := 0.0
 var phase := 0.0
@@ -27,5 +28,5 @@ func _process_modification() -> void:
 		_aim(sk, la, p.call(ha) - p.call(la), Vector3(-0.28, -0.86, -0.3 + sw), run_w)
 	var hb := sk.get_bone_global_pose(ha).basis.orthonormalized()
 	var cur := (hb * (blade.transform.basis * Vector3(0, -1, 0))).normalized()
-	var to := Vector3(-0.42, -0.3 + sw * 0.5, -0.85).slerp(Vector3(-0.3, -0.8, 0.52).normalized(), idle_w / maxf(0.01, idle_w + run_w))
+	var to := (run_dir + Vector3(0, sw * 0.5, 0)).normalized().slerp(Vector3(-0.3, -0.8, 0.52).normalized(), idle_w / maxf(0.01, idle_w + run_w))
 	_aim(sk, ha, cur, to, clampf(idle_w + run_w, 0.0, 1.0))

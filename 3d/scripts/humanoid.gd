@@ -288,10 +288,12 @@ func _setup_rigged(char_id: String) -> void:
 		mi.material_override = _rig_mats[char_id]
 		mi.extra_cull_margin = 0.6
 		_face_mi = mi
-	if look.weapon == "sword":
+	if look.weapon in ["sword", "rod"]:
 		_carry = preload("res://scripts/sword_carry.gd").new()
 		sk.add_child(_carry)
 		_carry.blade = weapon
+		if look.weapon == "rod":   # 杖は頭の飾りを後ろへ向けて脇に抱える（顔の前に来ない）
+			_carry.run_dir = Vector3(-0.02, -0.22, -0.97)
 	var sim := SpringBoneSimulator3D.new()
 	sk.add_child(sim)
 	_cloth = sim
@@ -319,9 +321,12 @@ func _setup_rigged(char_id: String) -> void:
 		sim.set_enable_all_child_collisions(i, true)
 	_blink = randf_range(0.8, 4.0)
 	var cols := [["LeftUpperLeg", "LeftLowerLeg", 0.105], ["RightUpperLeg", "RightLowerLeg", 0.105], ["LeftLowerLeg", "LeftFoot", 0.065], ["RightLowerLeg", "RightFoot", 0.065]]
+	if char_id == "john":   # ズボンが太いぶん、前垂れを外へ逃がす
+		for c in cols:
+			c[2] += 0.04
 	if char_id in ["angie", "nine"]:   # 長い髪が、後ろへ引いた腕と袖をよける
 		for c in cols:
-			c[2] += 0.05 if "Upper" in c[0] else 0.07   # 長いスカートは布が多いぶん、脚を厚めによける
+			c[2] += (0.05 if "Upper" in c[0] else 0.07) if char_id == "angie" else 0.0   # 長いスカートは布が多いぶん、脚を厚めによける
 		cols += [["LeftUpperArm", "LeftLowerArm", 0.085], ["RightUpperArm", "RightLowerArm", 0.085], ["LeftLowerArm", "LeftHand", 0.06], ["RightLowerArm", "RightHand", 0.06]]
 	for c in cols:
 		var a := sk.find_bone(c[0])
@@ -489,7 +494,7 @@ func _vrm_anim() -> void:
 		var free: bool = anim == "idle" or not CLIPS.has(anim)
 		var k := 1.0 - exp(-get_process_delta_time() * (12.0 if free else 30.0))
 		_carry.run_w = lerpf(_carry.run_w, 1.0 if free and run > 0.1 else 0.0, k)
-		_carry.idle_w = lerpf(_carry.idle_w, 1.0 if free and run <= 0.1 and not stance else 0.0, k)
+		_carry.idle_w = lerpf(_carry.idle_w, 1.0 if free and run <= 0.1 and not stance and look.weapon == "sword" else 0.0, k)
 		_carry.phase = t * 12.0
 	var c := ""
 	var speed := 1.0
