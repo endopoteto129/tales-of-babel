@@ -47,7 +47,7 @@ void light() {
 		if (kind > 0.3) at = mix(1.0, at, 0.35);
 	}
 	// 夕方の金色の光で肌が黄ばまないよう、肌だけは光の色味を薄める
-	vec3 lc = kind > 0.7 ? mix(LIGHT_COLOR, vec3(dot(LIGHT_COLOR, vec3(0.3, 0.59, 0.11))), 0.6) : LIGHT_COLOR;
+	vec3 lc = kind > 0.7 ? mix(LIGHT_COLOR, vec3(dot(LIGHT_COLOR, vec3(0.3, 0.59, 0.11))), 0.5) : LIGHT_COLOR;
 	float lit = smoothstep(th - 0.02, th + 0.03, ndl) * at;
 	DIFFUSE_LIGHT += mix(sh, vec3(1.0), lit) * lc / PI * (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION);
 }
