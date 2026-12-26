@@ -520,6 +520,18 @@ func _ai(delta: float) -> void:
 		move_in = -to + to.cross(Vector3.UP) * ai_strafe * 0.5
 	elif data.role in ["caster", "gunner"]:
 		move_in = to.cross(Vector3.UP) * ai_strafe * 0.35
+	# 前衛の仲間は、操作中の1人と同じ側から殴らない。敵を回り込んで別の側に立つ
+	if data.role in ["melee", "brawler"] and state == "free" and battle.ctrl != self and not battle.ctrl.dead:
+		var mine: Vector3 = -to
+		var theirs: Vector3 = tg.global_position.direction_to(battle.ctrl.global_position)
+		theirs.y = 0
+		var lead_near: bool = battle.ctrl.global_position.distance_to(tg.global_position) < tg.radius + 3.5
+		if lead_near and d < keep + 2.5 and theirs.length() > 0.1:
+			var ang := theirs.signed_angle_to(mine, Vector3.UP)
+			if absf(ang) < deg_to_rad(65.0):
+				var tangent := Vector3.UP.cross(mine) * (1.0 if ang >= 0.0 else -1.0)
+				move_in = (tangent + mine * (0.5 if d < keep * 0.6 else 0.0)).normalized()
+				return
 	if ai_t > 0.0:
 		return
 	ai_t = randf_range(0.12, 0.3)

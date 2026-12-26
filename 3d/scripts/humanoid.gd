@@ -832,6 +832,18 @@ func trail_mesh() -> ArrayMesh:
 		_trails[key] = Fx.ribbon(rows)
 	return _trails[key]
 
+# 体が今いる所（床の高さ）。踏み込む動きでは、腰が足元の原点より1m近く前へ出る
+var _hips := -1
+var _sk: Skeleton3D
+func body_at() -> Vector3:
+	if vrm == null:
+		return global_position
+	if _sk == null:
+		_sk = vrm.find_children("*", "Skeleton3D", true, false)[0]
+		_hips = _sk.find_bone("Hips")
+	var p := _sk.global_transform * _sk.get_bone_pose_position(_hips)
+	return Vector3(p.x, global_position.y, p.z)
+
 # 攻撃クリップの位置（秒）：振りかぶりはゆっくり入って加速し、当たった後は減速して残心へ
 func _strike_pos(seg: Array, at: float) -> float:
 	if at < anim_hit:

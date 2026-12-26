@@ -1163,13 +1163,25 @@ func _physics_process(delta: float) -> void:
 		for j in range(i + 1, party.size()):
 			var a: Fighter = party[i]
 			var b: Fighter = party[j]
-			var off := a.global_position - b.global_position
+			# 足元の原点ではなく、踏み込みで前へ出た体どうしの間を見る
+			var off: Vector3 = a.body.body_at() - b.body.body_at()
 			off.y = 0
-			# 寄ったカメラで体が重なって見えないよう、仲間同士は1.3m離す
+			# 寄ったカメラで体が重なって見えないよう、仲間同士は1.3m離す。操作中の1人は動かさず、相手がよける
 			if off.length() < 1.3 and off.length() > 0.01:
-				var push := off.normalized() * (1.3 - off.length()) * 0.5
-				a.position += push
-				b.position -= push
+				var push := off.normalized() * (1.3 - off.length())
+				var wa := 0.0 if a == ctrl else (1.0 if b == ctrl else 0.5)
+				a.position += push * wa * 0.6
+				b.position -= push * (1.0 - wa) * 0.6
+	# カメラから見て操作中の1人と一直線に並んだ仲間は、横へずれる（2人の体が溶け合って見えないように）
+	if cam and ctrl and not paused_for_cut:
+		var rt := cam.global_basis.x
+		for f in party:
+			if f == ctrl or f.dead or f.state == "dodge":
+				continue
+			var rel: Vector3 = f.body.body_at() - ctrl.body.body_at()
+			var side := rel.dot(rt)
+			if rel.length() < 3.5 and absf(side) < 1.0:
+				f.position += Vector3(rt.x, 0, rt.z) * (1.0 if side >= 0.0 else -1.0) * (1.0 - absf(side)) * minf(1.0, delta * 7.0)
 	# 敵同士も押し分ける（同じ場所に重なって1体に見えないように）
 	var en := _alive_enemies()
 	for i in en.size():

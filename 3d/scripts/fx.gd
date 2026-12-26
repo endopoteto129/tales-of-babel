@@ -228,12 +228,12 @@ static func number(pos: Vector3, text: String, color: Color, size := 64, dur := 
 	# トンマナ：数字は生成り〜金、縁は焦げた深紅（設定画のダメージ表示）
 	l.outline_size = 16
 	l.modulate = color
-	l.outline_modulate = Color(0.28, 0.04, 0.07)
+	l.outline_modulate = Color(0.16, 0.03, 0.10)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	l.fixed_size = false
 	l.pixel_size = 0.0068
-	l.font = load("res://assets/fonts/NotoSansJP-Bold.ttf")
+	l.font = UiKit.num_font()
 	_add(l)
 	var k := _num_n % 6
 	# 当たった体の手前（カメラ側）に出し、続く数字は上と左右へ互い違いにずらす

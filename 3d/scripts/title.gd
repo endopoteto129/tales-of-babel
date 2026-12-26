@@ -70,7 +70,7 @@ func _ready() -> void:
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 2)
 		card.add_child(box)
-		var head := _lbl(ITEMS[i][0], 30, Color.WHITE, 0)
+		var head := UiKit.use(_lbl(ITEMS[i][0], 34, Color.WHITE, 0), UiKit.title_font()) as Label
 		head.name = "head"
 		box.add_child(head)
 		var bar := ColorRect.new()
