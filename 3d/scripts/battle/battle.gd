@@ -286,6 +286,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	elif ev.is_action_pressed("pause"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
+var _broke_test := false
 func _process(delta: float) -> void:
 	var real: float = delta / max(Engine.time_scale, 0.001)
 	elapsed += real
@@ -326,10 +327,13 @@ func _process(delta: float) -> void:
 	if auto and not finished and _arg("winat") != "" and elapsed >= float(_arg("winat")):
 		_victory()
 	# テスト：--breakat=秒 で装甲のある敵をその時刻にブレイクさせる（演出の確認用）
-	if auto and _arg("breakat") != "" and elapsed >= float(_arg("breakat")) and elapsed - real < float(_arg("breakat")):
+	if auto and not _broke_test and _arg("breakat") != "" and elapsed >= float(_arg("breakat")):
+		_broke_test = true
 		for e in _alive_enemies():
-			if e.armor_max > 0.0:
-				e.break_armor(false)
+			if e.armor_max > 0.0 or (calls and e.kind in ["golem", "beast"]):
+				e.break_armor(calls != null)
+				if calls:
+					calls._gather(e)
 				break
 	if auto:
 		ctrl.controlled = false

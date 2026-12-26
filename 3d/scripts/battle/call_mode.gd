@@ -321,16 +321,19 @@ func _stopped(e: Enemy, f: Fighter) -> void:
 		_say("止めた！　あと1回で総攻撃")
 
 # 総攻撃：全員が敵の正面を囲むように駆けつける。操作キャラの両わきで、カメラに入る位置
+var posts := {}   # cid -> 総攻撃の間の持ち場
 func _gather(e: Enemy) -> void:
+	posts.clear()
 	var d: Vector3 = battle.ctrl.global_position - e.global_position
 	d.y = 0
 	d = d.normalized() if d.length() > 0.1 else Vector3.BACK
-	var angs := {"john": -62.0, "sona": 40.0, "angie": -30.0, "ren": 62.0}
+	var angs := {"john": -54.0, "sona": 42.0, "angie": -60.0, "ren": 62.0}
 	for a in battle._alive_party():
 		if a == battle.ctrl:
 			continue
 		var far: bool = a.data.role in ["caster", "gunner"]
-		var p: Vector3 = e.global_position + d.rotated(Vector3.UP, deg_to_rad(angs[a.cid])) * (e.radius + (3.6 if far else 1.6))
+		var p: Vector3 = e.global_position + d.rotated(Vector3.UP, deg_to_rad(angs[a.cid])) * (e.radius + (4.2 if far else 1.9))
+		posts[a.cid] = Vector3(p.x, 0, p.z)
 		Fx.streak(a.center(), a.data.color, a.flat_dir_to(p))
 		a.global_position = Vector3(p.x, 0, p.z)
 		a.face_dir(a.flat_dir_to(e.global_position), 1.0)

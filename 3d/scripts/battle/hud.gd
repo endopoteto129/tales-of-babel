@@ -534,6 +534,8 @@ func refresh() -> void:
 	arte_lbl.modulate.a = clamp(arte_t * 4.0, 0.0, 1.0)
 	# ブレイクの知らせ
 	break_t -= dt
+	if battle.calls and break_t > 0.3:
+		arte_t = 0.0   # 「総攻撃！」の大文字と術技名を重ねない
 	break_lbl.modulate.a = clamp(break_t * 2.5, 0.0, 1.0)
 	break_sub.modulate.a = break_lbl.modulate.a
 	break_lbl.scale = Vector2.ONE * (1.0 + max(0.0, break_t - 1.6) * 1.5)
@@ -542,10 +544,11 @@ func refresh() -> void:
 	for e in battle.enemies:
 		if is_instance_valid(e) and not e.dead and e.armor_broken > 0.0:
 			be = e
-	break_tag.visible = be != null and break_t < 0.4 and not battle.paused_for_cut and not battle.cam.is_position_behind(be.center())
+	# 体験版では、上の名前の横に［総攻撃！］が出るので札は出さない
+	break_tag.visible = battle.calls == null and be != null and break_t < 0.4 and not battle.paused_for_cut and not battle.cam.is_position_behind(be.center())
 	if break_tag.visible:
 		var sp: Vector2 = battle.cam.unproject_position(be.center() + Vector3(0, be.radius + 1.3, 0))
-		break_tag.text = ("BREAK  %.1f" if battle.calls == null else "総攻撃  %.1f") % be.armor_broken
+		break_tag.text = "BREAK  %.1f" % be.armor_broken
 		break_tag.position = sp - Vector2(120, 20)
 		break_tag.position.x = clamp(break_tag.position.x, 10.0, get_viewport().get_visible_rect().size.x - 250.0)
 		# 上の体力バーと、左上の掛け合いの枠に重ねない
@@ -576,7 +579,7 @@ func break_banner(e: Node3D) -> void:
 	break_lbl.text = "BREAK" if battle.calls == null else "総攻撃！"
 	if battle.calls:
 		UiKit.use(break_lbl, UiKit.title_font(), 84)
-		break_sub.text = "倒れている間に、全員でたたみかけろ"
+		break_sub.text = ""   # ダメージ数字と重なるので大文字だけ
 	break_t = 2.2
 	hint_t = 0.0
 

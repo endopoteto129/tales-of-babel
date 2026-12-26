@@ -521,6 +521,13 @@ func _ai(delta: float) -> void:
 	var to := flat_dir_to(tg.global_position)
 	if state != "free" and state != "move":
 		return
+	# 総攻撃の間は持ち場を守る（操作キャラのまわりに固まらない）
+	if battle.calls and tg.armor_broken > 0.0 and battle.calls.posts.has(cid):
+		var off: Vector3 = battle.calls.posts[cid] - global_position
+		off.y = 0
+		if off.length() > 0.7 and off.length() < 9.0:
+			move_in = off.normalized()
+			return
 	# 間合い
 	if d > keep + 0.6:
 		move_in = to
