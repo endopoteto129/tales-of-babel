@@ -46,7 +46,17 @@ var assist_word := "援護"     # 交代攻撃の名前の前につく言葉    
 var switch_cd := 0.0
 var cam_lock := false        # R3 でロック中だけカメラが敵へ向く
 
+# ---- 試作：バトンコンボ（--baton）。見るゲージは体力だけ。提案の採否が決まるまで、ふだんのバトルには影響しない
+const BATON_POWER := [1.0, 1.25, 1.6, 2.0]   # つないだ人数ごとの威力
+const BATON_KEEP := 4.0                      # この秒数、誰も当てられないとバトンが切れる
+var baton_on := false
+var baton_n := 1             # つないだ人数（1〜4）
+var baton_hits := 0          # いまの走者が当てた数
+var baton_glow := false      # 次の仲間の顔が光っている＝R1で渡せる
+var baton_t := 0.0           # バトンが切れるまでの残り
+
 func _ready() -> void:
+	baton_on = _arg("baton") != ""
 	Fx.root = self
 	auto = Game.test_mode != "" and Game.test_mode != "play"
 	force_attack = _arg("bossatk")
@@ -194,7 +204,11 @@ func _start_wave(i: int) -> void:
 			hp_k *= 0.52
 		e.max_hp = int(e.max_hp * hp_k); e.hp = e.max_hp
 		e.atk = int(e.atk * atk_k)
-		e.armor_max *= hp_k; e.armor = e.armor_max
+		e.armor_max *= hp_k
+		if baton_on:
+			e.max_hp = int(e.max_hp * 1.4); e.hp = e.max_hp   # つなぐほど威力が上がるぶん
+			e.armor_max = 0.0   # 試作ではブレイクゲージを使わない
+		e.armor = e.armor_max
 		if int(Game.encounter.get("tutorial", 0)) > 0:
 			# 練習の相手は少し柔らかく、痛くない
 			e.max_hp = int(e.max_hp * 0.8); e.hp = e.max_hp
@@ -220,6 +234,8 @@ func _on_enemy_died(e) -> void:
 
 func _on_party_died(f) -> void:
 	if f == ctrl:
+		if baton_on:
+			_baton_reset("戦闘不能")
 		var nx := _next_alive(ctrl)
 		if nx:
 			_set_controlled(nx, true)
@@ -328,7 +344,10 @@ func _process(delta: float) -> void:
 		_chain_test(delta)
 	else:
 		_player_commands()
-	_check_strike()
+	if baton_on:
+		_baton_step(delta)
+	else:
+		_check_strike()
 	_strike_marker()
 	if strike_ready and (Input.is_action_just_pressed("strike") or (auto and _arg("strike") != "")):
 		_do_strike()
@@ -336,7 +355,10 @@ func _process(delta: float) -> void:
 func _player_commands() -> void:
 	switch_cd -= get_process_delta_time()
 	if Input.is_action_just_pressed("switch") and switch_cd <= 0.0:
-		switch_next()
+		if baton_on and baton_glow:
+			_baton_pass()
+		else:
+			switch_next()
 	link_t -= get_process_delta_time()
 	if link_t <= 0.0 and hud.link_on:
 		hud.link_prompt(null)
@@ -370,6 +392,63 @@ func _player_commands() -> void:
 		cam_yaw -= rs.x * 3.0 * dt
 		cam_pitch = clamp(cam_pitch - rs.y * 1.6 * dt, -1.0, 0.15)
 		cam_manual_t = 1.5
+
+# バトンの時間切れと、テストの自動操作
+func _baton_step(delta: float) -> void:
+	if (baton_n > 1 or baton_glow) and not _alive_enemies().is_empty():
+		baton_t -= delta
+		if baton_t <= 0.0:
+			_baton_reset("時間切れ")
+	if auto and baton_glow and baton_t < BATON_KEEP - 0.3:
+		_baton_pass()
+
+# 操作キャラの攻撃が当たった：決まった数を当てると、次の仲間の顔が光る
+func _baton_hit(f: Fighter) -> void:
+	if f != ctrl or finished:
+		return
+	baton_t = BATON_KEEP
+	baton_hits += 1
+	if baton_hits >= 5:
+		_baton_light()
+
+func _baton_light() -> void:
+	var nx := _next_alive(ctrl)
+	if baton_glow or nx == null or nx == ctrl:
+		return
+	baton_glow = true
+	baton_t = BATON_KEEP
+	hud.link_prompt(nx)
+	Game.sfx("charge", -7, 1.35)
+
+# R1：光っている仲間へ渡す。全員につないだあとは全員フィニッシュ
+func _baton_pass() -> void:
+	var tg: Node3D = target if target and is_instance_valid(target) and not target.dead else pick_target(ctrl)
+	if tg == null:
+		return
+	baton_glow = false
+	baton_hits = 0
+	if baton_n >= mini(4, _alive_party().size()):
+		hud.link_prompt(null)
+		strike_ready = tg
+		_do_strike()
+		stats["baton_finish"] = int(stats.get("baton_finish", 0)) + 1
+		baton_n = 1
+		return
+	baton_n += 1
+	baton_t = BATON_KEEP
+	link_t = 1.0
+	stats["baton_max"] = maxi(int(stats.get("baton_max", 0)), baton_n)
+	switch_next()
+	if auto: print("BATON x%d %s t=%.1f" % [baton_n, ctrl.cid, elapsed])
+
+func _baton_reset(why: String) -> void:
+	if auto and baton_n > 1: print("BATON lost x%d %s t=%.1f" % [baton_n, why, elapsed])
+	if baton_n > 1:
+		popup("バトンが切れた", Color(1.0, 0.6, 0.55), ctrl.center() + Vector3(0, 0.9, 0))
+	baton_n = 1
+	baton_hits = 0
+	baton_glow = false
+	hud.link_prompt(null)
 
 # 交代（ゼンレスゾーンゼロ風）：次の仲間が敵の前へ飛び込み、交代攻撃を出してそのまま操作キャラになる
 # 交代攻撃は各自のブースト技（突進止め・詠唱止め・撃ち落とし・装甲割り）。ゲージがたまっていれば出る
@@ -549,6 +628,9 @@ func resolve_hit(att: Fighter, e: Enemy, power: float, cls: String, kb: Vector3,
 	# ブレイク中はチャンス：ダメージ 1.5 倍
 	if e.armor_broken > 0.0:
 		mult *= 1.5
+	if baton_on:
+		mult *= BATON_POWER[baton_n - 1]
+		_baton_hit(att)
 	var dmg := int(att.atk * power * 1.5 * mult * randf_range(0.92, 1.08))
 	if cls == "heavy": dmg = int(dmg * 1.15)
 	var brk := 0.0 if normal else ((4.0 if cls in ["heavy", "crit"] else 1.2) / 3.0)
@@ -623,7 +705,7 @@ func on_chain(f: Fighter, n: int, last: bool) -> void:
 
 # 術技チェーンを撃ち切った：すぐ R1 で「連携交代」（次の仲間が強化された交代攻撃で入る）
 func on_chain_end(f: Fighter, n: int) -> void:
-	if f != ctrl or f.ag >= 1.0 or n < 1 or _next_alive(f) == null or _next_alive(f) == f:
+	if baton_on or f != ctrl or f.ag >= 1.0 or n < 1 or _next_alive(f) == null or _next_alive(f) == f:
 		return
 	link_t = 1.6
 	hud.link_prompt(_next_alive(f))
@@ -687,13 +769,17 @@ func enemy_hits(e: Enemy, f: Fighter, power: float) -> void:
 			f.fill_ag()
 			stats.perfect += 1
 			tut_note("just_dodge")
-			popup("ジャスト回避！ AG MAX", Color(0.6, 0.95, 1.0), f.center() + Vector3(0, 0.6, 0))
+			if baton_on:
+				_baton_light()   # 引きつけて避けると、すぐに次へ渡せる
+			popup("ジャスト回避！" if baton_on else "ジャスト回避！ AG MAX", Color(0.6, 0.95, 1.0), f.center() + Vector3(0, 0.6, 0))
 			HitFeel.hit("perfect", [e], 0)
 			Game.sfx("just", -2)
 		return
 	var dmg := int(e.atk * power * randf_range(0.9, 1.1))
 	var kb := f.global_position - e.global_position
 	kb.y = 0
+	if baton_on and f == ctrl:
+		_baton_reset("被弾")
 	f.on_hit(dmg, kb.normalized() * (1.6 if power > 1.2 else 0.8), "heavy" if power >= 1.3 else "light")
 	Fx.number(f.center() + Vector3(0, 0.5, 0), str(dmg), Color(1.0, 0.45, 0.4), 56)
 	Fx.sparks(f.center(), Color(1, 0.5, 0.4), 6, 5.0)
@@ -703,7 +789,7 @@ func enemy_hits(e: Enemy, f: Fighter, power: float) -> void:
 	Game.sfx("hit_heavy" if power >= 1.3 else "hit", -8, 0.85)
 
 func on_enemy_windup(e: Enemy, a: Dictionary) -> void:
-	if a.get("counterable", false):
+	if a.get("counterable", false) and not baton_on:
 		var ren: Fighter = party[0]
 		if not ren.dead and ren.boost >= 100.0 and ren != ctrl:
 			hud.hint("突進はレンの交代攻撃(蒼破刃)で止められる！", ren.data.color)
@@ -900,16 +986,17 @@ func strike_name(a: String, b: String) -> String:
 
 func _do_strike() -> void:
 	var e: Enemy = strike_ready
-	var p := strike_partner
+	var p: Fighter = _next_alive(ctrl) if baton_on else strike_partner
 	var a := ctrl
 	strike_ready = null
 	strike_cd = 12.0
+	var team: Array = [a, p]
 	e.strike_done = true
 	stats.strikes += 1
 	tut_note("strike")
 	paused_for_cut = true
 	Engine.time_scale = 1.0
-	var nm := strike_name(a.cid, p.cid)
+	var nm := strike_name(a.cid, p.cid) if not baton_on else "全員フィニッシュ"
 	hud.strike_cut(a, p, nm)
 	Game.sfx("link", -2)
 	var c := e.global_position
@@ -922,14 +1009,26 @@ func _do_strike() -> void:
 	p.global_position = c + dir * reach - side * 1.2
 	if p.data.role in ["caster", "gunner"]:
 		p.global_position = c + dir * (reach + 3.0) - side * 2.0
+	# 全員フィニッシュ：残りの仲間も両わきへ入る
+	if baton_on:
+		var k := 0
+		for f in _alive_party():
+			if f == a or f == p:
+				continue
+			k += 1
+			var far: bool = f.data.role in ["caster", "gunner"]
+			f.state = "free"
+			f.global_position = c + dir * (reach + (3.0 if far else 0.0)) + side * (3.4 if k == 1 else -4.4)
+			f.face_dir(f.flat_dir_to(c), 1.0)
+			team.append(f)
 	a.face_dir(a.flat_dir_to(c), 1.0)
 	p.face_dir(p.flat_dir_to(c), 1.0)
 	cut_cam = {"center": e.center(), "yaw": atan2(dir.x, dir.z) + 0.9, "dist": 6.5 + e.radius, "t": 0.0}
 	var tw := create_tween()
 	tw.set_process_mode(Tween.TWEEN_PROCESS_IDLE)
 	tw.tween_interval(0.55)
-	for k in 6:
-		var who: Fighter = a if k % 2 == 0 else p
+	for k in (6 if team.size() < 3 else 8):
+		var who: Fighter = team[k % team.size()]
 		tw.tween_callback(func():
 			who.body.play(_strike_anim(who, k), 0.4, 0.1))
 		tw.tween_interval(0.1)   # 振りかぶって、武器が届いた瞬間に当たりの絵を出す
@@ -952,7 +1051,8 @@ func _do_strike() -> void:
 	tw.tween_interval(0.25)
 	tw.tween_callback(func():
 		a.body.play("rise", 0.7, 0.35)
-		p.body.play("release" if p.data.role != "brawler" else "upper", 0.6))
+		for f in team.slice(1):
+			f.body.play("release" if f.data.role != "brawler" else "upper", 0.6))
 	tw.tween_interval(0.35)
 	tw.tween_callback(func():
 		Fx.pillar(e.global_position, Color(1, 0.95, 0.7), e.radius + 1.0, 16.0, 0.9)
@@ -1137,7 +1237,8 @@ func _camera(dt: float) -> void:
 					cam_yaw = lerp_angle(cam_yaw, atan2(-tb.x, -tb.z), 1.0 - exp(-dt * 4.5))
 	RenderingServer.global_shader_parameter_set("hero_pos", ctrl.global_position + Vector3(0, 1.0, 0))
 	cam_occ = lerpf(cam_occ, 1.0 if occ else 0.0, 1.0 - exp(-dt * (4.0 if occ else 1.2)))
-	# カメラの目の前にいる仲間は消して視界をふさがない
+	# カメラの目の前にいる仲間は消して視界をふさがない（消えている間に交代で操作キャラになったら、必ず戻す）
+	ctrl.body.visible = true
 	for pf in party:
 		if pf != ctrl:
 			# カメラと操作キャラの間（画面の手前）にいる仲間も消す

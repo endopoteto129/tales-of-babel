@@ -231,6 +231,8 @@ static func number(pos: Vector3, text: String, color: Color, size := 64, dur := 
 	l.outline_modulate = Color(0.16, 0.03, 0.10)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
+	l.render_priority = 40   # 炎などの光に文字が隠れない
+	l.outline_render_priority = 39
 	l.fixed_size = false
 	l.pixel_size = 0.0068
 	l.font = UiKit.num_font()

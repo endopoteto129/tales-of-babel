@@ -359,7 +359,7 @@ func _build() -> void:
 	root.add_child(break_lbl)
 	break_sub = _lbl("", 20, UiKit.CREAM, 6)
 	break_sub.anchor_left = 0.5; break_sub.anchor_right = 0.5; break_sub.anchor_top = 0.5; break_sub.anchor_bottom = 0.5
-	break_sub.position = Vector2(-450, -122)
+	break_sub.position = Vector2(-450, -84)
 	break_sub.custom_minimum_size = Vector2(900, 0)
 	break_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	break_sub.modulate.a = 0.0
@@ -409,6 +409,10 @@ func refresh() -> void:
 		p.hpn.text = str(f.hp) if not f.dead else ""
 		p.boost.value = f.boost
 		var ready: bool = f.boost >= 100.0 and not f.dead and f != battle.ctrl
+		if battle.baton_on:
+			ready = battle.baton_glow and (f == battle._next_alive(battle.ctrl) or battle.baton_n >= 4)
+			p.boost.visible = false
+			p.ag.visible = false
 		p.ag.max_value = max(f.ag_max(), 1.0)
 		p.ag.value = f.ag
 		if ready and not p.was_ready:
@@ -439,7 +443,7 @@ func refresh() -> void:
 	var cm: int = int(c.ag_max())
 	for k in 3:
 		var pb: ProgressBar = ag_pips[k]
-		pb.visible = k < cm
+		pb.visible = k < cm and not battle.baton_on
 		pb.max_value = 1.0
 		pb.value = clamp(c.ag - k, 0.0, 1.0)
 		var full: bool = c.ag >= k + 1.0
@@ -466,6 +470,7 @@ func refresh() -> void:
 		# 操作の一覧はチュートリアルの戦闘だけ出す（ふだんは画面をすっきりさせる）
 		arte_lbls[k].visible = battle.tut != null and (k < 3 or battle.party.size() > 1)
 	ag_warn = max(0.0, ag_warn - dt)
+	ag_pips[0].get_parent().visible = not battle.baton_on
 	# ため段階の光り（上がった瞬間に大きく）
 	charge_flash = max(0.0, charge_flash - dt * 3.0)
 	ag_pips[0].get_parent().scale = Vector2.ONE * (1.0 + charge_flash * 0.25)
@@ -493,6 +498,8 @@ func refresh() -> void:
 			combo_lbl.scale = Vector2.ONE * 1.18   # 当たるたびに一瞬ふくらむ
 		combo_lbl.visible = true
 		combo_dmg_lbl.text = "%d DAMAGE" % battle.combo_dmg
+		if battle.baton_on:
+			combo_dmg_lbl.text = "BATON ×%d" % battle.baton_n
 		combo_lbl.scale = combo_lbl.scale.lerp(Vector2.ONE, 0.3)
 	else:
 		combo_lbl.text = ""
@@ -556,6 +563,8 @@ var link_lbl: RichTextLabel
 var link_on := false
 func charge_pulse(n: int, full: bool) -> void:
 	charge_flash = 1.0
+	if battle.baton_on:
+		return
 	if full and not prompt_lbl.visible:
 		hint("AG MAX！　△ 連打で術技をつなげ", Color(1.0, 0.9, 0.5))
 
@@ -570,6 +579,8 @@ func link_prompt(f: Node) -> void:
 	link_lbl.visible = link_on
 	if f:
 		link_lbl.text = "%s [color=#ffd870]連携交代[/color] → %s" % [btn("R1"), f.disp_name]
+		if battle.baton_on:
+			link_lbl.text = "%s [color=#ffd870]全員フィニッシュ[/color]" % btn("R1") if battle.baton_n >= mini(4, battle._alive_party().size()) else "%s [color=#ffd870]バトン[/color] → %s" % [btn("R1"), f.disp_name]
 
 # PS4 のボタン表示（△緑・○赤・×青・□桃、L1/R1 などは白枠の文字）
 static func btn(b: String) -> String:

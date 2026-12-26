@@ -179,6 +179,12 @@ func _try_action(a: String) -> bool:
 			if state == "move" and not cur_is_arte and combo_i >= 0 and combo_i + 1 < data.combo.size() and _can_cancel():
 				_start_combo(combo_i + 1)
 				return true
+			# 試作のバトンコンボ：□だけで、通常攻撃の締めから術技へつながる
+			if battle.baton_on and state == "move" and not cur_is_arte and combo_i + 1 >= data.combo.size() and _can_cancel():
+				var ar: Dictionary = data.artes[chain_idx % data.artes.size()]
+				chain_idx += 1
+				_start_arte(ar, true)
+				return true
 		"arte":
 			if state == "free" or (state == "move" and _can_cancel()):
 				return _chain_arte()

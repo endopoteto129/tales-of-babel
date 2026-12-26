@@ -405,6 +405,12 @@ func on_hit(dmg: int, kb: Vector3, launch: float, cls: String, brk := 0.0) -> vo
 	else:
 		var weight := 1.0 if kind != "beast" else 0.15
 		vel = kb * 3.0 * weight
+		# 試作のバトンコンボ：攻撃の予兆に入った敵は、殴っても止まらない（避けるか、交代攻撃で返す）
+		if battle.baton_on and state in ["windup", "active"]:
+			vel *= 0.2
+			if hp <= 0:
+				die()
+			return
 		if launch > 0.0 and kind in ["wolf", "bat"]:
 			vy = launch; air = true
 			down = 0.9
