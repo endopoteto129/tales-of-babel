@@ -1,6 +1,6 @@
 --- C:/Users/endop/AppData/Local/Temp/claude/s/792642136532/scratchpad/char_toon.orig	2026-12-27 03:04:57.520629300 +0900
-+++ shaders/char_toon.gdshader	2026-12-27 03:05:41.970440000 +0900
-@@ -1,191 +1,207 @@
++++ shaders/char_toon.gdshader	2026-12-27 03:07:59.385352900 +0900
+@@ -1,191 +1,209 @@
 -// 自作キャラ用トゥーン（色を絞った平塗り・2段影）。頂点色RGB=影色の掛け率、A=輪郭線の太さ、UV2.x=影の境目、UV2.y=1:肌 2:顔 3:光る所 0.5:髪 0:服
 -shader_type spatial;
 -render_mode cull_back;
@@ -267,7 +267,9 @@
 +	if (hair_scale != 1.0 && kind > 0.3 && kind < 0.7) {
 +		vec3 d = VERTEX - hair_c;
 +		float k = hair_scale - 1.0;
-+		VERTEX = hair_c + d * vec3(1.0 + k, 1.0 + k * (d.y > 0.0 ? 0.6 : 0.2), 1.0 + k * 0.8);
++		float front = smoothstep(0.02, 0.08, d.z) * smoothstep(0.0, -0.06, d.y);   // 顔の前に垂れる前髪は動かさない
++		vec3 sc = vec3(1.0 + k, 1.0 + k * (d.y > 0.0 ? 0.6 : 0.2), 1.0 + k * 0.8);
++		VERTEX = hair_c + d * mix(sc, vec3(1.0), front);
 +	}
 +	if (kind > 0.3 && kind < 0.7 && UV2.x > 1.5) { hair_ao = UV2.x - 2.0; th = 0.1; }   // 髪：房の重なりの暗がり
 +	if (kind > 1.5 && kind < 2.5) {   // 顔：UV2.x には影の境目でなく奥行きの差が入っている
