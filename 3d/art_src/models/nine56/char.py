@@ -1,8 +1,8 @@
 # ナイン：rig.py と test.py に渡す設定
 import os,sys; _d=os.path.dirname(os.path.abspath(__file__)); sys.path+=[p for p in (_d+'/../ren56',_d+'/../sona56') if p not in sys.path]
 import numpy as np, nhead, nwear, face
-KINDS={'hair':.68}; KH=.51; HO=np.array([0,-12,675.]); SC=0.00170; NAME='nine'; HAND=nwear.HAND; THIN=('sk_','bow','frneck','sailor')
-SZ={'face':(1024,1024),'hair':(1024,512),'sk_over':(2400,600),'sk_under':(1000,250),'sk_frill':(1000,125),'vest':(700,525),'sailor':(800,400),'blouse':(700,700)}
+KINDS={'hair':.68,'haircap':.68}; KH=.51; HO=np.array([0,-12,675.]); SC=0.00170; NAME='nine'; HAND=nwear.HAND; THIN=('sk_','bow','frneck','sailor')
+SZ={'face':(1024,1024),'hair':(1024,512),'haircap':(1024,512),'sk_over':(2400,600),'sk_under':(1000,250),'sk_frill':(1000,125),'vest':(700,525),'sailor':(800,400),'blouse':(700,700)}
 Z=dict(head=(656,676,.3),spine=(530,565,600),knee=(228,292),hip=(400,440),ankle=(38,66),toe=(18,46,30,56),collar=(648,672))
 sheet=face.sheet
 def parts():
@@ -17,13 +17,13 @@ def chains(P):
     CH=[]; b=lambda q:tuple(np.array(q,float)*KH+HO)
     for m,s in ((1,'L'),(-1,'R')):
         for i,th in enumerate((.42,1.2,2.0,2.8)): CH.append(('Skirt%s%d'%(s,i),('Left' if m>0 else 'Right')+'UpperLeg' if i<2 else 'Hips',[(lambda x,y:(m*x,y,z))(*nwear.sk(th,z)) for z in (524,478,430,384)]))
-        for nm,l in (('A',((116,-88,200),(172,-140,205),(206,-164,120),(190,-160,20),(184,-164,-80))),('B',((108,-92,200),(150,-160,200),(184,-200,115),(168,-190,20),(172,-186,-80)))): CH.append(('CapeH%s%s'%(nm,s),'Head',[b((m*x,y,z)) for x,y,z in l]))
+        for nm,l in (('A',((104,-66,200),(156,-130,232),(216,-178,140),(196,-178,30),(200,-176,-80))),('B',((104,-72,196),(146,-146,226),(196,-200,130),(170,-180,20),(182,-192,-84)))): CH.append(('CapeH%s%s'%(nm,s),'Head',[b((m*x,y,z)) for x,y,z in l]))
     return CH
 def weight(p,W,L,t):
     V=p.v; g=p.grp; x,y,z=V.T; ss=t.ss; S=lambda k:[c for c in t.CH if c[0].startswith(k)]
     if g.startswith('tail'): q='R' if '-1' in g else 'L'; t.chainW(V,S('CapeHA'+q)+S('CapeHB'+q),W)
     elif g=='top':
-        if p.name in('blouse','vest','sailor'):
+        if p.name.removesuffix('_in') in('blouse','vest','sailor'):   # 裏地も表と同じ骨に付ける
             for m,s in ((1,'Left'),(-1,'Right')): k=(x*m>=0); T=np.zeros_like(W); t.shoulderW(V,T,s,.35*ss(38,56,x*m)*ss(605,635,z)); W[k]=T[k]
         else: t.spineW(np.maximum(z,620),W)
     elif g=='skirt': t.chainW(V,S('Skirt'),W)
@@ -38,5 +38,6 @@ def specs(game=False):
     if game:
         from PIL import Image
         k=(1.06,1.05,1.0); up=lambda h:'#'+''.join('%02x'%min(255,round(int(h[i:i+2],16)*1.35)) for i in (1,3,5)); im=Image.open('/tmp/ni_hair.png').split(); Image.merge('RGB',[q.point(lambda v,g=g:min(255,round(v*g))) for q,g in zip(im,k)]).save('/tmp/ni_hairg.png')
+        im=Image.open('/tmp/ni_cap.png').split(); Image.merge('RGB',[q.point(lambda v,g=g:min(255,round(v*g))) for q,g in zip(im,k)]).save('/tmp/ni_capg.png'); S['haircap']=dict(S['haircap'],tex='/tmp/ni_capg.png')
         S['hair']=dict(S['hair'],tex='/tmp/ni_hairg.png'); S.update({k:dict(S[k],base=up(S[k]['base']),shade=up(S[k]['shade'])) for k in ('hairdark','hairline')})
     return S

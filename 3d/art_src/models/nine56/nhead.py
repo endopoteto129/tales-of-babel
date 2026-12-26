@@ -13,14 +13,35 @@ LK=[]
 def A(w,line,mat='hair',th=.42,n=22,wide=.5,g='head',**k):
     d=dict(ink=(.0,.25),mass=.5) if g=='head' else dict(ink=(.0,.2),mass=.6)
     for q in HB.blade(w,line,mat=mat,under=k.pop('under',None),th=th,n=n,wide=wide,**{**d,**k}): q.grp=g; LK.append(q)
+def capuv(V): d=U((np.asarray(V,float)-HB.C)/HB.E); return np.stack([np.arctan2(d[:,0],-d[:,1])/(2*np.pi)+.5,np.arcsin(np.clip(d[:,2],-1,1))/np.pi+.5],1)   # 真後ろが絵の中央
+def captex(path):
+    """後ろ頭の絵。真ん中の分け目から結び目へ、引きそろえた髪の流れを描く。立体の房を重ねるより、設定画の滑らかな面に近い"""
+    from PIL import Image,ImageDraw
+    W_,H_=2048,1024; im=Image.new('RGB',(W_,H_),'#f9c556'); d=ImageDraw.Draw(im); T=np.array([97,-60,192.])
+    def on(p): p=np.array(p,float); e=U(p-HB.C); return HB.C+e*HB.rad(e,1)
+    def px(P): q=capuv(P); return [(u*W_,(1-v)*H_) for u,v in q]
+    def way(a,b,sag,n=40):   # a から b へ、面に沿って sag だけ下へたるむ道
+        a,b=on(a),on(b); da,db=U(a-HB.C),U(b-HB.C); t=np.linspace(0,1,n); q=np.array([U(da*(1-k)+db*k) for k in t]); P=HB.C+q*np.array([HB.rad(e,1) for e in q])[:,None]; P[:,2]-=sag*np.sin(np.pi*t)**.9; return np.array([on(k) for k in P])
+    def strip(P,Q,c): d.polygon(px(P)+px(Q)[::-1],fill=c)
+    def line(P,w,c):
+        q=np.array(px(P)); g=U(np.gradient(q,axis=0)); k=np.stack([-g[:,1],g[:,0]],1)*(w*np.sin(np.pi*np.linspace(.04,.99,len(q)))**.7)[:,None]; d.polygon([tuple(v) for v in q+k]+[tuple(v) for v in (q-k)[::-1]],fill=c)
+    for m in (1,-1):
+        M=np.array([m,1,1.]); c0=lambda z:np.array([m*.6,HB.C[1]-HB.E[1]*np.sqrt(max(.0,1-((z-138)/118)**2)),z]); TT=T*M
+        low=way(c0(74),TT,34); bot=np.array([[m*x,y,6] for x,y in ((.6,-60),(30,-56),(60,-46),(90,-28),(97,-18))]); d.polygon(px(low)+[(W_/2+m*W_*.36,H_*.62),(W_/2+m*W_*.36,H_),(W_/2,H_)],fill='#e2a03c')
+        for z,z1,g in ((58,40,30),(100,86,30),(150,140,20)): strip(way(c0(z),TT,g),way(c0(z1),TT,g+9),'#e2a03c' if z>70 else '#c8842f')
+        for z,g,w in ((222,-6,2.2),(196,4,3),(164,14,2.4),(132,24,3.4),(100,30,2.6),(66,34,3.2),(40,34,2.4)): line(way(c0(z),TT,g),w,'#b06c2c')
+        for o,g,w in (((3,-40,250),2,2.6),((4,-4,256),-2,3),((8,30,250),-4,2.4),((60,66,200),0,3),((84,46,160),2,2.4),((95,16,120),6,3),((97,-14,90),10,2.6),((84,-46,50),18,2.4),((60,-70,34),24,3)): line(way(np.array(o)*M,TT,g),w,'#c98a38')
+        for z,x,l,h in ((186,22,26,16),(182,40,20,13),(190,55,22,11),(178,68,14,9)):   # ぎざぎざの照り
+            r=lambda x,z:on((m*x,HB.C[1]-np.sqrt(max(4,1-(x/98)**2-((z-138)/118)**2))*102 if 1-(x/98)**2-((z-138)/118)**2>0 else -20,z)); d.polygon(px([r(x-7,z+4),r(x,z+h),r(x+3,z+5),r(x+9,z+h*.7),r(x+7,z-3),r(x+1,z-l*.8),r(x-2,z-4)]),fill='#ffe9a4')
+    line(np.array([on((0,-30-.1*0+HB.C[1]*0-abs(z-250)*1.0 if z>200 else HB.C[1]-100,z)) for z in np.linspace(252,24,50)]),2.6,'#a8662a'); im.save(path)
 def cap():
     # 金と濃い茶の境目に頂点の列をそろえ、境目がギザギザにならないようにする
     na,n1,n2=96,22,14; nb=n1+n2; V=[]; F=[]; dark=[]
-    def pt(a,ph): r=np.cos(ph) if ph>-.6 else max(np.cos(ph),.70); return HB.C+HB.E*np.array([np.sin(a)*r,np.cos(a)*r,np.sin(ph)])
+    def pt(a,ph): z=138+118*np.sin(ph); r=np.cos(ph) if ph>-.6 else np.interp(z,[4,30,72],[.36,.60,.825]); return HB.C+HB.E*np.array([np.sin(a)*r,np.cos(a)*r,np.sin(ph)])
     lim=lambda x:134-60*np.clip(1-abs(x)/85,0,1)
     P0=[]
     for j in range(na):
-        a=2*np.pi*j/na; b=abs((a+np.pi)%(2*np.pi)-np.pi); zl=np.interp(b,[0,.7,1.1,1.42,1.62,1.80,2.3,np.pi],[196,184,128,110,98,46,22,20]); lo=np.arcsin(np.clip((zl-138)/118,-.99,1))
+        a=2*np.pi*j/na; b=abs((a+np.pi)%(2*np.pi)-np.pi); zl=np.interp(b,[0,.7,1.1,1.42,1.62,1.80,2.12,np.pi],[196,184,128,110,98,40,9,6]); lo=np.arcsin(np.clip((zl-138)/118,-.99,1))
         q=np.linspace(np.pi/2,lo,400); o=[k for k in q if (lambda p:p[2]<lim(p[0]))(pt(a,k))]; ph0=o[0] if o else lo; dark.append(bool(o)); P0.append((a,ph0,lo))
     for i in range(nb+1):
         for a,ph0,lo in P0: V.append(pt(a,np.pi/2+(ph0-np.pi/2)*i/n1 if i<=n1 else ph0+(lo-ph0)*(i-n1)/n2))
@@ -31,7 +52,7 @@ def cap():
             (F if i<n1 else D).append((i*na+j,i*na+(j+1)%na,(i+1)*na+(j+1)%na,(i+1)*na+j))
     if (normals(V,F+D)*(V-HB.C)).sum()<0: F=[f[::-1] for f in F]; D=[f[::-1] for f in D]
     g=U((V-HB.C)/HB.E**2)
-    for nm,mt,fs in (('cap','hair',F),('capd','hairdark',D)): p=Part(nm,V,fs,mt,HB.skyuv(V),g,.8); p.grp='head'; LK.append(p)
+    for nm,mt,fs in (('cap','haircap',F),('capd','haircap',D)): p=Part(nm,V,fs,mt,capuv(V),g,.8); p.grp='head'; LK.append(p)
 def flower(c,n,r,k=5,grp='head'):
     n=U(np.array(n,float)); a=U(np.cross([0,0,1.],n)); b=np.cross(n,a); c=np.array(c,float); P=[]
     for i in range(k):
@@ -46,42 +67,43 @@ def bow(c,n,parts,mat='org',grp='head'):   # parts: (ずれの折れ線, 幅の�
     for l,w in parts: q=curve3(np.array(c,float)+np.array(l,float),12); P+=ribbon('bow',q,np.tile(n,(12,1)),np.interp(np.linspace(0,1,12),np.linspace(0,1,len(w)),w),4,mat,1.0)
     for p in P: p.grp=grp
     return P
-AX=np.array([(104,-78,200),(140,-122,222),(180,-162,186),(196,-178,112),(180,-172,40),(166,-164,-28),(178,-172,-84),(196,-176,-104)],float)   # 結んだ髪の芯（本人の左側）
+AX=np.array([(100,-62,196),(132,-112,238),(186,-158,206),(212,-188,128),(198,-188,50),(170,-170,-8),(180,-178,-66),(200,-184,-108)],float)   # 結んだ髪の芯（本人の左側）
 def tail(m):
-    """芯のまわりに房を並べた束。上はふくらみ、毛先は段ごとに外へ巻く。正面・横・背面のどこから見ても表は金、裏と内側だけ濃い茶"""
+    """芯に沿ってうねる太い房を少ない数で重ね、毛先は一つずつ丸く巻く"""
     ax=curve3(AX,60); M=np.array([m,1,1.]); X=ax*M
     def gf(v): v=np.atleast_2d(v); k=((v[:,None]-X[None])**2).sum(-1).argmin(1); return U(v-X[k]+1e-6)
     tn=U(np.gradient(ax,axis=0)); a1=U(np.cross(tn,[0,1.,0])); a2=np.cross(a1,tn); g='tail%d'%m
-    R=lambda t:np.interp(t,[0,.12,.3,.5,.7,.85,1],[8,24,42,46,36,26,12])
-    def lk(ph,t1,w,fl,mat='hair',r0=1.0,t0=.0,up=18,**k):   # ph=芯のまわりの角度, t1=どこまで下がるか, fl=毛先が外へ張り出す量
+    R=lambda t:np.interp(t,[0,.12,.3,.5,.7,.85,1],[5,20,33,36,27,20,10])
+    def lk(ph,t1,w,rho,r0=1.0,arc=230,turn=90,flare=.45,mat='hair',**k):   # ph=芯のまわりの角度, t1=どこまで下がるか, rho=巻きの半径, turn=巻く向きのずれ
         P=[]
-        for t in np.linspace(t0,t1,6): i=min(int(t*59),59); a=np.radians(ph+22*np.sin(t*7+ph)); P.append(ax[i]+(a1[i]*np.cos(a)+a2[i]*np.sin(a))*R(t)*r0*(1 if t<t1-.01 else .95))
-        i=min(int(t1*59),59); a=np.radians(ph); o=U((a1[i]*np.cos(a)+a2[i]*np.sin(a))*[1,1,.15]); e=P[-1]; P+=[e+o*fl*.62+[0,0,-18-fl*.15],e+o*fl*1.02+[0,0,-10],e+o*fl*1.0+[0,0,up*.6]]
-        A(w,[p*M for p in P],mat,g=g,gf=gf,**{**dict(th=.42,n=34,wide=.55,ku=.25,horn=.6,under='hairsh' if mat=='hair' else None),**k})
-    # 大きな巻き毛を少ない数で。芯になる長い房→外へ巻く中段→表の太い房の順に重ねる
-    for ph,t1,w,fl in ((180,.99,74,30),(60,.97,78,36),(300,.93,74,34)): lk(ph,t1,w,fl,r0=.62,up=34,wide=.62)
-    for ph,t1,w,fl in ((120,.78,66,40),(0,.80,68,42),(240,.74,64,34)): lk(ph,t1,w,fl,r0=.84,up=30,wide=.6)
-    for ph,t1,w,fl in ((30,.55,78,40),(100,.60,76,42),(168,.52,70,36),(238,.58,74,34),(310,.50,76,40)): lk(ph,t1,w,fl,r0=.98,up=28,wide=.58)
-    for l in ([(104,-78,200),(116,-92,240),(150,-112,262),(188,-126,244),(204,-132,200)],[(110,-86,200),(124,-116,246),(150,-160,252),(174,-196,216),(180,-206,176)]): A(18,[np.array(p)*M for p in l],g=g,th=.7)
+        for t in np.linspace(0,t1,7): i=min(int(t*59),59); a=np.radians(ph+16*np.sin(t*7+ph)); P.append(ax[i]+(a1[i]*np.cos(a)+a2[i]*np.sin(a))*R(t)*r0*(1+flare*np.clip((t/t1-.6)/.4,0,1)**1.5))
+        a=np.radians(ph+turn); o=a1[i]*np.cos(a)+a2[i]*np.sin(a); o=U(o*[1,1,0]+1e-6); d=U(U(P[-1]-P[-2])*[.35,.35,1]); o=U(o-d*(o@d)); e=P[-1]
+        for q in np.radians(np.linspace(34,arc,6)): P.append(e+o*rho*(1-np.cos(q))+d*rho*1.12*np.sin(q))
+        A(w,[p*M for p in P],mat,g=g,gf=gf,**{**dict(th=.5,n=46,wide=.5,ku=0,horn=.3,tp=1.75,dn_=.70,root=.4,under='hairsh'),**k})
+    for ph,t1,w,rho in ((90,.99,66,27),(210,.93,60,24),(330,.86,58,24)): lk(ph,t1,w,rho,.6,turn=90 if ph!=210 else -90)        # 芯：一番下の大きな巻き
+    for ph,t1,w,rho in ((20,.74,54,22),(150,.68,54,22),(270,.78,54,22)): lk(ph,t1,w,rho,.92,turn=-90 if ph==150 else 90)       # 中段
+    for ph,t1,w,rho in ((55,.50,58,20),(125,.57,56,21),(190,.46,56,20),(250,.54,56,21),(320,.45,58,20)): lk(ph,t1,w,rho,1.06,turn=90 if ph in(55,190,320) else -90)   # 表のふくらみ
+    for l in ([(102,-64,196),(122,-92,254),(166,-118,284),(218,-134,262),(248,-144,206),(238,-150,150),(222,-152,122)],[(104,-70,196),(120,-118,262),(150,-180,272),(182,-232,226),(196,-256,160),(186,-246,104),(178,-232,84)],[(104,-60,190),(150,-96,226),(222,-140,190),(250,-164,110),(226,-168,40),(196,-160,6),(206,-158,-18),(224,-160,-12)]): A(15,[np.array(p)*M for p in l],g=g,th=.75,n=30)   # 細い輪の毛
 def build():
     setup(); LK.clear(); cap(); f=A
     # 前髪：中央の房は眉間へ集まり、左右の大きな房は目の上を空けて外へ流れる
     f(48,[(-6,30,257),(-15,88,218),(-17,112,162),(-9,116,107)]); f(40,[(8,30,257),(18,88,216),(24,112,168),(25,113,129)]); f(34,[(-12,28,256),(-26,86,212),(-31,108,166),(-28,112,127)]); f(26,[(2,30,257),(3,92,214),(6,114,164),(9,117,121)],th=.5)
     for m in (1,-1):
         f(58,[(m*16,28,257),(m*50,82,218),(m*80,74,168),(m*100,52,124),(m*129,32,102)]); f(46,[(m*24,18,255),(m*70,62,206),(m*99,38,158),(m*131,14,123)])
-        f(42,[(m*18,28,256),(m*56,82,204),(m*79,66,142),(m*85,48,92),(m*73,49,56)]); f(25,[(m*82,18,180),(m*95,6,112),(m*95,0,62),(m*86,6,26),(m*66,12,9)])
-        for z0,dz,w in ((112,16,40),(140,22,46),(170,20,46),(200,12,44),(228,4,40)):   # 後ろ：真ん中の分け目から、左右の結び目へ引き寄せる
-            HB_=HB.bk; f(w,[HB_(m*1,z0,1.02),HB_(m*30,z0-dz*.7,1.035),HB_(m*66,z0+(196-z0)*.35-dz*.3,1.05),(m*98,-58,190+(z0-170)*.12)],th=.10,ink=(.0,.2),wide=.45,root=.75,mass=.9)
-        for x,y,x1,y1,z1 in ((84,-50,70,-62,40),(64,-78,46,-72,28),(38,-94,26,-76,18),(12,-100,8,-78,12)): f(38,[(m*x,y,112),(m*(x+x1)/2*1.04,(y+y1)/2-9,70),(m*x1,y1,34),(m*(x1-3),y1+3,z1)],'hairdark',th=.14)
-        f(40,[(m*70,40,214),(m*96,12,176),(m*103,-8,146),(m*100,-30,128)],th=.2); f(34,[(m*80,44,196),(m*101,18,152),(m*104,0,128),(m*100,-16,112)],th=.2)
+        f(42,[(m*18,28,256),(m*56,82,204),(m*79,68,142),(m*87,52,92),(m*77,50,52)]); f(24,[(m*82,40,176),(m*96,30,112),(m*95,30,62),(m*84,34,26),(m*68,34,6)])
+        def pj(x,y,z,l): d=U(np.array([x*m,y,z],float)-HB.C); return HB.C+d*HB.rad(d,l)
+        TI=(m*101,-60,194); kw=dict(ink=(.0,.2),mass=.8,th=.12,wide=.42,root=.72,n=26,tp=1.9)   # 結び目へ引き寄せる房。上の房ほど上に重なる
+        for i,(o,q,w) in enumerate((((97,-26,84),(103,-46,132),34),((96,6,106),(103,-22,142),38),((90,36,136),(103,-6,164),42),((78,50,172),(98,10,190),44))): f(w,[pj(*o,1.0),pj((o[0]+q[0])/2+2,(o[1]+q[1])/2,(o[2]+q[2])/2,1.02),pj(*q,1.04),TI],**kw)
         tail(m)
-    f(17,[(4,2,252),(18,6,286),(4,26,312),(-32,54,312),(-64,76,292),(-76,86,262)],th=.7,wide=.45)
+    f(17,[(4,2,252),(18,6,286),(4,26,312),(-32,54,312),(-64,76,292),(-76,86,262)],th=.7,wide=.45,n=36)
     h=list(LK); S_=[]; HB.lockuv(h)
+    for p in h:
+        if p.name=='cap': p.uv=capuv(p.v)
     FS.bake(h,path='/tmp/ni_face.png'); P=[H.head()]+H.ears()
     for p in P: p.grp='head'
     for m in (1,-1):
         c=np.array([m*116,-66,198.]); n=(m*.72,.66,.12); P+=flower(c+U(np.array(n))*14,n,30); M=lambda l:[(m*x,y,z) for x,y,z in l]
         P+=bow(c,n,[(M([(0,0,0),(-2,6,24),(-4,4,46)]),[12,28,8]),(M([(0,2,-6),(26,-4,-32),(46,-14,-54)]),[14,46,58]),(M([(0,2,-6),(14,2,-70),(22,-4,-140)]),[16,34,46]),(M([(0,-6,-6),(-8,-20,-60),(-6,-28,-120)]),[14,28,36])])
     return P+h+S_
-def tex(path): HB.locktex(path,'#f9c556','#e2a03c','#bb7430','#ffe08c','#fff0b8','#c98a38',hl=(.12,.5))
-SPEC={'neckd':{'base':'#c47a62','shade':'#b86a54'},'hair':{'tex':'/tmp/ni_hair.png','mul':'#c89a74','th':.10},'hairsh':{'base':'#c27c30','shade':'#8c5428','th':.1},'hairdark':{'base':'#d6963a','shade':'#a86a30','th':.1},'hairline':{'base':'#b87c34','shade':'#855428'},'face':{'tex':'/tmp/ni_face.png','mul':'#e2a88f','th':-0.35},'skin':{'base':'#fdd6ba','shade':'#cf8d76','th':.02},'petal':{'base':'#fff8ea','shade':'#e0c8bc','th':.02},'yolk':{'base':'#fdb52c','shade':'#c97e24','th':.02},'org':{'base':'#f05a1c','shade':'#a83420','th':.02}}
+def tex(path): captex('/tmp/ni_cap.png'); HB.locktex(path,'#f9c556','#e2a03c','#bb7430','#ffe08c','#fff0b8','#c98a38',hl=(.12,.5))
+SPEC={'neckd':{'base':'#c47a62','shade':'#b86a54'},'hair':{'tex':'/tmp/ni_hair.png','mul':'#c89a74','th':.10},'haircap':{'tex':'/tmp/ni_cap.png','mul':'#c89a74','th':.10},'hairsh':{'base':'#de9c3a','shade':'#b8762e','th':.1},'hairdark':{'base':'#d6963a','shade':'#a86a30','th':.1},'hairline':{'base':'#b87c34','shade':'#855428'},'face':{'tex':'/tmp/ni_face.png','mul':'#e2a88f','th':-0.35},'skin':{'base':'#fdd6ba','shade':'#cf8d76','th':.02},'petal':{'base':'#fff8ea','shade':'#e0c8bc','th':.02},'yolk':{'base':'#fdb52c','shade':'#c97e24','th':.02},'org':{'base':'#f05a1c','shade':'#a83420','th':.02}}

@@ -279,6 +279,8 @@ func _setup_rigged(char_id: String) -> void:
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://shaders/char_toon.gdshader")
 		m.set_shader_parameter("atlas", load(RIGGED[char_id] + "_atlas.png"))
+		if char_id in ["ren", "john"]:
+			m.set_shader_parameter("nose_z", Vector2(0.545, 0.655) if char_id == "ren" else Vector2(0.40, 0.60))
 		m.set_shader_parameter("faces", load(RIGGED[char_id] + "_faces.png"))
 		var o := ShaderMaterial.new()
 		o.shader = preload("res://shaders/char_ink.gdshader")
@@ -328,7 +330,7 @@ func _setup_rigged(char_id: String) -> void:
 			c[2] += 0.04
 	if char_id in ["angie", "nine"]:   # 長い髪が、後ろへ引いた腕と袖をよける
 		for c in cols:
-			c[2] += (0.05 if "Upper" in c[0] else 0.07) if char_id == "angie" else 0.0   # 長いスカートは布が多いぶん、脚を厚めによける
+			c[2] += (0.05 if "Upper" in c[0] else 0.07) if char_id == "angie" else (0.03 if "Upper" in c[0] else 0.0)   # 長いスカートは布が多いぶん、脚を厚めによける
 		cols += [["LeftUpperArm", "LeftLowerArm", 0.085], ["RightUpperArm", "RightLowerArm", 0.085], ["LeftLowerArm", "LeftHand", 0.06], ["RightLowerArm", "RightHand", 0.06]]
 	for c in cols:
 		var a := sk.find_bone(c[0])
@@ -393,6 +395,13 @@ func _rigged_tick(delta: float) -> void:
 	if f != _face_now:
 		_face_now = f
 		_face_mi.set_instance_shader_parameter("face_id", f)
+	# 頭の向きをシェーダーへ渡す（見る高さで目の傾きが崩れるのを戻すため）
+	var hs := _face_mi.get_parent() as Skeleton3D
+	if hs:
+		var hb := hs.find_bone("Head")
+		var hd := hs.get_bone_global_pose(hb).basis * hs.get_bone_global_rest(hb).basis.inverse()
+		_face_mi.set_instance_shader_parameter("head_up", hd * Vector3.UP)
+		_face_mi.set_instance_shader_parameter("head_fwd", hd * Vector3.BACK)
 	if delta <= 0.0:
 		return
 	var v := Vector3.ZERO if _last_pos == Vector3.INF else (global_position - _last_pos) / delta

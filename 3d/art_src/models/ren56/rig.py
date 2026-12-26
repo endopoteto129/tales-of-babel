@@ -128,8 +128,12 @@ for n,i in im:
     e=Image.fromarray(np.pad(np.array(i),((g,g),(g,g),(0,0)),'edge')); at.paste(e,(X,Y)); pos[n]=(X+g,Y+g,i.width,i.height); X+=e.width; h=max(h,e.height)
 assert Y+h<=A,(Y,h)
 # ---------- 1つのメッシュへ
-KIND={'face':2.0,'skin':1.0,'neckd':1.0,'hair':0.5,'hairdark':0.5,'hairline':0.5,'hairsh':0.69,'hairgold':0.69}   # 0.69=明るさは服と同じまま、線と影だけ髪の扱い
+KIND={'face':2.0,'skin':1.0,'neckd':1.0,'hair':0.5,'hairdark':0.5,'hairline':0.5,'hairsh':0.69,'hairgold':0.69,'hairb':0.69}   # 0.69=明るさは服と同じまま、線と影だけ髪の扱い
 KIND.update(getattr(char,'KINDS',{}))   # 髪の明るさをキャラごとに変えるとき（shaderのhair_gainに掛かる）
+def face_rec(v):   # 同じ高さの正面（鼻の脇）より、どれだけ奥へ引っ込んでいるか。目尻より外では0へ戻す
+    x=np.abs(v[:,0]); W=np.interp(v[:,2],*(lambda z:(z,[x[(np.abs(v[:,2]-k)<4)].max(initial=1.) for k in z]))(np.linspace(v[:,2].min(),v[:,2].max(),40)))
+    k=(x>12)&(x<24)&(v[:,1]>30); o=np.argsort(v[k,2]); z0=v[k,2][o]; y0=v[k,1][o]; b=np.arange(z0.min(),z0.max(),4); ref=np.interp(v[:,2],b,[y0[np.abs(z0-q)<8].max(initial=y0.min()) for q in b])
+    return np.clip(ref-v[:,1],0,60)*np.clip((W+1-x)/10,0,1)*(v[:,1]>0)
 VV=[];NN=[];T0=[];T1=[];CO=[];JJ=[];WW=[];FF=[];o=0
 for p in P:
     n=p.n if p.n is not None else normals(p.v,p.f); x,y,w,hh=pos[p.mat]; uv=p.uv if (p.uv is not None and 'tex' in S[p.mat]) else np.full((len(p.v),2),0.5); uv=np.clip(uv,0,1)
@@ -137,7 +141,7 @@ for p in P:
     j,wt=weights(p); 
     if p.mat=='face': T=np.stack([uv[:,0],1-uv[:,1]],1)   # 顔だけは表情シート(4x2)を専用のUVで貼る
     else: T=np.stack([(x+uv[:,0]*w)/A,(y+(1-uv[:,1])*hh)/A],1)
-    VV.append(C(p.v)); NN.append(np.nan_to_num(C(n)/SC)); T0.append(T); T1.append(np.tile([-0.35 if p.mat=='face' else p.th if p.mat=='skin' and getattr(p,'th',None) else s.get('th',0.02),0.1 if p.name.startswith(char.THIN) else KIND.get(p.mat,0.0)],(len(p.v),1)))
+    VV.append(C(p.v)); NN.append(np.nan_to_num(C(n)/SC)); T0.append(T); T1.append(np.c_[face_rec(p.v)*SC,np.full(len(p.v),2.0)] if p.mat=='face' else np.tile([p.th if p.mat=='skin' and getattr(p,'th',None) else s.get('th',0.02),0.1 if p.name.startswith(char.THIN) else KIND.get(p.mat,0.0)],(len(p.v),1)))
     ol=p.ol*getattr(p,'olw',np.ones(len(p.v))); ol=np.maximum(ol,.05) if ol.max()>.05 else ol; CO.append(np.c_[np.tile(sh,(len(p.v),1)),np.clip(ol/2,0,1)]); JJ.append(j); WW.append(wt); FF.append(tri(p.f)[:,::-1]+o); o+=len(p.v)
 VV,NN,T0,T1,CO,JJ,WW,FF=[np.concatenate(q) for q in (VV,NN,T0,T1,CO,JJ,WW,FF)]
 NN/=np.maximum(np.linalg.norm(NN,axis=1,keepdims=True),1e-9); NN[np.linalg.norm(NN,axis=1)<.5]=[0,1,0]

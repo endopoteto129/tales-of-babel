@@ -16,9 +16,8 @@ RG=np.random.default_rng(11); L=[]
 def A(w,line,th=0.42,mat='hair',g='head',name='lock',n=None,wide=0.45):
     """毛束。長い髪は首の芯から外を向かせ、裏は影色にする"""
     side=lambda v:U((v-np.array([0,-24,0]))*[1,1,.02]+1e-6)
-    for q in HB.blade(w,line,th=th,mat=mat,n=n or (30 if g=='long' else 20),wide=wide,under='hairsh' if mat=='hair' else None,**(dict(ink=(.0,.12),mass=.45,gf=side) if g=='long' else dict(ink=(.05,.3),mass=.7))):
+    for q in HB.blade(w,line,th=th,mat=mat,n=n or (46 if g=='long' else 24),wide=wide,under='hairsh' if mat=='hair' else None,**(dict(ink=(.0,.12),mass=.45,gf=side) if g=='long' else dict(ink=(.05,.3),mass=.7))):
         q.name=name; q.grp=g; L.append(q)
-        if g=='long': q.uv=np.stack([q.v[:,0]*0+.5,q.v[:,0]*0+.2],1)
 def front():
     y_=lambda q:(q[0],q[1] if q[1]<98 else 98+(q[1]-98)*.55,q[2])   # 横から見て前髪が額から離れすぎないように
     f=lambda T,w,root,mid,**k: A(w,[root,y_(mid),y_(T)],**k)
@@ -33,8 +32,8 @@ def longhair():   # 首の後ろから広がり、うねって先で巻く長い
         s,c=np.sin(a),np.cos(a); o=np.array([s,c*0.80,0]); t=np.array([c,-s*0.80,0]); q=lambda r,z,tt=0:np.array([0,-24,0.])+o*r+t*tt+np.array([0,0,z]); k=ln/430
         A(w,[q(72*r0,168),q(114*r0,100,ph*.1),q(127*r0,25,ph*.5),q(max(R*.47,134),-70*k,ph),q(R*.80,-200*k,-ph*.4),q(R*.90,-300*k,-ph),q(R*.90,-385*k,0),q(R*.95+hook*.7,-436*k,ph*.6),q(R*.97+hook*1.5,-418*k,ph*.9),q(R*.95+hook*1.55,-370*k,ph)],th,mat,'long',wide=.62)
     for i,a in enumerate(np.linspace(112,248,8)): lk(np.radians(a),RG.uniform(390,440),205,92,14,'hairsh',14,.3,.92)
-    for i,a in enumerate(np.linspace(110,250,12)): lk(np.radians(a),[470,400,440,380][i%4],[285,330,300,345][i%4],88,[50,64,56,46][i%4],'hair',(60 if i%2 else -60))
-    for i,a in enumerate(np.linspace(108,252,9)): lk(np.radians(a),[270,330][i%2],[300,270][i%2],74,[60,50,56][i%3],'hair',(-44 if i%2 else 44),.45,1.05)
+    for i,a in enumerate(np.linspace(110,250,12)): lk(np.radians(a),[470,400,440,380][i%4],[285,330,300,345][i%4],88,[84,70,96,76][i%4],'hair',(92 if i%2 else -92))
+    for i,a in enumerate(np.linspace(108,252,9)): lk(np.radians(a),[270,330][i%2],[300,270][i%2],74,[60,50,56][i%3],'hair',(-70 if i%2 else 70),.45,1.05)
     for i,a in enumerate(np.linspace(114,246,6)): lk(np.radians(a),[360,300][i%2],[205,235][i%2],78,40,'hair',(42 if i%2 else -42),.42,1.08)
     for m in (1,-1):   # 肩の前へ落ちる毛束（ケープの上）
         M=lambda l:[(m*x,y,z) for x,y,z in l]
@@ -53,15 +52,18 @@ def back():   # 帽子の下から首までの覆い
     if (normals(V,F)*(V-np.array([0,-14,40]))*[1,1,0]).sum()<0: F=[f[::-1] for f in F]
     for f,nm in ((F,'shell'),([q[::-1] for q in F],'shell_in')): p=Part(nm,V,f,'hairdark',None,None,0.0); p.grp='head'; L.append(p)
 def braid():
-    P=[]; c=curve3([(86,34,96),(94,54,40),(90,84,-20),(86,112,-80),(86,122,-140)],60); tan=U(np.gradient(c,axis=0)); up=np.array([0.35,0.94,0]); n=7
+    P=[]; c=curve3([(86,34,96),(94,54,40),(90,84,-20),(86,112,-80),(86,122,-140)],60); tan=U(np.gradient(c,axis=0)); up=np.array([0.5,0.87,0]); n=6
     for i in range(n):
-        j=int(4+i*48/n); w=27-0.8*i; 
+        j=int(4+i*48/n); w=35-1.8*i; 
         for m in (1,-1):
-            k=j+(3 if m<0 else 0); s=U(np.cross(tan[k],up))*m; p0=c[max(0,k-4)]+s*w*0.62; q=tube('braid',[(*p0,3,3),(*(p0+(c[k]-c[max(0,k-4)])*.5+s*2),w*.42,w*.50),(*(c[k]+s*w*.28),w*.46,w*.54),(*(c[min(59,k+6)]-s*w*.10+up*1.5),w*.28,w*.34),(*(c[min(59,k+9)]-s*w*.22),2,3)],'hair',12,12,ref=up,cap=False,ol=1.0); P+=q
+            k=j+(1 if m<0 else 0); s=U(np.cross(tan[k],up))*m; p0=c[max(0,k-4)]+s*w*0.62; g=lambda d:c[int(np.clip(k+d,0,59))]; q=tube('braid',[(*(g(-4)+s*w*.20-up*7),3,3),(*(g(-3)+s*w*.34-up*3),w*.24,w*.30),(*(g(0)+s*w*.36+up*1),w*.36,w*.42),(*(g(4)+s*w*.24+up*4),w*.32,w*.38),(*(g(8)+s*w*.06+up*5),w*.17,w*.24),(*(g(11)-s*w*.04+up*3),1.5,2)],'hair',12,12,ref=up,cap=False,ol=1.0); P+=q
     P+=tube('braidband',[(*(c[-1]+np.array([0,0,8])),9,9),(*(c[-1]+np.array([0,0,5])),11.5,11.5),(*(c[-1]-np.array([0,0,5])),11.5,11.5),(*(c[-1]-np.array([0,0,8])),9,9)],'gold',14,8)
     e=c[-1]
     for dx,ln,w in ((0,76,30),(-7,62,20),(8,64,20)): q=HB.lock((0,0,0),w,line=curve3([e,e+np.array([dx*1.3,3,-28.]),e+np.array([dx*.8,1,-ln])],44),fl=True,th=0.6,mat='hair'); P.append(q)
-    for p in P: p.grp='braid'; p.uv=np.full((len(p.v),2),(0.5,0.3))
+    for p in P:   # 編み目ごとに、上と外を明るく、下と内を影に塗る
+        p.grp='braid'
+        if p.name=='braidband': continue
+        n=normals(p.v,p.f); z=(p.v[:,2]-p.v[:,2].min())/max(1,np.ptp(p.v[:,2])); p.uv=np.stack([.125*(1+np.clip(.55*n[:,2]+.45*(z*2-1)+.1,-.92,.12)),.88-.6*(1-z)],1)
     return P
 # ---------- 帽子
 HC=np.array([-8,-14,162.]); HN=U(np.array([0.21,-0.20,1.0])); HX=U(np.cross([0,1.,0],HN)); HY=np.cross(HN,HX)   # つばの中心と傾き
@@ -104,16 +106,7 @@ def flower():
     P+=crystal(c+n*8-b*14,c+n*8+b*14,22,('goldlit','gold','goldd'),4); return P
 def build():
     setup(); L.clear(); front(); back(); longhair(); h=list(L); S=[]
-    for p in h[:]:
-        if p.name=='lock' and p.mat=='hair' and p.w>=34 and not getattr(p,'under',False):   # 毛筋
-            for off in (RG.uniform(-.45,-.1),RG.uniform(.1,.45)):
-                n0=RG.integers(5,9); n1=min(17,n0+RG.integers(9,15)); V=[];F=[]
-                for k,i in enumerate(range(n0,n1)):
-                    hh=1.1*np.sin(np.pi*(k+.4)/(n1-n0)); c0=p.path[i]+p.side[i]*off*p.wd[i]+p.up[i]*(p.wd[i]*p.th*(0.95-0.5*abs(off))+0.9); V+=[c0-p.side[i]*hh,c0+p.side[i]*hh]
-                    if k: j=2*k; F.append((j-2,j-1,j+1,j))
-                V=np.array(V)
-                if (normals(V,F)*p.up[n0]).sum()<0: F=[f[::-1] for f in F]
-                q=Part('strand',V,F,'hairline',None,None,0.0); q.grp=p.grp; S.append(q)
+    HB.lockuv(h)
     for p in h+S:   # 髪の根元はつばの下に押さえる
         d=(p.v-HC)@HN; p.v=p.v-np.outer(np.maximum(d+9,0),HN)
     import faceshade as FS
@@ -122,11 +115,7 @@ def build():
     C_=brim()+crown()+flower()
     for p in P+C_: p.grp='head'
     return P+h+S+C_+braid()
-def tex(path):
-    from PIL import Image,ImageDraw
-    W_,H_=2048,1024; im=Image.new('RGB',(W_,H_),'#dd4f68'); d=ImageDraw.Draw(im); rg=np.random.default_rng(3); x=0; up=[];lo=[]
-    while x<W_+40: w=rg.uniform(30,90); y=H_*(1-0.60); up+=[(x,y-rg.uniform(4,14)),(x+w*.5,y-rg.uniform(16,40))]; lo+=[(x,y+rg.uniform(0,8)),(x+w*.5,y+rg.uniform(10,50))]; x+=w
-    d.polygon(up+lo[::-1],fill='#ee7f8b'); im.save(path)
+def tex(path): HB.locktex(path,'#e0506b','#bd3a5a','#8e2648','#f27f8c','#ffa9a8','#8e2648',hl=(.10,.42))
 SPEC={'neckd':{'base':'#c98a70','shade':'#b97860'},'gold_flat':{'base':'#eaa63e','shade':'#a9672a','th':0.02},'hair':{'tex':'/tmp/ag_hair.png','mul':'#a86a86','th':0.10},'hairsh':{'base':'#a8385a','shade':'#7c2850','th':0.15},'hairdark':{'base':'#6e2448','shade':'#5a1c3e'},'hairline':{'base':'#8c2a4c','shade':'#7a2246'},
  'brim':{'tex':'/tmp/ag_brim.png','mul':'#9590b4','th':0.02},'brimin':{'tex':'/tmp/ag_brimin.png','mul':'#9a88b0','th':0.02},'crown':{'tex':'/tmp/ag_crown.png','mul':'#9590b4','th':0.02},'petal':{'base':'#fff4e2','shade':'#e2c3b4','th':0.05},
  'bowr':{'base':'#b03058','shade':'#7c2148','th':0.02},'redl':{'base':'#b03058','shade':'#7c2148','th':0.02},'gold':{'base':'#eaa63e','shade':'#a9672a','th':0.02},'goldlit':{'base':'#f7c566','shade':'#c98334','th':0.02},'goldd':{'base':'#b8702c','shade':'#8a4f24','th':0.02},'black':{'base':'#2b2850','shade':'#1c1a3a','th':0.02},'skin':{'base':'#fdd6ba','shade':'#e0a084','th':0.02},'face':{'tex':'/tmp/ag_face.png','mul':'#e2a88f','th':-0.35}}

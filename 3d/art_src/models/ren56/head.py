@@ -40,7 +40,7 @@ def head():
     n=normals(v,f)
     # 影の境目が顔を汚さないよう、顔の前半分の法線は大きな楕円の法線に置き換える
     e=np.stack([v[:,0]/95**2,(v[:,1]+10)/120**2,(v[:,2]-95)/190**2],1); e/=np.linalg.norm(e,axis=1,keepdims=True)
-    k=np.clip((n[:,2]+.8)/.25,0,1)*np.clip((v[:,1]-5)/25,0,1)
+    k=np.clip((v[:,1]-5)/25,0,1)
     n=n*(1-k[:,None])+e*k[:,None]; n/=np.linalg.norm(n,axis=1,keepdims=True)
     uv=np.stack([(v[:,0]+100)/200,(v[:,2]+60)/320],1); b_=v[:,1]<20; uv[b_,0]=np.where(v[b_,0]>0,.99,.01)   # 横から後ろは絵の端（肌色）を引き伸ばす
     p=Part('head',v,f,'face',uv,n); p.olw=1-0.45*((np.abs(v[:,0])<12)&(v[:,2]>NR[0]-3)&(v[:,2]<NR[1]+3)&(v[:,1]>85)); return p

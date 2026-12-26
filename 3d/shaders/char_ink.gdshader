@@ -11,7 +11,17 @@ varying flat float skin;
 varying flat float hair;
 uniform float near_min = 0.0;   // 透かしても残す濃さ（敵の予備動作が読めるように）
 uniform float near_cut = 0.0;
+instance uniform vec3 head_up : instance_index(1) = vec3(0.0, 1.0, 0.0);
+instance uniform vec3 head_fwd : instance_index(2) = vec3(0.0, 0.0, 1.0);
+uniform float face_level = 0.8;   // 上や下から見たとき、顔の丸みで目がつり上がる（たれる）ぶんを戻す割合
+// 顔の頂点を頭の上下へずらす量。rec=その高さの顔の正面からどれだけ奥へ引っ込んでいるか(m)
+vec3 level_face(vec3 v, float rec, vec3 cam) {
+	vec3 d = normalize(cam - v);
+	float up = clamp(dot(d, head_up), -0.62, 0.62);
+	return v - head_up * (face_level * rec * up * max(dot(d, head_fwd), 0.0) / (1.0 - up * up));
+}
 void vertex() {
+	if (UV2.y > 1.5 && UV2.y < 2.5) VERTEX = level_face(VERTEX, UV2.x, (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz);
 	skin = step(0.7, UV2.y) * step(UV2.y, 2.5);
 	hair = step(0.3, UV2.y) * step(UV2.y, 0.7) * step(0.001, hair_tint);
 	float d = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;

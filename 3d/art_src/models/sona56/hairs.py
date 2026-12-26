@@ -57,17 +57,7 @@ def hair():
     A(34,W+[6,-4,-2],sd(1,-20,190,1.05),(116,-34,124),(134,-34,72),(116,-28,20),wide=.62,root=.5)
     A(8,(6,8,244),(-4,10,266),(-30,14,274),(-88,18,247),(-122,22,205),(-131,24,180),(-121,25,166),th=.9,wide=.3,root=.8,n=34)
     for i,p in enumerate(L[3:]): k=.009*(i%3); p.v=C+(p.v-C)*(1+k); p.path=C+(p.path-C)*(1+k)
-    S=[]   # 毛筋
-    for p in L[3:]:
-        if p.w<34 or p.mat!='hair' or getattr(p,'under',False): continue
-        for off in (-.34,.28):
-            n0=RG.integers(4,9); n1=n0+RG.integers(7,11); V=[];F=[]
-            for k,i in enumerate(range(n0,min(n1,len(p.wd)-2))):
-                h=.7*np.sin(np.pi*(k+.4)/(n1-n0)); c0=p.path[i]+p.side[i]*off*p.wd[i]+p.up[i]*(p.wd[i]*p.th*(.92-.52*abs(off))+.8); V+=[c0-p.side[i]*h,c0+p.side[i]*h]
-                if k: j=2*k; F.append((j-2,j-1,j+1,j))
-            V=np.array(V)
-            if (normals(V,F)*p.up[n0]).sum()<0: F=[f[::-1] for f in F]
-            S.append(Part('strand',V,F,'hairline',None,None,0.0))
+    S=[]; HB.lockuv(L,cap=('cap','lock0'))
     import faceshade as FS
     FS.bake(L,path='/tmp/face_s.png',tint=(.91,.70,.64),dz=-7.)
     return list(L)+S
@@ -123,15 +113,7 @@ def flower():
         p=path3([c-n*2+np.array([2,0,-14]),e1,e2],14); P+=ribbon('hribbon',p,np.tile(n,(14,1)),w,1.6,'ribbon',0.9)
     return P
 def build(): return [H.head()]+H.ears()+hair()+goggles()+flower()
-def tex(path):
-    from PIL import Image,ImageDraw
-    W_,H_=2048,1024; im=Image.new('RGB',(W_,H_),'#a8999a'); d=ImageDraw.Draw(im); rg=np.random.default_rng(3); x=0; up=[];lo=[]
-    while x<W_+40:   # 頭頂の下を回る、ぎざぎざの明るい帯
-        w=rg.uniform(30,90); y=H_*(1-0.66); up+=[(x,y-rg.uniform(4,14)),(x+w*0.5,y-rg.uniform(16,44))]; lo+=[(x,y+rg.uniform(0,8)),(x+w*0.5,y+rg.uniform(10,56))]; x+=w
-    d.polygon(up+lo[::-1],fill='#c4b2ad')
-    x=0; e=[(0,H_)]
-    while x<W_+60: w=rg.uniform(40,90); e+=[(x,H_*.735),(x+w*.5,H_*.735-rg.uniform(20,75))]; x+=w   # 毛先側の暗い段
-    d.polygon(e+[(W_+60,H_)],fill='#857a80'); im.save(path)
+def tex(path): HB.locktex(path,'#aa9b9d','#8f8187','#6d5f68','#c9b8b3','#ddd0c8','#71636b',hl=(.14,.46))
 SPEC={'neckd':{'base':'#c98a70','shade':'#b97860'},'black':{'base':'#4d3e42','shade':'#33282d'},'hair':{'tex':'/tmp/hair_s.png','mul':'#b3a5b0','th':0.10},'hairsh':{'base':'#857a80','shade':'#5d5055','th':0.2},'hairdark':{'base':'#6d5f66','shade':'#5a4c54'},'hairline':{'base':'#4a3d44','shade':'#4a3d44'},
  'lens':{'base':'#1f8a94','shade':'#17707c'},'lenslit':{'base':'#5fd8c2','shade':'#3fae9f'},'white':{'base':'#fffaf2','shade':'#dcc9c0'},'ribbon':{'base':'#138f97','shade':'#0c6570'},
  'strap':{'base':'#4d3e42','shade':'#33282d'},'gold':{'base':'#eaa63e','shade':'#a9672a'},'goldlit':{'base':'#f7c566','shade':'#c98334'},'skin':{'base':'#fdd6ba','shade':'#e0a084'},'face':{'tex':'/tmp/face_s.png','mul':'#e2a88f','th':-0.35}}

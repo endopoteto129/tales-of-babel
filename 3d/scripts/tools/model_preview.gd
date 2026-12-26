@@ -193,6 +193,9 @@ func _ready() -> void:
 				h.rotation_degrees.y = 180.0 + yaws[i if one else i / 5]
 			cam.fov = 20 if one else 26
 			cam.position = Vector3(0, 0.12, 1.75 if one else 2.0)
+			var pit := deg_to_rad(OS.get_environment("PITCH").to_float())   # カメラの高さ（+で上から）
+			if pit != 0.0:
+				cam.position = Vector3(0, 0.1 + sin(pit) * 1.9, cos(pit) * 1.9)
 			cam.look_at(Vector3(0, 0.1, 0))
 			cam.position.y += 6.0 + 3.0 * float(OS.get_environment("ROW").to_int())
 		"faces":
