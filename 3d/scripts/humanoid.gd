@@ -66,6 +66,7 @@ const HIDE_SKIN := {
 	"sona": [Rect2(0.0, 0.51, 0.24, 0.49), Rect2(0.76, 0.51, 0.24, 0.49), Rect2(0.3, 0.55, 0.4, 0.24)],
 }
 const EYE_V := {"ren": 0.506, "nine": 0.5375, "sona": 0.525, "angie": 0.519, "john": 0.45}   # 顔の絵の中の、目の高さ
+const IRIS_AT := {"ren": Vector4(41.0, 99.6, 10.0, 11.6)}   # 瞳の中心と半径（頭の絵の単位。art_src の KIT と同じ値）
 static var _skin_cache := {}
 # 武器の3Dモデル(CC0)。axis=モデル内で柄→切っ先(銃口)の向き、side=モデル内で刃の背→刃(銃の上→グリップ)の向き
 # 武器ノードの座標系は 切っ先=-Y・柄=原点 なので、そこへ合わせて縮尺と向きを決める
@@ -95,6 +96,7 @@ var _cloth: SpringBoneSimulator3D
 var _carry: SkeletonModifier3D
 var _short_skirt := false
 var _hair_wall: SpringBoneCollisionPlane3D
+var _lap_k := {}
 var _hair_lean := 0.0
 var _blink := 2.0
 var _face_now := 0
@@ -282,7 +284,7 @@ func _setup_rigged(char_id: String) -> void:
 		m.shader = preload("res://shaders/char_toon.gdshader")
 		m.set_shader_parameter("atlas", load(RIGGED[char_id] + "_atlas.png"))
 		m.set_shader_parameter("edge_light", 0.55)
-		m.set_shader_parameter("hair_rim", {"angie": Vector3(1.0, 0.42, 0.38), "sona": Vector3(1.0, 0.76, 0.5)}.get(char_id, Vector3(1.0, 0.62, 0.2)))
+		m.set_shader_parameter("hair_rim", {"angie": Vector3(1.0, 0.42, 0.38), "sona": Vector3(1.0, 0.76, 0.5), "ren": Vector3(0.52, 0.27, 0.12)}.get(char_id, Vector3(1.0, 0.62, 0.2)))
 		if char_id in ["ren", "john"]:
 			m.set_shader_parameter("nose_z", Vector2(0.545, 0.655) if char_id == "ren" else Vector2(0.40, 0.60))
 		m.set_shader_parameter("faces", load(RIGGED[char_id] + "_faces.png"))
@@ -300,6 +302,8 @@ func _setup_rigged(char_id: String) -> void:
 			m.set_shader_parameter("fshade", load(RIGGED[char_id] + "_fshade.png"))
 			for k: String in ["eyew", "eyel", "eyei"]:
 				m.set_shader_parameter(k, load(RIGGED[char_id] + "_" + k + ".png"))
+			if IRIS_AT.has(char_id):
+				m.set_shader_parameter("iris_at", IRIS_AT[char_id])
 		var o := ShaderMaterial.new()
 		o.shader = preload("res://shaders/char_ink.gdshader")
 		o.set_shader_parameter("atlas", load(RIGGED[char_id] + "_atlas.png"))
@@ -442,7 +446,7 @@ func _rigged_tick(delta: float) -> void:
 		_face_mi.set_instance_shader_parameter("head_up", hd * Vector3.UP)
 		_face_mi.set_instance_shader_parameter("head_fwd", hd * Vector3.BACK)
 		if _short_skirt:
-			_lap_skirt(hs)
+			_lap_skirt(hs, delta)
 	if delta <= 0.0:
 		return
 	var v := Vector3.ZERO if _last_pos == Vector3.INF else (global_position - _last_pos) / delta
@@ -452,11 +456,15 @@ func _rigged_tick(delta: float) -> void:
 	_cloth.external_force = _cloth.external_force.lerp(wind, minf(1.0, delta * 6.0))
 
 # 短いスカートの前と横を、上がった太ももに沿わせる（立ち姿のまま広がった形で持ち上がると、座ったときに裾がめくれる）
-func _lap_skirt(hs: Skeleton3D) -> void:
+func _lap_skirt(hs: Skeleton3D, delta: float) -> void:
+	var snap := false
 	for sd in ["Left", "Right"]:
 		var leg := hs.find_bone(sd + "UpperLeg")
 		var dir := hs.get_bone_global_pose(leg).basis.y.normalized()
 		var k := smoothstep(0.05, 0.9, acos(clampf(-dir.y, -1.0, 1.0))) if dir.z > 0.0 else 0.0
+		if absf(k - _lap_k.get(sd, k)) > 4.0 * delta:   # 座る・立つなどで脚の向きが急に変わる間は、布が脚の中を通って追いかけないよう、揺れを仕切り直す
+			snap = true
+		_lap_k[sd] = k
 		for i in 3:
 			var b := hs.find_bone("Skirt%s%d_0" % [sd[0], i])
 			var rest := hs.get_bone_rest(b)
@@ -465,6 +473,8 @@ func _lap_skirt(hs: Skeleton3D) -> void:
 			var front := 1.0 if i < 2 else 0.65   # 上に来る房ほど、太ももの厚みぶん持ち上げる
 			hs.set_bone_pose_rotation(b, Quaternion.IDENTITY.slerp(Quaternion(out, (Vector3.UP + side * (-0.02 if i < 2 else 0.1)).normalized()), k) * rest.basis.get_rotation_quaternion())
 			hs.set_bone_pose_position(b, rest.origin + side * 0.085 * front * k)
+	if snap:
+		_cloth.reset()
 
 # 二丁拳銃の射撃：元のクリップは両手で1丁を持つ構えで腕が交差するので、足腰だけ借りて両腕を前へ伸ばした動きを作る
 func _dual_shoot(sk: Skeleton3D) -> Animation:

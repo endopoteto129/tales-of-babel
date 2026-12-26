@@ -107,7 +107,7 @@ def face(path,F,base):
         a,_=D.norm(F['id'],i,F['skin']); d=np.abs(a-sk).max(-1); f=D.paint(sk+(a-sk)*(np.clip((d-5)/12,0,1)*D.mask(F['rest'],5))[...,None],F); im=Image.fromarray(np.clip(f,0,255).astype('uint8')).crop((D.N//2-400,0,D.N//2+400,D.N)); o.paste(FS.on(im),((i%4)*800,(i//4)*1280))
     o.save(path); sheets(base,{**F.get('kit',{}),'tufts':0})
 if __name__=='__main__':
-    import sys; b=sys.argv[1]; K_=__import__('char').KIT if len(sys.argv)>2 else {}; ax,az,ar,ah=K_.get('iris_at',(42.5,87.5,12.5,16)); sheets(b,K_); A,B,I=[Image.open(b+s) for s in ('_eyew.png','_eyel.png','_eyei.png')]; w,h=A.size; bg=Image.new('RGBA',A.size,'#fdd9c0'); ir=Image.new('RGBA',A.size); 
+    import sys; sys.path.insert(0,'.'); b=sys.argv[1]; K_=__import__('char').KIT if len(sys.argv)>2 else {}; ax,az,ar,ah=K_.get('iris_at',(42.5,87.5,12.5,16)); sheets(b,K_); A,B,I=[Image.open(b+s) for s in ('_eyew.png','_eyel.png','_eyei.png')]; w,h=A.size; bg=Image.new('RGBA',A.size,'#fdd9c0'); ir=Image.new('RGBA',A.size); 
     for i in range(8):
         for s in (1,-1): j=I.resize((int(ar*16),int(ah*16)),Image.LANCZOS); ir.paste(j,(int((i%4)*1280+(80+s*ax)*8-ar*8),int((i//4)*560+(130-az)*8-ah*8)))
     from PIL import ImageChops; m=ImageChops.multiply(A.getchannel('A'),ir.getchannel('A')); bg.alpha_composite(A); bg.paste(ir,(0,0),m); bg.alpha_composite(B); bg.convert('RGB').resize((w//2,h//2),Image.LANCZOS).save('/tmp/n/eye.jpg',quality=93)

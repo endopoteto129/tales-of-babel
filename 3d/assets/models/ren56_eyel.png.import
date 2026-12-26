@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c8vx36kynvd36"
-path="res://.godot/imported/ren56_iris.png-4cbd5f05dc6c2cd251c45ae354648817.ctex"
+uid="uid://ba2egdc75cpgc"
+path="res://.godot/imported/ren56_eyel.png-ad9b9744258c2cc217a30fb43b7da9a6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/models/ren56_iris.png"
-dest_files=["res://.godot/imported/ren56_iris.png-4cbd5f05dc6c2cd251c45ae354648817.ctex"]
+source_file="res://assets/models/ren56_eyel.png"
+dest_files=["res://.godot/imported/ren56_eyel.png-ad9b9744258c2cc217a30fb43b7da9a6.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
