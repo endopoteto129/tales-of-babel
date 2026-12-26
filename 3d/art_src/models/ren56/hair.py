@@ -74,9 +74,9 @@ def cap():
         ph=i/m
         for j in range(n):
             a=2*np.pi*j/n; fr=np.cos(a)      # 前は生え際で止める、後ろは首まで
-            pmax=np.interp(fr,[-1,-0.3,0.25,0.7,1],[2.45,2.2,1.5,1.25,1.2])
+            pmax=np.interp(fr,[-1,-0.3,0.25,0.7,1],[2.45,2.2,1.56,1.33,1.24])
             p=ph*pmax; d=np.array([np.sin(p)*np.sin(a),np.sin(p)*np.cos(a),np.cos(p)])
-            V.append(C+d*rad(d,0.97)*(1-0.14*max(0,ph-0.75)*4*(fr<0)))
+            V.append(C+d*rad(d,0.995)*(1-0.14*max(0,ph-0.75)*4*(fr<0)))
     for i in range(m):
         for j in range(n):
             a=i*n+j;b=i*n+(j+1)%n; F.append((a,a+n,b+n,b))
