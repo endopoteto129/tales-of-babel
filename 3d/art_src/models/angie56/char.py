@@ -24,6 +24,9 @@ def specs(game=False):
         up=lambda h:'#'+''.join('%02x'%min(255,round(int(h[i:i+2],16)*1.14)) for i in (1,3,5)); Image.open('/tmp/ag_hair.png').point(lambda v:min(255,round(v*1.14))).save('/tmp/ag_hairg.png')
         S['hair']=dict(S['hair'],tex='/tmp/ag_hairg.png'); S.update({k:dict(S[k],base=up(S[k]['base']),shade=up(S[k]['shade'])) for k in ('hairdark','hairline')})
     return S
+def base(out,Hinv,to):
+    """土台の顔（VRoidの見本、CC0）を頭に合わせ、目・肌の絵と一緒に書き出す"""
+    sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import nface; nface.build(out,Hinv,lambda q:to(np.asarray(q)*KH+HO))
 def joints():
     J={'Root':(0,0,0),'Hips':(0,2,600),'Spine':(0,3,645),'Chest':(0,3,688),'UpperChest':(0,0,732),'Neck':(0,-2,808),'Head':(0,-4,846)}
     for m,s in ((1,'Left'),(-1,'Right')): J.update({s+'Shoulder':(m*16,-4,796),s+'UpperArm':(m*76,-4,794),s+'LowerArm':(m*131,-12,690),s+'UpperLeg':(m*36,4,580),s+'LowerLeg':(m*55,4,322),s+'Foot':(m*61,-6,78),s+'Toes':(m*64,44,18)})

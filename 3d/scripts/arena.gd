@@ -706,8 +706,8 @@ static func _monument_mat(haze_top: float, wash: float) -> ShaderMaterial:
 	m.set_shader_parameter("haze_top", haze_top)
 	m.set_shader_parameter("far_wash", wash)
 	if Look.is_pc():   # トーンマップで沈む分、明るい面を金へ押す
-		m.set_shader_parameter("lit_tint", Color(1.0, 0.87, 0.68) * 1.12)
-		m.set_shader_parameter("haze_col", Color(1.0, 0.76, 0.4))
+		m.set_shader_parameter("lit_tint", Color(1.0, 0.90, 0.76) * 1.08)
+		m.set_shader_parameter("haze_col", Color(1.0, 0.82, 0.54))
 	return m
 
 static func _spire(root: Node3D) -> void:
@@ -769,7 +769,29 @@ static func _spire(root: Node3D) -> void:
 	mi.material_override = _monument_mat(100.0, 0.2)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = SPIRE_AT
+	mi.scale = Vector3(1.22, 1.3, 1.22)
 	root.add_child(mi)
+	# 塔の腹と裾にかかる雲。塔の大きさが伝わるように、手前へ重ねる
+	const CELLS := [Vector4(0, 0, 1, 0.5), Vector4(0, 0.5, 0.5, 0.25), Vector4(0.5, 0.5, 0.5, 0.5), Vector4(0, 0.74, 0.5, 0.26)]
+	# [塔の中心からの横, 高さ, 手前へ, 幅, 絵]
+	for c in [[-150.0, 92.0, 150.0, 190.0, 0], [120.0, 128.0, 140.0, 170.0, 2], [40.0, 72.0, 160.0, 130.0, 1], [-70.0, 190.0, 110.0, 110.0, 3], [190.0, 70.0, 130.0, 200.0, 0]]:
+		var cl: Vector4 = CELLS[c[4]]
+		var q := QuadMesh.new()
+		q.size = Vector2(c[3], c[3] * cl.w / cl.z * 0.5)
+		var cm := ShaderMaterial.new()
+		cm.shader = preload("res://shaders/cloud_card.gdshader")
+		cm.set_shader_parameter("tex", preload("res://assets/painted/cloud_cards.png"))
+		cm.set_shader_parameter("cell", cl)
+		cm.set_shader_parameter("phase", c[0] * 0.07)
+		cm.set_shader_parameter("gain", 1.25 if Look.is_pc() else 1.0)
+		var qi := MeshInstance3D.new()
+		qi.mesh = q
+		qi.material_override = cm
+		qi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(qi)
+		var fw := -SPIRE_AT.normalized()
+		qi.position = SPIRE_AT + fw * float(c[2]) + fw.cross(Vector3.UP) * -float(c[0]) + Vector3(0, c[1], 0)
+		qi.rotation.y = atan2(fw.x, fw.z)
 
 static func _tower(root: Node3D) -> void:
 	# 外周：崩れかけたアーチの壁。空と塔が主役になるよう低く抑える

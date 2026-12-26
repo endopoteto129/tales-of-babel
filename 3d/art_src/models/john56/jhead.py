@@ -5,7 +5,7 @@ from PIL import Image, ImageDraw
 INK='#1c1216'; SKIN='#fcc795'; LN='#8a4a34'
 def setup():
     H.SOCK=(-38,119,25,11,4.0); H.M_FACE=15.0; H.EARK=1.14
-    HB.C=np.array([0,-10,160.]); HB.E=np.array([78,108,98.]); HB.WH=np.array([12,70,240.]); H.NECK=(53,52); H.NCY=-32.; H.NR=(66,120); H.SCALP=178.; H.EAR=(77,-12,102)
+    HB.C=np.array([0,-10,160.]); HB.E=np.array([78,108,98.]); HB.WH=np.array([12,70,240.]); H.NECK=(58,54); H.NCY=-32.; H.NR=(66,120); H.SCALP=178.; H.EAR=(77,-12,102)
     H.P_FACE=1.95; H.P_JAW=1.72; H.NTOP=92.; H.CHIN=8.0; H.NBD=(-16,22,4); H.NMAT='neckd'
     H.W=interp([(-2,14),(0,20),(4,26),(12,37),(22,49),(32,59),(40,64),(52,67.5),(66,69.5),(90,72),(120,73.5),(150,73),(170,71),(200,66),(222,52),(238,36),(246,20),(250,6)])
     H.F=interp([(-2,83),(0,88),(7,94),(20,95),(33,95.5),(46,97),(57,98.5),(66,99),(76,98.5),(90,97),(110,94),(120,94.5),(131,101),(141,102),(160,97),(184,91),(205,79),(225,58),(238,38),(246,18),(250,0)])
@@ -109,9 +109,8 @@ def build():
             if p.side[m][2]>0: u=1-u
             k=rv.integers(4); p.uv=np.stack([np.tile((u+k)/4,n),1-np.repeat(np.linspace(.035,.99,n),5)],1)
         elif p.name=='cap': p.uv=np.full((len(p.v),2),(.05,.5))
-    FS.bake(h,path='/tmp/jo_face.png',tint=(.93,.70,.60),dz=-9.,soft=4,fade=(56,78)); hd=H.head(); P_=jaw(hd)+H.ears()+h
-    if KIT: import eyekit; P_+=eyekit.lash(hd,KIT)
+    FS.bake(h,path='/tmp/jo_face.png',tint=(.93,.70,.60),dz=-9.,soft=4,fade=(56,78)); hd=H.head(); hd.f=[f for f in hd.f if max(hd.v[i][1] for i in f)<-24]; P_=[hd,H.plate(60,-70,60)]+H.neck()+h   # 顔と耳は土台（nface.py）を使う
     for p in P_: p.grp='head'
     return P_
 def tex(path): HB.cleantex(path,'#eda24c','#cf7f38','#8a4a2a','#f6b763','#ffdc9c','#c2722f',tipd=.55)
-SPEC={'lash':{'base':'#1c1216','shade':'#1c1216','th':-.35},'neckd':{'base':'#c4835c','shade':'#ae6c4c'},'hair':{'tex':'/tmp/jo_hair.png','mul':'#c89a86','th':.10},'hairsh':{'base':'#7a4434','shade':'#54302c','th':.1},'hairb':{'base':'#d18a3a','shade':'#9c5c2c','th':.1},'hairdark':{'base':'#6a3a30','shade':'#4c2a28'},'hairline':{'base':'#9a5a30','shade':'#6e3e28'},'face':{'tex':'/tmp/jo_face.png','mul':'#e2ac8e','th':-0.35},'skin':{'base':SKIN,'shade':'#d6905e','th':.02},'black':{'base':'#2a2350','shade':'#19152f','th':.02},'gold_flat':{'base':'#eaa63e','shade':'#a9672a'}}
+SPEC={'lash':{'base':'#1c1216','shade':'#1c1216','th':-.35},'neckd':{'base':'#d89a72','shade':'#c98a66'},'hair':{'tex':'/tmp/jo_hair.png','mul':'#c89a86','th':.10},'hairsh':{'base':'#7a4434','shade':'#54302c','th':.1},'hairb':{'base':'#d18a3a','shade':'#9c5c2c','th':.1},'hairdark':{'base':'#6a3a30','shade':'#4c2a28'},'hairline':{'base':'#9a5a30','shade':'#6e3e28'},'face':{'tex':'/tmp/jo_face.png','mul':'#e2ac8e','th':-0.35},'skin':{'base':SKIN,'shade':'#d6905e','th':.02},'black':{'base':'#2a2350','shade':'#19152f','th':.02},'gold_flat':{'base':'#eaa63e','shade':'#a9672a'}}

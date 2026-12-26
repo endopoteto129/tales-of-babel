@@ -22,6 +22,7 @@ var post_pulse := 0.0
 var paused_for_cut := false
 var wave := -1
 var wave_clear_t := -1.0
+var show_cam := preload("res://scripts/battle/show_cam.gd").new()
 var combo := 0
 var combo_t := 0.0
 var combo_dmg := 0
@@ -51,6 +52,8 @@ var calls: CallMode          # 仲間コール（バトル体験版）。null �
 
 func _ready() -> void:
 	Fx.root = self
+	show_cam.battle = self
+	add_child(show_cam)
 	auto = Game.test_mode != "" and Game.test_mode != "play"
 	force_attack = _arg("bossatk")
 	if not Game.encounter.is_empty():
@@ -205,6 +208,8 @@ func _start_wave(i: int) -> void:
 			e.max_hp = int(e.max_hp * 1.4); e.hp = e.max_hp   # 術技を出し放題にしたぶん
 			e.armor_max = 0.0   # 仲間コールではブレイクゲージを使わない（技を止めた回数で倒れる）
 		e.armor = e.armor_max
+		if "--weak" in OS.get_cmdline_user_args():
+			e.max_hp = maxi(1, int(e.max_hp * 0.06)); e.hp = e.max_hp   # 確認用：すぐ倒れる
 		if int(Game.encounter.get("tutorial", 0)) > 0:
 			# 練習の相手は少し柔らかく、痛くない
 			e.max_hp = int(e.max_hp * 0.8); e.hp = e.max_hp
@@ -227,6 +232,9 @@ func _on_enemy_died(e) -> void:
 		f.boost = min(100.0, f.boost + 12.0)
 	if _alive_enemies().is_empty():
 		wave_clear_t = 1.6
+		if wave + 1 >= wave_list.size():
+			wave_clear_t = 1.15
+			show_cam.finish(e)
 
 func _on_party_died(f) -> void:
 	if f == ctrl:
@@ -732,6 +740,7 @@ func on_enemy_windup(e: Enemy, a: Dictionary) -> void:
 # ---------------- 飛び道具・範囲術
 func spawn_projectile(att: Fighter, from: Vector3, dir: Vector3, pj: Dictionary, power: float, cls: String, col: Color, tg: Node3D) -> void:
 	var p := Projectile.new()
+	p.add_to_group("projectile")
 	p.setup(att, from, dir, pj, power, cls, col, tg)
 	add_child(p)
 	projectiles.append(p)
@@ -1026,10 +1035,9 @@ func _victory() -> void:
 	for f in _alive_party():
 		f.state = "free"
 		f.move_in = Vector3.ZERO
-		f.body.play("victory", 1.2)
 		f.body.stance = false
-		f.face_dir(f.flat_dir_to(cam.global_position), 1.0)
 		f.set_physics_process(false)
+	show_cam.win(_alive_party())
 	hud.victory()
 	if not Game.encounter.is_empty():
 		# フィールドから来た戦闘：勝ったら少し余韻を見せて元の場所へ戻る
@@ -1104,6 +1112,8 @@ func toast_small(f: Fighter, text: String) -> void:
 
 # ---------------- カメラ（三人称。ロック対象が画面に入るよう少しずつ回る）
 func _camera(dt: float) -> void:
+	if show_cam.step(dt, cam):
+		return
 	if not cut_cam.is_empty():
 		cut_cam.t += dt
 		var yaw: float = cut_cam.yaw + cut_cam.t * 0.5

@@ -66,10 +66,10 @@ var SKIT := {
 var cam: Camera3D
 var post: ShaderMaterial
 var cam_yaw := 0.0
-var cam_pitch := -0.3
-var cam_dist := 6.2
+var cam_pitch := -0.17   # 人物の先に、地平と塔が見える高さ
+var cam_dist := 5.2
 var cam_hidden := []   # カメラに近すぎて一時的に消している仲間
-var cam_now := 6.2   # 地形や茂みをよけて縮めた、いまの距離
+var cam_now := 5.2   # 地形や茂みをよけて縮めた、いまの距離
 var cam_focus := Vector3.ZERO
 var habits := preload("res://scripts/field/idle_habits.gd").new()
 var gait_demo := "--gaitdemo" in OS.get_cmdline_user_args()
@@ -191,6 +191,7 @@ func _ready() -> void:
 	_symbols()
 	_ui()
 	cam_focus = party[0].global_position + Vector3(0, 1.4, 0)
+	_camera(0.0)   # 最初の1枚で、カメラが地面の中にあるのを防ぐ
 	Game.bgm("field1", -10)
 	if Game.has_field_pos:
 		Fx.flash_in(0.5)
@@ -702,6 +703,27 @@ func _pillar(p: Node3D, at: Vector3, h: float, rng: RandomNumberGenerator) -> vo
 	p.add_child(mi)
 	_stone_box(p, Vector3(1.2, 0.35, 1.2), at + Vector3(0, 0.1, 0), Vector3(0, rng.randf() * PI, 0))   # 台座
 
+# 道をまたぐ古いアーチ。くぐって進むので、塔までの距離と大きさが伝わる
+func _gates(root: Node3D) -> void:
+	const SC := 1.45
+	for g in [[33.0, 11], [-14.5, 14]]:
+		var c := Level1.nearest_center(Vector2(-4.0, g[0]))
+		var c2 := Level1.nearest_center(c + Vector2(0, -2.0))
+		var d := (c2 - c).normalized() if c2.distance_to(c) > 0.2 else Vector2(0, -1)
+		var yaw := atan2(-d.x, -d.y)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = g[1]
+		Arena.ruin(root, Vector3(c.x, -0.35, c.y), yaw, rng, true, SC)
+		# 当たり：Arena.ruin と同じ順で乱数を引いて、脚の位置を求める
+		rng.seed = g[1]
+		var flip := -1.0 if rng.randf() < 0.5 else 1.0
+		var span := rng.randf_range(1.5, 1.9)
+		var side := Vector2(cos(yaw), -sin(yaw))
+		for sx in [-1.0, 1.0]:
+			Arena.obstacles.append([c + side * sx * (span + 0.75) * SC, 0.95])
+		for k in 3:
+			Arena.obstacles.append([c + side * flip * (3.6 + k * 1.48) * SC, 0.9])
+
 func _ruin(root: Node3D, at: Vector3, rng: RandomNumberGenerator, big := 1.0) -> void:
 	# 3つに2つは戦闘場と同じ、くさび石のアーチか崩れた石壁（道の側＝原点寄りへ正面を向ける）
 	if rng.randf() < 0.67:
@@ -835,6 +857,7 @@ func _forest() -> void:
 			_rock_mat(r)
 			root.add_child(r)
 		cx += 1.6
+	_gates(root)
 	# 寝床手前の岩山：木立で巨獣を隠す（橋を渡った正面から見えないように）
 	var oc: Vector2 = Level1.OUTCROP[0]
 	var keep_ok := Arena.solid_ok

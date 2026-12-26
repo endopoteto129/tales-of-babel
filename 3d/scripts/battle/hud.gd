@@ -734,6 +734,8 @@ func strike_end() -> void:
 
 func victory() -> void:
 	var tw := create_tween()
+	for q in panels.values():   # 勝利の立ち姿に重ねない
+		q.panel.visible = false
 	# 帯は細め（右下の仲間パネルを隠さない）。操作説明・AG・コンボ数は消して勝利画面だけにする
 	tw.tween_method(_set_letterbox, 0.0, 22.0, 0.4)
 	var fade: Array = arte_lbls + [combo_dmg_lbl, hint_lbl, prompt_lbl]

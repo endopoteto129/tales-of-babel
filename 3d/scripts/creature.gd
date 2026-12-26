@@ -438,7 +438,9 @@ func _process(delta: float) -> void:
 		anim = "idle"
 	if anim == "hurt":
 		body.rotation_degrees.y = sin(anim_t * 60.0) * 4.0 * (1.0 - anim_t * 4.0)
-	if anim == "die":
+	if anim == "die" and model and not "die" in MODELS[kind].clips:   # 倒れる動きのないモデルは、横倒しにする
+		body.rotation_degrees.z = 86.0 * (1.0 - exp(-anim_t * 6.0))
+	elif anim == "die" and model == null:
 		scale = scale.lerp(Vector3(1.3, 0.05, 1.3), 1.0 - exp(-delta * 5.0))
 
 var claw_at: BoneAttachment3D

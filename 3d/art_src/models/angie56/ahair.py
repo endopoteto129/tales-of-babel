@@ -116,13 +116,12 @@ def build():
     for p in h+S:   # 髪の根元はつばの下に押さえる
         d=(p.v-HC)@HN; p.v=p.v-np.outer(np.maximum(d+9,0),HN)
     import faceshade as FS
-    FS.bake(h,path='/tmp/ag_face.png',tint=(.96,.76,.72),dz=-8.,soft=8,fade=(56,80)); hd=H.head(); P=[hd]+H.ears()
-    if KIT: import eyekit; P+=eyekit.lash(hd,KIT)
+    FS.bake(h,path='/tmp/ag_face.png',tint=(.96,.76,.72),dz=-8.,soft=8,fade=(56,80)); hd=H.head(); hd.f=[f for f in hd.f if max(hd.v[i][1] for i in f)<-24]; P=[hd,H.plate(54,-62,58)]+H.neck()   # 顔と耳は土台（nface.py）を使う
     for p in P: d=(p.v-HC)@HN; p.v=p.v-np.outer(np.maximum(d+16,0),HN)   # 頭皮がつばの下からのぞかないように
     C_=brim()+crown()+flower()
     for p in P+C_: p.grp='head'
     return P+h+S+C_+braid()
 def tex(path): HB.cleantex(path,'#c95e70','#8a3c5a','#5e2440','#cf6674','#e08c8e','#8a3c5a',tipd=.7)
-SPEC={'lash':{'base':'#200e18','shade':'#200e18','th':-.35},'neckd':{'base':'#c98a70','shade':'#b97860'},'gold_flat':{'base':'#eaa63e','shade':'#a9672a','th':0.02},'hair':{'tex':'/tmp/ag_hair.png','mul':'#b06884','th':0.10},'hairsh':{'base':'#a8385a','shade':'#7c2850','th':0.15},'hairdark':{'base':'#6e2448','shade':'#5a1c3e'},'hairline':{'base':'#8c2a4c','shade':'#7a2246'},
+SPEC={'lash':{'base':'#200e18','shade':'#200e18','th':-.35},'neckd':{'base':'#dc9e8a','shade':'#cf907e'},'gold_flat':{'base':'#eaa63e','shade':'#a9672a','th':0.02},'hair':{'tex':'/tmp/ag_hair.png','mul':'#b06884','th':0.10},'hairsh':{'base':'#a8385a','shade':'#7c2850','th':0.15},'hairdark':{'base':'#6e2448','shade':'#5a1c3e'},'hairline':{'base':'#8c2a4c','shade':'#7a2246'},
  'brim':{'tex':'/tmp/ag_brim.png','mul':'#9590b4','th':0.02},'brimin':{'tex':'/tmp/ag_brimin.png','mul':'#9a88b0','th':0.02},'crown':{'tex':'/tmp/ag_crown.png','mul':'#9590b4','th':0.02},'petal':{'base':'#fff4e2','shade':'#e2c3b4','th':0.05},
  'bowr':{'base':'#b03058','shade':'#7c2148','th':0.02},'redl':{'base':'#b03058','shade':'#7c2148','th':0.02},'gold':{'base':'#eaa63e','shade':'#a9672a','th':0.02},'goldlit':{'base':'#f7c566','shade':'#c98334','th':0.02},'goldd':{'base':'#b8702c','shade':'#8a4f24','th':0.02},'black':{'base':'#2b2850','shade':'#1c1a3a','th':0.02},'skin':{'base':'#fdd6ba','shade':'#e0a084','th':0.02},'face':{'tex':'/tmp/ag_face.png','mul':'#e2a88f','th':-0.35}}

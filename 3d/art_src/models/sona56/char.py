@@ -22,6 +22,9 @@ def parts():
         if p.name=='shirt':   # 上着の下に隠れるシャツは消す（動いたときの突き抜け防止）
             th=np.abs(np.arctan2(p.v[:,0],p.v[:,1])); z=p.v[:,2]; e=np.array([wear.thx(wear.jack,k,43) for k in z]); hid=(th>e+0.2)&(z>696)&(z<(774+22*np.clip((th-e-.35)/.3,0,1))); p.f=[q for q in p.f if not hid[list(q)].all()]
     return P
+def base(out,Hinv,to):
+    """土台の顔（VRoidの見本、CC0）を頭に合わせ、目・肌の絵と一緒に書き出す"""
+    sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import nface; nface.build(out,Hinv,lambda q:to(np.asarray(q)*KH+HO))
 def joints():
     J={'Root':(0,0,0),'Hips':(0,-2,595),'Spine':(0,-2,640),'Chest':(0,-2,682),'UpperChest':(0,-6,724),'Neck':(0,-9,796),'Head':(0,-12,830)}
     for m,s in ((1,'Left'),(-1,'Right')): J.update({s+'Shoulder':(m*16,-10,772),s+'UpperArm':(m*70,-20,766),s+'LowerArm':(m*124,-28,655),s+'UpperLeg':(m*36,0,578),s+'LowerLeg':(m*58,-3,328),s+'Foot':(m*79,-14,74),s+'Toes':(m*85,42,18)})

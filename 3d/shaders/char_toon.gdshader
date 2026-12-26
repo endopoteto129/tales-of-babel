@@ -58,11 +58,15 @@ vec4 eye_tex(sampler2D t, vec2 q, vec2 cell, vec2 dx, vec2 dy) {   // q=絵の�
 	if (e.x <= 0.004 || e.x >= 0.996 || e.y <= 0.004 || e.y >= 0.996) return vec4(0.0);
 	return textureGrad(t, (e + cell) / vec2(4.0, 2.0), dx, dy);
 }
+varying float hair_ao;
+uniform float hair_deep = 1.5;
 void vertex() {
 	nose_hide = 0.0;
 	under = 0.0;
 	th = UV2.x;
 	kind = UV2.y;
+	hair_ao = 0.0;
+	if (kind > 0.3 && kind < 0.7 && UV2.x > 1.5) { hair_ao = UV2.x - 2.0; th = 0.1; }   // 髪：房の重なりの暗がり
 	if (kind > 1.5 && kind < 2.5) {   // 顔：UV2.x には影の境目でなく奥行きの差が入っている
 		th = -0.35;
 		if (eyekit) under = clamp((UV2.y - 2.0) / 0.4, 0.0, 1.0);
@@ -143,6 +147,7 @@ void fragment() {
 	SPECULAR = 0.0;
 	// 髪：丸みの縁へ向かう面を一段濃くして、房のかたまりが平らに見えないようにする
 	if (kind > 0.3 && kind < 0.7) ALBEDO *= mix(vec3(1.0), mix(sh, vec3(1.0), 0.35), smoothstep(hair_edge + 0.05, hair_edge - 0.05, dot(NORMAL, VIEW)));
+	if (hair_ao > 0.0) ALBEDO *= mix(vec3(1.0), sh * vec3(0.72, 0.66, 0.70), clamp((hair_ao - 0.12) * hair_deep, 0.0, 0.85));   // 奥まった所は影色へ
 	float r = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	float nv = dot(NORMAL, VIEW);
 	edge_k = kind > 0.3 ? 1.0 : smoothstep(2.5, 7.0, length(vec2(dFdx(nv), dFdy(nv))) / max(length(vec2(length(dFdx(VERTEX)), length(dFdy(VERTEX)))), 1e-6));

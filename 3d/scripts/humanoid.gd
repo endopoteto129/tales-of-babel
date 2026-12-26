@@ -108,6 +108,7 @@ var rigged := false
 var expr := ""            # 会話やイベントで表情を固定する時に入れる（EXPRの名前）
 const EXPR := {"normal": 0, "blink": 1, "angry": 2, "hurt": 3, "smile": 4, "talk": 5, "surprise": 6, "smirk": 7}
 var _face_mi: MeshInstance3D
+var face3d: Face3D   # 土台のある顔（ある人物だけ）
 var _look: SkeletonModifier3D
 var look_target = null    # 演技：見る相手（Humanoid / Node3D / Vector3）。null で前を向く
 var speaking := 0.0       # 演技：0より大きい間、口を動かす。1=ふつう、2=大声
@@ -307,7 +308,7 @@ func _setup_rigged(char_id: String) -> void:
 		m.shader = preload("res://shaders/char_toon.gdshader")
 		m.set_shader_parameter("atlas", load(RIGGED[char_id] + "_atlas.png"))
 		m.set_shader_parameter("edge_light", 0.55)
-		m.set_shader_parameter("hair_rim", {"angie": Vector3(1.0, 0.42, 0.38), "sona": Vector3(1.0, 0.76, 0.5), "ren": Vector3(0.52, 0.27, 0.12)}.get(char_id, Vector3(1.0, 0.62, 0.2)))
+		m.set_shader_parameter("hair_rim", {"angie": Vector3(1.0, 0.42, 0.38), "sona": Vector3(1.0, 0.76, 0.5), "ren": Vector3(0.17, 0.12, 0.16)}.get(char_id, Vector3(1.0, 0.62, 0.2)))
 		if char_id in ["ren", "john"]:
 			m.set_shader_parameter("nose_z", Vector2(0.545, 0.655) if char_id == "ren" else Vector2(0.40, 0.60))
 		m.set_shader_parameter("faces", load(RIGGED[char_id] + "_faces.png"))
@@ -332,6 +333,9 @@ func _setup_rigged(char_id: String) -> void:
 		o.shader = preload("res://shaders/char_ink.gdshader")
 		o.set_shader_parameter("atlas", load(RIGGED[char_id] + "_atlas.png"))
 		o.set_shader_parameter("hair_tint", 0.2)
+		if ResourceLoader.exists(RIGGED[char_id] + "_face.glb"):   # 線は細く、髪色に寄せる
+			o.set_shader_parameter("hair_tint", 0.42)
+			o.set_shader_parameter("width", 0.0026)
 		m.next_pass = o
 		if kit:
 			m.set_shader_parameter("face_turn", 0.4)
@@ -350,6 +354,10 @@ func _setup_rigged(char_id: String) -> void:
 		mi.material_override = _rig_mats[char_id]
 		mi.extra_cull_margin = 0.6
 		_face_mi = mi
+	if ResourceLoader.exists(RIGGED[char_id] + "_face.glb"):
+		face3d = Face3D.new()
+		sk.add_child(face3d)
+		face3d.setup(RIGGED[char_id], null)
 	_look = preload("res://scripts/look_mod.gd").new()
 	sk.add_child(_look)
 	_look.legs_in = {"nine": 0.85, "angie": 0.7, "sona": 0.6, "ren": 0.4, "john": 0.15}.get(char_id, 0.0)
@@ -560,6 +568,8 @@ func _act_tick(delta: float, f: int) -> void:
 		_dart = Vector2(randf_range(-0.8, 0.8), randf_range(-0.5, 0.5)) if at != Vector3.INF else Vector2.ZERO
 	var g := Vector2(clampf(_look.rest.x * 14.0, -6.0, 6.0), clampf(-_look.rest.y * 10.0, -3.0, 3.0)) + _dart
 	_face_mi.set_instance_shader_parameter("act", Vector3(g.x, g.y, float(m)))
+	if face3d:
+		face3d.tick(delta, f, m, Vector2(g.x, g.y) * 0.0007)
 
 # 短いスカートの前と横を、上がった太ももに沿わせる（立ち姿のまま広がった形で持ち上がると、座ったときに裾がめくれる）
 func _lap_skirt(hs: Skeleton3D, delta: float) -> void:
@@ -1002,6 +1012,8 @@ func _process(delta: float) -> void:
 		flash = max(0.0, flash - delta * 7.0)
 		for m in _mats:
 			m.set_shader_parameter("flash", flash * 0.4)
+		if face3d:
+			face3d.mi.set_instance_shader_parameter("flash", flash * 0.4)
 	if vrm:
 		_move_tick(delta)
 		_vrm_anim()

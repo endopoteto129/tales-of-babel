@@ -147,8 +147,9 @@ def face_rec(v):   # 同じ高さの正面（鼻の脇）より、どれだけ�
 def lash_rec(q):   # まつげは、すぐ下の顔の面と同じ量だけ動かす
     from scipy.interpolate import griddata
     f=next(p for p in P if p.mat=='face'); k=f.v[:,1]>f.v[:,1].mean(); a=f.v[k][:,[0,2]]; b=face_rec(f.v)[k]; o=griddata(a,b,q.v[:,[0,2]]); return np.where(np.isnan(o),griddata(a,b,q.v[:,[0,2]],method='nearest'),o)
+HAIR=[m for m in set(p.mat for p in P) if .3<KIND.get(m,0.)<.7]; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..')); import hairao; AO=hairao.bake(P,HAIR) if hasattr(char,'base') else {}   # 髪の重なりの暗がり。UV2.x に 2+暗さ として入れる
 VV=[];NN=[];T0=[];T1=[];CO=[];JJ=[];WW=[];FF=[];o=0
-for p in P:
+for ip,p in enumerate(P):
     n=p.n if p.n is not None else normals(p.v,p.f); x,y,w,hh=pos[p.mat]; uv=p.uv if (p.uv is not None and 'tex' in S[p.mat]) else np.full((len(p.v),2),0.5); uv=np.clip(uv,0,1)
     s=S[p.mat]; sh=lin(hx(s['mul'])) if 'tex' in s else np.clip(lin(hx(s['shade']))/np.maximum(lin(hx(s['base'])),1e-4),0,1)
     j,wt=weights(p); 
@@ -156,6 +157,8 @@ for p in P:
     elif p.mat=='face': T=np.stack([uv[:,0],1-uv[:,1]],1)   # 顔だけは表情シート(4x2)を専用のUVで貼る
     else: T=np.stack([(x+uv[:,0]*w)/A,(y+(1-uv[:,1])*hh)/A],1)
     VV.append(C(p.v)); NN.append(np.nan_to_num(C(n)/SC)); T0.append(T); T1.append(np.c_[lash_rec(p)*SC,np.full(len(p.v),2.7)] if hasattr(p,'lash') else np.c_[face_rec(p.v)*SC,np.full(len(p.v),2.0)+.4*getattr(p,'under',0.)] if p.mat=='face' else np.tile([p.th if p.mat=='skin' and getattr(p,'th',None) else s.get('th',0.02),0.1 if p.name.startswith(char.THIN) else KIND.get(p.mat,0.0)],(len(p.v),1)))
+    if ip in AO: T1[-1][:,0]=2+np.clip(AO[ip],0,.98)
+   
     ol=p.ol*getattr(p,'olw',np.ones(len(p.v))); ol=np.maximum(ol,.05) if ol.max()>.05 else ol; CO.append(np.tile([p.lash[0]/10,0,0,0],(len(p.v),1)) if hasattr(p,'lash') else np.c_[np.tile(sh,(len(p.v),1)),np.clip(ol/2,0,1)]); JJ.append(j); WW.append(wt); FF.append(tri(p.f)[:,::-1]+o); o+=len(p.v)
 VV,NN,T0,T1,CO,JJ,WW,FF=[np.concatenate(q) for q in (VV,NN,T0,T1,CO,JJ,WW,FF)]
 NN/=np.maximum(np.linalg.norm(NN,axis=1,keepdims=True),1e-9); NN[np.linalg.norm(NN,axis=1)<.5]=[0,1,0]
@@ -185,4 +188,5 @@ G['buffers'][0]['byteLength']=len(buf); js=json.dumps(G).encode(); js+=b' '*(-le
 open(out,'wb').write(struct.pack('<III',0x46546C67,2,28+len(js)+len(buf))+struct.pack('<II',len(js),0x4E4F534A)+js+struct.pack('<II',len(buf),0x004E4942)+bytes(buf))
 at.save(os.path.splitext(out)[0]+'_atlas.png'); char.sheet(os.path.splitext(out)[0]+'_faces.png')
 if os.path.exists(os.path.splitext(out)[0]+'_iris.png') or os.path.exists(os.path.splitext(out)[0]+'_eyei.png'): import drawnface; drawnface.shade_map(next(p for p in P if p.mat=='face'),os.path.splitext(out)[0]+'_fshade.png')   # 層に分けた顔だけ、影の地図も作る
+if hasattr(char,'base'): char.base(os.path.splitext(out)[0],np.array(ib[bi['Head']]).reshape(4,4).T,C)   # 土台の顔を使う人物は、顔だけ別のメッシュに書き出す
 print('ok',out,os.path.getsize(out)//1024,'KB')
