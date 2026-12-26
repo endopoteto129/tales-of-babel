@@ -4,10 +4,10 @@ import numpy as np, jhead, jwear
 KINDS={'hair':.62}; KH=1/2.85; HO=np.array([0,6,767.]); SC=0.00216; NAME='john'; HAND=jwear.HAND; THIN=('red_',)
 SZ={'face':(1024,1024),'hair':(1024,512),'vest':(1600,800),'shirt':(700,700),'collar':(900,225),'collarin':(900,225),'pants1':(800,800),'pants-1':(800,800),'plate1':(700,525),'plate-1':(700,525),'red_a':(800,800),'red_b':(700,700),'boot':(500,500),'foot':(400,800)}
 Z=dict(head=(752,772,.3),spine=(540,598,655),knee=(212,280),hip=(455,498),ankle=(48,80),toe=(22,52,40,70),collar=(740,768))
-FACE=('john','#fcc795',[[(6,100),(6,164),(70,164),(70,100)],[(0,62),(0,132),(18,132),(18,62)],[(0,14),(0,68),(38,68),(32,16)]])   # 絵で描いた顔：肌の色と、部品がある範囲
+FACE=dict(ring=.55,grow=3,wsat=36,lid_k=.3,id='john',skin='#fcc795',hue=60,at=(38,116),w=26,h=20,eyes=[[(6,100),(6,164),(70,164),(70,100)]],rest=[[(0,62),(0,132),(18,132),(18,62)],[(0,14),(0,68),(38,68),(32,16)]],soft=[((46,76,20,12),'#ee9c74',.32),((72,96,16,44),'#e4926c',.35)])   # 絵で描いた顔：肌の色、瞳の色相、目の位置、部品がある範囲、ぼかして重ねる赤み
 def sheet(path):
     sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); import drawnface
-    drawnface.sheet(FACE[0],path,*FACE[1:]) if drawnface.has(FACE[0]) else jhead.sheet(path)
+    drawnface.sheet(path,FACE) if drawnface.has(FACE['id']) else jhead.sheet(path)
 def parts():
     jhead.draw('/tmp/jo_face.png'); jhead.tex('/tmp/jo_hair.png'); H=jhead.build()
     for p in H: p.v=p.v*KH+HO; p.ol*=.8

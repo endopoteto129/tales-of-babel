@@ -4,10 +4,10 @@ import numpy as np, hairs, face, wear
 KH=1/1.80; HO=np.array([0,-13,824.]); SC=0.00172; NAME='sona'; HAND=wear.HAND; THIN=('sk_','under','frill','hribbon')
 SZ={'jk':(2048,1024),'face':(1024,1024),'hair':(1024,512),'collar':(1000,250),'collarin':(1000,250),'shirt':(1024,1024),'sleeve1':(700,700),'sleeve-1':(700,700),'sk_f':(640,640),'sk_b':(640,640)}
 Z=dict(head=(800,824,0.3),spine=(642,684,726),knee=(292,362),hip=(560,596),ankle=(62,92),toe=(30,58,40,70),collar=(796,822))
-FACE=('sona','#fdd6ba',[[(8,74),(8,146),(74,146),(71,100),(67,74)],[(0,48),(0,72),(10,72),(10,48)],[(0,10),(0,48),(26,48),(20,12)],[(36,58),(36,78),(66,78),(62,58)]])   # 絵で描いた顔：肌の色と、部品がある範囲
+FACE=dict(ring=.55,grow=3,wsat=36,lid_k=.3,id='sona',skin='#fdd6ba',hue=88,at=(42,92),w=26,h=20,eyes=[[(8,74),(8,146),(71,146),(70.5,100),(61,74)]],rest=[[(0,48),(0,72),(10,72),(10,48)],[(0,10),(0,48),(26,48),(20,12)]],soft=[((48,60,20,12),'#f7a48e',.42),((0,58,8,5),'#f3ac92',.45),((72,92,16,40),'#f0a48c',.35),((0,28,11,4),'#ecaa94',.45)])   # 絵で描いた顔：肌の色、瞳の色相、目の位置、部品がある範囲、ぼかして重ねる赤み
 def sheet(path):
     sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); import drawnface
-    drawnface.sheet(FACE[0],path,*FACE[1:]) if drawnface.has(FACE[0]) else face.sheet(path)
+    drawnface.sheet(path,FACE) if drawnface.has(FACE['id']) else face.sheet(path)
 def parts():
     face.draw('/tmp/face_s.png'); hairs.tex('/tmp/hair_s.png'); H=hairs.build()
     for p in H: p.v=p.v*KH+HO; p.ol*=0.8; p.grp='head'
