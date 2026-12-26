@@ -6,27 +6,39 @@ const D := preload("res://data/battle_data.gd")
 
 const LIMIT := 44.0
 # 層ごとに変わる値は var（第2層以降は field2.gd などが _init で上書きする）
-var START := Vector3(0, 0, 17)
-var CAMP := Vector3(-12, 0, 9)
+var START := Vector3(-3.5, 0, 41.5)   # 本道の上から歩き出す
+var CAMP := Vector3(4, 0, 15.5)
 var FLOOR_NAME := "第1層　塔の草原"
 var FLOOR := 1
 var GOAL_TEXT := "目的：草原の北にいる巨獣を倒す"
 # 群れ：位置・編成（戦闘側の wave と同じ形）・見張りの半径
 # tutorial: 最初の2戦は操作ガイドつき（1=攻撃・術技・ロック、2=回避・ブースト・交代・連携）
 var GROUPS := {
-	"g_tut1": {"pos": Vector3(2, 0, 3), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "wolf"]}], "aggro": 6.0, "tutorial": 1},
-	"g_wolves": {"pos": Vector3(3, 0, -3), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "bat", "wolf"]}], "aggro": 8.0, "tutorial": 2},
-	"g_golem": {"pos": Vector3(20, 0, -9), "waves": [{"label": "ENCOUNTER", "enemies": ["golem", "wolf", "bat"]}], "aggro": 8.0},
-	"g_boss": {"pos": Vector3(-5, 0, -35), "waves": [{"label": "BOSS", "enemies": ["beast"]}], "aggro": 11.0},
+	# 本道（南の入口 → 北の寝床）。配置は Level1 の道と広場に合わせる
+	"g_tut1": {"pos": Vector3(-5, 0, 27), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "wolf"]}], "aggro": 6.0, "tutorial": 1},
+	"g_wolves": {"pos": Vector3(-8, 0, 0), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "bat", "wolf"]}], "aggro": 8.0, "tutorial": 2},
+	"g_path": {"pos": Vector3(-7.5, 0, -11), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "bat"]}], "aggro": 7.0},
+	# 脇道の宝箱を守る見張り（宝箱の手前に陣取る）
+	"g_golem": {"pos": Vector3(27, 0, 26.5), "waves": [{"label": "ENCOUNTER", "enemies": ["golem", "wolf"]}], "aggro": 8.0},
+	"g_ramp": {"pos": Vector3(11.5, 0, 3.8), "waves": [{"label": "ENCOUNTER", "enemies": ["bat", "bat"]}], "aggro": 6.5},
+	"g_west": {"pos": Vector3(-30, 0, -3), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "wolf", "bat"]}], "aggro": 8.0},
+	"g_boss": {"pos": Vector3(-10, 0, -42.5), "waves": [{"label": "BOSS", "enemies": ["beast"]}], "aggro": 11.0},
 }
 # 焚き火の座席：丸太(2人がけ/1人がけ)と、ナインの切り株。a=火から見た角度、top=座面の高さ
 # 寄り道：高台の宝箱と見晴らし（Terrain の高台の上）
 const CHEST := Vector3(31.5, 0, 2.0)
+# 宝箱：位置・向き（錠前の向き）・中身
+const CHESTS := {
+	# face：錠前を向ける先（道から近づいてくる側）
+	"chest_hill": {"pos": Vector3(31.5, 0, 2.0), "face": Vector2(26, 4.5), "item": "ライフボトル ×2"},
+	"chest_east": {"pos": Vector3(34.5, 0, 29.5), "face": Vector2(28, 26), "item": "オレンジグミ ×3"},
+	"chest_west": {"pos": Vector3(-37.5, 0, 6.0), "face": Vector2(-33, 0), "item": "スタイルの書「疾風」"},
+}
 const VIEW := Vector3(29.0, 0, -0.6)
 # テスト用の歩く道順（--fieldgo=hill / bridge）
 const AUTO_PATHS := {
-	"hill": [Vector3(8, 0, 5), Vector3(24, 0, 5), Vector3(31.5, 0, 3.3), Vector3(29.0, 0, 0.4)],
-	"bridge": [Vector3(-4, 0, -12), Vector3(-4, 0, -28)],
+	"hill": [Vector3(9, 0, 8), Vector3(12, 0, 5), Vector3(24, 0, 5), Vector3(31.5, 0, 3.3), Vector3(29.0, 0, 0.4)],
+	"bridge": [Vector3(-6, 0, -12), Vector3(-4, 0, -17), Vector3(-4, 0, -26)],
 }
 const SEAT_R := 2.4
 const SEATS := [
@@ -56,11 +68,15 @@ var post: ShaderMaterial
 var cam_yaw := 0.0
 var cam_pitch := -0.3
 var cam_dist := 6.2
+var cam_hidden := []   # カメラに近すぎて一時的に消している仲間
+var cam_now := 6.2   # 地形や茂みをよけて縮めた、いまの距離
 var cam_focus := Vector3.ZERO
+var cam_free_t := 0.0
 var party: Array = []          # Humanoid（先頭がレン）
 var roster: Array = []         # party と同じ順のキャラid
 var pots: Creature
 var nine: Humanoid
+const HELD := Vector3(0, -1.0, 0.34)   # 背中から掴まれ、頭と体が爪の前に見える位置
 var beast: Creature            # ナイン救出の場面だけに出る、弱った巨獣
 var nine_held := false
 var trail: Array = []          # レンの足跡（ついてくる仲間用）
@@ -69,6 +85,7 @@ var state := "walk"            # walk / skit / leaving
 var ui: CanvasLayer
 var prompt: Label
 var skit_box: Panel
+var skit_accent: ColorRect
 var skit_name: Label
 var skit_text: Label
 var skit_face: TextureRect
@@ -79,7 +96,11 @@ var t := 0.0
 var auto := false
 var auto_goal := ""            # テスト：camp → g_wolves の順に歩く
 var auto_step := 0
-var chest_lid: Node3D
+var auto_stuck := 0.0
+var auto_last := Vector3.ZERO
+var auto_side_t := 0.0
+var auto_side_k := 1.0
+var chest_lids := {}           # 宝箱id -> ふたのノード
 var viewed := false
 var font_b: Font = preload("res://assets/fonts/NotoSansJP-Bold.ttf")
 
@@ -90,16 +111,27 @@ func _ready() -> void:
 	for k in AUTO_PATHS:
 		if ("--fieldgo=" + k) in OS.get_cmdline_user_args():
 			# 道順のテストでは群れを片付けた状態にする
-			for id in ["g_tut1", "g_wolves", "g_golem"]:
+			for id in GROUPS:
+				if id == "g_boss":
+					continue
 				Game.defeated[id] = true
 	if test_rescue:
 		Game.defeated["g_boss"] = true
+	if "--fromhill" in OS.get_cmdline_user_args() and FLOOR == 1 and not Game.defeated.has("chest_hill"):
+		# テスト：高台の見晴らしの後から（巨獣までの道のりだけ確かめる）
+		for id in ["g_tut1", "g_wolves", "g_ramp", "chest_hill"]:
+			Game.defeated[id] = true
+		Game.camped = true
+		Game.field_pos = VIEW + Vector3(0, 4.5, 0.5)
+		Game.has_field_pos = true
 	Arena.clear_zones = [[Vector2(START.x, START.z), 6.0], [Vector2(CAMP.x, CAMP.z), 6.5]]
 	for id in GROUPS:
 		var gp: Vector3 = GROUPS[id].pos
 		Arena.clear_zones.append([Vector2(gp.x, gp.z), 9.0 if id == "g_boss" else 6.0])
 	Game.floor_no = FLOOR
 	_terrain_setup()
+	Arena.battle_ring = false
+	Arena.theme = "meadow"
 	Arena.build(self)
 	Arena.grass_clear = []
 	Arena.prop_clear = []
@@ -116,6 +148,10 @@ func _ready() -> void:
 	HitFeel.base_fov = 62.0
 	# 仲間
 	var start := START
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--at="):   # テスト用：歩き出す場所 --at=x,z
+			var xz := a.substr(5).split(",")
+			start = Vector3(float(xz[0]), 0, float(xz[1]))
 	if Game.has_field_pos:
 		start = Game.field_pos
 		cam_yaw = Game.field_yaw
@@ -174,19 +210,45 @@ func _terrain_setup() -> void:
 	# 起伏：川と高台。坂・橋のたもと・高台の上には木や岩を置かない
 	Arena.height = Terrain.ground
 	Arena.steep = Terrain.slope
+	# 崖の面に草を生やさないのは高台のまわりだけ（谷の斜面には草も木も生える）
+	Arena.steep = func(x: float, z: float) -> float:
+		return Terrain.slope(x, z) if Vector2(x, z).distance_to(Terrain.HILL) < Terrain.HILL_R + 3.0 else 0.0
 	var bc := Terrain.river_c(Terrain.BRIDGE_X)
 	for c in [Vector2(11, 5), Vector2(14, 5), Vector2(18, 5), Vector2(22, 5), Terrain.HILL, Vector2(Terrain.BRIDGE_X, bc + 7.0), Vector2(Terrain.BRIDGE_X, bc - 7.0)]:
 		Arena.clear_zones.append([c, 4.0 if c != Terrain.HILL else 7.5])
-	Arena.prop_clear = [[Terrain.HILL, Terrain.HILL_R + 7.0]]
+	for id in CHESTS:
+		var cp: Vector3 = CHESTS[id].pos
+		Arena.clear_zones.append([Vector2(cp.x, cp.z), 2.5])
+	# 見晴らしの場面の視界：高台の縁から橋と寝床、そして見上げる光の柱の方向へ、木を置かない帯
+	var vp := Vector2(VIEW.x, VIEW.z)
+	Arena.clear_zones.append([vp + Vector2(0, 2.0), 12.5])   # カメラの左右に木の枝がかぶらないよう、高台の縁のまわりも空ける
+	for tgt in [Vector2(-4, -20), Vector2(-10, -42), Vector2(28.0, -142.0)]:
+		var dir: Vector2 = (tgt - vp).normalized()
+		for k in 8:
+			Arena.clear_zones.append([vp + dir * (4.0 + k * 4.0), 5.5])
+	Arena.prop_clear = [[Terrain.HILL, Terrain.HILL_R + 2.0]]
+	# 木・岩・茂みは道の上に置かない（道の外の斜面だけ）
+	Arena.solid_ok = func(x: float, z: float) -> bool:
+		return Level1.off(x, z) > 2.0   # 当たり判定の半径ぶん、道の縁から離す
+	Arena.trail = Level1.trail
+	Arena.grass_h = func(x: float, z: float) -> float:
+		return lerp(0.55, 1.0, smoothstep(-0.5, 2.5, Level1.off(x, z)))
+	Arena.trail_tex = Level1.trail_texture()
 
 func _stage() -> void:
 	_river()
 	_bridge()
 	_hill()
+	_forest()
+	_floaters()
+	for id in ["chest_east", "chest_west"]:
+		_chest(self, id)
 	var lair := Node3D.new()
 	lair.position = GROUPS.g_boss.pos + Vector3(0, 0, 4.0)
 	add_child(lair)
 	_dirt(lair, 17.0)
+	# 巣の奥（北側）に獲物のあばら骨：遠くからでも「ここに何かいる」と分かる目印
+	preload("res://scripts/lair.gd").ribs(self, GROUPS.g_boss.pos, 8.5, 6, 5.5, PI * 1.12, PI * 1.88)
 
 func _after_battle() -> void:
 	pass
@@ -204,8 +266,29 @@ func _floor_flags() -> void:
 	pass
 
 # 自動テストの道選び（層ごとに、壁や門を回り込む）
-func _auto_route(goal: Vector3, _from: Vector3) -> Vector3:
-	return goal
+func _auto_route(goal: Vector3, from: Vector3) -> Vector3:
+	if FLOOR != 1:
+		return goal
+	# 道の点の網をたどる：今いる区間の先の点へ
+	var path := Level1.route(Vector2(from.x, from.z), Vector2(goal.x, goal.z))
+	var p := Vector2(from.x, from.z)
+	# 道の点のうち、まっすぐ歩いて行ける（途中がすべて歩ける）いちばん先の点を目指す
+	var pick := -1
+	for k in mini(path.size(), 5):
+		if _clear_line(p, path[k]):
+			pick = k
+	if pick < 0:
+		# どの点へもまっすぐ行けない（道の縁に引っかかった）：いったん道の中心へ戻る
+		var c := Level1.nearest_center(p)
+		if p.distance_to(c) > 0.8:
+			return Vector3(c.x, 0, c.y)
+		pick = 0
+	# 経由点に着いたのに先が見通せない（岩などが線上にある）ときは、次の点へ進めて迂回は押し出しに任せる
+	if pick == 0 and path.size() > 1 and p.distance_to(path[0]) < 1.0:
+		pick = 1
+	path = path.slice(pick)
+	var w: Vector2 = path[0]
+	return Vector3(w.x, 0, w.y)
 
 func _walkable(x: float, z: float) -> bool:
 	return Terrain.walkable(x, z)
@@ -213,12 +296,34 @@ func _walkable(x: float, z: float) -> bool:
 func _walk_y(x: float, z: float) -> float:
 	return Terrain.walk_y(x, z)
 
+func _clear_line(a: Vector2, b: Vector2) -> bool:
+	var n := int(a.distance_to(b) / 0.5) + 1
+	for i in n + 1:
+		var q := a.lerp(b, float(i) / n)
+		if not _walkable(q.x, q.y):
+			return false
+		for o in Arena.obstacles:
+			# 目的の点そのものが障害物（宝箱など）の中にあるときは、その障害物は数えない
+			if b.distance_to(o[0]) < float(o[1]) + 0.6:
+				continue
+			if q.distance_to(o[0]) < float(o[1]) + 0.4:
+				return false
+	return true
+
 # ---------------- 舞台
 func _camp() -> void:
 	var root := Node3D.new()
 	root.position = CAMP
 	add_child(root)
-	var wood := Toon.mat(Color(0.42, 0.28, 0.18), 0.01)
+	var wood := _bark()
+	# 焚き火を囲む石
+	for k in 9:
+		var a := TAU * k / 9.0 + 0.2
+		var pb := (load(Arena.NAT + ["Pebble_Round_1", "Pebble_Round_2", "Pebble_Square_1"][k % 3] + ".gltf") as PackedScene).instantiate() as Node3D
+		pb.position = Vector3(cos(a) * 0.62, -0.02, sin(a) * 0.62)
+		pb.rotation.y = a * 2.3
+		pb.scale = Vector3.ONE * (1.6 + 0.3 * sin(k * 1.7))
+		root.add_child(pb)
 	for k in 4:
 		var log := MeshInstance3D.new()
 		var cm := CylinderMesh.new(); cm.top_radius = 0.09; cm.bottom_radius = 0.1; cm.height = 0.9
@@ -246,8 +351,20 @@ func _camp() -> void:
 			var tang := Vector3(-sin(a), 0, cos(a))
 			seat.basis = Basis.looking_at(tang) * Basis(Vector3.RIGHT, PI * 0.5)
 		seat.material_override = wood
+		seat.position.y -= 0.05   # 少し地面に沈めて置いた重みを出す
 		root.add_child(seat)
-	_dirt(root, 8.0)
+		# 丸太・切り株の下の接地影
+		var sp := Vector3(cos(a), 0, sin(a)) * SEAT_R
+		if st.get("stump", false):
+			_blob(root, 0.45, sp)
+		else:
+			var dc_parent := Node3D.new()
+			dc_parent.position = sp
+			dc_parent.rotation.y = -a - PI * 0.5   # 長い影を丸太の向き（接線）にそろえる
+			root.add_child(dc_parent)
+			_blob(dc_parent, 0.42, Vector3.ZERO, 1.0 + 0.7 * st.who.size())
+	_dirt(root, 6.0, 0.6)
+	_blob(root, 0.85)
 	# 炎：揺らめく炎のシェーダーを大小重ね、少しずつずらして立体に見せる（外側→内側の順に）
 	var flames := [[Vector2(0.8, 0.95), Vector3(0, 0.12, 0), 0.75], [Vector2(0.6, 0.78), Vector3(0.12, 0.14, 0.08), 0.9],
 		[Vector2(0.56, 0.72), Vector3(-0.13, 0.13, -0.05), 0.85], [Vector2(0.38, 0.52), Vector3(0, 0.15, 0.02), 1.0]]
@@ -300,8 +417,8 @@ func _camp() -> void:
 	root.add_child(em)
 	fire_light = OmniLight3D.new()
 	fire_light.light_color = Color(1.0, 0.6, 0.3)
-	fire_light.light_energy = 2.2
-	fire_light.omni_range = 7.0
+	fire_light.light_energy = 1.6   # 昼の草原なので控えめ（地面が橙に焼けないように）
+	fire_light.omni_range = 9.0
 	fire_light.light_volumetric_fog_energy = 0.0  # 体積フォグに入れると粗い四角が地面に出る
 	fire_light.position = Vector3(0, 0.8, 0)
 	root.add_child(fire_light)
@@ -315,17 +432,38 @@ func _layer2(n: Node) -> void:
 	for gi in n.find_children("*", "GeometryInstance3D", true, false):
 		(gi as GeometryInstance3D).layers = 2
 
+# 丸太の樹皮：縦に流れる筋のノイズ（単色の円柱に見えないように）
+func _bark() -> StandardMaterial3D:
+	var fn := FastNoiseLite.new()
+	fn.seed = 9
+	fn.frequency = 0.02
+	fn.fractal_octaves = 3
+	var nt := NoiseTexture2D.new()
+	nt.width = 256; nt.height = 256
+	nt.seamless = true
+	nt.noise = fn
+	var g := Gradient.new()
+	g.set_color(0, Color(0.2, 0.13, 0.08))
+	g.add_point(0.5, Color(0.38, 0.26, 0.16))
+	g.set_color(g.get_point_count() - 1, Color(0.52, 0.38, 0.24))
+	nt.color_ramp = g
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = nt
+	m.uv1_scale = Vector3(3.0, 0.35, 1.0)   # 縦長に引き伸ばして木目の筋にする
+	m.roughness = 0.95
+	return m
+
 # 草を生やさない輪に、土の色をやわらかく落とす（キャラはレイヤー2なので映り込まない）
-func _dirt(parent: Node3D, size: float) -> void:
+func _dirt(parent: Node3D, size: float, alpha := 1.0) -> void:
 	var dirt := Decal.new()
-	dirt.size = Vector3(size, 2.0, size)
+	dirt.size = Vector3(size, 0.6, size)   # 高くすると、箱に入った草や人の顔まで土色にかすむ
 	var gt := GradientTexture2D.new()
 	gt.fill = GradientTexture2D.FILL_RADIAL
 	gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1.0, 0.5)
 	var gg := Gradient.new()
-	gg.set_color(0, Color(0.42, 0.33, 0.24, 1.0))
-	gg.add_point(0.6, Color(0.42, 0.33, 0.24, 0.9))
-	gg.set_color(gg.get_point_count() - 1, Color(0.42, 0.33, 0.24, 0.0))
+	gg.set_color(0, Color(0.62, 0.52, 0.39, 1.0 * alpha))
+	gg.add_point(0.6, Color(0.62, 0.52, 0.39, 0.9 * alpha))
+	gg.set_color(gg.get_point_count() - 1, Color(0.62, 0.52, 0.39, 0.0))
 	gt.gradient = gg
 	gt.width = 128; gt.height = 128
 	dirt.texture_albedo = gt
@@ -346,14 +484,44 @@ func _symbols() -> void:
 			var c := Creature.new().setup(kinds[j])
 			node.add_child(c)
 			var a := j * TAU / kinds.size()
+			# 群れの間隔：ゴーレムのいる群れは広く（体が重ならないように）
 			c.position = Vector3(cos(a), 0, sin(a)) * (0.0 if kinds.size() == 1 else 1.6)
+			if id == "g_golem":
+				# ゴーレムは道の脇に寄せ、狼は反対の脇へ：宝箱の光の柱を正面からふさがない
+				c.position = Vector3(0, 0, -2.2) if kinds[j] == "golem" else Vector3(0.5, 0, 2.6)
 			if kinds[j] == "bat":
 				c.position.y = 0.0
 			c.rotation.y = randf() * TAU
 			_layer2(c)
+			_blob(c, 1.6 if kinds[j] == "golem" else 1.1)
 			members.append(c)
 		symbols[id] = {"node": node, "home": g.pos, "members": members, "wander": randf() * TAU, "aggro": g.aggro}
 
+
+# 足元の接地影（地面だけに落ちる柔らかい円）。草の上の敵が浮いて見えないように
+static var _blob_tex: Texture2D
+func _blob(c: Node3D, r: float, at := Vector3.ZERO, stretch := 1.0) -> void:
+	if not Look.is_pc():
+		return
+	if _blob_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(0, 0, 0, 0.5))
+		g.set_color(1, Color(0, 0, 0, 0))
+		var gt := GradientTexture2D.new()
+		gt.gradient = g
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(1.0, 0.5)
+		gt.width = 64; gt.height = 64
+		_blob_tex = gt
+	var dc := Decal.new()
+	dc.texture_albedo = _blob_tex
+	dc.size = Vector3(r * 2.0 * stretch, 4.0, r * 2.0)
+	dc.position = at + Vector3(0, 0.3, 0)
+	dc.upper_fade = 0.2
+	dc.lower_fade = 0.3
+	dc.cull_mask = 1
+	c.add_child(dc)
 
 # ---------------- 川・橋・高台
 func _river() -> void:
@@ -443,6 +611,28 @@ func _bridge() -> void:
 			var b := Vector3(bx + sx * 0.8, Terrain.deck(z1) - 0.14, z1)
 			var beam := Toon.part(root, Toon.box(Vector3(0.14, 0.14, a.distance_to(b) + 0.05)), dark, (a + b) * 0.5)
 			beam.look_at_from_position((a + b) * 0.5, b, Vector3.UP)
+	# 両岸の石の土台：橋のたもとを岩で受けて、板が岸に浮いて見えないように
+	var rk := 0
+	for ez in [-1.0, 1.0]:
+		for sx in [-1.0, 1.0]:
+			for j in 2:
+				var px: float = bx + sx * (Terrain.BRIDGE_W + 0.45 + 0.5 * j)
+				var pz: float = c + ez * (L - 0.9 - 0.9 * j)
+				var r := (load(Arena.NAT + ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"][rk % 3] + ".gltf") as PackedScene).instantiate() as Node3D
+				r.position = Vector3(px, min(Terrain.ground(px, pz), Terrain.deck(pz)) - 0.25, pz)
+				r.rotation.y = rk * 1.9
+				r.scale = Vector3.ONE * (0.5 - 0.1 * j)
+				_rock_mat(r)
+				root.add_child(r)
+				rk += 1
+
+# 崖や土台の岩は明るい灰色のトゥーン材質にそろえる（影の中で紺色の塊に見えないように）
+static var _rock_m: Material
+func _rock_mat(n: Node) -> void:
+	if _rock_m == null:
+		_rock_m = Toon.rock_mat()
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_override = _rock_m
 
 func _hill() -> void:
 	var root := Node3D.new()
@@ -468,55 +658,343 @@ func _hill() -> void:
 	for f in [["Clover_1", Vector2(-3, 3)], ["Clover_1", Vector2(2, 4.5)], ["Mushroom_Common", Vector2(4.5, 1.0)], ["Bush_Common_Flowers", Vector2(5.0, -3.0)]]:
 		var p: Vector2 = Terrain.HILL + f[1]
 		Arena._place(root, f[0], Vector3(p.x, 0, p.y), rng.randf() * TAU, 1.1)
-	if not Game.defeated.get("chest_hill", false):
-		_chest(root)
-	else:
-		_chest(root, true)
+	_chest(root, "chest_hill")
+
+# 谷の斜面の森：道の縁は茂み・シダ・岩、その奥に木。見晴らしの先は低い茂みだけにして見通す
+# 古代の遺跡（塔の中の草原に残る石造り）：折れた柱・アーチ・崩れた壁。手描きの石テクスチャ
+static var _stone_m: ShaderMaterial
+func _stone_mat() -> ShaderMaterial:
+	if _stone_m == null:
+		_stone_m = Toon.mat(Color(0.78, 0.75, 0.68), 0.012)
+		_stone_m.set_shader_parameter("paint_tex", load("res://assets/painted/stone.png"))
+		_stone_m.set_shader_parameter("paint", 1.0)
+		_stone_m.set_shader_parameter("paint_scale", 0.45)
+		_stone_m.set_shader_parameter("shade", Color(0.6, 0.6, 0.8))
+	return _stone_m
+
+func _stone_box(p: Node3D, size: Vector3, at: Vector3, rot := Vector3.ZERO) -> void:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new(); bm.size = size
+	mi.mesh = bm
+	mi.material_override = _stone_mat()
+	mi.position = at
+	mi.rotation = rot
+	p.add_child(mi)
+
+func _pillar(p: Node3D, at: Vector3, h: float, rng: RandomNumberGenerator) -> void:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new(); cm.top_radius = 0.42; cm.bottom_radius = 0.48; cm.height = h; cm.radial_segments = 10
+	mi.mesh = cm
+	mi.material_override = _stone_mat()
+	mi.position = at + Vector3(0, h * 0.5, 0)
+	p.add_child(mi)
+	_stone_box(p, Vector3(1.2, 0.35, 1.2), at + Vector3(0, 0.1, 0), Vector3(0, rng.randf() * PI, 0))   # 台座
+
+func _ruin(root: Node3D, at: Vector3, rng: RandomNumberGenerator, big := 1.0) -> void:
+	# 3つに2つは戦闘場と同じ、くさび石のアーチか崩れた石壁（道の側＝原点寄りへ正面を向ける）
+	if rng.randf() < 0.67:
+		Arena.ruin(root, Vector3(at.x, -0.3, at.z), atan2(-at.x, -at.z), rng, rng.randf() < 0.6, 0.8 * big)
+		return
+	var r := Node3D.new()
+	r.scale = Vector3.ONE * big   # 道から遠い遺跡は大きく（中景の目印）
+	r.position = at - Vector3(0, 0.25, 0)
+	r.rotation.y = rng.randf() * TAU
+	root.add_child(r)
+	match rng.randi() % 3:
+		0:
+			# 折れた柱が2〜3本
+			for k in rng.randi_range(2, 3):
+				_pillar(r, Vector3(k * 2.4 - 2.4, 0, rng.randf_range(-0.4, 0.4)), rng.randf_range(1.2, 4.2), rng)
+		1:
+			# アーチ（2本柱に梁。片側が少し崩れている）
+			var h := rng.randf_range(3.6, 4.6)
+			_pillar(r, Vector3(-1.6, 0, 0), h, rng)
+			_pillar(r, Vector3(1.6, 0, 0), h * rng.randf_range(0.7, 1.0), rng)
+			_stone_box(r, Vector3(4.4, 0.7, 1.0), Vector3(0, h + 0.3, 0), Vector3(0, 0, rng.randf_range(-0.08, 0.08)))
+		_:
+			# 崩れた石壁：段ごとに短くなる石積み
+			var w := rng.randf_range(3.0, 5.0)
+			for k in 4:
+				var lw := w * (1.0 - k * rng.randf_range(0.12, 0.25))
+				_stone_box(r, Vector3(lw, 0.8, 0.9), Vector3(rng.randf_range(-0.3, 0.3), 0.4 + k * 0.8, 0))
+	for k in rng.randi_range(1, 3):
+		_stone_box(r, Vector3(0.8, 0.5, 0.6) * rng.randf_range(0.6, 1.2), Vector3(rng.randf_range(-3, 3), 0.15, rng.randf_range(-1.5, 1.5)), Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * PI, rng.randf_range(-0.3, 0.3)))   # 落ちた石材
+
+# 塔の中に浮かぶ石柱（キーアートの中景）：遠くの空にゆっくり上下する岩の柱
+func _floaters() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 404
+	for k in 9:
+		var a := TAU * k / 9.0 + rng.randf_range(-0.2, 0.2)
+		var d := rng.randf_range(75.0, 120.0)
+		var f := Node3D.new()
+		f.position = Vector3(cos(a) * d, rng.randf_range(14.0, 34.0), sin(a) * d)
+		f.rotation = Vector3(rng.randf_range(-0.12, 0.12), rng.randf() * TAU, rng.randf_range(-0.12, 0.12))
+		add_child(f)
+		var h := rng.randf_range(7.0, 14.0)
+		var r := rng.randf_range(1.6, 3.2)
+		var y := 0.0
+		# 下ほど細くなる岩の塊を積む（下端はとがって割れた形）
+		for seg in 4:
+			var mi := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			var t := float(seg) / 4.0
+			cm.bottom_radius = r * lerp(0.25, 1.0, t)
+			cm.top_radius = r * lerp(0.55, 1.05, t + 0.25)
+			cm.height = h / 4.0
+			cm.radial_segments = 7
+			mi.mesh = cm
+			mi.material_override = Toon.rock_mat()
+			mi.position = Vector3(rng.randf_range(-0.2, 0.2), y + h / 8.0, rng.randf_range(-0.2, 0.2))
+			mi.rotation.y = rng.randf() * TAU
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			f.add_child(mi)
+			y += h / 4.0
+		# 上面の草の帽子
+		var cap := MeshInstance3D.new()
+		var cc := CylinderMesh.new(); cc.top_radius = r * 0.95; cc.bottom_radius = r * 1.08; cc.height = 0.5; cc.radial_segments = 7
+		cap.mesh = cc
+		cap.material_override = Toon.mat(Color(0.45, 0.6, 0.25), 0.01)
+		cap.position = Vector3(0, y + 0.2, 0)
+		cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		f.add_child(cap)
+		var tw := f.create_tween().set_loops()
+		var by := f.position.y
+		tw.tween_property(f, "position:y", by + rng.randf_range(0.8, 1.6), rng.randf_range(4.0, 7.0)).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(f, "position:y", by, rng.randf_range(4.0, 7.0)).set_trans(Tween.TRANS_SINE)
+
+func _forest() -> void:
+	var root := Node3D.new()
+	add_child(root)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var trees := ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "CommonTree_5", "CommonTree_1", "CommonTree_3", "Pine_2", "CommonTree_4", "CommonTree_2"]   # キーアートに針葉樹はほぼない
+	var edge := ["Bush_Common", "Bush_Common_Flowers", "Fern_1", "Plant_1_Big", "Bush_Common", "Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]
+	var stp := 3.6
+	var x := -50.0
+	while x <= 50.0:
+		var z := -50.0
+		while z <= 50.0:
+			var px := x + rng.randf_range(-1.4, 1.4)
+			var pz := z + rng.randf_range(-1.4, 1.4)
+			z += stp
+			var o := Level1.off(px, pz)
+			if o < 1.4 or o > 16.0:
+				continue
+			if abs(pz - Terrain.river_c(px)) < Terrain.RIVER_HALF + 1.5:
+				continue
+			var open := Level1.view_open(px, pz)
+			# 見晴らしの場面の視界（高台の縁から橋と寝床へ）には木を一本も置かない
+			var vp := Vector2(VIEW.x, VIEW.z)
+			if min(Level1._seg_d(Vector2(px, pz), vp, Vector2(-4, -20)), Level1._seg_d(Vector2(px, pz), vp, Vector2(-10, -42))) < 6.5 and Vector2(px, pz).distance_to(vp) < 30.0:
+				continue
+			if o < 4.5:
+				# 道の縁：低いものだけ（カメラをふさがない）。ところどころ空ける
+				if rng.randf() < 0.45:
+					var nm: String = edge[rng.randi() % edge.size()]
+					Arena._place(root, nm, Vector3(px, -0.1, pz), rng.randf() * TAU, rng.randf_range(0.9, 1.5) if not nm.begins_with("Rock") else rng.randf_range(0.8, 1.4))
+			elif not open or rng.randf() < 0.2:
+				# キーアートの開けた草原：木は減らして間を空け、ところどころに古代の遺跡を置く
+				var rr := rng.randf()
+				if rr < 0.5:
+					Arena._place(root, trees[rng.randi() % trees.size()], Vector3(px, -0.3, pz), rng.randf() * TAU, rng.randf_range(1.2, 2.0))
+				elif rr < 0.62 and o > 5.0:
+					_ruin(root, Vector3(px, Terrain.ground(px, pz), pz), rng, 1.0 if o < 9.0 else 1.7)
+		x += stp
+	# 崖（急斜面）には大小の岩を埋め込む：のっぺりした土の壁に見せない
+	var rocks := ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]
+	var cx := -50.0
+	while cx <= 50.0:
+		var cz := -50.0
+		while cz <= 50.0:
+			var px := cx + rng.randf_range(-0.7, 0.7)
+			var pz := cz + rng.randf_range(-0.7, 0.7)
+			cz += 1.6
+			var o := Level1.off(px, pz)
+			if o < 1.2 or o > 9.0 or Terrain.slope(px, pz) < 0.85 or Terrain.ground(px, pz) < -0.3:
+				continue
+			if rng.randf() > 0.16:
+				continue
+			var sc := rng.randf_range(0.45, 1.05)
+			var r := (load(Arena.NAT + rocks[rng.randi() % 3] + ".gltf") as PackedScene).instantiate() as Node3D
+			r.position = Vector3(px, Terrain.ground(px, pz) - 0.3 * sc, pz)
+			r.rotation = Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3))
+			r.scale = Vector3(sc, sc * rng.randf_range(0.7, 1.1), sc)
+			_rock_mat(r)
+			root.add_child(r)
+		cx += 1.6
+	# 寝床手前の岩山：木立で巨獣を隠す（橋を渡った正面から見えないように）
+	var oc: Vector2 = Level1.OUTCROP[0]
+	var keep_ok := Arena.solid_ok
+	Arena.solid_ok = Callable()   # 岩山は道に接して低いので、斜面の判定を外して茂みで埋める
+	var obs_n := Arena.obstacles.size()
+	for k in 7:
+		var a := TAU * k / 7.0 + 0.4
+		var r := 1.0 + 1.6 * float(k % 2)
+		var q := oc + Vector2(cos(a), sin(a)) * r
+		var t := Arena._place(root, trees[k % trees.size()], Vector3(q.x, -0.3, q.y), a * 3.0, 1.5 + 0.3 * float(k % 3))
+		if t == null:
+			Arena._place(root, "Pine_" + str(1 + k % 3), Vector3(q.x, -0.3, q.y), a, 1.6)
+	for k in 5:
+		var a := TAU * k / 5.0 + 1.1
+		Arena._place(root, ["Rock_Medium_1", "Bush_Common", "Rock_Medium_3", "Fern_1", "Bush_Common"][k], Vector3(oc.x + cos(a) * 3.2, -0.1, oc.y + sin(a) * 3.2), a, 1.2)
+	# 寝床の側（北と西）は背の高い茂みを二重に並べて、橋から巨獣が見えない壁にする
+	for k in 9:
+		var a := -PI * 0.15 + PI * 0.95 * k / 8.0 + PI * 0.5
+		for rr in [2.2, 3.4]:
+			Arena._place(root, "Bush_Common" if (k + int(rr)) % 2 == 0 else "Bush_Common_Flowers", Vector3(oc.x + cos(a) * rr, -0.1, oc.y + sin(a) * rr), a * 5.0, 2.1 if rr < 3.0 else 1.7)
+	Arena.solid_ok = keep_ok
+	# 岩山そのものが通れないので、茂みの当たりは足さない（道側へはみ出した当たりで道がふさがるため）
+	Arena.obstacles.resize(obs_n)
+
+# 小物のモデルを読み、横幅を w メートルに合わせて足元を y=0 にそろえる
+func _prop(path: String, w: float) -> Node3D:
+	var holder := Node3D.new()
+	var n := (load(path) as PackedScene).instantiate() as Node3D
+	holder.add_child(n)
+	var box := AABB()
+	var first := true
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		var xf := Transform3D()
+		var nd: Node = m
+		while nd != n and nd is Node3D:
+			xf = (nd as Node3D).transform * xf
+			nd = nd.get_parent()
+		var bb: AABB = xf * m.get_aabb()
+		box = bb if first else box.merge(bb)
+		first = false
+	var k: float = w / max(box.size.x, 0.01)
+	n.scale = Vector3.ONE * k
+	n.position = Vector3(-box.get_center().x * k, -box.position.y * k, -box.get_center().z * k)
+	return holder
 
 # 宝箱（木の箱＋金の帯、ふたは後ろの蝶番で開く）
-func _chest(parent: Node3D, opened := false) -> void:
+func _chest(parent: Node3D, id: String) -> void:
+	var opened: bool = Game.defeated.get(id, false)
+	var cp: Vector3 = CHESTS[id].pos
 	var c := Node3D.new()
-	c.position = CHEST + Vector3(0, Terrain.ground(CHEST.x, CHEST.z), 0)
-	c.rotation.y = PI - 0.4   # 錠前を坂から来る南側へ
+	c.position = cp + Vector3(0, Terrain.ground(cp.x, cp.z), 0)
+	var fd: Vector2 = (CHESTS[id].face as Vector2) - Vector2(cp.x, cp.z)
+	c.rotation.y = atan2(fd.x, fd.y)   # モデルの錠前は +Z 側。道から来る側へ向ける
 	parent.add_child(c)
-	var wood := Toon.mat(Color(0.55, 0.3, 0.16), 0.01)
-	var gold := Toon.mat(Color(0.95, 0.75, 0.3), 0.008, 0.15)
-	Toon.part(c, Toon.box(Vector3(0.9, 0.5, 0.58)), wood, Vector3(0, 0.25, 0))
-	for sx in [-0.3, 0.3]:
-		Toon.part(c, Toon.box(Vector3(0.08, 0.52, 0.6)), gold, Vector3(sx, 0.25, 0))
-	chest_lid = Node3D.new()
-	chest_lid.position = Vector3(0, 0.5, 0.29)
-	c.add_child(chest_lid)
-	var lid := Toon.part(chest_lid, Toon.cyl(0.29, 0.29, 0.9, 12), wood, Vector3(0, 0.0, -0.29), Vector3(0, 0, 90))
-	lid.scale = Vector3(1, 1, 1)
-	for sx in [-0.3, 0.3]:
-		Toon.part(chest_lid, Toon.cyl(0.3, 0.3, 0.08, 12), gold, Vector3(sx, 0.0, -0.29), Vector3(0, 0, 90))
-	Toon.part(c, Toon.box(Vector3(0.14, 0.16, 0.05)), gold, Vector3(0, 0.42, -0.3))
-	# ふたの下半分は箱に埋まるので、上半分だけ見える
-	if opened:
-		chest_lid.rotation.x = 1.9
+	# 宝箱は CC0 のモデル（Medieval Items / mabaci）。閉じた形と開いた形を差し替える
+	var closed := _prop("res://assets/props/chest.glb", 0.95)
+	closed.name = "closed"
+	c.add_child(closed)
+	var open_m := _prop("res://assets/props/chest_open.glb", 0.95)
+	open_m.name = "open"
+	c.add_child(open_m)
+	closed.visible = not opened
+	open_m.visible = opened
+	chest_lids[id] = c
+	if not opened:
+		# 遠くからでも宝箱と分かるよう、金色のきらめきを立ちのぼらせる（開けたら消す）
+		var sp := CPUParticles3D.new()
+		sp.name = "glint"
+		sp.amount = 14
+		sp.lifetime = 1.6
+		sp.position = Vector3(0, 0.6, 0)
+		sp.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		sp.emission_sphere_radius = 0.45
+		sp.direction = Vector3.UP
+		sp.spread = 12.0
+		sp.gravity = Vector3(0, 0.4, 0)
+		sp.initial_velocity_min = 0.2
+		sp.initial_velocity_max = 0.5
+		sp.scale_amount_min = 0.5
+		sp.scale_amount_max = 1.0
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.045, 0.045)
+		var mm := StandardMaterial3D.new()
+		mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mm.albedo_color = Color(1.0, 0.85, 0.4)
+		mm.emission_enabled = true
+		mm.emission = Color(1.0, 0.8, 0.35)
+		mm.emission_energy_multiplier = 3.0
+		qm.material = mm
+		sp.mesh = qm
+		var grad := Gradient.new()
+		grad.set_color(0, Color(1, 1, 1, 0))
+		grad.add_point(0.2, Color(1, 1, 1, 1))
+		grad.set_color(grad.get_point_count() - 1, Color(1, 1, 1, 0))
+		sp.color_ramp = grad
+		c.add_child(sp)
+		# 細い光の柱（上へ行くほど消える）：20m先の茂みの向こうからでも宝箱の場所が分かる
+		var beam := MeshInstance3D.new()
+		beam.name = "beam"
+		var cy := CylinderMesh.new()
+		cy.top_radius = 0.18; cy.bottom_radius = 0.75; cy.height = 9.0
+		cy.cap_top = false; cy.cap_bottom = false
+		beam.mesh = cy
+		beam.position = Vector3(0, 4.6, 0)
+		beam.layers = 2   # 地面のデカールを受けない
+		var bsh := Shader.new()
+		bsh.code = """shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+void fragment() {
+	float v = UV.y;   // 0 = 上, 1 = 下
+	float fade = smoothstep(0.0, 0.85, v) * (1.0 - smoothstep(0.93, 1.0, v));
+	float rim = pow(clamp(1.0 - abs(dot(NORMAL, VIEW)), 0.0, 1.0), 1.5);
+	float flick = 0.85 + 0.15 * sin(TIME * 2.4 + v * 9.0);
+	float far = smoothstep(6.0, 25.0, length(VERTEX));   // 遠いほど明るく（近くではまぶしくしない）
+	ALBEDO = vec3(1.0, 0.7, 0.3) * mix(0.5, 1.3, far) * fade * (0.35 + rim) * flick;
+}"""
+		var bm := ShaderMaterial.new()
+		bm.shader = bsh
+		beam.material_override = bm
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		c.add_child(beam)
+		var gl := OmniLight3D.new()
+		gl.light_volumetric_fog_energy = 0.0
+		gl.name = "glow"
+		gl.light_color = Color(1.0, 0.8, 0.45)
+		gl.light_energy = 0.45
+		gl.omni_range = 2.6
+		gl.position = Vector3(0, 0.8, 0)
+		c.add_child(gl)
 	_layer2(c)
-	Arena.obstacles.append([Vector2(CHEST.x, CHEST.z), 0.75])
+	Arena.obstacles.append([Vector2(cp.x, cp.z), 0.75])
 
 func _check_spots() -> void:
 	var ren: Node3D = party[0]
-	var near_chest: bool = chest_lid != null and not Game.defeated.get("chest_hill", false) and ren.global_position.distance_to(CHEST + Vector3(0, ren.global_position.y, 0)) < 1.6
+	var near_id := ""
+	for id in chest_lids:
+		var cp: Vector3 = CHESTS[id].pos
+		if not Game.defeated.get(id, false) and Vector2(ren.global_position.x - cp.x, ren.global_position.z - cp.z).length() < 1.6:
+			near_id = id
+	var near_chest := near_id != ""
 	var near_view := not viewed and Vector2(ren.global_position.x - VIEW.x, ren.global_position.z - VIEW.z).length() < 1.8
 	if not (near_chest or near_view):
 		return
 	prompt.visible = true
-	prompt.text = "Enter：宝箱を開ける" if near_chest else "Enter：景色を眺める"
-	var go := Input.is_action_just_pressed("confirm") or (auto and auto_goal == "hill")
+	prompt.text = "○：宝箱を開ける" if near_chest else "○：景色を眺める"
+	var go := Input.is_action_just_pressed("confirm") or (auto and (auto_goal == "hill" or auto_goal == near_id))
 	if not go:
 		return
 	if near_chest:
-		Game.defeated["chest_hill"] = true
+		Game.defeated[near_id] = true
+		var cp: Vector3 = CHESTS[near_id].pos
+		var cnode: Node3D = chest_lids[near_id]
+		cnode.get_node("closed").visible = false
+		var om: Node3D = cnode.get_node("open")
+		om.visible = true
+		var base := om.scale
+		om.scale = base * Vector3(1.15, 0.8, 1.15)
 		var tw := create_tween()
-		tw.tween_property(chest_lid, "rotation:x", 1.9, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		Fx.burst(CHEST + Vector3(0, Terrain.ground(CHEST.x, CHEST.z) + 0.7, 0), Color(1.0, 0.9, 0.5), 1.0, 0.25)
+		tw.tween_property(om, "scale", base, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		for nm in ["glint", "glow", "beam"]:
+			if cnode.has_node(nm):
+				cnode.get_node(nm).queue_free()
+		Fx.burst(cp + Vector3(0, Terrain.ground(cp.x, cp.z) + 0.7, 0), Color(1.0, 0.9, 0.5), 1.0, 0.25)
 		Game.sfx("select", -4, 1.2)
-		_toast("ライフボトル ×2 を手に入れた")
-		print("CHEST opened t=%.1f" % t)
+		_toast("%s を手に入れた" % CHESTS[near_id].item)
+		print("CHEST %s opened t=%.1f" % [near_id, t])
+		if auto and auto_goal == near_id:
+			auto_goal = _auto_next()
+			auto_step = 0
 	else:
 		_view_cut()
 
@@ -548,11 +1026,13 @@ func _view_cut() -> void:
 	var top := Terrain.ground(VIEW.x, VIEW.z)
 	# 一行が画面の中ほど（下の会話枠より上）に収まるよう、少し高く引いて見下ろす
 	var eye := Vector3(VIEW.x - 0.8, top + 3.8, VIEW.z + 7.2)
-	_shot(eye, Vector3(VIEW.x - 1.0, top - 1.0, VIEW.z - 16.0))
-	await _shot(eye + Vector3(-0.4, 0.3, 0.4), Vector3(VIEW.x - 5.0, top - 2.2, VIEW.z - 22.0), 2.6)
+	_shot(eye, Vector3(VIEW.x - 1.0, top - 2.2, VIEW.z - 12.0))
+	# 川の橋と、その先の巨獣の寝床（北西）へ視線を流す
+	await _shot(eye + Vector3(3.0, 1.1, -1.0), Vector3(-6.0, top - 14.0, -34.0), 2.6)   # 一行の背中が会話枠より上に残るよう、低めを狙う
 	await _say("nine", "わあ……ここからだと、草原がぜんぶ見える！")
 	await _say("pots", "北の川の向こうに、巨獣の反応。渡れるのは、あの橋だけです")
-	await _shot(eye + Vector3(0.0, 0.6, 0.8), Vector3(28.0, 26.0, -142.0), 2.2)
+	# 一行の背中ごしに光の柱を見上げる（肩から上が会話枠より上に来る高さ）
+	await _shot(eye + Vector3(0.0, -0.9, 0.6), Vector3(66.0, 80.0, -330.0), 2.2)
 	await _say("nine", "光の柱……近くで見るほど、遠く感じるね")
 	await _say("ren", "……行くぞ")
 	for nm in ["help", "area", "goal"]:
@@ -568,6 +1048,9 @@ func _auto_next() -> String:
 	if not Game.camped: return "camp"
 	if not Game.defeated.has("g_wolves"): return "g_wolves"
 	if not Game.defeated.has("chest_hill"): return "hill"
+	if "--allchests" in OS.get_cmdline_user_args():
+		for id in ["chest_east", "chest_west"]:
+			if not Game.defeated.has(id): return id
 	return "g_boss"
 
 # ---------------- UI
@@ -598,52 +1081,74 @@ func _ui() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(root)
-	var area := _lbl(FLOOR_NAME, 26, Color(1, 0.95, 0.85))
-	area.position = Vector2(28, 22)
+	# 階層名は入場時の大きな題字だけで見せ、常に出すのは目的の1行だけ（画面の情報を減らす）
+	var area := _lbl("", 1, Color.WHITE)
 	area.name = "area"
 	root.add_child(area)
-	var goal := _lbl(GOAL_TEXT, 18, Color(0.85, 0.9, 1.0), 6)
-	goal.position = Vector2(30, 58)
+	var goal := _lbl(GOAL_TEXT.trim_prefix("目的："), 18, Color(1.0, 0.96, 0.86), 5)
+	goal.position = Vector2(44, 30)
 	goal.name = "goal"
 	root.add_child(goal)
-	var help := _lbl("移動 WASD　カメラ Q・E　調べる・休む Enter", 15, Color(1, 1, 1, 0.75), 5)
+	var mark := ColorRect.new()
+	mark.color = Color(0.86, 0.2, 0.24)
+	mark.position = Vector2(-13, 4)
+	mark.size = Vector2(4, 20)
+	goal.add_child(mark)
+	# 操作の案内は最初の8秒だけ
+	var help := _lbl("左スティック 移動　　右スティック カメラ　　○ 調べる・休む", 15, Color(1, 0.97, 0.9, 0.85), 5)
 	help.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	help.position = Vector2(-220, -34)
+	help.position = Vector2(-300, -38)
+	help.custom_minimum_size = Vector2(600, 0)
+	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help.name = "help"
-	var hb := StyleBoxFlat.new()   # 草の上でも読めるうすい帯
-	hb.bg_color = Color(0.03, 0.03, 0.08, 0.5)
-	hb.set_corner_radius_all(8)
-	hb.content_margin_left = 10; hb.content_margin_right = 10; hb.content_margin_top = 2; hb.content_margin_bottom = 3
-	help.add_theme_stylebox_override("normal", hb)
 	root.add_child(help)
+	var htw := help.create_tween()
+	htw.tween_interval(8.0)
+	htw.tween_property(help, "modulate:a", 0.0, 1.0)
 	prompt = _lbl("", 26, Color(1.0, 0.88, 0.45))
 	prompt.anchor_left = 0.5; prompt.anchor_right = 0.5; prompt.anchor_top = 1.0; prompt.anchor_bottom = 1.0
 	prompt.position = Vector2(-220, -140)
 	prompt.custom_minimum_size = Vector2(440, 0)
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt.add_theme_stylebox_override("normal", _plate(Color(1.0, 0.85, 0.4, 0.5)))
 	prompt.visible = false
 	root.add_child(prompt)
 	# スキットの会話枠（画面下）
 	skit_box = Panel.new()
 	skit_box.anchor_left = 0.5; skit_box.anchor_right = 0.5; skit_box.anchor_top = 1.0; skit_box.anchor_bottom = 1.0
-	skit_box.position = Vector2(-520, -190)
-	skit_box.size = Vector2(1040, 150)
-	skit_box.add_theme_stylebox_override("panel", _plate(Color(1, 1, 1, 0.4), 0.72))
+	skit_box.position = Vector2(-640, -210)
+	skit_box.size = Vector2(1280, 210)
+	skit_box.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	skit_box.visible = false
 	root.add_child(skit_box)
+	# 枠は描かず、画面の下を紺へ沈めるだけ
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.4, 1.0])
+	g.colors = PackedColorArray([Color(0.05, 0.06, 0.15, 0.0), Color(0.05, 0.06, 0.15, 0.66), Color(0.05, 0.06, 0.15, 0.92)])
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_from = Vector2(0, 0); gt.fill_to = Vector2(0, 1)
+	gt.width = 8; gt.height = 128
+	var band := TextureRect.new()
+	band.texture = gt
+	band.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	band.stretch_mode = TextureRect.STRETCH_SCALE
+	band.position = Vector2(-1280, 0); band.size = Vector2(3840, 210)   # 横長の画面でも端まで届く幅
+	skit_box.add_child(band)
+	skit_accent = ColorRect.new()
+	skit_accent.position = Vector2(292, 74); skit_accent.size = Vector2(4, 24)
+	skit_box.add_child(skit_accent)
 	skit_face = TextureRect.new()
-	skit_face.position = Vector2(18, 14)
-	skit_face.size = Vector2(120, 120)
+	skit_face.position = Vector2(104, 34)
+	skit_face.size = Vector2(168, 168)
 	skit_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	skit_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	skit_box.add_child(skit_face)
-	skit_name = _lbl("", 24, Color.WHITE, 6)
-	skit_name.position = Vector2(160, 14)
+	skit_name = _lbl("", 20, Color.WHITE, 0)
+	skit_name.position = Vector2(308, 70)
 	skit_box.add_child(skit_name)
-	skit_text = _lbl("", 26, Color.WHITE, 6)
-	skit_text.position = Vector2(160, 54)
-	skit_text.size = Vector2(860, 80)
+	skit_text = _lbl("", 26, Color(1.0, 0.97, 0.9), 0)
+	skit_text.position = Vector2(292, 106)
+	skit_text.size = Vector2(840, 80)
 	skit_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	skit_box.add_child(skit_text)
 
@@ -678,9 +1183,11 @@ func _process(delta: float) -> void:
 	var t0 := t
 	t += delta
 	if "--dbg" in OS.get_cmdline_user_args() and int(t0 / 3.0) != int(t / 3.0):
-		print("DBG t=%.0f state=%s goal=%s ren=%s" % [t, state, auto_goal, party[0].global_position])
+		print("DBG t=%.0f state=%s goal=%s ren=%s wp=%s walk=%s obs=%s" % [t, state, auto_goal, party[0].global_position, _auto_route(_goal_pos(auto_goal), party[0].global_position), _walkable(party[0].global_position.x, party[0].global_position.z + 0.3), Arena.obstacles.filter(func(o): return (o[0] as Vector2).distance_to(Vector2(party[0].global_position.x, party[0].global_position.z)) < 3.0)])
 	_fire(delta)
 	_symbols_step(delta)
+	if state != "walk" and not cam_hidden.is_empty():
+		_unhide(true)
 	match state:
 		"walk":
 			_walk(delta)
@@ -694,14 +1201,15 @@ func _process(delta: float) -> void:
 		"cut":
 			if nine_held and beast:
 				# 胸のあたりを掴まれ、足は宙に浮く
-				nine.global_position = beast.claw_point() + Vector3(0, -1.15, 0)
+				nine.global_position = beast.claw_point() + HELD   # 前脚の先にぶら下がる（背に乗って見えないよう前へ）
 
 func _fire(_delta: float) -> void:
 	if fire_light:
-		fire_light.light_energy = 2.0 + sin(t * 13.0) * 0.25 + sin(t * 7.3) * 0.3
+		fire_light.light_energy = 1.5 + sin(t * 13.0) * 0.2 + sin(t * 7.3) * 0.25
 
 func _goal_pos(g: String) -> Vector3:
 	if g == "camp": return CAMP
+	if CHESTS.has(g): return CHESTS[g].pos + (CHESTS[g].pos.direction_to(Vector3.ZERO) * 1.0)
 	if symbols.has(g): return symbols[g].node.global_position
 	return party[0].global_position
 
@@ -739,12 +1247,29 @@ func _walk(delta: float) -> void:
 		to.y = 0
 		if to.length() > 0.3:
 			mv = to.normalized()
+		# 自動テスト：木や岩に引っかかったら、しばらく横へずれて回り込む
+		auto_stuck = auto_stuck + delta if ren.global_position.distance_to(auto_last) < 0.05 * 60.0 * delta else 0.0
+		auto_last = ren.global_position
+		if auto_stuck > 0.6:
+			auto_side_t = 0.8
+			auto_stuck = 0.0
+			auto_side_k = -auto_side_k   # 前回と逆へずれる（壁へ押し続けて固まらないように）
+		if auto_side_t > 0.0:
+			auto_side_t -= delta
+			mv = (mv + mv.cross(Vector3.UP) * 1.4 * auto_side_k).normalized()
 	else:
 		var v := _input_vec()
 		var fwd := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
 		var right := Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
 		mv = right * v.x - fwd * v.y
 		if mv.length() > 1.0: mv = mv.normalized()
+	var rs := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	if rs.length() > 0.15:
+		# 右スティック：自由にカメラ（左右と上下）。触っている間とその後しばらくは自動で回り込まない
+		cam_yaw -= rs.x * 2.8 * delta
+		cam_pitch = clamp(cam_pitch - rs.y * 1.5 * delta, -1.1, 0.1)   # 前に倒すと見上げる
+		cam_free_t = 2.5
+	cam_free_t -= delta
 	if Input.is_action_pressed("cam_left"): cam_yaw += delta * 2.0
 	if Input.is_action_pressed("cam_right"): cam_yaw -= delta * 2.0
 	var speed := 6.5
@@ -754,8 +1279,8 @@ func _walk(delta: float) -> void:
 	ren.run = move_toward(ren.run, mv.length() * 0.6 if mv.length() > 0.05 else 0.0, delta * 4.0)
 	if mv.length() > 0.05:
 		ren.rotation.y = lerp_angle(ren.rotation.y, atan2(-mv.x, -mv.z), 1.0 - exp(-delta * 12.0))
-		# カメラは歩く向きへゆっくり回り込む
-		if not (Input.is_action_pressed("cam_left") or Input.is_action_pressed("cam_right")):
+		# カメラは勝手に回らない（右スティックだけで動かす）。自動テストだけ歩く向きへ回す
+		if auto:
 			cam_yaw = lerp_angle(cam_yaw, atan2(-mv.x, -mv.z), 1.0 - exp(-delta * 0.8 * mv.length()))
 		if trail.is_empty() or trail[0].distance_to(ren.position) > 0.25:
 			trail.push_front(ren.position)
@@ -791,16 +1316,18 @@ func _followers(delta: float) -> void:
 	list.append(pots)
 	for i in list.size():
 		var f: Node3D = list[i]
-		var idx: int = min((i + 1) * 6, trail.size() - 1)
+		var idx: int = min((i + 1) * 4, trail.size() - 1)
 		var goal: Vector3 = trail[idx]
+		# カメラから見て左右に振り分け、画面の手前に重ならないよう主人公の近くを歩かせる
+		var side := Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
 		if f == pots:
-			goal += Vector3(0.6, 0, 0)
+			goal = trail[mini(2, trail.size() - 1)] + side * 1.1
 		elif f == nine:
-			goal += Vector3(-0.5, 0, 0)
+			goal -= side * 0.7
 		var to := goal - f.position
 		to.y = 0
 		var d := to.length()
-		var sp: float = clamp(d * 3.0, 0.0, 7.5)
+		var sp: float = clamp(d * 6.0, 0.0, 9.0)
 		var prev := f.position
 		if d > 6.0:
 			# 崖に引っかかって置いていかれたら、道なりの位置へ追いつく
@@ -819,6 +1346,9 @@ func _symbols_step(delta: float) -> void:
 	for id in symbols:
 		var s: Dictionary = symbols[id]
 		var node: Node3D = s.node
+		if id == "g_boss" and FLOOR == 1:
+			# 巨獣は橋を渡って岩山を回り込むまで見せない（見晴らしの演出などの芝居の間は見せる）
+			node.visible = state != "walk" or ren.global_position.z < Terrain.river_c(Terrain.BRIDGE_X) - Terrain.BRIDGE_HALF - 2.0
 		var to_ren := ren.global_position - node.global_position
 		to_ren.y = 0
 		var mv := Vector3.ZERO
@@ -855,12 +1385,51 @@ func _camera(delta: float) -> void:
 		cam.global_position = Vector3(v[0], v[1], v[2])
 		cam.look_at(Vector3(v[3], v[4], v[5]), Vector3.UP)
 		return
+	RenderingServer.global_shader_parameter_set("hero_pos", ren.global_position + Vector3(0, 1.0, 0) if state == "walk" else Vector3(0, -999, 0))
 	cam_focus = cam_focus.lerp(ren.global_position + Vector3(0, 1.4, 0), 1.0 - exp(-delta * 6.0))
 	var back := Vector3(sin(cam_yaw), 0, cos(cam_yaw))
-	cam.global_position = cam_focus + back * cam_dist * cos(cam_pitch) + Vector3(0, -sin(cam_pitch) * cam_dist, 0)
+	var ray := back * cos(cam_pitch) + Vector3(0, -sin(cam_pitch), 0)
+	var free := _cam_free(ray)
+	cam_now = lerpf(cam_now, free, 1.0 - exp(-delta * (14.0 if free < cam_now else 2.5)))
+	cam.global_position = cam_focus + ray * cam_now
+	# カメラの目の前に来た仲間は消して視界をふさがない
+	for n in party.slice(1) + [nine, pots]:
+		if not is_instance_valid(n) or n in cam_hidden or not n.visible:
+			continue
+		if n.global_position.distance_to(cam.global_position - Vector3(0, 0.8, 0)) < 2.2:
+			n.visible = false
+			cam_hidden.append(n)
+	_unhide(false)
 	cam.look_at(cam_focus, Vector3.UP)
 	if post:
 		(cam.attributes as CameraAttributesPractical).dof_blur_far_distance = cam_dist + 26.0
+
+func _unhide(all: bool) -> void:
+	for n in cam_hidden.duplicate():
+		if not is_instance_valid(n):
+			cam_hidden.erase(n)
+		elif all or n.global_position.distance_to(cam.global_position - Vector3(0, 0.8, 0)) > 2.6:
+			n.visible = true
+			cam_hidden.erase(n)
+
+# 主人公からカメラへ向かう線が、丘・岩・茂みに入る手前までの距離
+func _cam_free(ray: Vector3) -> float:
+	var near := []
+	for o in Arena.obstacles:
+		if (o[0] as Vector2).distance_to(Vector2(cam_focus.x, cam_focus.z)) < cam_dist + float(o[1]) + 0.5:
+			near.append(o)
+	var d := 1.6
+	while d < cam_dist:
+		var p := cam_focus + ray * d
+		var g: float = Arena.h(p.x, p.z)
+		if p.y < g + 0.45:
+			return maxf(d - 0.3, 1.8)
+		if p.y < g + 2.0:
+			for o in near:
+				if (o[0] as Vector2).distance_to(Vector2(p.x, p.z)) < float(o[1]) + 0.5:
+					return maxf(d - 0.3, 1.8)
+		d += 0.3
+	return cam_dist
 
 # ---------------- 戦闘への切り替え
 func _check_encounter() -> void:
@@ -901,7 +1470,7 @@ func _check_camp() -> void:
 	var near: bool = (party[0] as Node3D).global_position.distance_to(CAMP) < 3.6
 	prompt.visible = near
 	if near:
-		prompt.text = "Enter：焚き火で休む"
+		prompt.text = "○：焚き火で休む"
 		var go := Input.is_action_just_pressed("confirm")
 		if auto and auto_goal == "camp" and (party[0] as Node3D).global_position.distance_to(CAMP) < 2.4:
 			go = true
@@ -949,8 +1518,16 @@ func _seat_party() -> void:
 	# 固定のカメラ：焚き火を手前に、仲間の輪を見下ろす
 	# 少し高めから見下ろし、炎が奥の人に重ならないようにする
 	var a2 := PI * 1.66
-	cam.global_position = CAMP + Vector3(cos(a2) * 5.6, 2.9, sin(a2) * 5.6)
-	cam.look_at(CAMP + Vector3(0, 0.55, 0), Vector3.UP)
+	var cd := 5.6
+	var ch := 2.9
+	if roster.size() == 1:
+		# 第1層はレンとナインの2人：2人の間の正面から撮り、炎が2人の顔にかからないようにする
+		a2 = -PI * 0.03
+		cd = 4.6
+		ch = 2.3
+		pots.position = CAMP + Vector3(cos(PI * 0.97), 0, sin(PI * 0.97)) * 1.7   # 火の奥、2人の間に
+	cam.global_position = CAMP + Vector3(cos(a2) * cd, ch, sin(a2) * cd)
+	cam.look_at(CAMP + Vector3(0, 0.7, 0), Vector3.UP)
 	if post:
 		(cam.attributes as CameraAttributesPractical).dof_blur_far_distance = 12.0
 	Game.bgm("camp", -12)
@@ -965,13 +1542,13 @@ func _skit_next() -> void:
 		_end_skit()
 		return
 	var cid: String = lines[skit_i][0]
-	var c: Dictionary = D.CHARS.get(cid, {"name": "ポッツ" if cid == "pots" else cid, "color": Color(0.45, 0.75, 0.9)})
+	var c: Dictionary = D.CHARS.get(cid, {"name": {"pots": "ポッツ", "nine": "ナイン"}.get(cid, cid), "color": Color(1.0, 0.62, 0.3) if cid == "nine" else Color(0.45, 0.75, 0.9)})
 	skit_box.visible = true
 	skit_name.text = c.name
 	skit_name.add_theme_color_override("font_color", c.color.lerp(Color.WHITE, 0.3))
 	skit_text.text = lines[skit_i][1]
 	skit_face.texture = Game.portrait(cid, "normal")
-	(skit_box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = c.color
+	skit_accent.color = c.color
 	var idx := roster.find(cid)
 	if idx >= 0:
 		(party[idx] as Humanoid).play("sit_talk")
@@ -1028,13 +1605,13 @@ func _say(cid: String, text: String) -> void:
 	if cid == "":
 		skit_name.text = ""
 		skit_face.texture = null
-		(skit_box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = Color(1, 1, 1, 0.4)
+		skit_accent.color = Color(1, 1, 1, 0.0)
 	else:
 		var c: Dictionary = D.CHARS.get(cid, {"name": {"pots": "ポッツ", "nine": "ナイン", "maria": "マリア（通信）", "towner": "街の住人"}.get(cid, cid), "color": Color(1.0, 0.62, 0.3) if cid == "nine" else (Color(0.75, 0.6, 1.0) if cid == "maria" else Color(0.45, 0.75, 0.9))})
 		skit_name.text = c.name
 		skit_name.add_theme_color_override("font_color", c.color.lerp(Color.WHITE, 0.3))
 		skit_face.texture = Game.portrait(cid, "normal")
-		(skit_box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = c.color
+		skit_accent.color = c.color
 		Game.sfx("chat", -14)
 	skit_text.text = text
 	var tt := 0.0
@@ -1046,6 +1623,7 @@ func _say(cid: String, text: String) -> void:
 	skit_box.visible = false
 
 func _shot(pos: Vector3, look: Vector3, dur := 0.0) -> void:
+	RenderingServer.global_shader_parameter_set("hero_pos", Vector3(0, -999, 0))   # 場面の演出中は茂みを透かさない
 	if dur <= 0.0:
 		cam.global_position = pos
 		cam.look_at(look, Vector3.UP)
@@ -1066,6 +1644,12 @@ func _rescue() -> void:
 		ui.get_child(0).get_node(nm).visible = false
 	var bp: Vector3 = GROUPS.g_boss.pos
 	var ren: Humanoid = party[0]
+	# 岩山の木の影が2人の立ち位置をすっぽり覆って暗いので、この場面だけ大きな木と岩の影を切る（人物の影は残る）
+	for g in find_children("*", "GeometryInstance3D", true, false):
+		var gi := g as GeometryInstance3D
+		var far := gi is MeshInstance3D and gi.global_position.distance_to(bp) > 40.0
+		if not far and gi.is_visible_in_tree() and (gi is MultiMeshInstance3D or gi.global_transform.basis.get_scale().y * gi.get_aabb().size.y > 2.6):
+			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# 立ち位置：南から巨獣を囲む。ナインは少し前に出てしまっている
 	var face := func(n: Node3D, at: Vector3):
 		var d := at - n.global_position
@@ -1075,11 +1659,11 @@ func _rescue() -> void:
 	beast.position = bp
 	_layer2(beast)
 	beast.rotation.y = PI   # 巨獣のモデルは -Z が正面。南にいる一行の方を向かせる
-	ren.position = bp + Vector3(0, 0, 8.5)
+	ren.position = bp + Vector3(-2.5, 0, 8.0)   # 岩山の茂みから離れた西寄りに立たせる
 	for i in range(1, party.size()):
 		party[i].position = bp + Vector3(-3.0 + i * 1.6, 0, 10.0)
-	nine.position = bp + Vector3(1.2, 0, 4.6)
-	pots.position = bp + Vector3(2.4, 0, 9.0)
+	nine.position = bp + Vector3(-0.8, 0, 4.6)
+	pots.position = bp + Vector3(-4.6, 0, 9.2)
 	for n in party + [nine, pots]:
 		face.call(n, bp)
 		if n is Humanoid:
@@ -1087,14 +1671,15 @@ func _rescue() -> void:
 			(n as Humanoid).play("idle")
 	beast.anim = "idle"
 	Game.bgm("boss", -14)
-	_shot(bp + Vector3(-3.5, 3.0, 15.0), bp + Vector3(0, 1.8, 3.0))
+	# 巨獣とレンを結ぶ線の真横（西）から：巨獣・ナイン・レンが横一列に読める
+	_shot(bp + Vector3(-9.5, 2.2, 5.5), bp + Vector3(-1.2, 1.6, 4.8))
 	await _say("", "弱りきった巨獣が、最後の力で腕を振るった。")
 	beast.anim = "swipe_windup"
 	Game.sfx("roar", -6)
 	HitFeel.add_trauma(0.4)
 	await _wait(0.5)
 	beast.anim = "grab"
-	var claw := beast.claw_point() + Vector3(0, -1.3, 0)
+	var claw := beast.claw_point() + HELD
 	var tw := create_tween()
 	tw.tween_property(nine, "global_position", claw, 0.25).set_ease(Tween.EASE_OUT)
 	nine.play("hurt", 0.5)
@@ -1105,14 +1690,15 @@ func _rescue() -> void:
 	Game.sfx("impact_big", -8)
 	await _say("nine", "きゃああっ！？")
 	# 掴み腕は巨獣の右前（南を向いているので世界の -X 側）。そちらの斜め前から、宙づりのナインを見上げる
-	_shot(bp + Vector3(-5.0, 1.4, 6.0), beast.claw_point() + Vector3(0, -0.8, 0), 0.0)
+	# 低い位置から煽り、手前にレンの肩を入れる
+	_shot(ren.global_position + Vector3(-1.0, 1.0, 1.6), beast.claw_point() + Vector3(0, -1.0, 0.8), 0.0)
 	await _say("pots", "警告。ナインが捕獲されました。")
 	# レンの寄り
-	_shot(ren.global_position + Vector3(-1.4, 1.7, 2.2), ren.global_position + Vector3(0, 1.5, 0), 0.0)
+	_shot(ren.global_position + Vector3(0.75, 1.35, -1.7), ren.global_position + Vector3(-0.25, 1.42, 0), 0.0)
 	await _say("ren", "――ナインを、離せ！！")
 	# 一閃：踏み込み → 赤い閃光 → 腕が落ちる
 	ren.play("atk4", 0.6)
-	var hit_at := beast.claw_point() + Vector3(0, -2.0, 1.4)
+	var hit_at := beast.claw_point() + Vector3(0, 0, 0.6)
 	hit_at.y = 0.0
 	var tw2 := create_tween()
 	tw2.tween_property(ren, "global_position", hit_at, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -1145,12 +1731,18 @@ func _rescue() -> void:
 	Game.bgm("field1", -12)
 	var mid := (ren.global_position + nine.global_position) * 0.5
 	var side := (nine.global_position - ren.global_position).cross(Vector3.UP).normalized()
-	_shot(mid + side * 3.4 + Vector3(0, 2.0, 0), mid + Vector3(0, 1.0, 0), 0.0)
+	# 2人の寄り（腰から上）：表情が読める距離
+	_shot(mid + side * 2.1 + Vector3(0, 1.5, 0), mid + Vector3(0, 1.25, 0), 0.0)
 	await _say("ren", "……怪我は。")
+	# 切り返し：話している側の顔を、相手の肩の横から正面寄りに見せる
+	var dir := (nine.global_position - ren.global_position).normalized()
+	_shot(nine.global_position - dir * 0.72 + side * 0.62 + Vector3(0, 1.24, 0), nine.global_position + Vector3(0, 1.12, 0), 0.0)
 	await _say("nine", "……レン。")
 	nine.play("cheer")
 	await _say("nine", "レン、レッドマンみたい……！　ほんとに、ほんとに来てくれた！")
+	_shot(ren.global_position + dir * 0.78 + side * 0.68 + Vector3(0, 1.5, 0), ren.global_position + Vector3(0, 1.46, 0), 0.0)
 	await _say("ren", "……大げさだ。")
+	_shot(mid + side * 2.1 + Vector3(0, 1.5, 0), mid + Vector3(0, 1.25, 0), 0.0)
 	await _say("nine", "レッドマンだよ！　ナインのレッドマン！")
 	_banner("称号「ナインのレッドマン」を手に入れた")
 	await _wait(1.2)
@@ -1161,7 +1753,7 @@ func _rescue() -> void:
 	lift.material_override = Toon.add_mat(Color(1.0, 1.4, 2.0), 6, 0.8)
 	lift.position = bp + Vector3(0, 90, 0)
 	add_child(lift)
-	_shot(bp + Vector3(0, 3.0, 16.0), bp + Vector3(0, 6.0, 0), 1.5)
+	_shot(bp + Vector3(-6.0, 3.0, 9.5), bp + Vector3(0, 6.0, 0), 1.5)
 	var tw4 := create_tween()
 	tw4.tween_property(lift, "position:y", 30.0, 1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	Game.sfx("charge", -6, 0.7)
@@ -1176,7 +1768,7 @@ func _rescue() -> void:
 			(n as Humanoid).run = 0.25
 		create_tween().tween_property(n, "global_position", spot, 2.2)
 	var fade := ColorRect.new()
-	fade.color = Color(1, 1, 1, 0)
+	fade.color = Color(0.965, 0.915, 0.8, 0)   # 画風の基準のクリーム色
 	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui.add_child(fade)
 	var tw5 := create_tween()
@@ -1184,12 +1776,23 @@ func _rescue() -> void:
 	tw5.tween_property(fade, "color:a", 1.0, 1.4)
 	await tw5.finished
 	Game.flags["f1_clear"] = true
-	var card := _lbl("第1層　塔の草原　クリア\n\n― つづく ―", 46, Color(0.2, 0.18, 0.3), 0)
-	card.set_anchors_preset(Control.PRESET_CENTER)
-	card.position = Vector2(-400, -80)
-	card.custom_minimum_size = Vector2(800, 0)
-	card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ui.add_child(card)
+	# 締めの札：クリーム地に紺の大きな題字、深紅の線1本
+	var navy := Color(0.09, 0.11, 0.25)
+	for row in [["第1層", 30, -120.0], ["塔の草原", 84, -84.0], ["クリア", 34, 48.0]]:
+		var card := _lbl(row[0], row[1], navy, 0)
+		card.set_anchors_preset(Control.PRESET_CENTER)
+		card.position = Vector2(-400, row[2])
+		card.custom_minimum_size = Vector2(800, 0)
+		card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ui.add_child(card)
+	var rule := ColorRect.new()
+	rule.color = Color(0.72, 0.1, 0.16)
+	ui.add_child(rule)
+	rule.set_anchors_preset(Control.PRESET_CENTER)
+	rule.offset_top = 34; rule.offset_bottom = 39
+	var twr := create_tween().set_parallel().set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_OUT)
+	twr.tween_property(rule, "offset_left", -190.0, 0.7)
+	twr.tween_property(rule, "offset_right", 190.0, 0.7)
 	Game.bgm("victory", -8)
 	print("F1 CLEAR t=%.1f" % t)
 	await _wait(5.0)

@@ -1,14 +1,19 @@
-// 焚き火の炎：カメラを向く板に、上へ流れるノイズで揺らめく雫形の炎を描く（加算）
+// 炎：カメラを向く板に、上へ流れるノイズで揺らめく雫形を、深紅・金・生成りの3段の平塗りで描く（画風C）
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 
 uniform float seed = 0.0;
 uniform float strength = 1.0;
-uniform vec3 outer : source_color = vec3(1.0, 0.32, 0.08);
-uniform vec3 mid : source_color = vec3(1.0, 0.68, 0.2);
+uniform vec3 outer : source_color = vec3(0.86, 0.16, 0.12);
+uniform vec3 mid : source_color = vec3(1.0, 0.62, 0.16);
 uniform vec3 core : source_color = vec3(1.0, 0.95, 0.75);
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// 整数の計算で乱数を作る。sin を使う式はGPUによって隣のマスと値がずれ、地面に四角い境目が出る
+float hash(vec2 p) {
+	uvec2 q = uvec2(ivec2(floor(p + 0.5))) * uvec2(1597334673u, 3812015801u);
+	uint n = (q.x ^ q.y) * 1597334673u;
+	return float(n >> 8u) / 16777216.0;
+}
 float noise(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
@@ -40,8 +45,9 @@ void fragment() {
 	float body = 1.0 - smoothstep(w * 0.35, w + 0.001, abs(x));
 	body *= (1.0 - smoothstep(0.55 + n2 * 0.25, 0.98, y)) * smoothstep(0.0, 0.06, y);
 	float heat = body * (1.0 - y * 0.7);
-	vec3 c = mix(outer, mid, smoothstep(0.2, 0.55, heat));
-	c = mix(c, core, smoothstep(0.6, 0.95, heat));
-	float flick = 0.85 + 0.15 * sin(TIME * 17.0 + seed * 3.0) * sin(TIME * 7.3 + seed);
-	ALBEDO = c * body * 1.35 * strength * flick;
+	float w1 = fwidth(heat) + 1e-4;
+	vec3 c = mix(outer, mid, clamp((heat - 0.30) / w1 + 0.5, 0.0, 1.0));
+	c = mix(c, core, clamp((heat - 0.62) / w1 + 0.5, 0.0, 1.0));
+	ALBEDO = c * (0.9 + 0.3 * strength);
+	ALPHA = clamp((heat - 0.07) / w1 + 0.5, 0.0, 1.0);
 }

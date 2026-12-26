@@ -20,9 +20,9 @@ func _init() -> void:
 	CAMP = Vector3(-26, 0, -6)
 	# 敵は仮置き：ウィスプ→コウモリ、はぐれ異形→ゴーレム/狼、歌姫→巨獣（素材が入ったら差し替え）
 	GROUPS = {
-		"f2_wisps": {"pos": Vector3(8, 0, 20), "waves": [{"label": "ENCOUNTER", "enemies": ["golem", "bat", "bat"]}], "aggro": 7.0, "tutorial": 3},
-		"f2_ikei": {"pos": Vector3(-16, 0, 16), "waves": [{"label": "ENCOUNTER", "enemies": ["golem", "bat"]}], "aggro": 7.0},
-		"f2_mix": {"pos": Vector3(22, 0, 14), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "bat", "golem"]}], "aggro": 7.0},
+		"f2_wisps": {"pos": Vector3(8, 0, 20), "waves": [{"label": "ENCOUNTER", "enemies": ["golem", "wisp", "wisp"]}], "aggro": 7.0, "tutorial": 3},
+		"f2_ikei": {"pos": Vector3(-16, 0, 16), "waves": [{"label": "ENCOUNTER", "enemies": ["wisp", "wisp", "wisp"]}], "aggro": 7.0},
+		"f2_mix": {"pos": Vector3(22, 0, 14), "waves": [{"label": "ENCOUNTER", "enemies": ["wisp", "bat", "golem"]}], "aggro": 7.0},
 		"f2_alley": {"pos": Vector3(12, 0, -12), "waves": [{"label": "ENCOUNTER", "enemies": ["golem", "golem"]}], "aggro": 5.0},
 		"g_boss": {"pos": STAGE, "waves": [{"label": "BOSS", "enemies": ["beast"]}], "aggro": 9.0},
 	}
@@ -275,6 +275,10 @@ func _terrain_setup() -> void:
 	Arena.mood = _dusk
 	Arena.height = Callable()
 	Arena.steep = Callable()
+	Arena.solid_ok = Callable()
+	Arena.trail = Callable()
+	Arena.trail_tex = null
+	Arena.grass_h = Callable()
 	Arena.bare_rects = [TOWN.grow(1.5)]
 	# 入口の後ろ（カメラの位置）に背の高い草木を置かない：画面の手前をふさぐため
 	Arena.prop_clear = [[Vector2(START.x, START.z + 7.0), 7.0], [Vector2(START.x, START.z + 14.0), 7.0]]

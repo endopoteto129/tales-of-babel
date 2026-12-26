@@ -91,7 +91,13 @@ const ENEMIES := {
 		"attacks": [
 			{"id": "dive", "name": "急降下", "range": 3.0, "windup": 0.7, "active": 0.2, "recovery": 0.9, "power": 1.0, "shape": "circle", "size": 2.0, "offset": 1.2, "cool": 2.2},
 		]},
-	"golem": {"name": "苔むしたゴーレム", "model": "golem", "hp": 5200, "atk": 80, "speed": 2.2, "radius": 1.2, "type": "armor", "armor": 100.0,
+	# 第2層：人の想いが灯った光。ふわふわ漂い、光の矢を撃つ。打たれ弱い
+	"wisp": {"name": "迷い灯ウィスプ", "model": "wisp", "hp": 1700, "atk": 50, "speed": 3.6, "radius": 0.5, "type": "flier", "fly": true,
+		"attacks": [
+			{"id": "ray", "name": "灯火の矢", "range": 9.0, "windup": 0.9, "active": 0.2, "recovery": 0.8, "power": 1.0, "shape": "line", "size": 1.2, "length": 9.0, "cool": 2.6},
+			{"id": "flare", "name": "明滅", "range": 2.6, "windup": 0.7, "active": 0.2, "recovery": 0.9, "power": 0.9, "shape": "circle", "size": 3.2, "offset": 0.0, "cool": 3.0},
+		]},
+	"golem": {"name": "苔むしたゴーレム", "model": "golem", "hp": 5200, "atk": 80, "speed": 2.2, "radius": 1.5, "type": "armor", "armor": 100.0,
 		"attacks": [
 			{"id": "slam", "name": "岩拳", "range": 3.2, "windup": 1.1, "active": 0.2, "recovery": 1.2, "power": 1.6, "shape": "circle", "size": 3.6, "offset": 1.8, "cool": 2.4},
 		]},
@@ -123,6 +129,17 @@ const CHATS := {
 	],
 	"wave2": [[["sona", "硬いのが来たわね。ジョン、出番よ"], ["john", "おう、殻ごと割ってやる！"]]],
 	"boss": [[["angie", "で、でっかい……！"], ["ren", "正面に立つな。突進は俺が止める"]]],
+	# 仲間がそろうまでの掛け合い（レンとポッツ）
+	"start_few": [
+		[["pots", "敵影を確認。数は多くありません"], ["ren", "すぐ終わらせる"]],
+		[["ren", "ナイン、下がってろ"], ["pots", "ナインの護衛は当機にお任せを"]],
+	],
+	"boss_few": [[["pots", "警告。体高、計測の上限を超えました"], ["ren", "……見れば分かる"]]],
+	"counter_few": [["pots", "体勢の崩れを確認。好機です"], ["pots", "お見事。追撃を推奨します"]],
+	"victory_few": [
+		[["pots", "全個体の沈黙を確認。お見事です"], ["ren", "……先を急ぐぞ"]],
+		[["pots", "損傷は軽微。良い戦いでした"], ["ren", "ナインは無事か"], ["pots", "はい。手を振っています"]],
+	],
 	"switch": {
 		"ren": [["ren", "代わる。下がってろ"]],
 		"angie": [["angie", "アンジーさんの出番ね！"]],

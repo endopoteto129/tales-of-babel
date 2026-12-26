@@ -2,16 +2,21 @@
 shader_type spatial;
 render_mode cull_disabled;
 
-uniform vec4 root_col : source_color = vec4(0.16, 0.27, 0.13, 1.0);
-uniform vec4 tip_col : source_color = vec4(0.58, 0.7, 0.3, 1.0);
-uniform vec4 tip_col2 : source_color = vec4(0.7, 0.68, 0.34, 1.0);
-uniform vec4 shade : source_color = vec4(0.5, 0.56, 0.75, 1.0);
+uniform vec4 root_col : source_color = vec4(0.28, 0.4, 0.14, 1.0);
+uniform vec4 tip_col : source_color = vec4(0.46, 0.6, 0.2, 1.0);
+uniform vec4 tip_col2 : source_color = vec4(0.64, 0.7, 0.27, 1.0);
+uniform vec4 shade : source_color = vec4(0.46, 0.48, 0.74, 1.0);
 uniform float wind = 0.16;
 varying float h;
 varying vec3 var_col;
 varying float cs;
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// 整数の計算で乱数を作る。sin を使う式はGPUによって隣のマスと値がずれ、地面に四角い境目が出る
+float hash(vec2 p) {
+	uvec2 q = uvec2(ivec2(floor(p + 0.5))) * uvec2(1597334673u, 3812015801u);
+	uint n = (q.x ^ q.y) * 1597334673u;
+	return float(n >> 8u) / 16777216.0;
+}
 float noise(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
@@ -37,7 +42,7 @@ void vertex() {
 	VERTEX.x += s * wind * h * h;
 	VERTEX.z += s * wind * 0.6 * h * h;
 	float patch = noise(w.xz * 0.11);
-	var_col = mix(tip_col.rgb, tip_col2.rgb, smoothstep(0.45, 0.8, patch)) * (0.85 + 0.25 * COLOR.r);
+	var_col = mix(tip_col.rgb, tip_col2.rgb, smoothstep(0.5, 0.57, patch)) * (0.94 + 0.1 * COLOR.r);
 	NORMAL = mix(vec3(0.0, 1.0, 0.0), NORMAL, 0.35);
 }
 
@@ -46,7 +51,7 @@ void fragment() {
 	ALBEDO = c * cs;
 	ROUGHNESS = 0.97;
 	SPECULAR = 0.0;
-	AO = mix(0.45, 1.0, h);
+	AO = mix(0.72, 1.0, h);
 	AO_LIGHT_AFFECT = 0.6;
 }
 
@@ -55,5 +60,5 @@ void light() {
 	vec3 band = mix(shade.rgb, vec3(1.0), lit);
 	// 逆光での透け
 	float back = pow(clamp(dot(VIEW, -LIGHT), 0.0, 1.0), 3.0) * h * lit;
-	DIFFUSE_LIGHT += (band * 0.9 + back * vec3(0.9, 1.0, 0.5) * 0.8) * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += (band * 0.9 + back * vec3(0.9, 1.0, 0.5) * 0.8) * LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION);   // 点光源は影色の底上げも距離で消す（範囲の端で四角く切れないように）
 }

@@ -20,13 +20,16 @@ var size := 1.0
 # 無料(CC0)の動き付きモデル。コードの体は消し、body ピボットの下に置く（手続きの上下動・傾きはそのまま効く）
 # scale=全体の大きさ、yaw=前方(-Z)に向ける回転、clips=ゲームの動作名→モデルの動き名
 const MODELS := {
-	"wolf": {"path": "res://assets/enemies/Wolf.fbx", "scale": 0.22, "yaw": 90.0, "y": 0.0, "recolor": Color(0.33, 0.34, 0.4),
-		"clips": {"idle": "WolfArmature|Idle", "walk": "WolfArmature|Walking"}},
-	"bat": {"path": "res://assets/enemies/Bat.fbx", "scale": 0.3, "yaw": 180.0, "y": 0.0,
-		"clips": {"idle": "BatArmature|Bat_Flying", "walk": "BatArmature|Bat_Flying", "windup": "BatArmature|Bat_Attack",
-			"attack": "BatArmature|Bat_Attack2", "hurt": "BatArmature|Bat_Hit", "die": "BatArmature|Bat_Death"}},
-	"golem": {"path": "res://assets/enemies/golem.gltf", "scale": 1.9, "yaw": 180.0, "y": -1.1, "plain": Color(0.44, 0.52, 0.4),
-		"clips": {"idle": "walk", "walk": "walk", "windup": "heavy_hit", "attack": "heavy_hit", "hurt": "hurt"}},
+	# 設定画から直接作ったモデル（art_src/models/beast56）。toon=専用シェーダーとアトラスで描く
+	"wolf": {"path": "res://assets/enemies/wolf56.glb", "scale": 1.0, "yaw": 180.0, "y": 0.0, "toon": "res://assets/enemies/wolf56_atlas.png",
+		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt"}},
+	"bat": {"path": "res://assets/enemies/bat56.glb", "scale": 1.0, "yaw": 180.0, "y": -0.81, "toon": "res://assets/enemies/bat56_atlas.png",
+		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt"}},
+	"golem": {"path": "res://assets/enemies/golem56.glb", "scale": 1.0, "yaw": 180.0, "y": 0.0, "toon": "res://assets/enemies/golem56_atlas.png", "gain": 0.5,   # 石が日なたで白く飛ばないように
+		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt"}},
+	"beast": {"path": "res://assets/enemies/granbauros56.glb", "scale": 1.0, "yaw": 180.0, "y": 0.0, "toon": "res://assets/enemies/granbauros56_atlas.png", "gain": 0.7,
+		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt", "roar": "roar", "swipe_windup": "swipe_windup", "swipe": "swipe",
+			"grab": "grab", "hold": "hold", "die": "die"}},
 }
 static var model_scale_override := {}
 var model: Node3D
@@ -43,6 +46,7 @@ func setup(k: String) -> Creature:
 		"bat": _bat()
 		"beast": _beast()
 		"golem": _golem()
+		"wisp": _wisp()
 	if MODELS.has(k) and ResourceLoader.exists(MODELS[k].path):
 		_use_model(k)
 	return self
@@ -62,10 +66,20 @@ func _use_model(k: String) -> void:
 	var aps := model.find_children("*", "AnimationPlayer", true, false)
 	if aps.size() > 0:
 		ap = aps[0]
+	for sk in model.find_children("*", "Skeleton3D", true, false):   # 掴み腕の爪の位置（ナインをつかむ場面で使う）
+		if (sk as Skeleton3D).find_bone("Claw") >= 0:
+			claw_at = BoneAttachment3D.new()
+			sk.add_child(claw_at)
+			claw_at.bone_name = "Claw"
 	var ov := ShaderMaterial.new()
 	ov.shader = preload("res://shaders/flash_overlay.gdshader")
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).material_overlay = ov
+		if d.has("toon"):
+			(mi as MeshInstance3D).material_override = _toon_mat(d.toon, 2.2)
+			_toons[d.toon].set_shader_parameter("cloth_gain", d.get("gain", 0.8))
+			(mi as MeshInstance3D).extra_cull_margin = 0.6
+			continue
 		# 単色モデルの塗り替え（草原ウルフは白だと浮くので枯れ草色に）
 		if d.has("recolor"):
 			var mesh0: Mesh = (mi as MeshInstance3D).mesh
@@ -87,8 +101,31 @@ func _use_model(k: String) -> void:
 					nm.albedo_color = d.plain
 					(mi as MeshInstance3D).set_surface_override_material(i, nm)
 	_mats.append(ov)
-	if Look.is_pc():
+	if Look.is_pc() and not d.has("toon"):
 		_model_rim(model)
+
+static var _toons := {}
+# 大きな敵が操作キャラを隠している間、キャラの周りだけ丸く透かす（battle.gd から毎フレーム）
+var _hole := 0.0
+func see_through(at: Vector3, on: bool, delta: float) -> void:
+	_hole = lerpf(_hole, 1.0 if on else 0.0, 1.0 - exp(-delta * 10.0))
+	var path: String = MODELS.get(kind, {}).get("toon", "")
+	if path != "" and _toons.has(path):
+		for m in [_toons[path], _toons[path].next_pass] + _mats:
+			m.set_shader_parameter("hole_on", _hole)
+			m.set_shader_parameter("hole_pos", at)
+
+static func _toon_mat(path: String, near_cut := 0.0) -> ShaderMaterial:   # near_cut：大きな敵だけ、カメラが中に入ったとき透かす
+	if not _toons.has(path):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/char_toon.gdshader")
+		m.set_shader_parameter("atlas", load(path))
+		m.next_pass = ShaderMaterial.new()
+		(m.next_pass as ShaderMaterial).shader = preload("res://shaders/char_ink.gdshader")
+		m.set_shader_parameter("near_cut", near_cut)
+		(m.next_pass as ShaderMaterial).set_shader_parameter("near_cut", near_cut)
+		_toons[path] = m
+	return _toons[path]
 
 const _RIM := preload("res://shaders/rim_pass.gdshader")
 
@@ -125,16 +162,13 @@ func _model_anim() -> void:
 	var c: String = clips.get(key, clips.idle)
 	var spd := 1.0
 	if key == "windup": spd = 0.5
-	if kind == "golem" and key == "idle": spd = 0.0
 	if not ap.has_animation(c):
 		return
-	if c != _clip or (key in ["windup", "attack", "hurt"] and anim_t < 0.02):
+	if c != _clip or (key in ["windup", "attack", "hurt", "swipe_windup", "swipe", "roar"] and anim_t < 0.02):
 		_clip = c
-		var loop := key in ["idle", "walk"]
+		var loop := key in ["idle", "walk", "hold"]
 		ap.get_animation(c).loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
 		ap.play(c, 0.12, max(spd, 0.001))
-	if spd == 0.0:
-		ap.seek(0.0, true)
 
 func _golem() -> void:
 	size = 1.4
@@ -229,6 +263,39 @@ func _bat() -> void:
 	Toon.part(body, Toon.cyl(0.0, 0.025, 0.06, 4), _m(Color(1, 1, 1), 0.0), Vector3(0.05, -0.1, -0.24), Vector3(180, 0, 0))
 	head = body
 
+# 第2層の光の玉（ウィスプ）：体のない光の現象。芯・輝き・まわりを回る小さな火の粉
+const _ORB := preload("res://shaders/glow_orb.gdshader")
+var orbs: Array = []
+
+func _orb(parent: Node3D, r: float, c: Color, sd: float) -> MeshInstance3D:
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	var m := ShaderMaterial.new()
+	m.shader = _ORB
+	m.set_shader_parameter("color", c)
+	m.set_shader_parameter("seed", sd)
+	var mi := Toon.part(parent, q, m, Vector3.ZERO, Vector3.ZERO, Vector3.ONE * r)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.layers = 2
+	return mi
+
+func _wisp() -> void:
+	size = 0.5
+	body.position.y = 1.5
+	var c := Color(0.55, 0.85, 1.0)
+	_orb(body, 1.9, c, randf() * 10.0)
+	# 芯：輪郭なしの光る球（ヒット時の白フラッシュ用に _mats へ）
+	var core := Toon.part(body, Toon.sphere(0.16, 8, 12), _m(Color(0.85, 0.97, 1.0), 0.0, 2.5), Vector3.ZERO)
+	core.layers = 2
+	for i in 3:
+		var sp := Toon.pivot(body, Vector3.ZERO)
+		sp.rotation_degrees = Vector3(randf_range(-50, 50), randf() * 360.0, 0)
+		var o := _orb(sp, 0.42, Color(0.75, 0.6, 1.0), float(i) * 3.1)
+		o.position = Vector3(0.55, 0, 0)
+		orbs.append(sp)
+	_eyes(body, Vector3(0, 0.03, -0.14), 0.07, 0.03, Color(0.15, 0.2, 0.5))
+	head = body
+
 func _beast() -> void:
 	size = 2.6
 	var fur := _m(Color(0.5, 0.4, 0.33), 0.04)
@@ -256,11 +323,19 @@ func _beast() -> void:
 		Toon.part(claw, Toon.cyl(0.0, 0.1, 0.4, 4), horn, Vector3(-0.15 + i * 0.15, -0.15, -0.15), Vector3(150, 0, 0))
 	Toon.part(body, Toon.cyl(0.1, 0.35, 1.6, 8), fur, Vector3(0, 2.4, 2.2), Vector3(-60, 0, 0))
 
+var flinch := 0.0
 func play(a: String) -> void:
 	anim = a
 	anim_t = 0.0
 
+var pop := 0.0   # 被弾の揺れ（見た目だけ。AIのタイマーには触らない）
+var _flash_t := -1.0
 func hit_flash(c := Color(1, 1, 1)) -> void:
+	pop = 0.16
+	# 4人で殴り続けても真っ白のままにならないよう、光るのは0.3秒に1回まで
+	if t - _flash_t < (0.7 if kind == "beast" else 0.3):   # 4人で殴ると白く光りっぱなしになるので間を空ける
+		return
+	_flash_t = t
 	flash = 1.0
 	for m in _mats:
 		m.set_shader_parameter("flash_color", c)
@@ -271,10 +346,22 @@ func _process(delta: float) -> void:
 	if flash > 0.0:
 		flash = max(0.0, flash - delta * 6.0)
 		for m in _mats:
-			m.set_shader_parameter("flash", flash * 0.35)
+			m.set_shader_parameter("flash", flash * (0.12 + 0.26 * flash) * (0.22 if kind == "beast" else 0.4 if kind == "golem" else 0.8))
 	var k := 1.0 - exp(-delta * 14.0)
 	if model:
 		_model_anim()
+		# 被弾ののけぞり：モデルに「被弾」の動きがない敵も、後ろへ反って縮み、すぐ戻る（ヒットストップなしで当たりを見せる）
+		flinch = 0.0
+		if anim == "hurt" and anim_t < 0.32:
+			flinch = sin(anim_t / 0.32 * PI) * (1.0 - anim_t / 0.32 * 0.4)
+		if pop > 0.0:
+			pop = max(0.0, pop - delta)
+			flinch = max(flinch, 0.45 * sin(pop / 0.16 * PI))
+			body.rotation.z = sin(t * 90.0) * 0.06 * pop / 0.16 if pop > 0.0 else 0.0
+		if kind != "wolf":
+			body.rotation.x = lerp(body.rotation.x, -0.38 * flinch, 1.0 - exp(-delta * 30.0))
+		var sq := 1.0 - 0.12 * flinch
+		body.scale = Vector3(1.0 / sqrt(sq), sq, 1.0 / sqrt(sq))
 	match kind:
 		"pots":
 			body.position.y = 1.35 + sin(t * 2.4) * 0.06
@@ -295,19 +382,31 @@ func _process(delta: float) -> void:
 			for i in legs.size():
 				legs[i].rotation_degrees.x = s * 40 * (1 if i % 3 == 0 else -1)
 			var pitch := 0.0
-			if anim == "windup": pitch = -12.0
-			elif anim == "attack": pitch = 8.0
+			if model == null:   # モデル側に予備動作と噛みつきの動きがある
+				if anim == "windup": pitch = -12.0
+				elif anim == "attack": pitch = 8.0
+			pitch -= 12.0 * flinch
 			body.rotation_degrees.x = lerp(body.rotation_degrees.x, pitch, k)
-			body.position.y = abs(cos(t * 14.0)) * 0.06 * moving
+			body.position.y = abs(cos(t * 14.0)) * 0.06 * moving if model == null else 0.0
 			var tl := body.get_node_or_null("tail")
 			if tl: tl.rotation_degrees.z = sin(t * 8.0) * 15
 		"bat":
 			var f := 16.0 if anim != "windup" else 26.0
 			for i in wings.size():
 				wings[i].rotation_degrees.z = sin(t * f) * 40 * (1 if i == 0 else -1)
-			var y := 1.3 + sin(t * 3.0) * 0.12
-			if anim == "attack": y = 0.7
+			var y := 1.4 + sin(t * 3.0) * 0.1
+			if anim == "attack": y = 1.05
 			body.position.y = lerp(body.position.y, y, k)
+		"wisp":
+			var y := 1.5 + sin(t * 2.2) * 0.18
+			if anim == "windup": y = 1.9
+			elif anim == "attack": y = 1.2
+			body.position.y = lerp(body.position.y, y, k * 0.5)
+			var spin := 6.0 if anim == "windup" else 2.2
+			for i in orbs.size():
+				(orbs[i] as Node3D).rotate_y(delta * spin * (1.0 + i * 0.3))
+			var pulse := 1.0 + (0.35 * sin(anim_t * 30.0) if anim == "windup" else 0.06 * sin(t * 4.0))
+			body.scale = Vector3.ONE * pulse
 		"golem":
 			var s := sin(t * 4.0) * moving
 			for i in legs.size():
@@ -317,7 +416,7 @@ func _process(delta: float) -> void:
 			elif anim == "attack": ar = Vector3(40, 0, 0)
 			for w in wings:
 				w.rotation_degrees = w.rotation_degrees.lerp(ar, k)
-			body.rotation_degrees.z = s * 3.0
+			body.rotation_degrees.z = s * 3.0 if model == null else 0.0
 		"beast":
 			var s := sin(t * 5.0) * moving
 			for i in legs.size():
@@ -327,7 +426,7 @@ func _process(delta: float) -> void:
 			elif anim == "attack": hp = 14.0
 			elif anim == "roar": hp = -28.0 + sin(t * 30.0) * 3.0
 			head.rotation_degrees.x = lerp(head.rotation_degrees.x, hp, k)
-			body.position.y = sin(t * 1.4) * 0.05
+			body.position.y = sin(t * 1.4) * 0.05 if model == null else 0.0
 			if arm:
 				var ar := Vector3(10, 0, 8)
 				if anim == "swipe_windup": ar = Vector3(-120, 0, -20)
@@ -342,7 +441,10 @@ func _process(delta: float) -> void:
 	if anim == "die":
 		scale = scale.lerp(Vector3(1.3, 0.05, 1.3), 1.0 - exp(-delta * 5.0))
 
+var claw_at: BoneAttachment3D
 func claw_point() -> Vector3:
+	if claw_at:
+		return claw_at.global_position
 	if arm:
 		return arm.get_node("claw").global_position
 	return global_position

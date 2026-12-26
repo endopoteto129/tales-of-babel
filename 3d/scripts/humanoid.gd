@@ -49,32 +49,37 @@ var _hip_y := 1.0
 
 # 本番モデル（VRoid製VRM）。無いキャラは従来のコード製モデル
 const VRMS := {"ren": "res://assets/models/ren.vrm", "angie": "res://assets/models/angie.vrm", "sona": "res://assets/models/sona.vrm", "john": "res://assets/models/john.vrm", "nine": "res://assets/models/nine.vrm"}
+# 設定画から直接作ったモデル（art_src/models/<id>56/rig.py で書き出し）。あればVRMより優先。--vroid で旧版に戻して比べられる
+const RIGGED := {"ren": "res://assets/models/ren56", "sona": "res://assets/models/sona56", "angie": "res://assets/models/angie56",
+	"john": "res://assets/models/john56", "nine": "res://assets/models/nine56"}
 # ゲーム側の動き名 -> モーション集のクリップ（Quaternius Universal Animation Library, CC0）
 const CLIPS := {
 	"atk1": "ual2/Sword_Regular_A", "atk2": "ual2/Sword_Regular_B", "atk3": "ual2/Sword_Regular_C", "atk4": "ual1/Sword_Attack",
 	"wave": "ual2/Sword_Regular_Combo", "multi": "ual2/Sword_Regular_Combo", "rise": "ual1/Sword_Attack", "upper": "ual2/Sword_Regular_C",
 	"kick": "ual2/Melee_Hook", "cast": "ual1/Spell_Simple_Idle", "release": "ual1/Spell_Simple_Shoot", "burst": "ual1/Spell_Simple_Shoot",
 	"shoot": "ual1/Pistol_Shoot", "dodge": "ual1/Roll", "hurt": "ual1/Hit_Chest", "down": "ual1/Death01",
-	"victory": "ual2/Yes", "cheer": "ual2/Yes",
+	"victory": "ual2/Yes", "cheer": "ual2/Yes", "guard": "ual2/Idle_Shield", "dash": "ual1/Sprint",
 	"sit": "ual1/Sitting_Idle", "sit_talk": "ual1/Sitting_Talking", "talk": "ual1/Idle_Talking",
 }
 # 服の下から肌が突き抜けるキャラ用：体テクスチャのUV矩形(0〜1)を透明にして肌ポリゴンを消す
 const HIDE_SKIN := {
 	"sona": [Rect2(0.0, 0.51, 0.24, 0.49), Rect2(0.76, 0.51, 0.24, 0.49), Rect2(0.3, 0.55, 0.4, 0.24)],
 }
+const EYE_V := {"ren": 0.506, "nine": 0.5375, "sona": 0.525, "angie": 0.519, "john": 0.45}   # 顔の絵の中の、目の高さ
+const IRIS_AT := {"ren": Vector4(41.0, 99.6, 10.0, 11.6), "sona": Vector4(40.5, 90.0, 11.6, 14.4), "angie": Vector4(40.0, 93.8, 11.0, 12.8), "john": Vector4(36.5, 119.4, 8.6, 9.6)}   # 瞳の中心と半径（頭の絵の単位。art_src の KIT と同じ値）
 static var _skin_cache := {}
 # 武器の3Dモデル(CC0)。axis=モデル内で柄→切っ先(銃口)の向き、side=モデル内で刃の背→刃(銃の上→グリップ)の向き
 # 武器ノードの座標系は 切っ先=-Y・柄=原点 なので、そこへ合わせて縮尺と向きを決める
 const WEAPON_MODELS := {
-	"sword": {"path": "res://assets/weapons/Claymore.fbx", "axis": Vector3(0, 1, 0), "side": Vector3(1, 0, 0), "len": 1.05, "grip": 0.08},
-	"rod": {"path": "res://assets/weapons/staff.glb", "axis": Vector3(0, 1, 0), "side": Vector3(1, 0, 0), "len": 1.45, "grip": 0.38},
-	"gun": {"path": "res://assets/weapons/Pistol_5.fbx", "axis": Vector3(1, 0, 0), "side": Vector3(0, -1, 0), "len": 0.28, "grip": 0.25},
+	"sword": {"path": "res://assets/weapons/sword56.glb", "axis": Vector3(0, 1, 0), "side": Vector3(1, 0, 0)},
+	"rod": {"path": "res://assets/weapons/rod56.glb", "axis": Vector3(0, 1, 0), "side": Vector3(1, 0, 0)},
+	"gun": {"path": "res://assets/weapons/gun56.glb", "axis": Vector3(1, 0, 0), "side": Vector3(0, -1, 0)},
 }
 # 動きの使う区間 [開始秒, 終了秒]。構えや戻りが長い動きは、当たる瞬間がゲームの当たり判定と合うよう切り出す
 const CLIP_SEG := {
 	"ual1/Punch_Jab": [0.15, 0.7], "ual1/Punch_Cross": [0.3, 0.8], "ual2/Melee_Hook": [0.0, 0.47],
 	"ual1/Sword_Attack": [0.3, 1.2], "ual2/Sword_Regular_C": [0.0, 1.1], "ual2/Sword_Regular_A": [0.0, 0.43],
-	"ual2/Sword_Regular_B": [0.0, 0.53], "ual1/Spell_Simple_Shoot": [0.0, 0.5], "ual1/Pistol_Shoot": [0.0, 0.45],
+	"ual2/Sword_Regular_B": [0.0, 0.53], "ual1/Spell_Simple_Shoot": [0.0, 0.5], "ual1/Pistol_Shoot": [0.0, 0.45], "toba/dual_shoot": [0.0, 0.45],
 	"ual1/Roll": [0.0, 1.2],
 }
 static var _libs := {}
@@ -83,6 +88,20 @@ static var WEAPON_ROT := Vector3.ZERO
 var vrm: Node3D
 var ap: AnimationPlayer
 var _clip := ""
+var rigged := false
+var expr := ""            # 会話やイベントで表情を固定する時に入れる（EXPRの名前）
+const EXPR := {"normal": 0, "blink": 1, "angry": 2, "hurt": 3, "smile": 4, "talk": 5, "surprise": 6, "smirk": 7}
+var _face_mi: MeshInstance3D
+var _cloth: SpringBoneSimulator3D
+var _carry: SkeletonModifier3D
+var _short_skirt := false
+var _hair_wall: SpringBoneCollisionPlane3D
+var _lap_k := {}
+var _hair_lean := 0.0
+var _blink := 2.0
+var _face_now := 0
+var _last_pos := Vector3.INF
+static var force_vroid := false   # 見比べ用
 var _overlay: ShaderMaterial
 
 
@@ -90,11 +109,102 @@ func setup(char_id: String) -> Humanoid:
 	id = char_id
 	look = LOOKS.get(char_id, LOOKS["ren"])
 	_build()
-	if VRMS.has(char_id) and ResourceLoader.exists(VRMS[char_id]):
+	rigged = RIGGED.has(char_id) and ResourceLoader.exists(RIGGED[char_id] + ".glb") and not force_vroid and not OS.get_cmdline_user_args().has("--vroid")
+	if rigged or (VRMS.has(char_id) and ResourceLoader.exists(VRMS[char_id])):
 		_use_vrm(char_id)
 		return self
 	scale = Vector3.ONE * float(look.height)
 	return self
+
+# コンセプトアートの色に塗り替えた服・髪のテクスチャ（art_src/tools/vrm_recolor.py で作成）
+const RECOLOR := {
+	"ren": ["N00_007_01_Tops_01_CLOTH_01", "N00_001_02_Bottoms_01_CLOTH", "N00_000_Hair_00_HAIR"],
+	"john": ["N00_007_01_Tops_01_CLOTH_01", "N00_007_01_Tops_01_CLOTH_02"],
+	"sona": ["N00_000_Hair_00_HAIR", "N00_007_03_Tops_01_CLOTH_01", "N00_007_03_Tops_01_CLOTH_02", "N00_007_03_Tops_01_CLOTH_03", "N00_007_03_Tops_01_CLOTH_04", "N00_007_03_Tops_01_CLOTH_05"],
+}
+static var _recolor_cache := {}
+
+func _recolor(char_id: String) -> void:
+	for mi in vrm.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		for i in mesh.get_surface_count():
+			var m := mesh.surface_get_material(i) as ShaderMaterial
+			if m == null:
+				continue
+			for key in RECOLOR[char_id]:
+				if not m.resource_name.begins_with(key):
+					continue
+				var ck: String = char_id + "/" + key
+				if not _recolor_cache.has(ck):
+					var path := "res://assets/models/recolor/%s/%s.png" % [char_id, key]
+					if not ResourceLoader.exists(path):
+						continue
+					var tex: Texture2D = load(path)
+					var m2 := m.duplicate() as ShaderMaterial
+					m2.set_shader_parameter("_MainTex", tex)
+					if m2.get_shader_parameter("_ShadeTexture") != null:
+						m2.set_shader_parameter("_ShadeTexture", tex)
+					_recolor_cache[ck] = m2
+				(mi as MeshInstance3D).set_surface_override_material(i, _recolor_cache[ck])
+
+# トンマナ表の「影」「輪郭」に合わせたセルの見え方。VRoidの初期値は影がほぼ出ない（ShadeShift -0.6、グラデ）ので、
+# 影をくっきり2段に切り、影色は青紫寄りに、逆光の縁に暖色の光を入れ、輪郭は焦げ茶で少し太くする
+const CEL := {"cloth": {"shift": -0.1, "toony": 0.97, "shade": Color(0.52, 0.52, 0.8), "rim": 0.24, "ol": 1.45}, "hair": {"shift": -0.06, "toony": 0.97, "shade": Color(0.52, 0.5, 0.78), "rim": 0.12, "ol": 1.3}, "skin": {"shift": -0.34, "toony": 0.94, "shade": Color(0.9, 0.7, 0.74), "rim": 0.16, "ol": 1.05}}   # 画風C：影は紺寄り・2段をくっきり・線を太めに
+static var _cel_cache := {}
+
+func _cel_kind(n: String) -> String:
+	if "_EYE" in n or "FaceMouth" in n or "FaceBrow" in n or "FaceEyeline" in n or "FaceEyelash" in n:
+		return ""
+	if "_HAIR" in n:
+		return "hair"
+	if "_SKIN" in n:
+		return "skin"
+	if "CLOTH" in n or "Accessory" in n:
+		return "cloth"
+	return ""
+
+func _cel_set(m: ShaderMaterial, c: Dictionary) -> void:
+	var main = m.get_shader_parameter("_MainTex")
+	if main != null:
+		# 影色は「明るい色×影の色合い」で決める（モデルごとのばらつきをなくす）
+		m.set_shader_parameter("_ShadeTexture", main)
+	m.set_shader_parameter("_ShadeColor", c.shade)
+	m.set_shader_parameter("_ShadeShift", c.shift)
+	m.set_shader_parameter("_ShadeToony", c.toony)
+	m.set_shader_parameter("_RimColor", Color(1.0, 0.8, 0.58) * c.rim)
+	m.set_shader_parameter("_RimFresnelPower", 9.0)
+	m.set_shader_parameter("_RimLift", 0.0)
+	m.set_shader_parameter("_RimLightingMix", 1.0)
+	m.set_shader_parameter("_IndirectLightIntensity", 0.22)
+	m.set_shader_parameter("_OutlineColorMode", 1.0)
+	m.set_shader_parameter("_OutlineColor", Color(0.16, 0.09, 0.12))
+	m.set_shader_parameter("_OutlineLightingMix", 0.6)
+	var w = m.get_shader_parameter("_OutlineWidth")
+	if w != null:
+		m.set_shader_parameter("_OutlineWidth", float(w) * c.ol)
+
+func _cel_look(char_id: String) -> void:
+	for mi in vrm.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		for i in mesh.get_surface_count():
+			var m := (mi as MeshInstance3D).get_surface_override_material(i) as ShaderMaterial
+			if m == null:
+				m = mesh.surface_get_material(i) as ShaderMaterial
+			if m == null:
+				continue
+			var kind := _cel_kind(m.resource_name)
+			if kind == "":
+				continue
+			var ck := "%s/%d" % [char_id, m.get_instance_id()]
+			if not _cel_cache.has(ck):
+				var m2 := m.duplicate() as ShaderMaterial
+				_cel_set(m2, CEL[kind])
+				if m2.next_pass is ShaderMaterial:
+					var op := (m2.next_pass as ShaderMaterial).duplicate() as ShaderMaterial
+					_cel_set(op, CEL[kind])
+					m2.next_pass = op
+				_cel_cache[ck] = m2
+			(mi as MeshInstance3D).set_surface_override_material(i, _cel_cache[ck])
 
 func _use_vrm(char_id: String) -> void:
 	# コード製の体は隠し、関節（ピボット）と武器だけ残す。武器はVRMの手の骨に付け替える
@@ -105,11 +215,17 @@ func _use_vrm(char_id: String) -> void:
 				keep = true
 		if not keep:
 			mi.queue_free()
-	vrm = (load(VRMS[char_id]) as PackedScene).instantiate()
+	vrm = (load(RIGGED[char_id] + ".glb" if rigged else VRMS[char_id]) as PackedScene).instantiate()
 	add_child(vrm)
 	vrm.rotation_degrees.y = 180.0   # VRMは+Z向き、ゲームは-Z向き
-	if HIDE_SKIN.has(char_id):
-		_hide_skin(char_id)
+	if rigged:
+		_setup_rigged(char_id)
+	else:
+		if HIDE_SKIN.has(char_id):
+			_hide_skin(char_id)
+		if RECOLOR.has(char_id):
+			_recolor(char_id)
+		_cel_look(char_id)
 	var sk: Skeleton3D = vrm.find_children("*", "Skeleton3D", true, false)[0]
 	for side in [["RightHand", weapon], ["LeftHand", weapon_l]]:
 		if side[1] == null:
@@ -125,6 +241,8 @@ func _use_vrm(char_id: String) -> void:
 		var B := sk.get_bone_global_rest(bi).basis.orthonormalized()
 		var D := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
 		var sx := -1.0 if side[0] == "RightHand" else 1.0
+		if look.weapon == "gun":   # 銃口は指の向き、グリップは小指の側
+			D = Basis(Vector3(0, -sx, 0), Vector3(-sx, 0, 0), Vector3(0, 0, -1))
 		w.transform = Transform3D(B.inverse() * D * Basis.from_euler(WEAPON_ROT * PI / 180.0), B.inverse() * (WEAPON_POS * Vector3(sx, 1, 1)))
 	if WEAPON_MODELS.has(look.weapon):
 		for w in [weapon, weapon_l]:
@@ -139,12 +257,146 @@ func _use_vrm(char_id: String) -> void:
 			_libs[lib] = (src.get_node("AnimationPlayer") as AnimationPlayer).get_animation_library("")
 			src.free()
 		ap.add_animation_library(lib, _libs[lib])
+	if rigged and look.weapon == "gun":
+		if not _libs.has("toba"):
+			var al := AnimationLibrary.new()
+			al.add_animation("dual_shoot", _dual_shoot(vrm.find_children("*", "Skeleton3D", true, false)[0]))
+			_libs["toba"] = al
+		ap.add_animation_library("toba", _libs["toba"])
 	_overlay = ShaderMaterial.new()
 	_overlay.shader = preload("res://shaders/flash_overlay.gdshader")
 	for mi in vrm.find_children("*", "MeshInstance3D", true, false):
 		mi.material_overlay = _overlay
 	_mats.append(_overlay)
-	_tune_mtoon()
+	if not rigged:
+		_tune_mtoon()
+
+# 直接作ったモデル：1枚のアトラス＋専用トゥーン。コートの裾とケープは揺れ骨（足に当たって避ける）
+static var _rig_mats := {}
+func _setup_rigged(char_id: String) -> void:
+	var sk: Skeleton3D = vrm.find_children("*", "Skeleton3D", true, false)[0]
+	sk.name = "GeneralSkeleton"   # モーション集のトラックは %GeneralSkeleton:骨名 を指す
+	sk.owner = vrm
+	sk.unique_name_in_owner = true
+	sk.motion_scale = sk.get_bone_global_rest(sk.find_bone("Hips")).origin.y
+	if not _rig_mats.has(char_id):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/char_toon.gdshader")
+		m.set_shader_parameter("atlas", load(RIGGED[char_id] + "_atlas.png"))
+		m.set_shader_parameter("edge_light", 0.55)
+		m.set_shader_parameter("hair_rim", {"angie": Vector3(1.0, 0.42, 0.38), "sona": Vector3(1.0, 0.76, 0.5), "ren": Vector3(0.52, 0.27, 0.12)}.get(char_id, Vector3(1.0, 0.62, 0.2)))
+		if char_id in ["ren", "john"]:
+			m.set_shader_parameter("nose_z", Vector2(0.545, 0.655) if char_id == "ren" else Vector2(0.40, 0.60))
+		m.set_shader_parameter("faces", load(RIGGED[char_id] + "_faces.png"))
+		if ResourceLoader.exists(RIGGED[char_id] + "_iris.png"):   # 層に分けた顔
+			m.set_shader_parameter("layered", true)
+			m.set_shader_parameter("eye_v", EYE_V.get(char_id, 0.52))
+			m.set_shader_parameter("iris_tex", load(RIGGED[char_id] + "_iris.png"))
+			m.set_shader_parameter("lash_tex", load(RIGGED[char_id] + "_lash.png"))
+			m.set_shader_parameter("fshade", load(RIGGED[char_id] + "_fshade.png"))
+		var kit := ResourceLoader.exists(RIGGED[char_id] + "_eyei.png")   # 目だけ別の細かい絵
+		if kit:
+			m.set_shader_parameter("eyekit", true)
+			m.set_shader_parameter("skin_tint", Vector3(1.0, 0.92, 0.885))
+			m.set_shader_parameter("eye_v", EYE_V.get(char_id, 0.52))
+			m.set_shader_parameter("fshade", load(RIGGED[char_id] + "_fshade.png"))
+			for k: String in ["eyew", "eyel", "eyei"]:
+				m.set_shader_parameter(k, load(RIGGED[char_id] + "_" + k + ".png"))
+			if IRIS_AT.has(char_id):
+				m.set_shader_parameter("iris_at", IRIS_AT[char_id])
+			if char_id == "john": m.set_shader_parameter("eye_top", 155.0)
+		var o := ShaderMaterial.new()
+		o.shader = preload("res://shaders/char_ink.gdshader")
+		o.set_shader_parameter("atlas", load(RIGGED[char_id] + "_atlas.png"))
+		o.set_shader_parameter("hair_tint", 0.2)
+		m.next_pass = o
+		if kit:
+			m.set_shader_parameter("face_turn", 0.4)
+			o.set_shader_parameter("face_turn", 0.4)
+		if kit or ResourceLoader.exists(RIGGED[char_id] + "_lash.png"):
+			var br := ShaderMaterial.new()
+			br.shader = preload("res://shaders/char_brow.gdshader")
+			br.set_shader_parameter("eye_v", EYE_V.get(char_id, 0.52))
+			br.set_shader_parameter("eyekit", kit)
+			if char_id == "john": br.set_shader_parameter("eye_top", 155.0)
+			br.set_shader_parameter("face_turn", 0.4 if kit else 0.0)
+			br.set_shader_parameter("lash_tex", load(RIGGED[char_id] + ("_eyel.png" if kit else "_lash.png")))
+			o.next_pass = br
+		_rig_mats[char_id] = m
+	for mi in vrm.find_children("*", "MeshInstance3D", true, false):
+		mi.material_override = _rig_mats[char_id]
+		mi.extra_cull_margin = 0.6
+		_face_mi = mi
+	if look.weapon in ["sword", "rod"]:
+		_carry = preload("res://scripts/sword_carry.gd").new()
+		sk.add_child(_carry)
+		_carry.blade = weapon
+		if look.weapon == "rod":   # 杖は頭の飾りを後ろへ向けて脇に抱える（顔の前に来ない）
+			_carry.run_dir = Vector3(-0.02, -0.22, -0.97)
+	var sim := SpringBoneSimulator3D.new()
+	sk.add_child(sim)
+	_cloth = sim
+	var chains := []
+	for i in sk.get_bone_count():
+		var n := sk.get_bone_name(i)
+		if n.ends_with("_0") and (n.begins_with("Skirt") or n.begins_with("Cape")):
+			chains.append(n.trim_suffix("_0"))
+	sim.setting_count = chains.size()
+	for i in chains.size():
+		var last := 0
+		while sk.find_bone("%s_%d" % [chains[i], last + 1]) >= 0:
+			last += 1
+		# 移動そのものでは振られず、体の動きと風（external_force）でなびく。踏み込みで裾が飛んで消えるのを防ぐ
+		sim.set_center_from(i, SpringBoneSimulator3D.CENTER_FROM_NODE)
+		sim.set_center_node(i, sim.get_path_to(vrm))
+		sim.set_root_bone_name(i, chains[i] + "_0")
+		sim.set_end_bone_name(i, "%s_%d" % [chains[i], last])
+		var cape: bool = chains[i].begins_with("Cape")
+		var hr: bool = chains[i].begins_with("CapeH")   # 長い髪
+		sim.set_stiffness(i, (1.2 if hr else 2.4) if cape else 1.8)   # 裾は板のように張らず、腿を上げても膝から先が垂れる
+		sim.set_drag(i, 0.8)   # 速い振り向きで布が折れて裏返らないよう、勢いを強めに殺す
+		sim.set_gravity(i, (0.9 if hr else 0.55) if cape else 1.1)
+		if char_id == "nine" and chains[i].begins_with("Skirt") and chains[i].right(1).to_int() < 3:
+			sim.set_stiffness(i, 6.0)   # 前と横のスカートは太ももに乗せる。座っても走っても脚の上からずり落ちない
+			sim.set_gravity(i, 0.35)
+		sim.set_radius(i, 0.03)
+		sim.set_enable_all_child_collisions(i, not (char_id == "nine" and chains[i].begins_with("Skirt") and chains[i].right(1).to_int() < 3))
+	_short_skirt = char_id == "nine"
+	_blink = randf_range(0.8, 4.0)
+	var cols := [["LeftUpperLeg", "LeftLowerLeg", 0.105], ["RightUpperLeg", "RightLowerLeg", 0.105], ["LeftLowerLeg", "LeftFoot", 0.065], ["RightLowerLeg", "RightFoot", 0.065]]
+	if char_id == "john":   # ズボンが太いぶん、前垂れを外へ逃がす
+		for c in cols:
+			c[2] += 0.04
+	if char_id in ["angie", "nine"]:   # 長い髪が、後ろへ引いた腕と袖をよける
+		for c in cols:
+			c[2] += (0.05 if "Upper" in c[0] else 0.07) if char_id == "angie" else (0.03 if "Upper" in c[0] else 0.0)   # 長いスカートは布が多いぶん、脚を厚めによける
+		cols += [["LeftUpperArm", "LeftLowerArm", 0.085], ["RightUpperArm", "RightLowerArm", 0.085], ["LeftLowerArm", "LeftHand", 0.06], ["RightLowerArm", "RightHand", 0.06]]
+	for c in cols:
+		var a := sk.find_bone(c[0])
+		var ln := sk.get_bone_rest(sk.find_bone(c[1])).origin.length()
+		var col := SpringBoneCollisionCapsule3D.new()
+		col.radius = c[2]
+		col.height = ln + c[2] * 2.0
+		sim.add_child(col)
+		col.bone_name = c[0]
+		col.position_offset = Vector3(0, ln * 0.5, 0)   # 骨のY軸が先へ向く
+		if char_id == "nine" and "Arm" in c[0]:   # 短いスカートは腕に押させない（後ろ半分だけが動いて、前との境目が裂ける）
+			for i in chains.size():
+				if chains[i].begins_with("Skirt") and chains[i].right(1).to_int() >= 3:
+					var nx := sim.get_exclude_collision_count(i)
+					sim.set_exclude_collision_count(i, nx + 1)
+					sim.set_exclude_collision_path(i, nx, sim.get_path_to(col))
+	if char_id == "angie":   # 背中の長い髪は、胸の後ろの面より前へ回り込まない（肩の前の2房は別）
+		var pl := SpringBoneCollisionPlane3D.new()
+		sim.add_child(pl)
+		pl.bone_name = "Chest"
+		_hair_wall = pl
+		pl.rotation_offset = Quaternion(Vector3.RIGHT, -PI / 2)
+		pl.position_offset = Vector3(0, 0, -0.1)
+		for i in chains.size():
+			if not chains[i].begins_with("CapeHB"):
+				sim.set_exclude_collision_count(i, 1)
+				sim.set_exclude_collision_path(i, 0, sim.get_path_to(pl))
 
 # MToonの見た目をアライズ寄りに：やわらかい影の境目、暖色のリムライト、輪郭線を細く濃い影色に
 static var _tuned := {}
@@ -172,38 +424,126 @@ func _tune_mtoon() -> void:
 				np.set_shader_parameter("_OutlineColor", Color(0.22, 0.14, 0.18))
 				np.set_shader_parameter("_OutlineLightingMix", 0.6)
 
+# 表情とまばたき、移動の風で布をなびかせる
+func _rigged_tick(delta: float) -> void:
+	_blink -= delta
+	if _blink < -0.12:
+		_blink = randf_range(1.8, 5.0)
+	var f: int = EXPR.get(expr, 0)
+	if expr == "":
+		if anim.begins_with("atk") or anim in ["wave", "multi", "rise", "upper", "kick", "burst", "release"]: f = EXPR.angry
+		elif anim in ["hurt", "down"]: f = EXPR.hurt
+		elif anim in ["victory", "cheer"]: f = EXPR.smile
+		elif anim in ["talk", "sit_talk"]: f = EXPR.talk if fmod(Time.get_ticks_msec() * 0.001, 0.34) < 0.17 else 0
+	if _blink < 0.0 and f in [0, 5, 7]:
+		f = EXPR.blink
+	if f != _face_now:
+		_face_now = f
+		_face_mi.set_instance_shader_parameter("face_id", f)
+	# 頭の向きをシェーダーへ渡す（見る高さで目の傾きが崩れるのを戻すため）
+	var hs := _face_mi.get_parent() as Skeleton3D
+	if hs:
+		var hb := hs.find_bone("Head")
+		var hd := hs.get_bone_global_pose(hb).basis * hs.get_bone_global_rest(hb).basis.inverse()
+		_face_mi.set_instance_shader_parameter("head_up", hd * Vector3.UP)
+		_face_mi.set_instance_shader_parameter("head_fwd", hd * Vector3.BACK)
+		if _short_skirt:
+			_lap_skirt(hs, delta)
+	if delta <= 0.0:
+		return
+	var v := Vector3.ZERO if _last_pos == Vector3.INF else (global_position - _last_pos) / delta
+	_last_pos = global_position
+	var wind := (-v * 0.09).limit_length(0.8)
+	wind.y = clampf(wind.y, -0.3, 0.3)
+	_cloth.external_force = _cloth.external_force.lerp(wind, minf(1.0, delta * 6.0))
+
+# 短いスカートの前と横を、上がった太ももに沿わせる（立ち姿のまま広がった形で持ち上がると、座ったときに裾がめくれる）
+func _lap_skirt(hs: Skeleton3D, delta: float) -> void:
+	var snap := false
+	for sd in ["Left", "Right"]:
+		var leg := hs.find_bone(sd + "UpperLeg")
+		var dir := hs.get_bone_global_pose(leg).basis.y.normalized()
+		var k := smoothstep(0.05, 0.9, acos(clampf(-dir.y, -1.0, 1.0))) if dir.z > 0.0 else 0.0
+		if absf(k - _lap_k.get(sd, k)) > 4.0 * delta:   # 座る・立つなどで脚の向きが急に変わる間は、布が脚の中を通って追いかけないよう、揺れを仕切り直す
+			snap = true
+		_lap_k[sd] = k
+		for i in 3:
+			var b := hs.find_bone("Skirt%s%d_0" % [sd[0], i])
+			var rest := hs.get_bone_rest(b)
+			var out := (rest.basis * hs.get_bone_rest(b + 1).origin).normalized()   # 太ももから見た裾の向き
+			var side := (out - Vector3.UP * out.y).normalized()
+			var front := 1.0 if i < 2 else 0.65   # 上に来る房ほど、太ももの厚みぶん持ち上げる
+			hs.set_bone_pose_rotation(b, Quaternion.IDENTITY.slerp(Quaternion(out, (Vector3.UP + side * (-0.02 if i < 2 else 0.1)).normalized()), k) * rest.basis.get_rotation_quaternion())
+			hs.set_bone_pose_position(b, rest.origin + side * 0.085 * front * k)
+	if snap:
+		_cloth.reset()
+
+# 二丁拳銃の射撃：元のクリップは両手で1丁を持つ構えで腕が交差するので、足腰だけ借りて両腕を前へ伸ばした動きを作る
+func _dual_shoot(sk: Skeleton3D) -> Animation:
+	var an := (ap.get_animation("ual1/Pistol_Shoot") as Animation).duplicate(true) as Animation
+	var arms := ["Spine", "Chest", "UpperChest", "Neck", "Head"]
+	for sd in ["Left", "Right"]:
+		for b in ["Shoulder", "UpperArm", "LowerArm", "Hand"]: arms.append(sd + b)
+	var hips := sk.get_bone_rest(sk.find_bone("Hips")).basis.get_rotation_quaternion()
+	for i in range(an.get_track_count() - 1, -1, -1):
+		var bn := String(an.track_get_path(i).get_concatenated_subnames())
+		if bn == "Hips" and an.track_get_type(i) == Animation.TYPE_ROTATION_3D:
+			hips = an.rotation_track_interpolate(i, 0.0)
+		if bn in arms:
+			an.remove_track(i)
+	var pre := String(an.track_get_path(0).get_concatenated_names())
+	var put := func(bone: String, keys: Array) -> void:
+		var tr := an.add_track(Animation.TYPE_ROTATION_3D)
+		an.track_set_path(tr, NodePath(pre + ":" + bone))
+		for q in keys: an.rotation_track_insert_key(tr, q[0], q[1])
+	# 上半身は正面へ向け直す：腰のひねりを背骨で打ち消す
+	var root := Quaternion.IDENTITY
+	var up := sk.get_bone_parent(sk.find_bone("Hips"))
+	if up >= 0: root = sk.get_bone_global_rest(up).basis.get_rotation_quaternion()
+	var par := root * hips
+	for b in ["Spine", "Chest", "UpperChest"]:
+		var g := sk.get_bone_global_rest(sk.find_bone(b)).basis.get_rotation_quaternion()
+		put.call(b, [[0.0, par.inverse() * g]])
+		par = g
+	for b in ["Neck", "Head"]:
+		put.call(b, [[0.0, sk.get_bone_rest(sk.find_bone(b)).basis.get_rotation_quaternion()]])
+	for sd in ["Left", "Right"]:
+		var m := 1.0 if sd == "Left" else -1.0   # 骨格空間は +X が左、+Z が前
+		var sh := sk.get_bone_global_rest(sk.find_bone(sd + "Shoulder")).basis.get_rotation_quaternion()
+		put.call(sd + "Shoulder", [[0.0, sk.get_bone_rest(sk.find_bone(sd + "Shoulder")).basis.get_rotation_quaternion()]])
+		var dirs := {"UpperArm": Vector3(0.22 * m, -0.30, 1.0), "LowerArm": Vector3(-0.10 * m, 0.14, 1.0), "Hand": Vector3(0.0, 0.0, 1.0)}
+		var roll := {"UpperArm": 35.0, "LowerArm": 65.0, "Hand": 90.0}
+		var kick := {"UpperArm": 5.0, "LowerArm": 16.0, "Hand": 30.0}
+		var d0 := 0.0 if sd == "Right" else 0.09   # 右、左の順に撃つ
+		var ks := {"UpperArm": [], "LowerArm": [], "Hand": []}
+		for q in [[0.0, 0.0], [0.03 + d0, 0.0], [0.07 + d0, 1.0], [0.20 + d0, 0.15], [0.34 + d0, 0.0]]:
+			var pg := sh
+			for b in ["UpperArm", "LowerArm", "Hand"]:
+				var g0 := sk.get_bone_global_rest(sk.find_bone(sd + b)).basis.get_rotation_quaternion()
+				var dir: Vector3 = (dirs[b] as Vector3).normalized()
+				var g := Quaternion(Vector3.RIGHT, deg_to_rad(-kick[b] * q[1])) * Quaternion(dir, deg_to_rad(roll[b] * ROLL_SIGN * m)) * Quaternion(Vector3(m, 0, 0), dir) * g0
+				ks[b].append([q[0], pg.inverse() * g])
+				pg = g
+		for b in ks: put.call(sd + b, ks[b])
+	return an
+
+const ROLL_SIGN := -1.0
 func _model_weapon(w: Node3D, d: Dictionary) -> void:
 	if not ResourceLoader.exists(d.path):
 		return
 	for c in w.get_children():
 		if c is MeshInstance3D:
 			c.queue_free()
-	var inner := (load(d.path) as PackedScene).instantiate() as Node3D
-	var m := Node3D.new()   # 読み込んだモデルの元の変形(FBXの0.01倍など)を保つための入れ物
-	m.add_child(inner)
-	# モデル全体のAABB（入れ物の座標）
-	var bb := AABB()
-	var first := true
+	# 握りを原点にした実寸モデル（art_src/models/weap56）。向きだけ手の座標に合わせる
+	var m := (load(d.path) as PackedScene).instantiate() as Node3D
+	var mat := Creature._toon_mat("res://assets/weapons/weapons56_atlas.png")
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
-		var t := Transform3D.IDENTITY
-		var n: Node = mi
-		while n != m:
-			t = (n as Node3D).transform * t
-			n = n.get_parent()
-		var b: AABB = t * (mi as MeshInstance3D).get_aabb()
-		bb = b if first else bb.merge(b)
-		first = false
+		(mi as MeshInstance3D).material_override = mat
 	var a: Vector3 = d.axis
 	var sd: Vector3 = d.side
-	var ext := absf(bb.size.dot(a))
-	var k: float = d.len / ext
 	var src := Basis(a, sd, a.cross(sd))
 	var dst := Basis(Vector3(0, -1, 0), Vector3(0, 0, 1), Vector3(0, -1, 0).cross(Vector3(0, 0, 1)))
-	var B := dst * src.inverse()
-	var c := bb.get_center()
-	var butt := c.dot(a) - ext * 0.5
-	var p0 := c - a * c.dot(a) + a * (butt + ext * float(d.grip))
-	m.transform = Transform3D(B.scaled(Vector3.ONE * k), -(B * p0) * k)
+	m.transform = Transform3D(dst * src.inverse(), Vector3.ZERO)
 	w.add_child(m)
 
 func _hide_skin(char_id: String) -> void:
@@ -226,6 +566,15 @@ func _hide_skin(char_id: String) -> void:
 	body.set_surface_override_material(0, _skin_cache[char_id])
 
 func _vrm_anim() -> void:
+	if _hair_wall:   # 走りは胸が前へ傾くので、壁を起こして髪を自然に垂らす
+		_hair_lean = lerpf(_hair_lean, 0.7 if run > 0.1 and anim == "idle" else 0.0, 1.0 - exp(-get_process_delta_time() * 8.0))
+		_hair_wall.rotation_offset = Quaternion(Vector3.RIGHT, -PI / 2 - _hair_lean)
+	if _carry:
+		var free: bool = anim == "idle" or not CLIPS.has(anim)
+		var k := 1.0 - exp(-get_process_delta_time() * (12.0 if free else 30.0))
+		_carry.run_w = lerpf(_carry.run_w, 1.0 if free and run > 0.1 else 0.0, k)
+		_carry.idle_w = lerpf(_carry.idle_w, 1.0 if free and run <= 0.1 and not stance and look.weapon == "sword" else 0.0, k)
+		_carry.phase = t * 12.0
 	var c := ""
 	var speed := 1.0
 	if anim == "idle" or not CLIPS.has(anim):
@@ -236,7 +585,7 @@ func _vrm_anim() -> void:
 	else:
 		c = CLIPS[anim]
 		var n := int(anim.right(1)) if anim.right(1).is_valid_int() else 1
-		if look.weapon == "gun" and anim.begins_with("atk"): c = "ual1/Pistol_Shoot"
+		if look.weapon == "gun" and (anim.begins_with("atk") or anim == "shoot"): c = "toba/dual_shoot" if ap.has_animation("toba/dual_shoot") else "ual1/Pistol_Shoot"
 		if look.weapon == "fists" and anim.begins_with("atk"): c = ["ual1/Punch_Jab", "ual1/Punch_Cross", "ual2/Melee_Hook", "ual1/Punch_Cross"][clamp(n - 1, 0, 3)]
 		if look.weapon == "rod" and anim.begins_with("atk"): c = "ual1/Spell_Simple_Shoot"
 		if look.weapon == "fists":
@@ -248,9 +597,13 @@ func _vrm_anim() -> void:
 			speed = clamp((seg[1] - seg[0]) / anim_len, 0.6, 3.5)
 	if not ap.has_animation(c):
 		return
+	# 溜め→振り抜き→残心：近接の攻撃クリップは、始めと終わりをゆっくり、真ん中を速く回す（全体の長さは同じ）
+	var swing: bool = anim_len > 0.0 and anim != "cast" and anim != "dodge" and look.weapon in ["sword", "fists"]
+	ap.speed_scale = 1.0 - 0.45 * cos(TAU * clamp(anim_t / anim_len, 0.0, 1.0)) if swing else 1.0
 	if c != _clip or (anim != "idle" and anim_t < 0.02):
+		var was_swing := _clip != "" and CLIP_SEG.has(_clip) and anim == "idle"
 		_clip = c
-		ap.play(c, 0.06 if anim != "idle" else 0.12, speed)
+		ap.play(c, 0.06 if anim != "idle" else (0.24 if was_swing else 0.12), speed)
 		if anim != "idle" and CLIP_SEG.has(c):
 			ap.seek(CLIP_SEG[c][0], true)
 
@@ -438,6 +791,8 @@ func _process(delta: float) -> void:
 			m.set_shader_parameter("flash", flash * 0.4)
 	if vrm:
 		_vrm_anim()
+		if rigged:
+			_rigged_tick(delta)
 	else:
 		_pose(delta)
 

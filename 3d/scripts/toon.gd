@@ -7,6 +7,20 @@ static var _outline: Shader = preload("res://shaders/outline.gdshader")
 static var _add: Shader = preload("res://shaders/additive.gdshader")
 static var _cache := {}
 
+# 岩・石材：手描きテクスチャを貼ったトゥーン材質（共通）
+static var _rock_painted: ShaderMaterial
+static func rock_mat() -> ShaderMaterial:
+	if _rock_painted == null:
+		_rock_painted = mat(Color(0.7, 0.67, 0.62), 0.01)
+		_rock_painted.set_shader_parameter("paint_tex", load("res://assets/painted/rock.png"))
+		_rock_painted.set_shader_parameter("paint", 1.0)
+		_rock_painted.set_shader_parameter("paint_scale", 0.17)
+		_rock_painted.set_shader_parameter("facet", 1.0)
+		_rock_painted.set_shader_parameter("stone_gain", Vector3.ONE if Look.is_pc() else Vector3(1.48, 1.52, 1.6))
+		_rock_painted.set_shader_parameter("rim", 0.08)
+		_rock_painted.set_shader_parameter("shade", Color(0.62, 0.6, 0.8))
+	return _rock_painted
+
 static func mat(c: Color, outline := 0.012, glow := 0.0, rim := 0.28) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _toon
@@ -30,6 +44,16 @@ static func add_mat(c: Color, shape := 0, alpha := 1.0) -> ShaderMaterial:
 	m.set_shader_parameter("color", c)
 	m.set_shader_parameter("shape", shape)
 	m.set_shader_parameter("alpha", alpha)
+	return m
+
+# 画風Cの平塗りエフェクト。shape は shaders/fx_graphic.gdshader
+static func fx_mat(c: Color, shape := 1, alpha := 1.0) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/fx_graphic.gdshader")
+	m.set_shader_parameter("color", c)
+	m.set_shader_parameter("shape", shape)
+	m.set_shader_parameter("alpha", alpha)
+	m.set_shader_parameter("seed", randf())
 	return m
 
 static func sphere(r: float, rings := 10, segs := 16) -> SphereMesh:

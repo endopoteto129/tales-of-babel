@@ -8,7 +8,12 @@ uniform vec4 foam : source_color = vec4(0.92, 0.97, 1.0, 1.0);
 uniform float shore = 3.8;   // 水際の距離(m)
 uniform float flow = 0.7;
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// 整数の計算で乱数を作る。sin を使う式はGPUによって隣のマスと値がずれ、地面に四角い境目が出る
+float hash(vec2 p) {
+	uvec2 q = uvec2(ivec2(floor(p + 0.5))) * uvec2(1597334673u, 3812015801u);
+	uint n = (q.x ^ q.y) * 1597334673u;
+	return float(n >> 8u) / 16777216.0;
+}
 float noise(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
@@ -34,7 +39,7 @@ void fragment() {
 
 void light() {
 	float lit = smoothstep(0.05, 0.2, dot(NORMAL, LIGHT)) * ATTENUATION;
-	DIFFUSE_LIGHT += mix(vec3(0.6, 0.66, 0.8), vec3(1.0), lit) * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += mix(vec3(0.6, 0.66, 0.8), vec3(1.0), lit) * LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION);   // 点光源は影色の底上げも距離で消す（範囲の端で四角く切れないように）
 	// 太陽のきらめき（硬いハイライト）
 	vec3 hlf = normalize(LIGHT + VIEW);
 	SPECULAR_LIGHT += step(0.995, dot(NORMAL, hlf)) * LIGHT_COLOR * 0.6;

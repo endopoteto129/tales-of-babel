@@ -1,48 +1,126 @@
-# タイトル画面（サンプル用の簡易版）
+# タイトル画面：「物語」と「バトル体験版」を大きな札で選ぶ。
+# 画面の大きさや縦横比が変わっても切れないよう、中央の縦並び（コンテナ）で組む
 extends Control
 
+const ITEMS := [
+	["物語を始める", "第1層「塔の草原」を探索。レン1人で、ガイドつきの戦闘から", "res://scenes/field.tscn"],
+	["バトル体験版", "仲間4人を R1 でどんどん交代しながら戦う（AG 3段・3連戦）", "res://scenes/battle.tscn"],
+]
+var sel := 0
+var cards: Array = []
+var fb: Font = preload("res://assets/fonts/NotoSansJP-Bold.ttf")
+
+func _lbl(text: String, size: int, col: Color, outline := 0) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", fb)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	if outline > 0:
+		l.add_theme_color_override("font_outline_color", Color(0.25, 0.12, 0.08))
+		l.add_theme_constant_override("outline_size", outline)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = Color(0.05, 0.05, 0.12)
+	# 親が Control ではない（main の Node の子）ので、アンカーは効かない。画面の大きさを自分で合わせる
+	position = Vector2.ZERO
+	size = get_viewport_rect().size
+	get_viewport().size_changed.connect(func(): size = get_viewport_rect().size)
+	# 背景：第1層のキーアート（画面いっぱいに切り抜き）
+	var bg := TextureRect.new()
+	bg.texture = load("res://assets/ui/title_bg.jpg")
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
-	var fb: Font = load("res://assets/fonts/NotoSansJP-Bold.ttf")
-	var t := Label.new()
-	t.text = "テイルズ オブ バベル"
-	t.add_theme_font_override("font", fb)
-	t.add_theme_font_size_override("font_size", 72)
-	t.add_theme_color_override("font_color", Color(1, 0.92, 0.7))
-	t.add_theme_color_override("font_outline_color", Color(0.3, 0.15, 0.1))
-	t.add_theme_constant_override("outline_size", 12)
-	t.set_anchors_preset(Control.PRESET_CENTER)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.position = Vector2(-400, -160)
-	t.custom_minimum_size = Vector2(800, 0)
-	add_child(t)
-	var s := Label.new()
-	s.text = "3D 試作 ― 第1層の草原フィールドと戦闘"
-	s.add_theme_font_size_override("font_size", 22)
-	s.set_anchors_preset(Control.PRESET_CENTER)
-	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	s.position = Vector2(-500, -50)
-	s.custom_minimum_size = Vector2(1000, 0)
-	add_child(s)
-	var h := Label.new()
-	h.text = "Enter / クリック / Aボタン：草原フィールドから始める　　B キー：バトルサンプル(3連戦)だけ遊ぶ\n\nフィールド：移動 WASD　焚き火で Enter　敵の群れに触れると戦闘\n戦闘：移動 WASD　攻撃 J　術技 K・L・U　回避 Space\n仲間のブースト攻撃 1〜4　キャラ交代 C　ロック切替 Tab　連携フィニッシュ F\nカメラ：クリックでマウス操作（Escで解除）、Q・E でも回せる"
-	h.add_theme_font_size_override("font_size", 20)
-	h.add_theme_color_override("font_color", Color(0.85, 0.88, 1.0))
-	h.set_anchors_preset(Control.PRESET_CENTER)
-	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	h.position = Vector2(-500, 30)
-	h.custom_minimum_size = Vector2(1000, 0)
-	add_child(h)
+	# 右側を少し暗くして、ロゴと項目を読みやすく
+	var shade := TextureRect.new()
+	var gt := GradientTexture2D.new()
+	var gr := Gradient.new()
+	gr.set_color(0, Color(0.06, 0.07, 0.2, 0.0)); gr.set_color(1, Color(0.06, 0.07, 0.2, 0.92))
+	gt.gradient = gr; gt.fill_from = Vector2(0.38, 0); gt.fill_to = Vector2(0.85, 0)
+	shade.texture = gt
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(shade)
+	var right := VBoxContainer.new()
+	right.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	right.anchor_left = 0.46
+	right.offset_right = -48
+	right.alignment = BoxContainer.ALIGNMENT_CENTER
+	right.add_theme_constant_override("separation", 12)
+	add_child(right)
+	var logo := TextureRect.new()
+	logo.texture = load("res://assets/ui/title_logo.png")
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.custom_minimum_size = Vector2(0, 210)
+	right.add_child(logo)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 18)
+	right.add_child(gap)
+	for i in ITEMS.size():
+		# 枠は描かず、文字と赤い線だけ。説明は選んでいる項目の下にだけ出す
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		card.custom_minimum_size = Vector2(460, 0)
+		card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 2)
+		card.add_child(box)
+		var head := _lbl(ITEMS[i][0], 30, Color.WHITE, 0)
+		head.name = "head"
+		box.add_child(head)
+		var bar := ColorRect.new()
+		bar.name = "bar"
+		bar.color = Color(0.86, 0.2, 0.24)
+		bar.custom_minimum_size = Vector2(150, 3)
+		bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(bar)
+		var sub := _lbl(ITEMS[i][1], 15, Color(1.0, 0.96, 0.86))
+		sub.name = "sub"
+		sub.custom_minimum_size = Vector2(0, 26)
+		box.add_child(sub)
+		card.gui_input.connect(func(ev: InputEvent):
+			if ev is InputEventMouseButton and ev.pressed:
+				_go(i))
+		card.mouse_entered.connect(func():
+			sel = i
+			_refresh())
+		right.add_child(card)
+		cards.append(card)
+	var help := _lbl("↑↓ 選ぶ　　× 決定", 15, Color(1.0, 0.96, 0.86, 0.8))
+	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	help.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	help.offset_top = -44
+	help.offset_bottom = -18
+	help.offset_right = -48
+	add_child(help)
+	_refresh()
 	Game.bgm("title", -10)
 
+func _refresh() -> void:
+	for i in cards.size():
+		var on := i == sel
+		var box := cards[i].get_child(0) as VBoxContainer
+		box.get_node("bar").modulate.a = 1.0 if on else 0.0
+		box.get_node("sub").modulate.a = 1.0 if on else 0.0
+		box.get_node("head").add_theme_color_override("font_color", Color(1.0, 0.97, 0.88) if on else Color(1.0, 0.97, 0.88, 0.55))
+
 func _input(ev: InputEvent) -> void:
-	if ev is InputEventKey and ev.pressed and ev.physical_keycode == KEY_B:
-		Game.sfx("confirm")
-		get_tree().change_scene_to_file("res://scenes/battle.tscn")
-	elif ev.is_action_pressed("confirm") or (ev is InputEventMouseButton and ev.pressed):
-		Game.sfx("confirm")
-		get_tree().change_scene_to_file("res://scenes/field.tscn")
+	if ev.is_action_pressed("move_up") or ev.is_action_pressed("move_down"):
+		sel = (sel + 1) % ITEMS.size()
+		Game.sfx("select", -10)
+		_refresh()
+	elif ev is InputEventKey and ev.pressed and ev.physical_keycode == KEY_B:
+		_go(1)
+	elif ev.is_action_pressed("confirm"):
+		_go(sel)
+
+func _go(i: int) -> void:
+	Game.sfx("confirm")
+	Game.encounter = {}
+	set_process_input(false)
+	get_tree().change_scene_to_file(ITEMS[i][2])

@@ -89,22 +89,21 @@ func _key(action: String, keys: Array, pads: Array = []) -> void:
 		var j := InputEventJoypadButton.new(); j.button_index = b; InputMap.action_add_event(action, j)
 
 func _setup_inputs() -> void:
-	_key("attack", [KEY_J], [JOY_BUTTON_X])
-	_key("arte1", [KEY_K], [JOY_BUTTON_B])
-	_key("arte2", [KEY_L], [JOY_BUTTON_Y])
-	_key("arte3", [KEY_U], [JOY_BUTTON_RIGHT_SHOULDER])
-	_key("dodge", [KEY_SPACE], [JOY_BUTTON_A])
-	_key("boost1", [KEY_1], [JOY_BUTTON_DPAD_UP])
-	_key("boost2", [KEY_2], [JOY_BUTTON_DPAD_RIGHT])
-	_key("boost3", [KEY_3], [JOY_BUTTON_DPAD_DOWN])
-	_key("boost4", [KEY_4], [JOY_BUTTON_DPAD_LEFT])
-	_key("switch", [KEY_C], [JOY_BUTTON_LEFT_SHOULDER])
-	_key("strike", [KEY_F], [JOY_BUTTON_RIGHT_STICK])
-	_key("lock", [KEY_TAB], [JOY_BUTTON_LEFT_STICK])
+	# PS4コントローラー（Godot のボタン名：X=□ A=× B=○ Y=△）
+	_key("attack", [KEY_J], [JOY_BUTTON_X])                 # □ 通常攻撃（当てると AG がたまる）
+	_key("arte", [KEY_K, KEY_I], [JOY_BUTTON_Y])            # △ 術技（AG 1段で1つ。連打でつなぐ）
+	_key("dodge", [KEY_SPACE], [JOY_BUTTON_A])              # × 回避（ジャスト回避で AG 最大）
+	_key("switch", [KEY_C, KEY_L], [JOY_BUTTON_RIGHT_SHOULDER])     # R1 仲間と交代（交代攻撃）
+	_key("strike", [KEY_F, KEY_U], [JOY_BUTTON_LEFT_SHOULDER])      # L1 連携フィニッシュ
+	_key("lock", [KEY_TAB], [JOY_BUTTON_RIGHT_STICK])       # R3 ロックオン
+	# 以前の操作（AI の内部用。プレイヤーには割り当てない）
+	for a in ["arte1", "arte2", "arte3", "boost1", "boost2", "boost3", "boost4"]:
+		if not InputMap.has_action(a):
+			InputMap.add_action(a, 0.25)
 	_key("cam_left", [KEY_Q], [])
 	_key("cam_right", [KEY_E], [])
 	_key("pause", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START])
-	_key("confirm", [KEY_ENTER, KEY_J, KEY_SPACE], [JOY_BUTTON_A])
+	_key("confirm", [KEY_ENTER, KEY_J, KEY_SPACE], [JOY_BUTTON_A, JOY_BUTTON_B])
 	_key("restart", [KEY_R], [JOY_BUTTON_BACK])
 
 func move_vector() -> Vector2:
@@ -134,6 +133,10 @@ func sfx(id: String, vol := -4.0, pitch := 1.0) -> void:
 			p.stream = load(path); p.volume_db = vol; p.pitch_scale = pitch; p.play(); return
 
 func portrait(id: String, face: String) -> Texture2D:
+	# 設定画から描いた顔（トンマナ統一）。表情差分ができるまでは1枚を使う
+	var cp := "res://assets/ui/portraits/%s.png" % id
+	if ResourceLoader.exists(cp):
+		return load(cp)
 	for f in [face, "normal"]:
 		var path := "res://assets/portraits/%s/%s.png" % [id, f]
 		if f != "" and ResourceLoader.exists(path):

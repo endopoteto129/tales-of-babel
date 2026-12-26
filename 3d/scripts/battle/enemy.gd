@@ -212,7 +212,7 @@ func _make_telegraph(a: Dictionary) -> void:
 		var beam := MeshInstance3D.new()
 		var cy := CylinderMesh.new(); cy.top_radius = 0.22; cy.bottom_radius = 0.4; cy.height = 9.0; cy.cap_top = false; cy.cap_bottom = false
 		beam.mesh = cy
-		var bm := Toon.add_mat(Color(1.0, 0.4, 0.28), 6, 0.45)
+		var bm := Toon.fx_mat(Color(1.0, 0.25, 0.22), 11)
 		beam.material_override = bm
 		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		tele.add_child(beam)
@@ -221,7 +221,8 @@ func _make_telegraph(a: Dictionary) -> void:
 		var ring := MeshInstance3D.new()
 		var rq := QuadMesh.new(); rq.size = Vector2.ONE * float(a.size) * 2.2
 		ring.mesh = rq
-		var rm := Toon.add_mat(Color(1.0, 0.5, 0.35), 2)
+		var rm := Toon.fx_mat(Color(1.0, 0.25, 0.22), 2)
+		rm.set_shader_parameter("thick", clampf(1.6 / rq.size.x, 0.08, 1.0))
 		ring.material_override = rm
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		tele.add_child(ring)
@@ -362,15 +363,16 @@ func _cancel_attack() -> void:
 		_clear_tele()
 
 # 被弾
-func on_hit(dmg: int, kb: Vector3, launch: float, cls: String) -> void:
+func on_hit(dmg: int, kb: Vector3, launch: float, cls: String, brk := 0.0) -> void:
 	hp = max(0, hp - dmg)
 	combo_taken += 1
 	combo_timer = 1.6
 	body.hit_flash(Color(1.0, 0.92, 0.85))
 	var heavy := cls == "heavy"
 	if armor > 0.0 and armor_broken <= 0.0:
-		armor = max(0.0, armor - (4.0 if heavy else 1.2))
-		if data.get("boss", false) and armor <= 0.0:
+		# ブレイクゲージ：術技・交代攻撃だけが削る（通常攻撃は 0）
+		armor = max(0.0, armor - brk)
+		if armor <= 0.0:
 			break_armor(false)
 		vel += kb * 0.15
 	else:
@@ -392,9 +394,7 @@ func break_armor(by_boost: bool) -> void:
 	armor_broken = 10.0 if not data.get("boss", false) else 7.0
 	down = 2.5 if not data.get("boss", false) else 3.5
 	_cancel_attack()
-	battle.popup("BREAK!", Color(1.0, 0.8, 0.3), center())
-	Game.sfx("shatter", -4)
-	HitFeel.hit("crit", [self], 0)
+	battle.on_break(self)
 
 func shoot_down() -> void:
 	shot_down = 6.0

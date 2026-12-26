@@ -10,6 +10,16 @@ static var grass_clear: Array = []
 # フィールドの起伏：(x, z) -> 高さ。空なら平地（戦闘場）
 # 小物（草花も含む）を一切置かない円 [Vector2, 半径]。草は生える（高台の上など）
 static var prop_clear: Array = []
+# 木・岩・茂みを置いてよい所（フィールドが道の外だけに絞る）
+static var solid_ok: Callable
+# 踏み固められた道（0〜1）。フィールドが渡すと、地面の土の筋と草の薄さに使う（戦闘場の中央の土の広場は消す）
+static var trail: Callable
+static var trail_tex: Texture2D
+static var grass_h: Callable
+const TRAIL_HALF := 56.0
+# 戦闘場の景色。meadow=花の草原、wood=森、court=遺跡の石畳、rocks=岩場、lair=巨獣の住みか
+static var theme := "meadow"
+static var battle_ring := false   # 戦闘場：輪の中の草を短くして足元を見せる
 static var height: Callable = Callable()
 # 層ごとの空気（環境・太陽の色）を上書きする関数 (Environment, DirectionalLight3D)。戦闘場にも引き継ぐ
 static var mood: Callable = Callable()
@@ -87,19 +97,37 @@ static func build(root: Node3D) -> void:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 		sun.light_angular_distance = 1.5
 		sun.directional_shadow_max_distance = 80.0
+		sun.light_volumetric_fog_energy = 0.6   # 木の影が霧の粗い格子で地面に四角く出るのを抑える
 	if Look.is_pc():
 		Look.setup_env(e, sun)
+	else:
+		# Web版も手描きの空（塔の内壁）を出す
+		var ssm := ShaderMaterial.new()
+		ssm.shader = load("res://shaders/sky.gdshader")
+		ssm.set_shader_parameter("pano", load("res://assets/painted/sky_f1.png"))
+		ssm.set_shader_parameter("use_pano", 1.0)
+		ssm.set_shader_parameter("pano_turn", 0.67)
+		sky.sky_material = ssm
+		sun.light_color = Color(1.0, 0.85, 0.66)
+		e.fog_light_color = Color(0.64, 0.68, 0.88)
+		e.fog_sky_affect = 0.1
+	# 画質の切り分け用（テストのみ）
+	var ua := OS.get_cmdline_user_args()
+	if "--no_vfog" in ua: e.volumetric_fog_enabled = false
+	if "--no_ssil" in ua: e.ssil_enabled = false
+	if "--no_ssao" in ua: e.ssao_enabled = false
 	if mood.is_valid():
 		mood.call(e, sun)
 	root.add_child(sun)
 	_ground(root)
 	_grass(root)
-	_stones(root)
 	_trees(root)
+	_stones(root)   # 木を先に：蔦が木の葉の素材を使う
+	if not trail.is_valid():
+		preload("res://scripts/lair.gd").dress(root, theme)
 	_tower(root)
 	if Look.is_pc():
 		_mountains(root)
-		_spire(root)
 	_motes(root)
 
 static func _ground(root: Node3D) -> void:
@@ -114,8 +142,23 @@ static func _ground(root: Node3D) -> void:
 	mi.mesh = pm
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/ground.gdshader")
+	_paint_ground(m)
+	if theme == "lair" or theme == "court":
+		m.set_shader_parameter("dirt_in", 11.5)
+		m.set_shader_parameter("dirt_out", 18.0)
+	if theme == "court":
+		m.set_shader_parameter("pave", 1.0)
+	m.set_shader_parameter("flags", {"wood": 0.45, "rocks": 0.3, "lair": 0.0}.get(theme, 0.8))
 	mi.material_override = m
 	root.add_child(mi)
+
+# コンセプトアートの手描きテクスチャを地面に貼る
+static func _paint_ground(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("grass_tex", load("res://assets/painted/grass.png"))
+	m.set_shader_parameter("path_tex", load("res://assets/painted/path.png"))
+	m.set_shader_parameter("rock_tex", load("res://assets/painted/rock.png"))
+	m.set_shader_parameter("use_paint", 1.0)
+	m.set_shader_parameter("stone_gain", Vector3.ONE if Look.is_pc() else Vector3(1.40, 1.47, 1.66))
 
 # 起伏のある地面：中央 ±54m を 0.5m 格子の高さ場で、その外は平らな帯で囲む
 static func _ground_hf(root: Node3D) -> void:
@@ -159,6 +202,13 @@ static func _ground_hf(root: Node3D) -> void:
 	mi.mesh = st.commit()
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/ground.gdshader")
+	_paint_ground(m)
+	if trail_tex:
+		m.set_shader_parameter("trail_mask", trail_tex)
+		m.set_shader_parameter("use_trail", 1.0)
+		m.set_shader_parameter("trail_half", TRAIL_HALF)
+		m.set_shader_parameter("rock_hi", 0.5)
+		m.set_shader_parameter("rock_lo", 0.3)
 	mi.material_override = m
 	root.add_child(mi)
 
@@ -224,10 +274,10 @@ static func _tuft(blades: int, seed: int) -> Mesh:
 	trng.seed = seed
 	for k in blades:
 		var off := Vector3(trng.randf_range(-0.13, 0.13), 0, trng.randf_range(-0.13, 0.13))
-		var hb := trng.randf_range(0.65, 1.2)
+		var hb := trng.randf_range(0.7, 1.45)
 		var b := Basis(Vector3.UP, trng.randf() * TAU).scaled(Vector3(1, hb, 1))
-		b = Basis(Vector3(off.z, 0, -off.x).normalized() if off.length() > 0.01 else Vector3.RIGHT, trng.randf_range(0.05, 0.3)) * b
-		_blade(st, Transform3D(b, off), 0.04 if blades > 3 else 0.06)
+		b = Basis(Vector3(off.z, 0, -off.x).normalized() if off.length() > 0.01 else Vector3.RIGHT, trng.randf_range(0.12, 0.45)) * b   # 外へしなる柔らかい葉
+		_blade(st, Transform3D(b, off), 0.062 if blades > 3 else 0.085)
 	return st.commit()
 
 static func _grass_pc(root: Node3D) -> void:
@@ -239,6 +289,7 @@ static func _grass_pc(root: Node3D) -> void:
 	fn.seed = 5
 	fn.frequency = 0.06
 	var cell := 12.0
+	var bare := 8.0 if theme == "lair" or theme == "court" else 0.0   # 土の広場が広いぶん、草を外へ
 	for gx in range(-6, 6):
 		for gz in range(-6, 6):
 			var c0 := Vector2(gx * cell, gz * cell)
@@ -246,7 +297,7 @@ static func _grass_pc(root: Node3D) -> void:
 			if cc.length() > 68.0:
 				continue
 			# 戦闘の輪(半径26m以内)はカメラが低く手前の地面が見えやすいので、少し密に
-			var tries := int(cell * cell * (11.0 if cc.length() < 26.0 else 8.0))
+			var tries := int(cell * cell * (7.5 if cc.length() < 26.0 else 5.5))
 			var xs: Array = []
 			for i in tries:
 				var p := c0 + Vector2(rng.randf() * cell, rng.randf() * cell)
@@ -254,7 +305,15 @@ static func _grass_pc(root: Node3D) -> void:
 				if r > 64.0:
 					continue
 				var skip := false
-				var edge := smoothstep(6.3, 10.0, r)   # 土の広場の縁ほど低く（境目をなじませる）
+				var edge := smoothstep(6.3 + bare, 10.0 + bare, r) if not trail.is_valid() else 1.0   # 土の広場の縁ほど低く（境目をなじませる）
+				if trail.is_valid():
+					var tv: float = trail.call(p.x, p.y)
+					if tv > 0.5 or rng.randf() < tv * 1.4:
+						continue   # 道の上は草なし、縁で段階的に生える
+					edge = 1.0 - tv * 0.75
+					# 歩く所（道と広場）は草を低めに：足元とキャラが草に埋もれないように
+					if grass_h.is_valid():
+						edge *= float(grass_h.call(p.x, p.y))
 				for z in grass_clear:
 					var dz: float = p.distance_to(z[0])
 					if dz < z[1] and rng.randf() > smoothstep(z[1] - 1.0, z[1], dz):
@@ -262,11 +321,26 @@ static func _grass_pc(root: Node3D) -> void:
 					edge = min(edge, smoothstep(z[1] - 1.0, z[1] + 2.0, dz))
 				if skip or not placeable(p.x, p.y):
 					continue
+				# 岩肌（急斜面）には草を生やさない：崖の面に草がまばらに刺さって見えるため
+				if trail.is_valid():
+					var hc := h(p.x, p.y)
+					if max(abs(h(p.x + 0.4, p.y) - hc), abs(h(p.x, p.y + 0.4) - hc)) > 0.4:
+						continue
 				# 土の広場(半径約7m)の縁は確率で薄くする
-				if r < 9.5 and rng.randf() > smoothstep(6.3, 9.5, r):
+				if not trail.is_valid() and r < 9.5 + bare and rng.randf() > smoothstep(6.3 + bare, 9.5 + bare, r):
 					continue
 				var cl := (fn.get_noise_2d(p.x, p.y) + 1.0) * 0.5
+				# フィールドでは草の密度にムラ（均一な水玉模様にしない）：大きなノイズで疎な所をつくる
+				if trail.is_valid():
+					var dn := (fn.get_noise_2d(p.x * 0.35 + 91.0, p.y * 0.35 - 37.0) + 1.0) * 0.5
+					# 疎な所は地面がのぞく（0）〜濃い所（1）まで、強弱をはっきり
+					if rng.randf() > smoothstep(0.32, 0.6, dn):
+						continue
 				var hs: float = lerp(0.75, 1.45, smoothstep(0.25, 0.75, cl)) * (0.85 if r < 21.0 else 1.0) * lerp(0.35, 1.0, edge)
+				if battle_ring:
+					hs *= lerp(0.38, 1.0, smoothstep(15.0, 21.0, r))
+				elif trail.is_valid():
+					hs *= 1.3   # フィールドはキーアートのような長く柔らかい草（道の上は上で間引き済み）
 				var sc := rng.randf_range(0.8, 1.25)
 				var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * hs * rng.randf_range(0.85, 1.2), sc))
 				xs.append([Transform3D(b, Vector3(p.x, h(p.x, p.y), p.y)), Color(rng.randf(), rng.randf(), 0)])
@@ -299,21 +373,11 @@ static func _grass_pc(root: Node3D) -> void:
 const NAT := "res://assets/nature/"
 const WIND_MATS := ["Leaves", "Leaf", "Grass", "Flower", "Fern", "Plant", "Clover", "Bush"]
 static var _wind_cache := {}
-static var _rock_cache := {}
 
 # 岩の青灰色を、草原と崖の暖かい土色に寄せる（元のテクスチャに色を掛ける）
 static func _warm_rock(n: Node) -> void:
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
-		var mesh: Mesh = (mi as MeshInstance3D).mesh
-		for i in mesh.get_surface_count():
-			var m := mesh.surface_get_material(i) as BaseMaterial3D
-			if m == null:
-				continue
-			if not _rock_cache.has(m):
-				var w := m.duplicate() as BaseMaterial3D
-				w.albedo_color = m.albedo_color * Color(1.3, 1.17, 0.98)
-				_rock_cache[m] = w
-			(mi as MeshInstance3D).set_surface_override_material(i, _rock_cache[m])
+		(mi as MeshInstance3D).material_override = Toon.rock_mat()
 
 # 葉や草花のマテリアルを、風で揺れるシェーダーに差し替える（元テクスチャはそのまま使う）
 static func _windify(n: Node, amp: float) -> void:
@@ -357,9 +421,31 @@ static func _place(root: Node3D, name: String, pos: Vector3, yaw: float, sc: flo
 	for z in prop_clear:
 		if Vector2(pos.x, pos.z).distance_to(z[0]) < z[1]:
 			return null
-	pos.y += h(pos.x, pos.z)
+	# 草花は踏み固められた道の上には置かない
+	if trail.is_valid() and not (name.contains("Tree") or name.begins_with("Pine") or name.begins_with("Rock") or name.begins_with("Bush") or name.begins_with("Pebble")) and float(trail.call(pos.x, pos.z)) > 0.25:
+		return null
+	var base_h := h(pos.x, pos.z)
+	if name.begins_with("Rock") and trail.is_valid():
+		# 岩は足場の一番低い所まで沈め、急斜面の上には置かない（浮いて見えるため）
+		var lo := base_h
+		var hi := base_h
+		for k in 6:
+			var a := TAU * k / 6.0
+			var q := h(pos.x + cos(a) * sc, pos.z + sin(a) * sc)
+			lo = min(lo, q); hi = max(hi, q)
+		if hi - lo > 1.1 * sc:
+			return null
+		base_h = lo - 0.18 * sc
+	pos.y += base_h
+	if not trail.is_valid() and name.begins_with("Flower"):
+		# 戦う広さ（半径21m）の中の花は膝の高さまで。キャラを隠さない
+		sc *= (0.42 if theme == "meadow" else 0.24) if Vector2(pos.x, pos.z).length() < 23.0 else 0.55
+	if trail.is_valid() and (name.begins_with("Flower") or name.contains("Tall")):
+		sc *= 0.6   # 草花はキャラより小さく（手前で狼を隠さない）
 	var solid := name.contains("Tree") or name.begins_with("Pine") or name.begins_with("Rock") or name.begins_with("Bush")
 	if solid:
+		if solid_ok.is_valid() and not solid_ok.call(pos.x, pos.z):
+			return null
 		for z in clear_zones:
 			if Vector2(pos.x, pos.z).distance_to(z[0]) < z[1]:
 				return null
@@ -378,15 +464,152 @@ static func _place(root: Node3D, name: String, pos: Vector3, yaw: float, sc: flo
 		return n
 	# 木は幹がしならないよう控えめ、草花は大きめに揺らす
 	_windify(n, 0.012 if name.contains("Tree") or name.begins_with("Pine") else 0.09)
+	if name.begins_with("CommonTree") or name.begins_with("Bush_Common"):
+		_paint_canopy(n, int(pos.x * 13.0 + pos.z * 7.0))
 	return n
 
+# 広葉樹の葉を、手描きの葉の塊（設定画と同じ筆致）を貼った板の群れに置き換える
+static var _leaf_mat: ShaderMaterial
+static var _hide_mat: ShaderMaterial
+static func _paint_canopy(n: Node, seed: int) -> void:
+	if _leaf_mat == null:
+		_leaf_mat = ShaderMaterial.new()
+		_leaf_mat.shader = preload("res://shaders/leafcard.gdshader")
+		_leaf_mat.set_shader_parameter("atlas", load("res://assets/painted/leaves.png"))
+		_hide_mat = ShaderMaterial.new()
+		var hs := Shader.new()
+		hs.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled;\nvoid fragment() { discard; }\n"
+		_hide_mat.shader = hs
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		for i in mesh.get_surface_count():
+			var m := mesh.surface_get_material(i)
+			if m == null or not m.resource_name.contains("Leaves"):
+				continue
+			var verts: PackedVector3Array = mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			if verts.is_empty():
+				continue
+			var ab := AABB(verts[0], Vector3.ZERO)
+			for v in verts:
+				ab = ab.expand(v)
+			(mi as MeshInstance3D).set_surface_override_material(i, _hide_mat)
+			var c := ab.get_center()
+			var e := ab.size * 0.5
+			var count := clampi(int(e.x * e.y * e.z * 3.0), 24, 110)
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = true
+			var q := QuadMesh.new()
+			var cs := clampf(min(e.x, e.z) * 0.85, 0.8, 2.2)
+			q.size = Vector2(cs, cs)
+			mm.mesh = q
+			mm.instance_count = count
+			for k in count:
+				# 楕円体の表面寄りに散らす（中はすかすかにしない程度に少し入れる）
+				var d := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.7, 1), rng.randf_range(-1, 1)).normalized()
+				var r := rng.randf_range(0.55, 0.95)
+				var p := c + d * e * r
+				mm.set_instance_transform(k, Transform3D(Basis().scaled(Vector3.ONE * rng.randf_range(0.8, 1.2)), p))
+				mm.set_instance_custom_data(k, Color(rng.randf(), d.x * 0.5 + 0.5, d.y * 0.5 + 0.5, d.z * 0.5 + 0.5))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			mmi.material_override = _leaf_mat
+			(mi as MeshInstance3D).add_child(mmi)
+
 # 石の輪（戦闘場の外周）と、まわりの岩・小石
+static var _ruin_mat: ShaderMaterial
+static func ruin_mat() -> ShaderMaterial:
+	if _ruin_mat == null:
+		_ruin_mat = Toon.mat(Color(0.86, 0.8, 0.7), 0.014)
+		_ruin_mat.set_shader_parameter("paint_tex", load("res://assets/painted/stone.png"))
+		_ruin_mat.set_shader_parameter("paint", 1.0)
+		_ruin_mat.set_shader_parameter("paint_scale", 0.26)
+		_ruin_mat.set_shader_parameter("shade", Color(0.42, 0.42, 0.68))   # 影は紺
+		_ruin_mat.set_shader_parameter("rim", 0.0)
+	return _ruin_mat
+
+# 遺跡ひとつ：正面(+Z)を戦闘場へ向けたアーチの壁。片側は段々に崩れる。arch=false は低い石壁だけ
+static func ruin(root: Node3D, at: Vector3, yaw: float, rng: RandomNumberGenerator, arch := true, sc := 1.0) -> void:
+	var r := Node3D.new()
+	r.position = at + Vector3(0, h(at.x, at.z), 0)
+	r.rotation.y = yaw
+	r.scale = Vector3.ONE * sc
+	root.add_child(r)
+	var box := func(size: Vector3, pos: Vector3, rot := Vector3.ZERO) -> void:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = size
+		mi.mesh = bm
+		mi.position = pos
+		mi.rotation = rot
+		mi.material_override = ruin_mat()
+		r.add_child(mi)
+	var flip := -1.0 if rng.randf() < 0.5 else 1.0
+	if arch:
+		var span := rng.randf_range(1.5, 1.9)      # アーチの内側の半径
+		var leg := rng.randf_range(2.2, 3.0)
+		var pw := 1.5
+		var dp := 1.3
+		for sx in [-1.0, 1.0]:
+			box.call(Vector3(pw, leg, dp), Vector3(sx * (span + pw * 0.5), leg * 0.5, 0))
+			box.call(Vector3(pw + 0.3, 0.4, dp + 0.3), Vector3(sx * (span + pw * 0.5), 0.2, 0))
+			box.call(Vector3(pw + 0.24, 0.32, dp + 0.24), Vector3(sx * (span + pw * 0.5), leg, 0))
+		# くさび石を半円に並べる
+		for k in 9:
+			var a := PI * (k + 0.5) / 9.0
+			box.call(Vector3(0.95, (span + 0.45) * PI / 9.0 * 1.02, dp), Vector3(cos(a) * (span + 0.47), leg + 0.16 + sin(a) * (span + 0.47), 0), Vector3(0, 0, a))
+		# アーチの上の壁：片側ほど高く残る
+		var top := leg + span + 1.05
+		box.call(Vector3(span * 2.0 + pw * 1.2, 0.7, dp * 0.92), Vector3(flip * 0.3, top + 0.3, 0))
+		box.call(Vector3(span + pw, 0.8, dp * 0.9), Vector3(flip * (span * 0.5 + 0.6), top + 1.0, 0))
+		box.call(Vector3(1.3, 0.8, dp * 0.86), Vector3(flip * (span + 0.7), top + 1.75, 0))
+		for sx in [-1.0, 1.0]:   # 肩の三角の隙間を埋める
+			box.call(Vector3(pw * 0.95, span + 0.95, dp * 0.9), Vector3(sx * (span + pw * 0.52), leg + (span + 1.0) * 0.5, 0))
+	# 続く低い石壁：外へ行くほど段々に低い
+	var wx := (3.6 if arch else 0.0)
+	var wh := rng.randf_range(2.0, 2.8)
+	for k in 4:
+		var hh := wh * (1.0 - k * 0.24)
+		box.call(Vector3(1.5, hh, 1.05), Vector3(flip * (wx + k * 1.48), hh * 0.5, 0))
+	for k in 4:   # 落ちた石材
+		var sz := Vector3(0.95, 0.6, 0.7) * rng.randf_range(0.7, 1.3)
+		box.call(sz, Vector3(rng.randf_range(-3.5, 4.5) * flip, sz.y * 0.4, rng.randf_range(1.0, 2.6)), Vector3(rng.randf_range(-0.15, 0.15), rng.randf() * PI, rng.randf_range(-0.2, 0.2)))
+	# 蔦：手描きの葉の板を、壁の上端から垂らす
+	if _leaf_mat:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		var q := QuadMesh.new()
+		q.size = Vector2(0.75, 0.75)
+		mm.mesh = q
+		mm.instance_count = 26
+		for k in mm.instance_count:
+			var g := k % 3
+			var gx: float = flip * [wx + 0.2, (2.6 if arch else 1.6), -2.4 if arch else 3.0][g]
+			var gy: float = [wh, 5.4 if arch else wh * 0.9, 4.2 if arch else wh * 0.6][g]
+			var drop := rng.randf()
+			mm.set_instance_transform(k, Transform3D(Basis().scaled(Vector3.ONE * lerpf(1.15, 0.6, drop)), Vector3(gx + rng.randf_range(-0.7, 0.7) * (1.0 - drop * 0.6), gy + 0.15 - drop * 1.7, 0.62 + rng.randf_range(0.0, 0.2))))
+			mm.set_instance_custom_data(k, Color(rng.randf(), 0.5, 0.75, 0.95))
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = _leaf_mat
+		r.add_child(mmi)
+
 static func _stones(root: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
 	var rocks := ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]
-	for i in 14:
-		var a := TAU * i / 14.0 + 0.1
+	# 戦闘場を囲む、崩れたアーチと石壁の遺跡。隙間にだけ岩を置く（フィールドは field.gd が道に合わせて遺跡を置く）
+	if not trail.is_valid():
+		var ruins: int = {"wood": 3, "rocks": 4}.get(theme, 9)
+		for i in ruins:
+			var a := TAU * (i + 0.5) / float(ruins) + rng.randf_range(-0.1, 0.1)
+			var d := rng.randf_range(26.0, 30.0)
+			ruin(root, Vector3(cos(a) * d, -0.2, sin(a) * d), PI * 0.5 - a + rng.randf_range(-0.3, 0.3), rng, i % 3 != 1)
+	for i in (7 if not trail.is_valid() else 14):
+		var a := TAU * i / (7.0 if not trail.is_valid() else 14.0) + 0.1
 		_place(root, rocks[i % 3], Vector3(cos(a) * 23.5, -0.15, sin(a) * 23.5), rng.randf() * TAU, rng.randf_range(0.9, 1.4))
 	for i in 26:
 		var a := rng.randf() * TAU
@@ -402,22 +625,27 @@ static func _stones(root: Node3D) -> void:
 static func _trees(root: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
-	var trees := ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "CommonTree_5", "CommonTree_1", "CommonTree_3", "TwistedTree_1", "Pine_1", "Pine_2", "Pine_3"]
-	for i in 70:
+	var trees := ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "CommonTree_5", "CommonTree_1", "CommonTree_3", "CommonTree_4", "Pine_1", "Pine_2", "Pine_3"]
+	# 戦闘場の景色ごとの植え方（フィールドは meadow と同じ）
+	var flat := not trail.is_valid()
+	var wood := flat and theme == "wood"
+	if flat and theme == "rocks":
+		trees = ["Pine_1", "Pine_2", "Pine_3", "Pine_1", "CommonTree_2"]
+	for i in (120 if wood else 70):
 		var a := rng.randf() * TAU
-		var d := rng.randf_range(30.0, 80.0)
+		var d := rng.randf_range(23.5, 60.0) if wood else rng.randf_range(30.0, 80.0)
 		_place(root, trees[rng.randi() % trees.size()], Vector3(cos(a) * d, -0.2, sin(a) * d), rng.randf() * TAU, rng.randf_range(1.1, 1.9))
 	var bushes := ["Bush_Common", "Bush_Common_Flowers", "Fern_1", "Plant_1_Big"]
-	for i in 60:
+	for i in (110 if wood else 60):
 		var a := rng.randf() * TAU
-		var d := rng.randf_range(22.0, 40.0)
+		var d := rng.randf_range(21.5 if wood else 22.0, 32.0 if wood else 40.0)
 		_place(root, bushes[rng.randi() % bushes.size()], Vector3(cos(a) * d, -0.1, sin(a) * d), rng.randf() * TAU, rng.randf_range(0.9, 1.6))
 	var flowers := ["Flower_3_Group", "Flower_4_Group", "Grass_Common_Tall", "Grass_Wispy_Tall", "Clover_1", "Mushroom_Common"]
-	for i in 140:
+	for i in (300 if flat and theme == "meadow" else 60 if flat and theme != "wood" else 140):
 		var a := rng.randf() * TAU
 		var k := rng.randi() % flowers.size()
 		# 背の高い草はカメラの前をふさがないよう外側だけ
-		var d := rng.randf_range(24.0, 36.0) if k == 2 or k == 3 else rng.randf_range(14.0, 34.0)
+		var d := rng.randf_range(24.0, 36.0) if k == 2 or k == 3 else rng.randf_range(10.0 if flat and theme == "meadow" else 14.0, 34.0)
 		_place(root, flowers[k], Vector3(cos(a) * d, 0, sin(a) * d), rng.randf() * TAU, rng.randf_range(0.8, 1.4))
 
 # 塔の中の草原：遠くに円筒の内壁がうっすら見え、天井の開口部から光が落ちる
@@ -435,8 +663,9 @@ static func _mountains(root: Node3D) -> void:
 		var prev_bot := Vector3.ZERO
 		for i in segs + 1:
 			var a := TAU * i / segs
-			var h := 10.0 + layer * 14.0 + (fn.get_noise_2d(cos(a) * 3.0 + layer * 10.0, sin(a) * 3.0) + 0.5) * (22.0 + layer * 20.0)
-			h += abs(fn.get_noise_2d(cos(a) * 9.0, sin(a) * 9.0 + layer)) * 8.0
+			# 空のパノラマ（塔の内壁）を隠さない、低くなだらかな草の丘の連なり
+			var h := 2.5 + layer * 3.0 + (fn.get_noise_2d(cos(a) * 3.0 + layer * 10.0, sin(a) * 3.0) + 0.5) * (5.0 + layer * 5.0)
+			h += abs(fn.get_noise_2d(cos(a) * 9.0, sin(a) * 9.0 + layer)) * 2.0
 			var top := Vector3(cos(a) * rad, h, sin(a) * rad)
 			var bot := Vector3(cos(a) * (rad + 10.0), -2.0, sin(a) * (rad + 10.0))
 			if i > 0:
@@ -445,78 +674,119 @@ static func _mountains(root: Node3D) -> void:
 			prev_top = top; prev_bot = bot
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
-		var m := Toon.mat(Color(0.25, 0.32, 0.5) if layer == 0 else Color(0.44, 0.5, 0.78), 0.0)
+		var m := Toon.mat(Color(0.42, 0.52, 0.36) if layer == 0 else Color(0.5, 0.55, 0.36), 0.0)
 		m.set_shader_parameter("rim", 0.0)
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mi)
 
-# バベルの塔の上層：山の奥に霞んで立つ段々の尖塔
+# 画風C：外周の壁の向こうにそびえる、巨大な螺旋のバベルの塔
+const SPIRE_AT := Vector3(66, 0, -330)
+static func _monument_mat(haze_top: float, wash: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/monument.gdshader")
+	m.set_shader_parameter("tex", load("res://assets/painted/wall_C.png"))
+	m.set_shader_parameter("haze_top", haze_top)
+	m.set_shader_parameter("far_wash", wash)
+	if Look.is_pc():   # トーンマップで沈む分、明るい面を金へ押す
+		m.set_shader_parameter("lit_tint", Color(1.0, 0.87, 0.68) * 1.12)
+		m.set_shader_parameter("haze_col", Color(1.0, 0.76, 0.4))
+	return m
+
 static func _spire(root: Node3D) -> void:
-	# 山の二層の間に立て、山より一段濃い色で浮かせる。細く高く、画面上端を突き抜ける
-	var base := Vector3(28, 0, -142)
-	var m := Toon.mat(Color(0.27, 0.29, 0.46), 0.0)
-	m.set_shader_parameter("rim", 0.0)
-	var y := 0.0
-	var r := 12.0
-	for k in 5:
-		var h := 38.0 - k * 3.0
-		var c := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = r * 0.8; cm.bottom_radius = r; cm.height = h; cm.radial_segments = 24
-		c.mesh = cm
-		c.material_override = m
-		c.position = base + Vector3(0, y + h * 0.5, 0)
-		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(c)
-		# 段の張り出し
-		var ring := MeshInstance3D.new()
-		var rm := CylinderMesh.new()
-		rm.top_radius = r * 0.84; rm.bottom_radius = r * 0.98; rm.height = 2.4; rm.radial_segments = 24
-		ring.mesh = rm
-		ring.material_override = m
-		root.add_child(ring)
-		ring.position = base + Vector3(0, y + h + 1.2, 0)
-		y += h
-		r *= 0.72
-	var tip := MeshInstance3D.new()
-	var tm := CylinderMesh.new()
-	tm.top_radius = 0.0; tm.bottom_radius = r; tm.height = 40.0; tm.radial_segments = 16
-	tip.mesh = tm
-	tip.material_override = m
-	tip.position = base + Vector3(0, y + 20.0, 0)
-	root.add_child(tip)
+	const STRANDS := 3
+	const TURNS := 1.85        # 3本の回廊が互い違いに巻き上がる（1本だと傾きが浅く、ただの段に見える）
+	const SEG := 96            # 1周の分割
+	const HEIGHT := 270.0
+	const BASE_R := 140.0
+	var y_at := func(s: float) -> float: return HEIGHT * (1.0 - pow(1.0 - s, 1.3))       # 上ほど段が詰まる
+	var r_at := func(s: float) -> float: return lerpf(BASE_R, 9.0, pow(s, 0.8))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := int(TURNS * SEG)
+	for strand in STRANDS:
+		var u := 0.0
+		for i in n:
+			var ring: Array = []
+			var u0 := u
+			for k in 2:
+				var s := float(i + k) / n
+				var s2: float = min(1.0, s + 1.0 / (TURNS * STRANDS))
+				var a := TAU * TURNS * s + TAU * strand / STRANDS
+				var d := Vector3(cos(a), 0, sin(a))
+				var y0: float = y_at.call(s)
+				var y1: float = max(y_at.call(s2), y0 + 6.0)
+				var r0: float = r_at.call(s)
+				var r1: float = r_at.call(s2)
+				ring.append([d, y0, y1, r0, r1])
+			var w: float = ring[0][3] * TAU / SEG
+			u += w / (ring[0][2] - ring[0][1]) * 0.25      # 2階ぶんの絵は幅が高さの4倍
+			# 壁（1階ぶんの絵）。上へ少し内に倒す
+			var row := 0.25 * (strand % 2)
+			var p := func(k: int, top: bool) -> Vector3:
+				var q: Array = ring[k]
+				return q[0] * (q[3] * (0.965 if top else 1.0)) + Vector3(0, q[2] - 0.0 if top else q[1], 0)
+			var nm: Vector3 = ring[0][0]
+			for v in [[0, false], [0, true], [1, true], [0, false], [1, true], [1, false]]:
+				st.set_color(Color(1.0 if v[1] else 0.55, 1, 1))   # 回廊の上の壁は、足元ほど陰る
+				st.set_normal((nm + Vector3(0, 0.05, 0)).normalized())
+				st.set_uv(Vector2(u0 if v[0] == 0 else u, row + (0.004 if v[1] else 0.496)))
+				st.add_vertex(p.call(v[0], v[1]))
+			# 張り出した回廊の縁と、その上の道（明るいクリームの帯が螺旋を描く）
+			var lip := 1.07
+			var th := 5.0
+			for v in [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]:
+				var q: Array = ring[v[0]]
+				st.set_color(Color.WHITE)
+				st.set_normal(nm)
+				st.set_uv(Vector2(u0 if v[0] == 0 else u, 0.0 if v[1] == 1 else 0.022))
+				st.add_vertex(q[0] * (q[3] * lip) + Vector3(0, q[1] + (th if v[1] == 1 else -1.0), 0))
+			for v in [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]:
+				var q: Array = ring[v[0]]
+				st.set_color(Color.WHITE)
+				st.set_normal(Vector3.UP)
+				st.set_uv(Vector2(u0 if v[0] == 0 else u, 0.012))
+				st.add_vertex(q[0] * (q[3] * (lip if v[1] == 0 else 0.9)) + Vector3(0, q[1] + th, 0))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = _monument_mat(100.0, 0.2)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = SPIRE_AT
+	root.add_child(mi)
 
 static func _tower(root: Node3D) -> void:
+	# 外周：崩れかけたアーチの壁。空と塔が主役になるよう低く抑える
+	const R := 190.0
+	const H := 38.0
+	const REP := 16.0
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 128:
+		var a0 := TAU * i / 128.0
+		var a1 := TAU * (i + 1) / 128.0
+		for v in [[a0, 0], [a0, 1], [a1, 1], [a0, 0], [a1, 1], [a1, 0]]:
+			var a: float = v[0]
+			st.set_color(Color.WHITE)
+			st.set_normal(-Vector3(cos(a), 0, sin(a)))
+			st.set_uv(Vector2(a / TAU * REP, 0.25 if v[1] == 1 else 0.75))
+			st.set_uv2(Vector2(a / TAU * 160.0, float(v[1])))
+			st.add_vertex(Vector3(cos(a) * R, H if v[1] == 1 else -4.0, sin(a) * R))
 	var wall := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 190.0; cm.bottom_radius = 190.0; cm.height = 160.0; cm.radial_segments = 48
-	cm.cap_top = false; cm.cap_bottom = false
-	wall.mesh = cm
-	var m := Toon.mat(Color(0.62, 0.6, 0.66), 0.0)
-	m.set_shader_parameter("rim", 0.0)
+	wall.mesh = st.commit()
+	var m := _monument_mat(26.0, 0.0)
+	m.set_shader_parameter("ruin", 0.55)
+	m.set_shader_parameter("haze_amount", 0.6)
 	wall.material_override = m
-	wall.position.y = 60.0
-	wall.scale = Vector3(-1, 1, 1)   # 内側を向ける
+	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(wall)
-	# 内壁の横帯（階層の継ぎ目）
-	for k in 4:
-		var band := MeshInstance3D.new()
-		var b := CylinderMesh.new()
-		b.top_radius = 188.0; b.bottom_radius = 188.0; b.height = 2.0; b.radial_segments = 48; b.cap_top = false; b.cap_bottom = false
-		band.mesh = b
-		band.material_override = Toon.mat(Color(0.5, 0.48, 0.55), 0.0)
-		band.position.y = 25.0 + k * 30.0
-		band.scale = Vector3(-1, 1, 1)
-		root.add_child(band)
-	# 光の柱（上層へのエレベーター）
+	_spire(root)
+	# 光の柱（上層へのエレベーター）：塔の頂から天へ昇る
 	var pillar := MeshInstance3D.new()
 	var pc := CylinderMesh.new()
-	pc.top_radius = 15.0; pc.bottom_radius = 15.0; pc.height = 220.0; pc.cap_top = false; pc.cap_bottom = false
+	pc.top_radius = 7.0; pc.bottom_radius = 7.0; pc.height = 260.0; pc.cap_top = false; pc.cap_bottom = false
 	pillar.mesh = pc
 	pillar.material_override = Toon.add_mat(Color(1.0, 1.4, 2.0), 6, 0.4)
-	# 塔の軸を貫いて天へ昇る（細る上層の周りに光が見える）
-	pillar.position = Vector3(28, 110, -142)
+	pillar.position = SPIRE_AT + Vector3(0, 370, 0)
 	root.add_child(pillar)
 
 # 空中を漂う光の粒（塔の上から落ちる光の名残）。CPUParticlesなのでブラウザ版でも動く
