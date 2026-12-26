@@ -25,9 +25,9 @@ def bob(a,zt,w,k=1.0,sw=0.12,mid=62,th=0.42,mat='hair',inw=20):
 def shell():   # 房の奥の暗い面
     V=[];F=[];n=41;m=10
     for i in range(m+1):
-        z=np.interp(i/m,[0,.3,1],[165,120,56])
+        z=np.interp(i/m,[0,.3,1],[165,120,26])
         for j in range(n):
-            a=np.radians(103)+(2*np.pi-2*np.radians(103))*j/(n-1); e=1/np.sqrt((np.sin(a)/E[0])**2+(np.cos(a)/E[1])**2)*np.sqrt(max(0.05,1-((z-140)/E[2])**2)); r=min(rout(a)*0.86,e*0.95) if z>120 else rout(a)*np.interp(z,[56,80,120],[0.62,0.84,0.80])
+            a=np.radians(103)+(2*np.pi-2*np.radians(103))*j/(n-1); e=1/np.sqrt((np.sin(a)/E[0])**2+(np.cos(a)/E[1])**2)*np.sqrt(max(0.05,1-((z-140)/E[2])**2)); r=min(rout(a)*0.86,e*0.95) if z>120 else rout(a)*np.interp(z,[26,56,80,120],[0.60,0.72,0.82,0.80])
             V.append(pol(a,r,z))
     for i in range(m):
         for j in range(n-1): q=i*n+j; F.append((q,q+1,q+n+1,q+n))
@@ -41,7 +41,7 @@ def hair():
     def bob(a,zt,w,k=1.0,sw=.1,z1=104,z2=62,inw=22,**o):
         d=lambda t:C+(lambda q:q*HB.rad(q,1.03*k))(HB.slerp(U(W-C),U(np.array([np.sin(a)*E[0],np.cos(a)*E[1],0])),np.array([t]))[0]); R=rout(a)*k; s_=np.sign(np.sin(a)+1e-6)*sw
         A(w,d(.04),d(.45),d(.82),pol(a+s_*.3,R*.96,z1),pol(a+s_*.6,R,z2),pol(a+s_,R-inw*.4,zt+18),pol(a+s_*1.4,R-inw,zt),**{**dict(wide=.55,tp=1.15,root=.4,n=30,dn_=.85),**o})
-    for i,a in enumerate(np.linspace(108,252,10)): bob(r(a),3+6*(i%2),54,.93,.08,mat='hairsh',th=.4)          # 内側の暗い毛先
+    for i,a in enumerate(np.linspace(108,252,10)): bob(r(a),3+6*(i%2),64,.93,.08,mat='hairsh',th=.4,tp=1.9)          # 内側の暗い毛先
     for i,a in enumerate((113,129,145,161,177,193,209,225,241,250)): bob(r(a),(8,32,12,36,14,34,10,36,8,28)[i],62,1.0+.03*(i%2),.2,z2=66+8*(i%2),th=.55,inw=26)
     for i,a in enumerate((120,144,-144,-120)): bob(r(a),(50,64,60,48)[i],40,1.08,.26,z1=116,z2=90,th=.5)
     for s in (1,-1):   # 後ろ中央へ集まる逆三角の重なり
