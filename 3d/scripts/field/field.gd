@@ -1623,6 +1623,7 @@ func _say(cid: String, text: String) -> void:
 	skit_box.visible = false
 
 func _shot(pos: Vector3, look: Vector3, dur := 0.0) -> void:
+	RenderingServer.global_shader_parameter_set("hero_pos", Vector3(0, -999, 0))   # 場面の演出中は茂みを透かさない
 	if dur <= 0.0:
 		cam.global_position = pos
 		cam.look_at(look, Vector3.UP)

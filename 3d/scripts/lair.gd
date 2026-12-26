@@ -105,7 +105,7 @@ static func claw(root: Node3D, at: Vector3, yaw: float, length: float) -> void:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.albedo_color = Color(0.36, 0.25, 0.19)
+	m.albedo_color = Color(0.5, 0.38, 0.29)
 	m.roughness = 0.97
 	mi.material_override = m
 	mi.position = at + Vector3(0, 0.02, 0)
@@ -121,7 +121,7 @@ static func dress(root: Node3D) -> void:
 	for i in 6:
 		var a := TAU * (i + 0.3) / 6.0
 		column(root, Vector3(cos(a) * 19.0, 0, sin(a) * 19.0), rng.randf() * TAU, rng)
-	for i in 9:
-		var a := TAU * i / 9.0 + rng.randf_range(-0.3, 0.3)
+	for i in 6:
+		var a := TAU * i / 6.0 + rng.randf_range(-0.3, 0.3)
 		var d := rng.randf_range(5.0, 14.0)
 		claw(root, Vector3(cos(a) * d, 0, sin(a) * d), rng.randf() * TAU, rng.randf_range(2.6, 4.2))
