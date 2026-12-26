@@ -1,0 +1,9 @@
+Draw ONE new head reference image (head down to the base of the neck only) of the character Ren, for building a 3D model.
+Image 1 is the STYLE and FINISH reference: copy its rendering style, finish quality, soft studio lighting and plain light-grey background exactly (a polished modern anime-style 3D character CG render). Do NOT copy its character.
+Image 2 is Ren's official design sheet: the person to draw. Image 3 shows Ren's hairstyle from a similar angle: keep the hairstyle exactly as in images 2 and 3, do not redesign it.
+Ren: a boy of about 18. Firm, lean face contour. Sharp, narrow, slightly upturned eyes with red irises. Straight dark eyebrows. Hair is near-black dark brown, with a gold streak (mesh) ONLY on his own left side of the head, and a single ahoge strand on top. Neutral expression, mouth closed.
+Finish: no thick black outlines. Skin with soft shading and a faint natural flush. Eyelashes dark brown. Hair built from large locks in two overlapping layers, with tips finely split into thin strands.
+Highest priority: correct human facial proportions (eye height at the middle of the head, ears between eye and nose height, and in profile a correct nose, mouth and chin).
+Plain light grey background, no text, no labels, one single view only, square, at least 1024x1024.
+VIEW: {VIEW}
+{EXTRA}
