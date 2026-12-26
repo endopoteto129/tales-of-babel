@@ -121,7 +121,7 @@ def wisps(q,w,k=3,seed=0,mat='hair',under='hairsh',gf=None,size=(.17,.27),fan=.5
         for t in np.linspace(s0,e,7):
             c=min(t,1.); f=lambda A:np.array([np.interp(c,T,A[:,i]) for i in range(3)]); r=np.interp(c,T,wd); g=np.clip((t-.55)/.45,0,1.2)**1.6; o=np.sign(a)*fan*w/2*g*abs(a); sm=np.clip((t-s0)/.25,0,1)
             tk=q.th*(.25+.75*np.clip((c-.1)/.5,0,1)); P.append(f(p)+f(S_)*(a*r+o)+f(U_)*(lay(a)*r*tk+lift*(sm-.35)+g*w*.05)+end*L*max(t-1,0))
-        out+=blade(w*rg.uniform(*size),P,th=.5,mat=mat,under=under,n=n,wide=.45,root=.25,ink=ink,mass=.45,k_=.75,gf=gf,tp=1.5)
+        out+=blade(w*rg.uniform(*size),P,th=.5,mat=mat,under=under,n=n,wide=.45,root=.25,ink=ink,mass=.45,k_=.75,gf=gf,tp=1.5)[:1]   # 裏面は作らない。薄い毛束に輪郭線の裏面を付けると、黒い点々がにじむ
     return out
 def gl(T,w,l=1.06,O=(0,80,204),bend=0.,hook=12,curl=(.96,.985),t3=(0,.24,.5,.74),lead=.30,**k):
     """頭の面に沿って、根元 O から毛先 T まで一続きに流れる太い房。先だけが面を離れ、鎌のように反る。[表, 裏]"""

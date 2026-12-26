@@ -75,7 +75,8 @@ void fragment() {
 		if (m > 0.0) c = mix(c, texture(faces, (vec2(0.572, fu.y) + cell) / vec2(4.0, 2.0)).rgb, m);
 		if (layered) {
 			vec2 par = vec2(vh.x / 200.0, -vh.y * 0.35 / 320.0) / max(vh.z, 0.45);   // 1単位の奥行きで絵がずれる量。上下は弱め、上から見ても瞳がまぶたに潜らないようにする
-			vec4 ir = texture(iris_tex, (clamp(fu - par * iris_depth, vec2(0.01), vec2(0.99)) + cell) / vec2(4.0, 2.0));
+			// 真横に近づくほど瞳を鼻の側へ寄せる。奥行きどおりに奥へずらすと、横顔で白目ばかりになる
+			vec4 ir = texture(iris_tex, (clamp(fu - par * vec2(mix(-0.7, 1.0, smoothstep(0.2, 0.65, vh.z)), 1.0) * iris_depth, vec2(0.01), vec2(0.99)) + cell) / vec2(4.0, 2.0));
 			vec4 la = texture(lash_tex, (clamp(fu + par * lash_lift, vec2(0.01), vec2(0.99)) + cell) / vec2(4.0, 2.0));
 			// まぶたの影：まつげの少し下へ、白目と瞳の両方に落ちる
 			float ls = texture(lash_tex, (clamp(fu + par * lash_lift - vec2(0.0, 0.011), vec2(0.01), vec2(0.99)) + cell) / vec2(4.0, 2.0)).a;

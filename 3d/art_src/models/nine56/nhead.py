@@ -68,6 +68,12 @@ def flower(c,n,r,k=5,grp='head'):
 def bow(c,n,parts,mat='org',grp='head'):   # parts: (ずれの折れ線, 幅の列)
     P=[]; n=U(np.array(n,float))
     for l,w in parts: q=curve3(np.array(c,float)+np.array(l,float),12); P+=ribbon('bow',q,np.tile(n,(12,1)),np.interp(np.linspace(0,1,12),np.linspace(0,1,len(w)),w),4,mat,1.0)
+    dk={'org':'orgd','cream':'creamsh'}.get(mat)
+    for l,w in parts:   # 結び目から放射状に広がるしわ
+        if max(w)<26 or not dk: continue
+        q=curve3(np.array(c,float)+np.array(l,float),12); wd=np.interp(np.linspace(0,1,12),np.linspace(0,1,len(w)),w); sd=U(np.cross(U(np.gradient(q,axis=0)),n))
+        for a,t1,ww in ((-.30,.62,2.6),(.06,.80,3.2),(.33,.55,2.4)):
+            k=np.linspace(.10,t1,9); r=np.stack([np.interp(k,np.linspace(0,1,12),(q+sd*(wd*a)[:,None])[:,i]) for i in range(3)],1)+n*3.7; P+=ribbon('fold',r,np.tile(n,(9,1)),ww*np.sin(np.pi*np.linspace(.12,.98,9))**.8+.15,.7,dk,0)
     for p in P: p.grp=grp
     return P
 AX=np.array([(100,-62,196),(132,-112,238),(186,-158,206),(212,-188,128),(198,-188,50),(170,-170,-8),(180,-178,-66),(200,-184,-108)],float)   # 結んだ髪の芯（本人の左側）

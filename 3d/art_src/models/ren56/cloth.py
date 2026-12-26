@@ -83,6 +83,13 @@ class Paint:
     def LV(s,u): return np.interp(u,np.linspace(0,1,len(s.lv)),s.lv)
     def px(s,p): return [(u*s.W,v*s.H) for u,v in p]
     def poly(s,p,c): s.d.polygon(s.px(p),fill=c)
+    def gather(s,v0,d,n,ln,cs,seed=0,w=.016,bend=.03):
+        """絞った縁 v0 から d の向き（+1/-1）へ伸びる布のしわ。長短をまぜ、先は針のように細る。cs=(薄い影, 濃い影)"""
+        rg=np.random.default_rng(seed)
+        for i in range(n):
+            u=(i+.5+rg.uniform(-.25,.25))/n; L=rg.uniform(*ln)*(1 if i%2 else .62); b=rg.uniform(-bend,bend); t=np.linspace(0,1,14); c=u+b*t**1.6
+            for k,(ww,ll,off) in enumerate(((w,1.0,0),(w*.38,.78,w*.45))):
+                h=ww*(1-t)**.75; v=v0+d*L*ll*t; q=[(a+off-e,z) for a,e,z in zip(c,h,v)]+[(a+off+e,z) for a,e,z in zip(c[::-1],h[::-1],v[::-1])]; s.poly(q,cs[k])
     def line(s,p,w,c=GOLD,taper=False):
         p=np.array(p,float); L=[];R=[]; n=len(p)
         for i in range(n):
