@@ -1185,6 +1185,11 @@ func _physics_process(delta: float) -> void:
 			var md: float = f.radius + e.radius
 			if off.length() < md and off.length() > 0.01:
 				f.position += off.normalized() * (md - off.length())
+			f.position += e.spine_push(f.global_position, f.radius)   # 狼の胴と尻尾
+	for a in en:
+		for b in en:
+			if a != b:
+				a.position += b.spine_push(a.global_position, 0.4) * 0.5
 
 func _strike_marker() -> void:
 	if strike_mark == null:
