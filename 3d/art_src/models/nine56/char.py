@@ -45,6 +45,6 @@ def specs(game=False):
         from PIL import Image
         k=(1.06,.985,.96); up=lambda h:'#'+''.join('%02x'%min(255,round(int(h[i:i+2],16)*1.35)) for i in (1,3,5)); im=Image.open('/tmp/ni_hair.png').split(); Image.merge('RGB',[q.point(lambda v,g=g:min(255,round(v*g))) for q,g in zip(im,k)]).save('/tmp/ni_hairg.png')
         im=Image.open('/tmp/ni_cap.png').split(); Image.merge('RGB',[q.point(lambda v,g=g:min(255,round(v*g))) for q,g in zip(im,k)]).save('/tmp/ni_capg.png'); S['haircap']=dict(S['haircap'],tex='/tmp/ni_capg.png')
-        S['hair']=dict(S['hair'],tex='/tmp/ni_hairg.png'); S['napeg']=dict(S['napeg'],tex='/tmp/ni_hairg.png'); im=Image.open('/tmp/ni_hairg.png').split(); Image.merge('RGB',[q.point(lambda v,g=g:round(v*g)) for q,g in zip(im,(.90,.77,.66))]).save('/tmp/ni_hairlow.png'); S['hairlow']=dict(S['hairlow'],tex='/tmp/ni_hairlow.png')   # 前髪の下の段は一段暗く、重なりを見せる
+        S['hair']=dict(S['hair'],tex='/tmp/ni_hairg.png'); S['napeg']=dict(S['napeg'],tex='/tmp/ni_hairnp.png'); im=Image.open('/tmp/ni_hairg.png').split(); Image.merge('RGB',[q.point(lambda v,g=g:round(v*g)) for q,g in zip(im,(.90,.77,.66))]).save('/tmp/ni_hairlow.png'); Image.merge('RGB',[q.point(lambda v,g=g:round(v*g)) for q,g in zip(im,(.80,.70,.62))]).save('/tmp/ni_hairnp.png'); S['hairlow']=dict(S['hairlow'],tex='/tmp/ni_hairlow.png')   # 前髪の下の段は一段暗く、重なりを見せる
         S.update({k:dict(S[k],base=up(S[k]['base']),shade=up(S[k]['shade'])) for k in ('hairdark','hairline')})
     return S

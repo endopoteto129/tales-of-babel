@@ -43,9 +43,19 @@ def hair():
         A(w,d(.04),d(.45),d(.82),pol(a+s_*.3,R*.96,z1),pol(a+s_*.6,R,z2),pol(a+s_,R-inw*.4,zt+18),pol(a+s_*1.4,R-inw,zt),**{**dict(wide=.55,tp=1.15,root=.4,n=30,dn_=.85),**o})
     for i,a in enumerate(np.linspace(108,252,10)): bob(r(a),3+6*(i%2),64,.93,.08,mat='hairsh',th=.4,tp=1.9)          # 内側の暗い毛先
     for i,a in enumerate((113,129,145,161,177,193,209,225,241,250)): bob(r(a),(8,32,12,36,14,34,10,36,8,28)[i],62,1.0+.03*(i%2),.2,z2=66+8*(i%2),th=.55,inw=26)
-    for i,a in enumerate((120,144,-144,-120)): bob(r(a),(50,64,60,48)[i],40,1.08,.26,z1=116,z2=90,th=.5)
-    for s in (1,-1):   # 後ろ中央へ集まる逆三角の重なり
-        A(40,W,bk(s*56,205,1.08),bk(s*76,150,1.13),bk(s*44,104,1.16),bk(s*5,78,1.17),th=.42,wide=.6,root=.5); A(38,W,bk(s*40,218,1.11),bk(s*54,172,1.17),bk(s*30,130,1.2),bk(s*2,108,1.2),th=.42,wide=.6,root=.5)
+    # 後ろ：設定画(heads_v5/sona/d.png を480画素に縮めた図)の房をなぞる。左右から中央へ流れ込む山形を、下の段から重ねる
+    def rs(px,py,l):
+        x,z=px*.724,248-(py-55)*.724; zz=max(z,92.); lo,hi=0.,230.
+        for _ in range(30):
+            y=(lo+hi)/2; q=np.array([x,-y,zz],float)-C; lo,hi=(y,hi) if np.linalg.norm(q)<HB.rad(U(q),l) else (lo,y)
+        return np.array([x,-lo+max(0,92-z)*.22,z])
+    def tr(P_,w,l,ss=(1,-1),**k):
+        for s in ss: g=[rs(s*a,b,(l-.10,l-.01,l,l)[min(c,3)]) for c,(a,b) in enumerate(P_)]; A(w*(1 if s>0 else .94),*g,**{**dict(th=.34,wide=.48,tp=1.45,root=.35,n=26,dn_=.85,ku=.0,horn=.2,mass=.9),**k})
+    for d in (118,92,66,40,14): tr([(d*.92,235),(d*1.13,295),(d*1.05,345),(d*.90-6,376+(d//13)%3*5)],40,1.05)
+    for P_,w,l in (([(122,185),(150,262),(143,330),(108,366)],46,1.09),([(100,180),(120,250),(96,312),(52,352)],48,1.11),([(64,195),(78,255),(48,308),(5,346)],46,1.13),
+        ([(108,140),(136,205),(126,275),(86,322)],48,1.14),([(76,128),(104,195),(90,255),(48,304)],50,1.16),([(42,135),(62,200),(42,250),(3,296)],46,1.18),
+        ([(44,72),(92,120),(104,185),(76,246)],50,1.19),([(26,62),(66,115),(76,175),(46,232)],48,1.21),([(8,60),(34,112),(36,172),(3,228)],46,1.22)): tr(P_,w,l)
+    for s in (1,-1):
         A(24,sd(s,50,192),sd(s,42,142,1.05),(s*87,37,88),(s*(82 if s>0 else 79),38,48),(s*70,42,36 if s>0 else 16),wide=.62)     # 耳の前へ下りる房
         A(34,sd(s,24,204),sd(s,-22,146,1.06),(s*106,-60,104),(s*110,-76,62),(s*92,-70,22),wide=.6,root=.5); A(30,sd(s,34,178),sd(s,4,134,1.06),(s*98,-34,116),(s*108,-62,92),(s*104,-74,70),wide=.55,root=.5)           # 耳の後ろへかける房
     # ---- 前髪：眉間へ集まる細い束と、目の外側へ流れる大きな束
@@ -118,6 +128,6 @@ def build(kit=None):
     h=H.head(); h.f=[f for f in h.f if max(h.v[i][1] for i in f)<-24]; P=[h,H.plate(54,-62,58)]+H.neck()   # 顔と耳は土台（nface.py）を使う
     return P+hair()+goggles()+flower()
 def tex(path): HB.cleantex(path,'#96878b','#6c5c66','#4a3d46','#ab9b9c','#d8c9c4','#6c5c66',tipd=.55)
-SPEC={'lash':{'base':'#1c1016','shade':'#1c1016','th':-.35},'neckd':{'base':'#dc9e8a','shade':'#cf907e'},'black':{'base':'#4d3e42','shade':'#33282d'},'hair':{'tex':'/tmp/hair_s.png','mul':'#b09aa8','th':0.10},'hairsh':{'base':'#84727b','shade':'#5f4e58','th':0.2},'hairdark':{'base':'#6d5f66','shade':'#5a4c54'},'hairline':{'base':'#4a3d44','shade':'#4a3d44'},
+SPEC={'lash':{'base':'#1c1016','shade':'#1c1016','th':-.35},'neckd':{'base':'#dc9e8a','shade':'#cf907e'},'black':{'base':'#4d3e42','shade':'#33282d'},'hair':{'tex':'/tmp/hair_s.png','mul':'#b09aa8','th':0.10},'hairsh':{'base':'#5e4f59','shade':'#473a44','th':0.2},'hairdark':{'base':'#6d5f66','shade':'#5a4c54'},'hairline':{'base':'#4a3d44','shade':'#4a3d44'},
  'lens':{'base':'#1f8a94','shade':'#17707c'},'lenslit':{'base':'#5fd8c2','shade':'#3fae9f'},'white':{'base':'#fffaf2','shade':'#dcc9c0'},'ribbon':{'base':'#138f97','shade':'#0c6570'},
  'strap':{'base':'#4d3e42','shade':'#33282d'},'gold':{'base':'#eaa63e','shade':'#a9672a'},'goldlit':{'base':'#f7c566','shade':'#c98334'},'skin':{'base':'#fdd6ba','shade':'#e0a084'},'face':{'tex':'/tmp/face_s.png','mul':'#e2a88f','th':-0.35}}

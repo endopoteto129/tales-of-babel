@@ -460,6 +460,10 @@ func rescue() -> void:
 	var held: Vector3 = nine.global_position
 	nine.rotation.y = PI * 0.93
 	cut(held + Vector3(-1.75, 0.4, 1.95), held + Vector3(0.05, 1.04, 0), 21.0, 0.1, 2.0)
+	if f.post:   # すぐ後ろの毛並みをぼかして、ナインを浮き立たせる
+		var near_fur := cam.attributes as CameraAttributesPractical
+		near_fur.dof_blur_far_distance = 2.95
+		near_fur.dof_blur_far_transition = 0.7
 	shake(0.5)
 	await say("nine", "きゃああっ！？", 3.0)
 	# 5. ポッツの警告。奥でレンの目が変わる
@@ -588,7 +592,7 @@ func _lift(bp: Vector3) -> void:
 	create_tween().tween_property(lift, "position:y", 30.0, 2.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	Game.sfx("charge", -6, 0.7)
 	await wait(1.3)
-	cut(P + Vector3(0.6, 0.7, 4.2), bp + Vector3(0.2, 3.4, 0), 50.0, 0.1)
+	cut(P + Vector3(-0.7, 0.7, 3.5), bp + Vector3(0.1, 3.4, 0), 52.0, 0.1)
 	await wait(1.1)
 	Fx.ring(bp, Color(0.8, 0.9, 1.0), 6.0, 0.8)
 	shake(0.3)

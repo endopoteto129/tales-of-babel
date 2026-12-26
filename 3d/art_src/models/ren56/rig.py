@@ -158,6 +158,7 @@ for ip,p in enumerate(P):
     elif p.mat=='face': T=np.stack([uv[:,0],1-uv[:,1]],1)   # 顔だけは表情シート(4x2)を専用のUVで貼る
     else: T=np.stack([(x+uv[:,0]*w)/A,(y+(1-uv[:,1])*hh)/A],1)
     VV.append(C(p.v)); NN.append(np.nan_to_num(C(n)/SC)); T0.append(T); T1.append(np.c_[lash_rec(p)*SC,np.full(len(p.v),2.7)] if hasattr(p,'lash') else np.c_[face_rec(p.v)*SC,np.full(len(p.v),2.0)+.4*getattr(p,'under',0.)] if p.mat=='face' else np.tile([p.th if p.mat=='skin' and getattr(p,'th',None) else s.get('th',0.02),0.1 if p.name.startswith(char.THIN) else KIND.get(p.mat,0.0)],(len(p.v),1)))
+    if p.mat=='napeg' and ip in AO: AO[ip]=np.clip(AO[ip]*.45,0,.4)   # えり足は上の髪の陰に入って一色につぶれるので、暗さを抑えて毛筋を残す
     if ip in AO: T1[-1][:,0]=2+np.clip(AO[ip],0,.98)
     elif ip in CAO and not hasattr(p,'lash'): T1[-1][:,0]=np.minimum(T1[-1][:,0]+np.clip(CAO[ip]-.30,0,.6)*1.5,1.2)
    
