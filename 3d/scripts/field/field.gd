@@ -1701,7 +1701,7 @@ func _rescue() -> void:
 	_shot(ren.global_position + Vector3(0.75, 1.35, -1.7), ren.global_position + Vector3(-0.25, 1.42, 0), 0.0)
 	await _say("ren", "――ナインを、離せ！！")
 	# 一閃：踏み込み → 赤い閃光 → 腕が落ちる
-	ren.play("atk4", 0.6)
+	ren.play("atk4", 0.6, 0.22)
 	var hit_at := beast.claw_point() + Vector3(0, 0, 0.6)
 	hit_at.y = 0.0
 	var tw2 := create_tween()

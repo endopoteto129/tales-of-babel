@@ -43,6 +43,36 @@ static func slash(xf: Transform3D, color: Color, radius := 1.4, angle := 2.4, ro
 	tw.parallel().tween_property(mi, "scale", Vector3.ONE * 1.08, dur)
 	tw.tween_callback(mi.queue_free)
 
+# 刃の通り道 [[根元, 切っ先], ...] から三日月の面を作る（u は切っ先の道のりで割る）
+static func ribbon(rows: Array) -> ArrayMesh:
+	var len_at := [0.0]
+	for i in range(1, rows.size()):
+		len_at.append(len_at[i - 1] + (rows[i][1] as Vector3).distance_to(rows[i - 1][1]))
+	var total: float = maxf(len_at[-1], 0.01)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in rows.size() - 1:
+		var u0: float = len_at[i] / total
+		var u1: float = len_at[i + 1] / total
+		for v in [[rows[i][0], Vector2(u0, 0)], [rows[i][1], Vector2(u0, 1)], [rows[i + 1][1], Vector2(u1, 1)],
+				[rows[i][0], Vector2(u0, 0)], [rows[i + 1][1], Vector2(u1, 1)], [rows[i + 1][0], Vector2(u1, 0)]]:
+			st.set_uv(v[1]); st.add_vertex(v[0])
+	return st.commit()
+
+# 刃の通り道に沿った斬撃。当たる瞬間に半分まで出ていて、すぐ振り切って消える
+static func blade(xf: Transform3D, mesh: ArrayMesh, color: Color, dur := 0.22) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	var m := Toon.fx_mat(color, 4)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_add(mi)
+	mi.global_transform = xf
+	var tw := mi.create_tween()
+	tw.tween_method(func(v): m.set_shader_parameter("progress", v), 0.55, 1.0, 0.05)
+	tw.tween_method(func(v): m.set_shader_parameter("progress", v), 1.0, 2.0, dur)
+	tw.tween_callback(mi.queue_free)
+
 static func burst(pos: Vector3, color: Color, size := 1.0, dur := 0.25) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _quad(Vector2.ONE * size)

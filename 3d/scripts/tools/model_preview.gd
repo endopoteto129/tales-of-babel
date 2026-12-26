@@ -209,6 +209,28 @@ func _ready() -> void:
 			cam.fov = 13
 			cam.position = Vector3(0, 1.3, 9.6)
 			cam.look_at(Vector3(0, 1.0, 0))
+		"combo":
+			# 通常攻撃を実戦の長さで並べる：横=1発ごとに5つの時刻、縦=何発目か（--char=<id> env YAW）。撮る時刻は0.55秒
+			Fx.root = self
+			var steps: Array = load("res://data/battle_data.gd").CHARS[cid].combo
+			var yw2 := OS.get_environment("YAW").to_float()
+			for r in steps.size():
+				for i in 5:
+					var h := Humanoid.new().setup(cid)
+					add_child(h)
+					h.stance = true
+					h.position = Vector3((i - 2) * 2.1, 30.0 - r * 2.3, 0)
+					h.rotation_degrees.y = 180.0 + yw2
+					var ln: float = steps[r].len
+					var ht: float = steps[r].hit[0]
+					var at: float = [ht * 0.45, ht * 0.8, ht, ht + (ln - ht) * 0.2, ln * 0.92][i]
+					get_tree().create_timer(0.55 - at).timeout.connect(func(): h.play(steps[r].anim, ln, steps[r].hit[0]))
+					if i >= 2 and steps[r].get("fx", "") == "slash":
+						get_tree().create_timer(0.55 - at + ht).timeout.connect(func():
+							if h.trail_mesh(): Fx.blade(h.global_transform, h.trail_mesh(), load("res://data/battle_data.gd").CHARS[cid].color))
+			cam.fov = 12
+			cam.position = Vector3(0, 31.0 - (steps.size() - 1) * 1.15, 11.0 * steps.size())
+			cam.look_at(Vector3(0, 31.0 - (steps.size() - 1) * 1.15, 0))
 		"heads":
 			# 5人の顔を正面・斜め・横で並べる（--char=<id> なら1人を6方向）
 			var ids := ["ren", "sona", "angie", "john", "nine"]

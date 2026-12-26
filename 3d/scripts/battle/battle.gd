@@ -797,10 +797,13 @@ func _assist_attack(f: Fighter, tg: Node3D, cut: bool, assist: bool) -> void:
 	var tw := create_tween()
 	match f.cid:
 		"ren":
-			f.body.play("atk3", 0.5)
+			f.body.play("atk3", 0.5, 0.14)
 			f.vel = f.forward() * 14.0
 			tw.tween_interval(0.14)
-			tw.tween_callback(func(): _boost_hit(f, tg, 2.2, "charger"))
+			tw.tween_callback(func():
+				var tr: ArrayMesh = f.body.trail_mesh()
+				if tr: Fx.blade(f.body.global_transform, tr, b.color)
+				_boost_hit(f, tg, 2.2, "charger"))
 		"angie":
 			f.body.play("release", 0.6)
 			tw.tween_interval(0.2)
@@ -928,10 +931,15 @@ func _do_strike() -> void:
 	for k in 6:
 		var who: Fighter = a if k % 2 == 0 else p
 		tw.tween_callback(func():
-			who.body.play(_strike_anim(who, k), 0.35)
+			who.body.play(_strike_anim(who, k), 0.4, 0.1))
+		tw.tween_interval(0.1)   # 振りかぶって、武器が届いた瞬間に当たりの絵を出す
+		tw.tween_callback(func():
 			var col: Color = who.data.color
 			var xf := Transform3D(who.global_basis, who.global_position + Vector3(0, 1.1, 0))
-			if who.data.role in ["melee", "brawler"]:
+			var tr: ArrayMesh = who.body.trail_mesh()
+			if tr:
+				Fx.blade(who.body.global_transform, tr, col)
+			elif who.data.role in ["melee", "brawler"]:
 				Fx.slash(xf, col, 2.4, 2.6, randf_range(-1.0, 2.5), 0.8, 0.2)
 			else:
 				Fx.pillar(e.global_position, col, 1.2, 8.0, 0.4)
@@ -940,10 +948,10 @@ func _do_strike() -> void:
 			e.body.hit_flash()
 			Game.sfx("hit_heavy" if k % 2 == 0 else "crit", -4, 1.0 + k * 0.05)
 			HitFeel.add_trauma(0.45))
-		tw.tween_interval(0.22)
+		tw.tween_interval(0.12)
 	tw.tween_interval(0.25)
 	tw.tween_callback(func():
-		a.body.play("rise", 0.6)
+		a.body.play("rise", 0.7, 0.35)
 		p.body.play("release" if p.data.role != "brawler" else "upper", 0.6))
 	tw.tween_interval(0.35)
 	tw.tween_callback(func():
@@ -1170,7 +1178,7 @@ func _physics_process(delta: float) -> void:
 			var b: Enemy = en[j]
 			var off := a.global_position - b.global_position
 			off.y = 0
-			var md: float = (a.radius + b.radius) * 0.95
+			var md: float = (a.radius + b.radius) * 0.95 + (0.8 if a.data.get("fly", false) or b.data.get("fly", false) else 0.0)   # 羽の分だけ広く
 			if off.length() < md:
 				if off.length() < 0.01:
 					off = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
