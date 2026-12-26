@@ -1,0 +1,9 @@
+Draw ONE new head reference image (head down to the base of the neck only) of one character, for building a 3D model.
+Image 1 is the STYLE and FINISH reference (another character, same angle): copy its rendering style, finish quality, soft studio lighting, plain light-grey background, framing and camera angle exactly (a polished modern anime-style 3D character CG render). Do NOT copy that character's face, hair or colours.
+Image 2 is this character's official design sheet: the person to draw. Image 3 shows this character's hairstyle from a similar angle: keep the hairstyle, hat and ornaments exactly as in images 2 and 3, do not redesign them.
+{DESC}
+Neutral expression with the mouth closed. Eyes as calm as in the design sheet, not glaring.
+Finish: no thick black outlines. Skin with soft shading and a faint natural flush. Eyelashes dark brown.
+Highest priority: correct human facial proportions (eye height at the middle of the head, ears between eye and nose height, and in profile a correct nose, mouth and chin).
+Plain light grey background, no text, no labels, one single view only, square, at least 1024x1024.
+VIEW: {VIEW}
