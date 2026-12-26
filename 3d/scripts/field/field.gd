@@ -721,7 +721,7 @@ func _gates(root: Node3D) -> void:
 		var span := rng.randf_range(1.5, 1.9)
 		var side := Vector2(cos(yaw), -sin(yaw))
 		for sx in [-1.0, 1.0]:
-			Arena.obstacles.append([c + side * sx * (span + 0.75) * SC, 0.95])
+			Arena.obstacles.append([c + side * sx * (span + 0.75) * SC, 0.95, 5.5])   # 3つ目は高さ：カメラが柱の中へ入らないように
 		for k in 3:
 			Arena.obstacles.append([c + side * flip * (3.6 + k * 1.48) * SC, 0.9])
 
@@ -950,6 +950,21 @@ func _chest(parent: Node3D, id: String) -> void:
 		mm.emission_enabled = true
 		mm.emission = Color(1.0, 0.8, 0.35)
 		mm.emission_energy_multiplier = 3.0
+		# 丸い粒にする（場面のカメラが近づくと黄色い四角に見えていた）
+		var rg := Gradient.new()
+		rg.set_color(0, Color.WHITE); rg.set_color(1, Color(1, 1, 1, 0))
+		var rt := GradientTexture2D.new()
+		rt.gradient = rg; rt.width = 32; rt.height = 32
+		rt.fill = GradientTexture2D.FILL_RADIAL
+		rt.fill_from = Vector2(0.5, 0.5); rt.fill_to = Vector2(1.0, 0.5)
+		mm.albedo_texture = rt
+		mm.emission_enabled = false
+		mm.albedo_color = Color(2.4, 1.9, 0.9)
+		mm.vertex_color_use_as_albedo = true
+		mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mm.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		mm.distance_fade_min_distance = 1.0
+		mm.distance_fade_max_distance = 3.0
 		qm.material = mm
 		sp.mesh = qm
 		var grad := Gradient.new()
@@ -1169,6 +1184,18 @@ func _banner(text: String, low := 0.0) -> void:
 		s.position = Vector2(-300, 112); s.custom_minimum_size = Vector2(600, 0)
 		s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(s)
+	if low > 0.0:   # 人物の上に出るときは、左右へ消える紺の帯を敷いて読めるようにする
+		var bg := Gradient.new()
+		bg.offsets = PackedFloat32Array([0.0, 0.22, 0.78, 1.0])
+		var navy := Color(0.05, 0.06, 0.16)
+		bg.colors = PackedColorArray([Color(navy, 0.0), Color(navy, 0.86), Color(navy, 0.86), Color(navy, 0.0)])
+		var bt := GradientTexture2D.new()
+		bt.gradient = bg; bt.width = 256; bt.height = 4
+		var bd := TextureRect.new()
+		bd.texture = bt
+		bd.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bd.position = Vector2(-620, 134 + low); bd.size = Vector2(1240, 86)
+		box.add_child(bd)
 	var l := UiKit.use(_lbl(big, 68 if parts.size() == 2 else 38, UiKit.CREAM, 8), UiKit.title_font())
 	l.position = Vector2(-500, 146 + low); l.custom_minimum_size = Vector2(1000, 0)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1189,6 +1216,7 @@ func _toast(text: String) -> void:
 	l.position = Vector2(-200, 110)
 	l.custom_minimum_size = Vector2(400, 0)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_to_group("banner")
 	ui.add_child(l)
 	var tw := l.create_tween()
 	tw.tween_interval(2.2)
@@ -1429,6 +1457,7 @@ func _camera(delta: float) -> void:
 	var ray := back * cos(cam_pitch) + Vector3(0, -sin(cam_pitch), 0)
 	var free := _cam_free(ray)
 	cam_now = lerpf(cam_now, free, 1.0 - exp(-delta * (14.0 if free < cam_now else 2.5)))
+	cam_now = minf(cam_now, free + 0.35)   # 走り抜けるとき、柱や茂みの中へ入ったままにしない
 	cam.global_position = cam_focus + ray * cam_now
 	# カメラの目の前に来た仲間は消して視界をふさがない
 	for n in party.slice(1) + [nine, pots]:
@@ -1462,8 +1491,8 @@ func _cam_free(ray: Vector3) -> float:
 		var g: float = Arena.h(p.x, p.z)
 		if p.y < g + 0.45:
 			return maxf(d - 0.3, 1.8)
-		if p.y < g + 2.0:
-			for o in near:
+		for o in near:
+			if p.y < g + (float(o[2]) if o.size() > 2 else 2.0):
 				if (o[0] as Vector2).distance_to(Vector2(p.x, p.z)) < float(o[1]) + 0.5:
 					return maxf(d - 0.3, 1.8)
 		d += 0.3
