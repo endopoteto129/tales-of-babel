@@ -4,7 +4,7 @@ from core import *; from cloth import ribbon,U; from cloth import path3 as curve
 face.RING='#0f2c5c'; face.IR0=(18,66,140); face.IR1=(96,196,240); face.PUP='#0a1c3c'; face.GL='#c8f2ff'; face.BROW='#b3762f'; face.INK='#2a1712'; face.EYE=(1.18,1.72,-1.5,5); face.BLUSH='#f2a08c'; face.NOSE='#b8503c'; face.LINE=1.35
 face.FACES[:]=[('open',4,-3,'soft'),('shut',3,-3,'soft'),('open',-2,4,'shout'),('squeeze',-1,4,'grit'),('happy',5,-2,'smile'),('open',4,-2,'talk'),('wide',7,-2,'o'),('open',3,0,'smirk')]
 def setup():
-    H.SOCK=(-42,93,29,25,3.5); H.M_FACE=16.; H.P_FACE=1.9; H.CHIN=6.; H.NMAT='neckd'
+    H.SOCK=(-42,93,29,25,3.5); H.M_FACE=16.; H.P_FACE=2.05; H.P_JAW=1.62; H.JAW_Z=44.; H.CHIN=6.; H.NMAT='neckd'
     HB.C=np.array([0,-14,138.]); HB.E=np.array([98,102,118.]); HB.WH=np.array([0,-10,250.]); H.NECK=(34,39); H.NOSE=[(48,91),(54,94),(59,99),(63,101.5),(69,98.5),(79,90),(90,85),(99,83)]
     H.W=interp([(-2,3),(0,8),(3,14),(8,25),(17,42),(28,58),(36,66),(45,72),(60,78),(80,81),(100,82),(125,83),(150,83),(180,80),(205,71),(225,56),(238,38),(246,20),(250,6)])
     H.F=interp([(-2,69),(0,73),(6,77),(14,79),(24,83),(33,88),(38,87),(46,90),(54,92),(62,91),(75,87),(90,83),(101,84),(115,88),(135,91),(155,87),(180,77),(205,63),(225,45),(238,28),(246,11),(250,-4)])
@@ -12,7 +12,10 @@ def setup():
 LK=[]
 def A(w,line,mat='hair',th=.42,n=22,wide=.5,g='head',**k):
     d=dict(ink=(.0,.25),mass=.5) if g=='head' else dict(ink=(.0,.2),mass=.6)
-    for q in HB.blade(w,line,mat=mat,under=k.pop('under',None),th=th,n=n,wide=wide,**{**d,**k}): q.grp=g; LK.append(q)
+    un=k.pop('under',None); fine=k.pop('fine',None); B=HB.blade(w,line,mat=mat,under=un,th=th,n=n,wide=wide,**{**d,**k})
+    if fine is None: fine=0 if w<24 else 3 if w<45 else 4
+    if fine: B=B+HB.wisps(B[0],w,fine,len(LK),mat,'hairsh' if g!='head' else None,k.get('gf'),fan=.5 if g=='head' else .8)   # 大きな房の上に細い毛束
+    for q in B: q.grp=g; LK.append(q)
 def capuv(V): d=U((np.asarray(V,float)-HB.C)/HB.E); return np.stack([np.arctan2(d[:,0],-d[:,1])/(2*np.pi)+.5,np.arcsin(np.clip(d[:,2],-1,1))/np.pi+.5],1)   # 真後ろが絵の中央
 def captex(path):
     """後ろ頭の絵。真ん中の分け目から結び目へ、引きそろえた髪の流れを描く。立体の房を重ねるより、設定画の滑らかな面に近い"""
@@ -94,6 +97,7 @@ def build():
         def pj(x,y,z,l): d=U(np.array([x*m,y,z],float)-HB.C); return HB.C+d*HB.rad(d,l)
         TI=(m*101,-60,194); kw=dict(ink=(.0,.2),mass=.8,th=.12,wide=.42,root=.72,n=26,tp=1.9)   # 結び目へ引き寄せる房。上の房ほど上に重なる
         for i,(o,q,w) in enumerate((((97,-26,84),(103,-46,132),34),((96,6,106),(103,-22,142),38),((90,36,136),(103,-6,164),42),((78,50,172),(98,10,190),44))): f(w,[pj(*o,1.0),pj((o[0]+q[0])/2+2,(o[1]+q[1])/2,(o[2]+q[2])/2,1.02),pj(*q,1.04),TI],**kw)
+        for o,q,w in (((14,-92,34),(62,-88,96),34),((8,-106,84),(58,-98,136),38),((6,-112,134),(58,-98,172),40),((6,-104,186),(60,-88,206),40),((6,-70,228),(62,-60,222),40),((8,-20,250),(66,-26,220),40)): f(w,[pj(*o,1.0),pj((o[0]+q[0])/2,(o[1]+q[1])/2-4,(o[2]+q[2])/2-3,1.025),pj(*q,1.045),TI],**{**kw,'fine':3})   # 後ろ頭：分け目から結び目へ
         tail(m)
     f(17,[(4,2,252),(18,6,286),(4,26,312),(-32,54,312),(-64,76,292),(-76,86,262)],th=.7,wide=.45,n=36)
     h=list(LK); S_=[]; HB.lockuv(h)
@@ -105,5 +109,5 @@ def build():
         c=np.array([m*116,-66,198.]); n=(m*.72,.66,.12); P+=flower(c+U(np.array(n))*14,n,30); M=lambda l:[(m*x,y,z) for x,y,z in l]
         P+=bow(c,n,[(M([(0,0,0),(-2,6,24),(-4,4,46)]),[12,28,8]),(M([(0,2,-6),(26,-4,-32),(46,-14,-54)]),[14,46,58]),(M([(0,2,-6),(14,2,-70),(22,-4,-140)]),[16,34,46]),(M([(0,-6,-6),(-8,-20,-60),(-6,-28,-120)]),[14,28,36])])
     return P+h+S_
-def tex(path): captex('/tmp/ni_cap.png'); HB.locktex(path,'#f6b45c','#db8f40','#a35a2c','#ffd394','#ffeac0','#c4823c',hl=(.12,.5))
+def tex(path): captex('/tmp/ni_cap.png'); HB.softtex(path,'#f8ba62','#e0913c','#a9602c','#ffd38c','#fff0c4','#c4823c',tipd=.62)
 SPEC={'neckd':{'base':'#c47a62','shade':'#b86a54'},'hair':{'tex':'/tmp/ni_hair.png','mul':'#c89a74','th':.10},'haircap':{'tex':'/tmp/ni_cap.png','mul':'#c89a74','th':.10},'hairsh':{'base':'#4b3242','shade':'#38253a','th':.1},'hairdark':{'base':'#b06c2a','shade':'#80491f','th':.1},'hairline':{'base':'#6a3c22','shade':'#4e2a1c'},'face':{'tex':'/tmp/ni_face.png','mul':'#e2a88f','th':-0.35},'skin':{'base':'#fdd6ba','shade':'#cf8d76','th':.02},'petal':{'base':'#fff8ea','shade':'#e0c8bc','th':.02},'yolk':{'base':'#fdb52c','shade':'#c97e24','th':.02},'org':{'base':'#e24a18','shade':'#9a2c1e','th':.02}}

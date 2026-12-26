@@ -80,4 +80,5 @@ def shade_map(p,path,nose=1.0):
         for t in range(2,46,2):   # 高さの地図の上を光の来る方へたどり、鼻に当たれば影
             X=np.clip(xi+L[0]*t,0,w-1).astype(int); Z=np.clip(zi-L[2]*t,0,h-1).astype(int); dark|=(Y[Z,X]>Y+L[1]*t+1.2)&(np.abs(X-100)<14)&(np.abs(xi-100)<46)
         T[dark]=np.degrees(a)
-    T=gf(T,3.0); Image.fromarray(np.clip(T/180*255,0,255).astype('uint8')).resize((400,640),Image.BICUBIC).save(path)
+    lo=gf(T,(16,6)); mono=np.maximum.accumulate(lo,1); T2=.5*mono+.5*np.minimum.accumulate(lo[:,::-1],1)[:,::-1]   # 光の来る側から反対の頬まで、影が途中で途切れない順番にそろえる
+    nb=np.exp(-(gx/20)**4)*np.clip((gz-34)/12,0,1)*np.clip((118-gz)/12,0,1); T=gf(T,2.5)*nb+gf(T2,(12,8))*(1-nb); Image.fromarray(np.clip(T/180*255,0,255).astype('uint8')).resize((400,640),Image.BICUBIC).save(path)

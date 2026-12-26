@@ -112,6 +112,17 @@ def blade(w,pts,th=.34,mat='hair',under='hairsh',n=24,wide=.5,root=.5,ink=(.28,.
         if (normals(V,F)*np.repeat(U_,m,0)).sum()*sg<0: F=[f[::-1] for f in F]
         gg=gf(V); o=np.repeat(own,m)[:,None]; N=unit(gg*(1-o)+(normals(V,F)*.55+np.repeat(U_,m,0)*.5*sg)*o); P=Part('lock',V,F,mt,skyuv(V),N,1.15); P.olw=np.repeat(ol,m); P.path,P.side,P.up,P.wd,P.th,P.w=p,S_,U_,wd,th,w; P.under=c5 is dn; out.append(P)
     return out
+def wisps(q,w,k=3,seed=0,mat='hair',under='hairsh',gf=None,size=(.17,.27),fan=.5,ext=(-.08,.10),t0=(.12,.42),lift=1.6,ink=(.25,.6),n=20):
+    """大きな房 q（blade の表）の面に沿って、細い毛束を k 本のせる。根元は房に溶け、毛先だけが少し広がって離れる"""
+    rg=np.random.default_rng(seed); p,S_,U_,wd=q.path,q.side,q.up,q.wd; m=len(p); T=np.linspace(0,1,m); out=[]; end=unit(p[-1]-p[-3]); L=np.linalg.norm(np.diff(p,axis=0),axis=1).sum(); at_=np.linspace(-.72,.72,k)+rg.uniform(-.14,.14,k)
+    lay=lambda a:np.interp(abs(a),[0,.6,1],[.9,.6,.0])   # 房の断面の高さ
+    for a in at_:
+        s0=rg.uniform(*t0); e=1+rg.uniform(*ext); P=[]
+        for t in np.linspace(s0,e,7):
+            c=min(t,1.); f=lambda A:np.array([np.interp(c,T,A[:,i]) for i in range(3)]); r=np.interp(c,T,wd); g=np.clip((t-.55)/.45,0,1.2)**1.6; o=np.sign(a)*fan*w/2*g*abs(a); sm=np.clip((t-s0)/.25,0,1)
+            tk=q.th*(.25+.75*np.clip((c-.1)/.5,0,1)); P.append(f(p)+f(S_)*(a*r+o)+f(U_)*(lay(a)*r*tk+lift*(sm-.35)+g*w*.05)+end*L*max(t-1,0))
+        out+=blade(w*rg.uniform(*size),P,th=.5,mat=mat,under=under,n=n,wide=.45,root=.25,ink=ink,mass=.45,k_=.75,gf=gf,tp=1.5)
+    return out
 def gl(T,w,l=1.06,O=(0,80,204),bend=0.,hook=12,curl=(.96,.985),t3=(0,.24,.5,.74),lead=.30,**k):
     """頭の面に沿って、根元 O から毛先 T まで一続きに流れる太い房。先だけが面を離れ、鎌のように反る。[表, 裏]"""
     T=np.array(T,float); O=np.array(O,float); dn=lambda v:unit((v-C)/E); d0,d1=dn(O),dn(T); om=np.arccos(np.clip(d0@d1,-1,1)); sd=unit(np.cross(d0,d1)); P=[]

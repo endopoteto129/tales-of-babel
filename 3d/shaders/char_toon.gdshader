@@ -14,6 +14,7 @@ varying flat vec3 wfwd;
 varying vec3 vh;                  // 頭から見たカメラの向き（右・上・前）
 instance uniform int face_id : instance_index(0) = 0;
 uniform float rim = 0.10;
+uniform float eye_v = 0.52;   // 顔の絵の中の、目の高さ（0=上端）
 uniform float skin_gain = 0.70;
 uniform vec3 skin_tint = vec3(1.0, 0.94, 0.88);   // 日なたの肌が白く飛ばないよう、わずかに赤みへ寄せる
 uniform float hair_gain = 0.5;
@@ -67,6 +68,7 @@ void fragment() {
 	vec3 c;
 	if (kind > 1.5 && kind < 2.5) {
 		vec2 cell = vec2(float(face_id % 4), float(face_id / 4)), fu = clamp(UV, vec2(0.01), vec2(0.99));
+		if (layered) fu.y -= (fu.y - eye_v) * exp(-pow((fu.y - eye_v) / 0.075, 2.0)) * min(vh.y * vh.y * 1.6, 0.34);   // 上や下から見ると目が縦につぶれるので、その分だけ伸ばす
 		vec4 fc = texture(faces, (fu + cell) / vec2(4.0, 2.0));
 		c = fc.rgb;
 		float m = nose_hide * smoothstep(0.44, 0.45, fu.x) * smoothstep(0.545, 0.535, fu.x) * step(nose_z.x, fu.y) * step(fu.y, nose_z.y);
@@ -109,10 +111,14 @@ void light() {
 		vec3 l = (inverse(VIEW_MATRIX) * vec4(LIGHT, 0.0)).xyz;
 		vec3 r = normalize(cross(wup, wfwd));
 		float lx = dot(l, r), a = atan(abs(lx), dot(l, wfwd)) / PI;   // 0=正面 1=真後ろ
-		float q = texture(fshade, vec2(lx > 0.0 ? UV.x : 1.0 - UV.x, UV.y)).r - a;
-		lit = smoothstep(-0.035, 0.035, q) * at;
+		vec2 su = vec2(lx > 0.0 ? UV.x : 1.0 - UV.x, UV.y);
+		float q = texture(fshade, su).r - a;
+		// 境目のぼけ幅を、顔の上でいつも同じにする。地図の傾きがゆるい頬でも、まだらな薄影にならない
+		vec2 gr = vec2(texture(fshade, su + vec2(0.02, 0.0)).r - texture(fshade, su - vec2(0.02, 0.0)).r, (texture(fshade, su + vec2(0.0, 0.0125)).r - texture(fshade, su - vec2(0.0, 0.0125)).r) * 1.0) / 0.04;
+		float sw = clamp(length(gr) * 0.014, 0.002, 0.035);
+		lit = smoothstep(-sw, sw, q) * at;
 		// 影の境目に、血の色が透けた赤みの帯を細く入れる
-		DIFFUSE_LIGHT += vec3(0.10, -0.02, -0.03) * exp(-pow(q / 0.045, 2.0)) * at * lc / PI;
+		DIFFUSE_LIGHT += vec3(0.10, -0.02, -0.03) * exp(-pow(q / (sw * 1.3), 2.0)) * at * lc / PI;
 	}
 	if (LIGHT_IS_DIRECTIONAL && kind < 1.5) {
 		float e = smoothstep(0.60, 0.68, 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0)) * smoothstep(0.05, 0.2, ndl) * at;

@@ -65,6 +65,7 @@ const CLIPS := {
 const HIDE_SKIN := {
 	"sona": [Rect2(0.0, 0.51, 0.24, 0.49), Rect2(0.76, 0.51, 0.24, 0.49), Rect2(0.3, 0.55, 0.4, 0.24)],
 }
+const EYE_V := {"ren": 0.506, "nine": 0.5375, "sona": 0.525, "angie": 0.519, "john": 0.45}   # 顔の絵の中の、目の高さ
 static var _skin_cache := {}
 # 武器の3Dモデル(CC0)。axis=モデル内で柄→切っ先(銃口)の向き、side=モデル内で刃の背→刃(銃の上→グリップ)の向き
 # 武器ノードの座標系は 切っ先=-Y・柄=原点 なので、そこへ合わせて縮尺と向きを決める
@@ -287,6 +288,7 @@ func _setup_rigged(char_id: String) -> void:
 		m.set_shader_parameter("faces", load(RIGGED[char_id] + "_faces.png"))
 		if ResourceLoader.exists(RIGGED[char_id] + "_iris.png"):   # 層に分けた顔
 			m.set_shader_parameter("layered", true)
+			m.set_shader_parameter("eye_v", EYE_V.get(char_id, 0.52))
 			m.set_shader_parameter("iris_tex", load(RIGGED[char_id] + "_iris.png"))
 			m.set_shader_parameter("lash_tex", load(RIGGED[char_id] + "_lash.png"))
 			m.set_shader_parameter("fshade", load(RIGGED[char_id] + "_fshade.png"))
@@ -298,6 +300,7 @@ func _setup_rigged(char_id: String) -> void:
 		if ResourceLoader.exists(RIGGED[char_id] + "_lash.png"):
 			var br := ShaderMaterial.new()
 			br.shader = preload("res://shaders/char_brow.gdshader")
+			br.set_shader_parameter("eye_v", EYE_V.get(char_id, 0.52))
 			br.set_shader_parameter("lash_tex", load(RIGGED[char_id] + "_lash.png"))
 			o.next_pass = br
 		_rig_mats[char_id] = m
