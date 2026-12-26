@@ -301,7 +301,7 @@ func _build() -> void:
 
 	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(hint_lbl)
-	prompt_lbl = _lbl("", 24, Color(1.0, 0.85, 0.4), 9)
+	prompt_lbl = UiKit.use(_lbl("", 26, UiKit.CREAM, 11), UiKit.title_font())
 	# 画面下に固定し、黒い帯を敷いてエフェクトの上でも読めるように
 	# カメラを寄せたので画面下の中央は操作キャラの体。連携の合図は上（術技名の帯の下）に出す
 	prompt_lbl.anchor_left = 0.5; prompt_lbl.anchor_right = 0.5; prompt_lbl.anchor_top = 1.0; prompt_lbl.anchor_bottom = 1.0
@@ -534,7 +534,7 @@ func refresh() -> void:
 	for e in battle.enemies:
 		if is_instance_valid(e) and not e.dead and e.armor_broken > 0.0:
 			be = e
-	break_tag.visible = be != null and not battle.paused_for_cut and not battle.cam.is_position_behind(be.center())
+	break_tag.visible = be != null and break_t < 0.4 and not battle.paused_for_cut and not battle.cam.is_position_behind(be.center())
 	if break_tag.visible:
 		var sp: Vector2 = battle.cam.unproject_position(be.center() + Vector3(0, be.radius + 1.3, 0))
 		break_tag.text = "BREAK  %.1f" % be.armor_broken
