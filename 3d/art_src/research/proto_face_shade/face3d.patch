@@ -1,5 +1,5 @@
 --- C:/Users/endop/AppData/Local/Temp/claude/s/792642136532/scratchpad/face3d.orig	2026-12-27 03:02:47.278027600 +0900
-+++ scripts/face3d.gd	2026-12-27 03:08:45.843003400 +0900
++++ scripts/face3d.gd	2026-12-27 03:09:39.683879700 +0900
 @@ -1,69 +1,93 @@
 -class_name Face3D
 -extends BoneAttachment3D
@@ -136,7 +136,7 @@
 +			m.set_shader_parameter("sph_k", 0.0)
 +			m.set_shader_parameter("term_lo", -0.55)
 +			m.set_shader_parameter("term_hi", 0.30)
-+		if k == "skin" and OS.get_environment("FTINT") != "":
++		if k == "skin" and OS.get_environment("FTINT") != "" and path.contains("john"):
 +			var t := OS.get_environment("FTINT").split(",")
 +			m.set_shader_parameter("tint", Vector3(float(t[0]), float(t[1]), float(t[2])))
 +		if k == "high":
