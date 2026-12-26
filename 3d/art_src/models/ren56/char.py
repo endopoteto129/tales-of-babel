@@ -1,9 +1,11 @@
 # レン：rig.py に渡す人物ごとの設定（部品、関節、揺れる布、重み、材質）
+import os, sys
 import numpy as np, head as H, hair, facetex, renhead, body
-SC=0.00184; HAND=body.HAND; THIN=('cape_','coat_skirt','lining'); NAME='ren'
+SC=0.00184; HAND=body.HAND; THIN=('cape_','coat_skirt','lining'); NAME='ren'; KINDS={'hairgold':.68}
 SZ={'skirt':(1536,1536),'coatup':(2048,1024),'capef':(1000,1700),'capeb':(1000,1700),'capef2':(500,1000),'capes':(1000,500),'collar':(1000,250),'collarin':(1000,250),'face':(1024,1024),'hair':(1024,512),'hairgold':(1024,512)}
 Z=dict(head=(792,812,0.3),spine=(638,678,716),knee=(290,360),hip=(575,605),ankle=(62,92),toe=(36,64,40,70),collar=(785,812))
-sheet=facetex.sheet
+FACE=('ren','#fbd0ac',[[(8,84),(8,150),(74,150),(68,104),(66,84)],[(0,40),(0,104),(14,100),(14,40)],[(0,12),(0,54),(24,54),(20,14)]])   # 絵で描いた顔：肌の色と、部品がある範囲
+def sheet(path): sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); import drawnface; drawnface.sheet(FACE[0],path,*FACE[1:])
 def edge(z): return np.interp(z,[600,642,700,740,765,785],[0.36,0.44,0.52,0.52,0.50,0.62])
 def parts():
     facetex.draw('/tmp/face.png'); hair.tex('/tmp/hair.png'); hp=renhead.head()+hair.build()

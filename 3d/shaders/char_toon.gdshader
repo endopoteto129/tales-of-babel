@@ -61,7 +61,7 @@ void fragment() {
 	// 髪：丸みの縁へ向かう面を一段濃くして、房のかたまりが平らに見えないようにする
 	if (kind > 0.3 && kind < 0.7) ALBEDO *= mix(vec3(1.0), mix(sh, vec3(1.0), 0.35), smoothstep(hair_edge + 0.05, hair_edge - 0.05, dot(NORMAL, VIEW)));
 	float r = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-	EMISSION = vec3(1.0, 0.85, 0.62) * r * rim * (kind > 0.7 ? 0.4 : 1.0);
+	EMISSION = (kind > 0.3 && kind < 0.7 ? vec3(1.0, 0.62, 0.2) : vec3(1.0, 0.85, 0.62)) * r * rim * (kind > 0.7 ? 0.4 : 1.0);   // 髪の縁は設定画どおり金色に光らせる
 	if (kind > 2.5) { ALBEDO = c * 0.25; EMISSION = c * glow; }
 }
 
@@ -79,7 +79,7 @@ void light() {
 	float lit = smoothstep(th - soft, th + soft, ndl) * at;
 	if (LIGHT_IS_DIRECTIONAL && kind < 1.5) {
 		float e = smoothstep(0.60, 0.68, 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0)) * smoothstep(0.05, 0.2, ndl) * at;
-		SPECULAR_LIGHT += vec3(1.0, 0.84, 0.6) * e * edge_light * (kind > 0.3 ? 0.45 : 1.0) / PI * LIGHT_COLOR;
+		SPECULAR_LIGHT += (kind > 0.3 && kind < 0.7 ? vec3(1.0, 0.6, 0.18) : vec3(1.0, 0.84, 0.6)) * e * edge_light * (kind > 0.3 ? 0.45 : 1.0) / PI * LIGHT_COLOR;
 	}
 	DIFFUSE_LIGHT += mix(sh, vec3(1.0), lit) * lc / PI * (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION);
 }

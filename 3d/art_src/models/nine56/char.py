@@ -4,7 +4,8 @@ import numpy as np, nhead, nwear, face
 KINDS={'hair':.68,'haircap':.68}; KH=.51; HO=np.array([0,-12,675.]); SC=0.00170; NAME='nine'; HAND=nwear.HAND; THIN=('sk_','bow','frneck','sailor')
 SZ={'face':(1024,1024),'hair':(1024,512),'haircap':(1024,512),'sk_over':(2400,600),'sk_under':(1000,250),'sk_frill':(1000,125),'vest':(700,525),'sailor':(800,400),'blouse':(700,700)}
 Z=dict(head=(656,676,.3),spine=(530,565,600),knee=(228,292),hip=(400,440),ankle=(38,66),toe=(18,46,30,56),collar=(648,672))
-sheet=face.sheet
+FACE=('nine','#fdd6ba',[[(8,66),(8,162),(75,162),(74,90),(70,66)],[(0,54),(0,78),(10,78),(10,54)],[(0,12),(0,56),(26,56),(22,14)],[(36,50),(36,72),(70,72),(66,50)]])   # 絵で描いた顔：肌の色と、部品がある範囲
+def sheet(path): sys.path.append(os.path.dirname(_d)); import drawnface; drawnface.sheet(FACE[0],path,*FACE[1:])
 def parts():
     nhead.setup(); face.draw('/tmp/ni_face.png',*face.FACES[0]); nhead.tex('/tmp/ni_hair.png'); H=nhead.build()
     for p in H: p.v=p.v*KH+HO; p.ol*=1.1
