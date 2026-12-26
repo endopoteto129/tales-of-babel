@@ -2,8 +2,8 @@
 shader_type spatial;
 render_mode cull_disabled, specular_disabled, depth_draw_always;
 
-uniform vec4 deep : source_color = vec4(0.12, 0.36, 0.46, 1.0);
-uniform vec4 shallow : source_color = vec4(0.3, 0.62, 0.62, 1.0);
+uniform vec4 deep : source_color = vec4(0.09, 0.19, 0.33, 1.0);
+uniform vec4 shallow : source_color = vec4(0.30, 0.47, 0.54, 1.0);
 uniform vec4 foam : source_color = vec4(0.92, 0.97, 1.0, 1.0);
 uniform float shore = 3.8;   // 水際の距離(m)
 uniform float flow = 0.7;

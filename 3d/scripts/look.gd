@@ -30,6 +30,13 @@ static func _grade(c: Color) -> Color:
 	# 強めのS字：平らな面をはっきり分ける
 	var s := v * v * (Vector3.ONE * 3.0 - v * 2.0)
 	v = v.lerp(s, 0.32)
+	# 仕上げに、残った黄緑をキーアートの枯れ草色（オリーブ）へ。人物の赤・橙・紺は動かさない
+	var g2: float = max(0.0, v.y - max(v.x, v.z))
+	var ye: float = max(0.0, min(v.x, v.y) - v.z) * clamp((v.y - v.x + 0.12) / 0.12, 0.0, 1.0)
+	v += Vector3(g2 * 0.68, -g2 * 0.1, ye * 0.15)
+	var l2 := v.dot(Vector3(0.2126, 0.7152, 0.0722))
+	v = v.lerp(Vector3(1.0, 0.93, 0.74) * l2 * 1.08, clamp((l2 - 0.45) / 0.4, 0.0, 1.0) * clamp(ye * 3.0, 0.0, 1.0) * 0.22)
+	v = v.clamp(Vector3.ZERO, Vector3.ONE)
 	return Color(v.x, v.y, v.z)
 
 static func lut(n := 32) -> ImageTexture3D:

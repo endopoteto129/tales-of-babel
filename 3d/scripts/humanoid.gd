@@ -59,6 +59,8 @@ const CLIPS := {
 	"kick": "ual2/Melee_Hook", "cast": "ual1/Spell_Simple_Idle", "release": "ual1/Spell_Simple_Shoot", "burst": "ual1/Spell_Simple_Shoot",
 	"shoot": "ual1/Pistol_Shoot", "dodge": "ual1/Roll", "hurt": "ual1/Hit_Chest", "down": "ual1/Death01",
 	"victory": "ual2/Yes", "cheer": "ual2/Yes", "guard": "ual2/Idle_Shield", "dash": "ual1/Sprint",
+	"nod": "ual2/Yes", "no": "ual2/Idle_No", "arms": "ual2/Idle_FoldArms", "kneel": "ual1/Fixing_Kneeling", "crouch": "ual1/Crouch_Idle",
+	"interact": "ual1/Interact", "call": "ual2/Idle_Rail_Call", "walk": "ual1/Walk", "stand": "ual1/Idle",
 	"sit": "ual1/Sitting_Idle", "sit_talk": "ual1/Sitting_Talking", "talk": "ual1/Idle_Talking",
 }
 # 服の下から肌が突き抜けるキャラ用：体テクスチャのUV矩形(0〜1)を透明にして肌ポリゴンを消す
@@ -106,6 +108,13 @@ var rigged := false
 var expr := ""            # 会話やイベントで表情を固定する時に入れる（EXPRの名前）
 const EXPR := {"normal": 0, "blink": 1, "angry": 2, "hurt": 3, "smile": 4, "talk": 5, "surprise": 6, "smirk": 7}
 var _face_mi: MeshInstance3D
+var _look: SkeletonModifier3D
+var look_target = null    # 演技：見る相手（Humanoid / Node3D / Vector3）。null で前を向く
+var speaking := 0.0       # 演技：0より大きい間、口を動かす。1=ふつう、2=大声
+var _mouth_t := 0.0
+var _mouth := -1
+var _dart := Vector2.ZERO
+var _dart_t := 0.0
 var _cloth: SpringBoneSimulator3D
 var _carry: SkeletonModifier3D
 var _short_skirt := false
@@ -341,6 +350,9 @@ func _setup_rigged(char_id: String) -> void:
 		mi.material_override = _rig_mats[char_id]
 		mi.extra_cull_margin = 0.6
 		_face_mi = mi
+	_look = preload("res://scripts/look_mod.gd").new()
+	sk.add_child(_look)
+	_look.legs_in = {"nine": 0.85, "angie": 0.7, "sona": 0.6, "ren": 0.4, "john": 0.15}.get(char_id, 0.0)
 	if look.weapon in ["sword", "rod"]:
 		_carry = preload("res://scripts/sword_carry.gd").new()
 		sk.add_child(_carry)
@@ -451,6 +463,7 @@ func _rigged_tick(delta: float) -> void:
 		elif anim in ["talk", "sit_talk"]: f = EXPR.talk if fmod(Time.get_ticks_msec() * 0.001, 0.34) < 0.17 else 0
 	if _blink < 0.0 and f in [0, 5, 7]:
 		f = EXPR.blink
+	_act_tick(delta, f)
 	if f != _face_now:
 		_face_now = f
 		_face_mi.set_instance_shader_parameter("face_id", f)
@@ -470,6 +483,83 @@ func _rigged_tick(delta: float) -> void:
 	var wind := (-v * 0.09).limit_length(0.8)
 	wind.y = clampf(wind.y, -0.3, 0.3)
 	_cloth.external_force = _cloth.external_force.lerp(wind, minf(1.0, delta * 6.0))
+
+# 演技の指示。look=見る相手、tilt/nod/lean=ラジアン
+var habit := false   # 立ち止まっている時のしぐさ（idle_habits.gd）が動かしている間だけ true
+func act(e: String, target = null, tilt := 0.0, nod := 0.0, lean := 0.0, speed := 5.0) -> void:
+	habit = false
+	expr = e
+	look_target = target
+	if _look:
+		_look.tilt = tilt; _look.nod = nod; _look.lean = lean; _look.speed = speed
+
+# 手の演技。名前は GEST、"" でモーションの手に戻す。point / reach は at（世界座標）へ右手を伸ばす
+const GEST := {
+	"clasp": {"c": 0.03, "y": -0.42, "z": 0.40, "el": Vector3(0.9, -0.9, -0.3)},   # 胸の前で手を組む
+	"cheer": {"c": 0.13, "y": 0.02, "z": 0.42, "el": Vector3(0.9, -1.0, 0.1)},     # 両手を顔の横で握る
+	"back": {"c": 0.05, "y": -0.80, "z": -0.30, "el": Vector3(1.0, 0.2, -0.6)},     # 腰の後ろで手を組む
+	"front": {"c": 0.03, "y": -0.80, "z": 0.34, "el": Vector3(1.0, -0.3, -0.4)},    # 体の前で手を重ねる
+	"chest": {"c": 0.04, "y": -0.28, "z": 0.34, "el": Vector3(0.8, -1.0, -0.2)},
+}
+func gest(g: String, at := Vector3.INF, side := "") -> void:
+	if _look == null:
+		return
+	if g == "":
+		_look.hands = {"Left": null, "Right": null}
+	elif g in ["point", "reach", "pat"]:
+		_look.hands = {"Left": null, "Right": null}
+		_look.hands[side if side != "" else "Right"] = {"at": at, "reach": 0.97 if g == "point" else 0.86, "el": Vector3(0.4, -1.0, -0.2)}
+		if g == "pat":
+			_look.hands[side if side != "" else "Right"].palm = -0.25
+			_look.hands[side if side != "" else "Right"].el = Vector3(1.0, -0.35, 0.1)
+	elif side != "":
+		_look.hands = {"Left": null, "Right": null}
+		_look.hands[side] = GEST[g]
+	else:
+		_look.hands = {"Left": GEST[g], "Right": GEST[g]}
+
+func act_off() -> void:
+	act("")
+	gest("")
+	speaking = 0.0
+
+func head_at() -> Vector3:
+	if _face_mi:
+		var sk := _face_mi.get_parent() as Skeleton3D
+		return sk.global_transform * (sk.get_bone_global_pose(sk.find_bone("Head")).origin + Vector3(0, 0.07, 0))
+	return global_position + Vector3(0, 1.5, 0)
+
+func _act_tick(delta: float, f: int) -> void:
+	if _look == null:
+		return
+	var at := Vector3.INF
+	if look_target is Vector3:
+		at = look_target
+	elif is_instance_valid(look_target):
+		at = look_target.head_at() if look_target is Humanoid else look_target.global_position
+	_look.want = at
+	_look.stand_w = 1.0 if anim in ["idle", "talk", "nod", "no", "arms", "stand"] and run <= 0.1 and not stance else 0.0
+	# 口：話している間だけ、閉じた口と開いた口を不規則に入れ替える
+	var m := -1
+	if speaking > 0.0:
+		_mouth_t -= delta
+		if _mouth_t <= 0.0:
+			_mouth_t = randf_range(0.07, 0.13)
+			var shut: int = {2: 0, 5: 0, 6: 0}.get(f, f)
+			var opens: Array = [2, 2, 3] if speaking > 1.5 else [5, 5, 6]
+			_mouth = shut if _mouth != shut and randf() < 0.45 else opens[randi() % 3]
+		m = 6 if speaking > 2.5 else _mouth   # speaking 3=悲鳴：おびえた口のまま（大きく開けると笑顔に見える）
+	else:
+		_mouth = -1
+		if f in [2, 5, 6] and expr != "" and expr != "surprise":
+			m = 0   # 怒り顔でも、黙っている間は口を閉じる
+	# 瞳：首で向ききれない分を瞳で補い、ときどき小さく揺らす
+	_dart_t -= delta
+	if _dart_t <= 0.0:
+		_dart_t = randf_range(0.5, 1.8)
+		_dart = Vector2(randf_range(-0.8, 0.8), randf_range(-0.5, 0.5)) if at != Vector3.INF else Vector2.ZERO
+	var g := Vector2(clampf(_look.rest.x * 14.0, -6.0, 6.0), clampf(-_look.rest.y * 10.0, -3.0, 3.0)) + _dart
+	_face_mi.set_instance_shader_parameter("act", Vector3(g.x, g.y, float(m)))
 
 # 短いスカートの前と横を、上がった太ももに沿わせる（立ち姿のまま広がった形で持ち上がると、座ったときに裾がめくれる）
 func _lap_skirt(hs: Skeleton3D, delta: float) -> void:
@@ -579,6 +669,45 @@ func _hide_skin(char_id: String) -> void:
 		_skin_cache[char_id] = m2
 	body.set_surface_override_material(0, _skin_cache[char_id])
 
+# 走りのモーションが、足をすべらせずに進む速さ（m/s）。Walk と Sprint はこの割合で決まる
+const JOG := {"ren": 6.83, "nine": 4.43, "john": 7.37, "angie": 6.35, "sona": 6.25}
+const WALK_K := 0.18
+const SPRINT_K := 1.5
+const GAITS := ["ual1/Walk", "ual1/Jog_Fwd", "ual1/Sprint"]
+var _gait := 1               # 0 歩き、1 走り、2 全力
+var _mv := 0.0               # いまの速さ（ならした値）
+var _mv_a := 0.0             # 加速（＋）と減速（−）
+var _mv_yaw := 0.0
+var _mv_turn := 0.0
+var _mv_pos := Vector3.INF
+
+# 実際に動いた速さから、歩幅・加速の前傾・曲がる時の傾きを決める
+func _move_tick(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var step := global_position - _mv_pos if _mv_pos != Vector3.INF else Vector3.ZERO
+	_mv_pos = global_position
+	step.y = 0.0
+	var v := step.length() / delta
+	if v > 16.0:   # 場面の切り替えで飛んだ時
+		v = _mv
+	var free: bool = anim == "idle" or not CLIPS.has(anim)
+	if not free:
+		v = 0.0
+	var was := _mv
+	_mv = lerpf(_mv, v, 1.0 - exp(-delta * 18.0))
+	_mv_a = lerpf(_mv_a, clampf((_mv - was) / delta, -40.0, 40.0), 1.0 - exp(-delta * 18.0))
+	var yw := global_rotation.y
+	_mv_turn = lerpf(_mv_turn, clampf(wrapf(yw - _mv_yaw, -PI, PI) / delta, -7.0, 7.0), 1.0 - exp(-delta * 9.0))
+	_mv_yaw = yw
+	var r := _mv / float(JOG.get(id, 6.5))
+	_gait = 0 if r < (0.42 if _gait == 0 else 0.34) else 2 if r > (1.12 if _gait == 2 else 1.22) else 1
+	if _look:
+		var to := Vector2.ZERO
+		if free:
+			to = Vector2(clampf(_mv_a * 0.009, -0.2, 0.2) + 0.05 * clampf(r, 0.0, 1.0) * float(_gait > 0), -_mv_turn * 0.045 * clampf(r, 0.0, 1.1))
+		_look.sway = _look.sway.lerp(to, 1.0 - exp(-delta * 14.0))
+
 func _vrm_anim() -> void:
 	if _hair_wall:   # 走りは胸が前へ傾くので、壁を起こして髪を自然に垂らす
 		_hair_lean = lerpf(_hair_lean, 0.7 if run > 0.1 and anim == "idle" else 0.0, 1.0 - exp(-get_process_delta_time() * 8.0))
@@ -586,14 +715,14 @@ func _vrm_anim() -> void:
 	if _carry:
 		var free: bool = anim == "idle" or not CLIPS.has(anim)
 		var k := 1.0 - exp(-get_process_delta_time() * (12.0 if free else 30.0))
-		_carry.run_w = lerpf(_carry.run_w, 1.0 if free and run > 0.1 else 0.0, k)
-		_carry.idle_w = lerpf(_carry.idle_w, 1.0 if free and run <= 0.1 and not stance and look.weapon == "sword" else 0.0, k)
-		_carry.phase = t * 12.0
+		_carry.run_w = lerpf(_carry.run_w, 1.0 if free and run > 0.1 and _gait > 0 else 0.0, k)
+		_carry.idle_w = lerpf(_carry.idle_w, 1.0 if free and (run <= 0.1 or _gait == 0) and not stance and look.weapon == "sword" else 0.0, k)
+		if _clip in GAITS:   # 右腕は左足と一緒に前へ出る
+			_carry.phase = TAU * (ap.current_animation_position / maxf(ap.current_animation_length, 0.1) - 0.25)
 	var c := ""
 	var speed := 1.0
 	if anim == "idle" or not CLIPS.has(anim):
-		if run > 0.65: c = "ual1/Sprint"
-		elif run > 0.1: c = "ual1/Jog_Fwd"
+		if run > 0.1: c = GAITS[_gait] if _mv > 0.3 else "ual1/Jog_Fwd"
 		elif stance: c = "ual1/Sword_Idle" if look.weapon == "sword" else "ual1/Idle"
 		else: c = "ual1/Idle"
 	else:
@@ -617,12 +746,20 @@ func _vrm_anim() -> void:
 	ap.speed_scale = 1.0 - 0.45 * cos(TAU * clamp(anim_t / anim_len, 0.0, 1.0)) if swing else 1.0
 	if c != _clip or (anim != "idle" and anim_t < 0.02):
 		var was_swing := _clip != "" and CLIP_SEG.has(_clip) and anim == "idle"
+		var was_gait := _clip in GAITS
+		var ph := ap.current_animation_position / maxf(ap.current_animation_length, 0.1) if was_gait else 0.0
 		_clip = c
-		ap.play(c, minf(0.06, anim_hit * 0.4) if timed else 0.06 if anim != "idle" else (0.24 if was_swing else 0.12), speed)
+		ap.play(c, minf(0.06, anim_hit * 0.4) if timed else 0.06 if anim != "idle" else (0.28 if was_swing or was_gait else 0.12), speed)
+		if was_gait and c in GAITS:   # 歩きと走りの切り替えは、同じ足の運びから続ける
+			ap.seek(ph * ap.current_animation_length, true)
 		if timed:
 			ap.seek(STRIKE[c][0], true)
 		elif anim != "idle" and CLIP_SEG.has(c):
 			ap.seek(CLIP_SEG[c][0], true)
+	if c in GAITS and anim == "idle" and _mv > 0.3:   # 足が地面をすべらない速さで回す
+		ap.speed_scale = clampf(_mv / (float(JOG.get(id, 6.5)) * [WALK_K, 1.0, SPRINT_K][_gait]), 0.6, 2.1 if _gait == 0 else 1.5)
+	if anim == "kneel" and ap.current_animation_position > 1.9:   # ひざをついたまま、息だけしている
+		ap.speed_scale = 0.12 * cos(t * 1.7) if ap.current_animation_position < 2.3 else -0.2
 	if timed:
 		var dt := maxf(get_process_delta_time(), 0.001)
 		ap.speed_scale = maxf(0.0, (_strike_pos(STRIKE[c], anim_t + 0.02) - ap.current_animation_position) / dt / maxf(speed, 0.01))
@@ -866,6 +1003,7 @@ func _process(delta: float) -> void:
 		for m in _mats:
 			m.set_shader_parameter("flash", flash * 0.4)
 	if vrm:
+		_move_tick(delta)
 		_vrm_anim()
 		if rigged:
 			_rigged_tick(delta)

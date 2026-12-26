@@ -12,7 +12,6 @@ uniform sampler2D eyel : source_color, filter_linear_mipmap_anisotropic, repeat_
 uniform sampler2D eyei : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float eye_top = 130.0;   // 目の絵の上端の高さ。目が高い所にある人物（ジョン）だけ変える
 uniform vec4 iris_at = vec4(42.5, 87.5, 12.5, 16.0);   // 瞳の中心と半径（絵の単位）
-uniform vec2 gaze = vec2(0.0);    // 視線のずれ（絵の単位）
 uniform sampler2D fshade : filter_linear, repeat_disable;   // 光が正面から横へ何度回ると影になるか（0〜1で0〜180度）
 uniform float iris_depth = 4.0;   // 瞳の奥行き（絵の単位。顔の幅がおよそ160）
 uniform float lash_lift = 2.2;    // まつげの浮き
@@ -39,6 +38,7 @@ varying vec3 sh;
 #include "res://shaders/see_through.gdshaderinc"
 instance uniform vec3 head_up : instance_index(1) = vec3(0.0, 1.0, 0.0);
 instance uniform vec3 head_fwd : instance_index(2) = vec3(0.0, 0.0, 1.0);
+instance uniform vec3 act : instance_index(3) = vec3(0.0, 0.0, -1.0);   // 視線のずれ（絵の単位）と、口の絵の番号（-1なら表情と同じ）
 uniform float face_level = 0.8;   // 上や下から見たとき、顔の丸みで目がつり上がる（たれる）ぶんを戻す割合
 // 顔の頂点を頭の上下へずらす量。rec=その高さの顔の正面からどれだけ奥へ引っ込んでいるか(m)
 uniform float face_turn = 0.0;   // 斜めから見たとき、奥の目が細くつぶれるぶんを横へ戻す割合
@@ -100,10 +100,13 @@ void fragment() {
 	if (kind > 1.5 && kind < 2.5) {
 		vec2 cell = vec2(float(face_id % 4), float(face_id / 4)), fu = clamp(UV, vec2(0.01), vec2(0.99));
 		if (layered || eyekit) fu.y -= (fu.y - eye_v) * exp(-pow((fu.y - eye_v) / 0.075, 2.0)) * min(vh.y * vh.y * 1.6, 0.34);   // 上や下から見ると目が縦につぶれるので、その分だけ伸ばす
-		vec4 fc = texture(faces, (fu + cell) / vec2(4.0, 2.0));
+		// 目が別の絵なら、口だけを表情と別の絵にできる（話している口）
+		int mo = eyekit && act.z > -0.5 ? int(round(act.z)) : face_id;
+		vec2 mcell = vec2(float(mo % 4), float(mo / 4));
+		vec4 fc = texture(faces, (fu + mcell) / vec2(4.0, 2.0));
 		c = fc.rgb;
 		float m = nose_hide * smoothstep(0.44, 0.45, fu.x) * smoothstep(0.545, 0.535, fu.x) * step(nose_z.x, fu.y) * step(fu.y, nose_z.y);
-		if (m > 0.0) c = mix(c, texture(faces, (vec2(0.572, fu.y) + cell) / vec2(4.0, 2.0)).rgb, m);
+		if (m > 0.0) c = mix(c, texture(faces, (vec2(0.572, fu.y) + mcell) / vec2(4.0, 2.0)).rgb, m);
 		if (eyekit) {
 			vec2 q = vec2(fu.x * 200.0 - 100.0, 260.0 - fu.y * 320.0), qx = dFdx(q), qy = dFdy(q);
 			vec2 gx = vec2(qx.x / 640.0, -qx.y / 140.0), gy = vec2(qy.x / 640.0, -qy.y / 140.0);
@@ -111,7 +114,7 @@ void fragment() {
 			vec4 wt = eye_tex(eyew, q, cell, gx, gy);
 			vec4 ln = eye_tex(eyel, q, cell, gx, gy);
 			float sd = q.x > 0.0 ? 1.0 : -1.0;
-			vec2 ic = vec2(sd * iris_at.x, iris_at.y) + gaze + par * vec2(mix(-0.7, 1.0, smoothstep(0.2, 0.65, vh.z)), 1.0) * iris_depth;
+			vec2 ic = vec2(sd * iris_at.x, iris_at.y) + act.xy + par * vec2(mix(-0.7, 1.0, smoothstep(0.2, 0.65, vh.z)), 1.0) * iris_depth;
 			vec2 rr = iris_at.zw * (face_id == 6 ? 0.86 : 1.0), iu = vec2(q.x - ic.x, ic.y - q.y) / rr * 0.5 + 0.5;
 			vec4 ir = textureGrad(eyei, clamp(iu, vec2(0.0), vec2(1.0)), vec2(qx.x, -qx.y) / rr * 0.5, vec2(qy.x, -qy.y) / rr * 0.5);
 			vec3 e = mix(wt.rgb, ir.rgb, ir.a);
