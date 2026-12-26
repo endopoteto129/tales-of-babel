@@ -115,8 +115,8 @@ func step(dt: float, cam: Camera3D) -> bool:
 	else:
 		var front := Vector3(sin(yaw), 0, cos(yaw))
 		var right := front.cross(Vector3.UP) * -1.0
-		var r := (4.0 if size < 1.5 else 6.0) - 0.5 * (1.0 - exp(-t * 0.9))
-		var side := 0.7 if size < 1.5 else 1.55    # 右に出る VICTORY の文字をよけて、左へ寄せる
+		var r := (4.0 if size < 1.5 else 6.7) - 0.5 * (1.0 - exp(-t * 0.9))
+		var side := 0.7 if size < 1.5 else 1.5    # 右に出る VICTORY の文字をよけて、左へ寄せる
 		look = at + Vector3(0, 1.02, 0) + right * side
 		pos = at + front * r + Vector3(0, 0.95, 0) + right * (side - 0.5)
 	pos.y = maxf(pos.y, Arena.h(pos.x, pos.z) + 0.4)

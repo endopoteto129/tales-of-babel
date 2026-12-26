@@ -753,6 +753,19 @@ func victory() -> void:
 	if battle.tut:
 		battle.tut.panel.visible = false
 	root.add_child(result)
+	# 木や遺跡に文字が埋もれないよう、右端へ向かって濃くなる紺を敷く
+	var gr := Gradient.new()
+	gr.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	gr.colors = PackedColorArray([Color(0.07, 0.06, 0.19, 0.0), Color(0.07, 0.06, 0.19, 0.55), Color(0.07, 0.06, 0.19, 0.82)])
+	var gt := GradientTexture2D.new()
+	gt.gradient = gr; gt.width = 128; gt.height = 4
+	var bg := TextureRect.new()
+	bg.texture = gt
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.position = Vector2(-150, -400); bg.size = Vector2(720, 1200)   # 上下は画面の外まで
+	result.add_child(bg)
 	var t := UiKit.use(_lbl("VICTORY", 84, UiKit.CREAM, 8), UiKit.title_font())
 	t.custom_minimum_size = Vector2(420, 0)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -763,13 +776,13 @@ func victory() -> void:
 	create_tween().tween_property(vr, "scale:x", -1.0, 0.35).set_delay(0.25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	var col := 0
 	for row in [["時間", "%d:%02d" % [int(battle.elapsed) / 60, int(battle.elapsed) % 60]], ["最大ヒット", str(battle.max_combo)]]:
-		var k := _lbl(row[0], 17, UiKit.CREAM, 5)
+		var k := _lbl(row[0], 19, UiKit.CREAM, 4)
 		k.position = Vector2(110, 130 + col * 36); result.add_child(k)
 		var v := UiKit.use(_lbl(row[1], 28, UiKit.CREAM, 6), UiKit.num_font())
 		v.custom_minimum_size = Vector2(200, 0); v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		v.position = Vector2(220, 124 + col * 36); result.add_child(v)
 		col += 1
-	var r := _lbl("× / ○ / Enter：つづける", 14, Color(1, 1, 1, 0.7), 5)
+	var r := _lbl("× / ○ / Enter：つづける", 14, Color(1, 1, 1, 0.9), 4)
 	r.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	r.custom_minimum_size = Vector2(420, 0)
 	r.position = Vector2(0, 210)
