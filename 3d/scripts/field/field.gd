@@ -377,8 +377,9 @@ func _camp() -> void:
 	_dirt(root, 6.0, 0.6)
 	_blob(root, 0.85)
 	# 炎：揺らめく炎のシェーダーを大小重ね、少しずつずらして立体に見せる（外側→内側の順に）
-	var flames := [[Vector2(0.8, 0.95), Vector3(0, 0.12, 0), 0.75], [Vector2(0.6, 0.78), Vector3(0.12, 0.14, 0.08), 0.9],
-		[Vector2(0.56, 0.72), Vector3(-0.13, 0.13, -0.05), 0.85], [Vector2(0.38, 0.52), Vector3(0, 0.15, 0.02), 1.0]]
+	var flames := [[Vector2(0.70, 1.02), Vector3(0, 0.10, 0), 0.75], [Vector2(0.44, 0.74), Vector3(0.17, 0.12, 0.08), 0.9],
+		[Vector2(0.42, 0.66), Vector3(-0.18, 0.11, -0.05), 0.85], [Vector2(0.34, 0.50), Vector3(0.06, 0.12, -0.16), 0.9],
+		[Vector2(0.36, 0.56), Vector3(0, 0.13, 0.02), 1.0]]
 	for k in flames.size():
 		var f := MeshInstance3D.new()
 		var q := QuadMesh.new()

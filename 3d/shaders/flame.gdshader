@@ -38,13 +38,13 @@ void fragment() {
 	// 上へ流れるゆらぎで横にうねらせる（上ほど大きく）
 	float n1 = noise(vec2(UV.x * 3.0 + seed, y * 2.5 - t));
 	float n2 = noise(vec2(UV.x * 7.0 - seed, y * 5.0 - t * 1.7));
-	x += (n1 - 0.5) * 0.55 * y + (n2 - 0.5) * 0.2 * y;
+	x += (n1 - 0.5) * 1.15 * y + (n2 - 0.5) * 0.42 * y;
 	// 雫形：根元は丸く、先へ細る。先端はノイズでちぎれる
 	float w = 0.82 * pow(max(1.0 - y, 0.0), 0.75) * min(1.0, y * 3.5 + 0.35);
 	// smoothstep は端の順序を逆にすると未定義なので 1-smoothstep で書く
 	float body = 1.0 - smoothstep(w * 0.35, w + 0.001, abs(x));
-	body *= (1.0 - smoothstep(0.55 + n2 * 0.25, 0.98, y)) * smoothstep(0.0, 0.06, y);
-	float heat = body * (1.0 - y * 0.7);
+	body *= (1.0 - smoothstep(0.38 + n2 * 0.5, 0.98, y)) * smoothstep(0.0, 0.06, y);
+	float heat = body * (1.0 - y * 0.7) - max(0.0, noise(vec2(UV.x * 5.0 + seed * 3.0, y * 3.4 - t * 1.25)) - 0.52) * smoothstep(0.15, 0.7, y) * 1.3;   // 炎の舌の切れ込み
 	float w1 = fwidth(heat) + 1e-4;
 	vec3 c = mix(outer, mid, clamp((heat - 0.30) / w1 + 0.5, 0.0, 1.0));
 	c = mix(c, core, clamp((heat - 0.62) / w1 + 0.5, 0.0, 1.0));

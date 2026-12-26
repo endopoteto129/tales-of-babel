@@ -5,7 +5,7 @@ var f: Node3D            # field.gd
 var cam: Camera3D
 var ren: Humanoid
 var nine: Humanoid
-var pots: Node3D
+var pots: Creature
 var who := {}
 
 var _pos := Vector3.ZERO      # カメラの置き場所
@@ -22,6 +22,8 @@ var _noise := FastNoiseLite.new()
 var _bars: Array = []
 var _hid := []
 var _veil: ColorRect
+const CAST := 1 << 11
+var _rim: OmniLight3D
 var _cs := -1
 var _cs_done := -1
 var _cs_wait := 0
@@ -73,6 +75,7 @@ func cut(pos: Vector3, look: Vector3, fov := 40.0, push := 0.06, hand := 1.0) ->
 	_dur = 0.0; _t = 0.0; _push = push; _hand = hand
 	if _cs_out != "":
 		_cs += 1
+	if _rim: _rim.visible = false
 	HitFeel.base_fov = fov
 	cam.fov = fov
 	_focus(pos.distance_to(look))
@@ -92,10 +95,30 @@ func on(h: Humanoid, yaw: float, dist: float, up := 0.0, fov := 30.0, side := 0.
 	var hd: Vector3 = h.head_at() - Vector3(0, drop, 0)
 	var rt := fw.cross(Vector3.UP)
 	cut(hd + fw * dist + Vector3(0, up, 0) + rt * side * 0.3, hd + rt * side * 0.8, fov, push)
+	_kick(h, hd - fw * 0.75 + rt * (0.75 if yaw >= 0.0 else -0.75) + Vector3(0, 0.45, 0))
+
+# 人物だけに当たる、斜め後ろからの縁の光。寄りのカットで髪と肩を背景から切り離す
+func _kick(h: Humanoid, from: Vector3, power := 1.7) -> void:
+	if _rim == null:
+		_rim = OmniLight3D.new()
+		_rim.omni_range = 2.6
+		_rim.omni_attenuation = 0.6
+		_rim.light_color = Color(1.0, 0.86, 0.66)
+		_rim.light_volumetric_fog_energy = 0.0
+		f.add_child(_rim)
+		for k: Humanoid in [ren, nine]:   # 隣の人まで明るくならないよう、1人ずつ別の層にする
+			for mi in k.find_children("*", "MeshInstance3D", true, false):
+				(mi as MeshInstance3D).layers |= CAST if k == ren else CAST << 1
+	_rim.light_cull_mask = CAST if h == ren else CAST << 1
+	_rim.global_position = from
+	_rim.light_energy = power * (0.8 if h == ren else 0.6)
+	_rim.light_color = Color(0.80, 0.86, 1.0) if h == ren else Color(1.0, 0.86, 0.66)   # 黒髪は冷たい光、金髪は暖かい光
+	_rim.visible = power > 0.0
 
 func _focus(d: float) -> void:
 	if f.post:
 		var a := cam.attributes as CameraAttributesPractical
+		a.dof_blur_amount = clampf(0.16 / maxf(d, 0.8), 0.02, 0.12)   # 寄るほど背景を溶かす
 		a.dof_blur_far_distance = maxf(d * 1.35, d + 0.8)
 		a.dof_blur_far_transition = maxf(d * 1.6, 2.0)
 
@@ -141,6 +164,10 @@ func begin() -> void:
 
 func finish() -> void:
 	_on = false
+	if _rim: _rim.visible = false
+	if f.post: (cam.attributes as CameraAttributesPractical).dof_blur_amount = 0.006
+	pots.look_to = null
+	pots.mood = 0
 	HitFeel.base_fov = FOV_WALK
 	cam.fov = FOV_WALK
 	for h: Humanoid in [ren, nine]:
@@ -214,10 +241,13 @@ func say(cid: String, text: String, loud := 1.0) -> void:
 		tt += get_process_delta_time() / maxf(Engine.time_scale, 0.001)
 		if h:
 			h.speaking = loud if tt < talk or loud > 2.5 else 0.0
+		elif cid == "pots":
+			pots.speaking = 1.0 if tt < talk else 0.0
 		if tt > 0.25 and (Input.is_action_just_pressed("confirm") or (f.auto and tt > hold)):
 			break
 	if h:
 		h.speaking = 0.0
+	pots.speaking = 0.0
 	f.skit_box.visible = false
 
 func face(n: Node3D, at: Vector3) -> void:

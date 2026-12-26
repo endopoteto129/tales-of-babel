@@ -200,22 +200,104 @@ func _eyes(parent: Node3D, pos: Vector3, gap: float, r: float, c: Color) -> void
 	for s in [-1, 1]:
 		Toon.part(parent, Toon.sphere(r, 6, 10), eye_mat, pos + Vector3(gap * s, 0, 0), Vector3.ZERO, Vector3(1, 1.2, 0.6))
 
+# ポッツ：設定画の三面図から。塗り分けは shaders/pots.gdshader が位置から計算する
+const _POTS := preload("res://shaders/pots.gdshader")
+var mood := 0                 # 0:ふつう 1:笑う 2:怒る
+var speaking := 0.0
+var look_to = null            # 見る相手（Node3D か Vector3）
+var _rings: Array = []
+var _pblink := 2.0
+
+func _pots_mat(p: int, ol := 0.006) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = _POTS
+	m.set_shader_parameter("part", p)
+	if ol > 0.0:
+		var o := ShaderMaterial.new()
+		o.shader = preload("res://shaders/outline.gdshader")
+		o.set_shader_parameter("width", ol)
+		o.set_shader_parameter("color", Color(0.05, 0.05, 0.12))
+		m.next_pass = o
+	return m
+
+# 耳：前へ少しくぼんだ三角の板。UV は表の面だけ 0..1（裏と縁は負）
+static var _ear_mesh: ArrayMesh
+static func _ear() -> ArrayMesh:
+	if _ear_mesh:
+		return _ear_mesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 12
+	var pt := func(side: int, i: int, j: int) -> Array:
+		var v := float(j) / n
+		var u := float(i) / n * 2.0 - 1.0
+		var hw := 0.075 * pow(1.0 - v, 0.72) * (1.0 + 0.25 * sin(v * PI)) + 0.004 * (1.0 - v)
+		var th := (0.026 * (1.0 - v) + 0.005) * sqrt(maxf(0.0, 1.0 - u * u))
+		var z := 0.022 * u * u * (1.0 - v) + 0.03 * v * v
+		return [Vector3(u * hw, v * 0.175, z + (-th * 0.35 if side == 0 else th)), Vector2(float(i) / n, v) if side == 0 else Vector2(0.5, -1.0)]
+	for side in 2:
+		for j in n:
+			for i in n:
+				var q := [pt.call(side, i, j), pt.call(side, i + 1, j), pt.call(side, i + 1, j + 1), pt.call(side, i, j + 1)]
+				for k: int in ([0, 1, 2, 0, 2, 3] if side == 0 else [0, 2, 1, 0, 3, 2]):
+					st.set_uv(q[k][1])
+					st.set_smooth_group(0)
+					st.add_vertex(q[k][0])
+	st.generate_normals()
+	_ear_mesh = st.commit()
+	return _ear_mesh
+
 func _pots() -> void:
 	size = 0.5
 	body.position.y = 1.35
-	var shell := _m(Color(0.88, 0.92, 0.96), 0.014)
-	Toon.part(body, Toon.sphere(0.2, 12, 18), shell, Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.9, 1))
-	Toon.part(body, Toon.cyl(0.2, 0.2, 0.05, 18), _m(Color(0.45, 0.7, 0.85), 0.01), Vector3(0, -0.02, 0))
-	var visor := Toon.part(body, Toon.sphere(0.12, 8, 14), _m(Color(0.1, 0.15, 0.22), 0.0), Vector3(0, 0.03, -0.12), Vector3.ZERO, Vector3(1.2, 0.7, 0.6))
-	visor.name = "visor"
-	eye_mat = _m(Color(0.3, 1.0, 0.9), 0.0, 1.6)
-	Toon.part(body, Toon.sphere(0.035, 6, 8), eye_mat, Vector3(0, 0.035, -0.19), Vector3.ZERO, Vector3(1.6, 1, 0.5))
-	Toon.part(body, Toon.cyl(0.008, 0.008, 0.16, 6), shell, Vector3(0, 0.24, 0))
-	Toon.part(body, Toon.sphere(0.03), _m(Color(1.0, 0.75, 0.3), 0.0, 1.0), Vector3(0, 0.33, 0))
+	eye_mat = _pots_mat(0)
+	Toon.part(body, Toon.sphere(0.21, 32, 48), eye_mat)
+	var gold := _pots_mat(3, 0.004)
+	var shell := _pots_mat(2, 0.005)
+	var ear := _pots_mat(1, 0.005)
 	for s in [-1, 1]:
-		var w := Toon.pivot(body, Vector3(0.2 * s, 0, 0.02))
-		Toon.part(w, Toon.box(Vector3(0.14, 0.03, 0.09)), _m(Color(0.45, 0.7, 0.85), 0.01), Vector3(0.06 * s, 0, 0), Vector3(0, 0, 20 * s))
+		Toon.part(body, _ear(), ear, Vector3(0.118 * s, 0.145, 0.03), Vector3(14, 0, -30 * s))
+		var disc := TorusMesh.new()
+		disc.inner_radius = 0.026; disc.outer_radius = 0.066; disc.rings = 32; disc.ring_segments = 14
+		Toon.part(body, disc, gold, Vector3(0.200 * s, -0.002, 0.0), Vector3(0, 0, 90), Vector3(1, 1.15, 1))
+		Toon.part(body, Toon.cyl(0.036, 0.036, 0.03, 24), Toon.mat(Color(0.10, 0.42, 0.47), 0.0), Vector3(0.200 * s, -0.002, 0), Vector3(0, 0, 90))
+		var w := Toon.pivot(body, Vector3(0.262 * s, 0.03, 0.02))
+		Toon.part(w, Toon.sphere(0.12, 14, 20), shell, Vector3(0.036 * s, -0.09, 0), Vector3(0, 0, 21 * s), Vector3(0.24, 1.0, 0.13))
+		Toon.part(w, Toon.sphere(0.024, 10, 16), gold, Vector3(0.006 * s, -0.012, 0), Vector3(0, 0, 21 * s), Vector3(0.7, 1.15, 0.85))
 		wings.append(w)
+	for i in 2:   # 浮いている下の光の輪
+		var t := TorusMesh.new()
+		var ro: float = [0.17, 0.125][i]
+		t.outer_radius = ro; t.inner_radius = ro - 0.009; t.rings = 48; t.ring_segments = 6
+		var gm := StandardMaterial3D.new()
+		gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		gm.albedo_color = Color(0.10, 0.80, 0.86)
+		var mi := Toon.part(body, t, gm, Vector3(0, -0.275 - 0.035 * i, 0), Vector3.ZERO, Vector3(1, 0.5, 1))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_rings.append(mi)
+
+func _pots_tick(delta: float) -> void:
+	body.position.y = 1.35 + sin(t * 2.4) * 0.05
+	body.rotation_degrees.z = sin(t * 1.7) * 4
+	_pblink -= delta
+	if _pblink < -0.16:
+		_pblink = randf_range(1.8, 4.6)
+	eye_mat.set_shader_parameter("blink", sin(clampf(-_pblink / 0.16, 0.0, 1.0) * PI))
+	eye_mat.set_shader_parameter("mood", mood)
+	eye_mat.set_shader_parameter("talk", speaking)
+	var g := Vector2.ZERO
+	if look_to != null and (not look_to is Object or is_instance_valid(look_to)):
+		var at: Vector3 = look_to if look_to is Vector3 else (look_to.head_at() if look_to.has_method("head_at") else (look_to as Node3D).global_position + Vector3(0, 1.0, 0))
+		var d := (global_basis.inverse() * (at - body.global_position)).normalized()
+		g = Vector2(d.x, d.y).limit_length(1.0) * 0.15
+	_pgaze = _pgaze.lerp(g, 1.0 - exp(-delta * 7.0))
+	eye_mat.set_shader_parameter("gaze", _pgaze)
+	for i in wings.size():
+		wings[i].rotation_degrees.z = (4.0 + sin(t * 3.0) * 7.0 + sin(t * 14.0) * 5.0 * speaking) * (1 if i == 1 else -1)
+	for i in _rings.size():
+		(_rings[i] as Node3D).position.y = -0.275 - 0.035 * i + sin(t * 3.4 - i * 0.9) * 0.010
+		(_rings[i] as Node3D).scale = Vector3.ONE * (1.0 + 0.06 * sin(t * 3.4 - i * 1.2)) * Vector3(1, 0.5, 1)
+var _pgaze := Vector2.ZERO
 
 func _slime() -> void:
 	size = 0.6
@@ -364,10 +446,7 @@ func _process(delta: float) -> void:
 		body.scale = Vector3(1.0 / sqrt(sq), sq, 1.0 / sqrt(sq))
 	match kind:
 		"pots":
-			body.position.y = 1.35 + sin(t * 2.4) * 0.06
-			body.rotation_degrees.z = sin(t * 1.7) * 6
-			for i in wings.size():
-				wings[i].rotation_degrees.z = sin(t * 9.0) * 12 * (1 if i == 0 else -1)
+			_pots_tick(delta)
 		"slime":
 			var sq := sin(t * (10.0 if moving > 0.1 else 4.0))
 			var sy := 1.0 + sq * 0.08
