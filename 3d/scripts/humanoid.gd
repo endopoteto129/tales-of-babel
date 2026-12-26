@@ -374,6 +374,12 @@ func _setup_rigged(char_id: String) -> void:
 		sim.add_child(col)
 		col.bone_name = c[0]
 		col.position_offset = Vector3(0, ln * 0.5, 0)   # 骨のY軸が先へ向く
+		if char_id == "nine" and "Arm" in c[0]:   # 短いスカートは腕に押させない（後ろ半分だけが動いて、前との境目が裂ける）
+			for i in chains.size():
+				if chains[i].begins_with("Skirt") and chains[i].right(1).to_int() >= 3:
+					var nx := sim.get_exclude_collision_count(i)
+					sim.set_exclude_collision_count(i, nx + 1)
+					sim.set_exclude_collision_path(i, nx, sim.get_path_to(col))
 	if char_id == "angie":   # 背中の長い髪は、胸の後ろの面より前へ回り込まない（肩の前の2房は別）
 		var pl := SpringBoneCollisionPlane3D.new()
 		sim.add_child(pl)

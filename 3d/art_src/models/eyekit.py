@@ -21,7 +21,8 @@ def spike(a,b,w,bend=0.):   # 根元 a から先 b へ細る1本。bend で反�
 GX,GZ=np.meshgrid((np.arange(W)+.5)/K,Z1-(np.arange(H)+.5)/K)
 E=dict(cx=42.5,cz=87.5,up=[(23.5,83.5),(27,92),(33.5,99),(42.5,101.8),(52,100),(59,95.2),(63.5,89.5)],lo=[(63.5,89.5),(60.5,80.5),(54,74.4),(45,72),(35,73.2),(27.5,77.6),(23.5,83.5)],
   shut=[(25,83),(31,78.6),(39,76),(47,75.8),(55,78.5),(63,84)],happy=[(24.5,78),(30,86),(38,91.6),(46,92),(54,88),(62,79.5)],hurt=[(26,87),(36,84),(47,81),(62,79)],
-  brow=[(22,117.5),(31,121.5),(42,123),(53,121.4),(64,116.5)],bw=1.7,ink='#2b1218',wine='#8a3038',rim='#c8504c',white='#fffaf6',crease='#a85a4c',browc='#a8642e')
+  brow=[(22,117.5),(31,121.5),(42,123),(53,121.4),(64,116.5)],bw=1.7,ink='#2b1218',wine='#8a3038',rim='#c8504c',white='#fffaf6',crease='#a85a4c',browc='#a8642e',
+  red=((25.5,80.5,5.5,.75),(61.5,86,6,.5)),tip=[(65.5,88.6),(70.5,93.2)],wd=(.35,1.5,3.1,4.3,3.6),drop=(4.2,5.2,4.0,2.2,.8),bfade=(20,29),bshape=(.25,.9,1.1,.7,.05),crk=.62,low=1.,hurt2=[(28,75),(38,79),(50,81.5),(60,81)],bmove={})   # 人物ごとに変える所：赤み、目尻、線の太さ、怒りで下がる量、眉の形
 def eye(mode,browd,F):
     """片目（本人の左）を描く。返り値：白目(rgb,a)、線(rgb,a)"""
     lw=np.zeros((H,W)); col=np.zeros((H,W,3)); 
@@ -30,28 +31,28 @@ def eye(mode,browd,F):
         c=c if isinstance(c,np.ndarray) and c.ndim==3 else rgb(c)[None,None] if isinstance(c,str) else c
         a=m+lw*(1-m); col=np.where(a[...,None]>1e-4,(c*m[...,None]+col*(lw*(1-m))[...,None])/np.maximum(a,1e-4)[...,None],c); lw=a
     ink,wine=rgb(F['ink']),rgb(F['wine']); white=np.tile(rgb(F['white']),(H,W,1)); op=np.zeros((H,W))
-    b=cur([(x,z+browd[0]+browd[1]*(x-43)/20) for x,z in F['brow']]); t=np.linspace(0,1,80); q=poly(stroke(b,F['bw']*np.interp(t,[0,.12,.4,.8,1],[.25,.9,1.1,.7,.05])),blur=1.6); put(q*ss(20,29,GX)*.92,F['browc'])
+    browd=F['bmove'].get(mode,browd); b=cur([(x,z+browd[0]+browd[1]*(x-43)/20) for x,z in F['brow']]); t=np.linspace(0,1,80); q=poly(stroke(b,F['bw']*np.interp(t,[0,.12,.4,.8,1],F['bshape'])),blur=1.6); put(q*ss(*F['bfade'],GX)*.92,F['browc'])
     if mode in('open','angry','wide'):
         up,lo=np.array(F['up'],float),np.array(F['lo'],float)
-        if mode=='angry': up[1:-1,1]-=np.array([4.2,5.2,4.0,2.2,.8])
+        if mode=='angry': up[1:-1,1]-=np.array(F['drop'])
         if mode=='wide': up[1:-1,1]+=np.array([.8,1.8,2.2,1.8,.8]); lo[1:-1,1]-=.8
         U_,L_=cur(up),cur(lo); op=poly(np.vstack([U_,L_]),blur=1.0); lid=np.interp(GX,U_[:,0],U_[:,1])
         sh=ss(11.5,2.5,lid-GZ)[...,None]; white=white*(1-.62*sh)+rgb('#a99cc0')*.62*sh   # まぶたが白目に落とす影
-        for x,z,r,k in ((25.5,80.5,5.5,.75),(61.5,86,6,.5)): g=np.exp(-((GX-x)**2+(GZ-z)**2)/r**2)[...,None]*k; white=white*(1-g)+rgb('#f0968a')*g   # 目頭と目尻の赤み
+        for x,z,r,k in F['red']: g=np.exp(-((GX-x)**2+(GZ-z)**2)/r**2)[...,None]*k; white=white*(1-g)+rgb('#f0968a')*g   # 目頭と目尻の赤み
         g=ss(3.2,.3,GZ-np.interp(GX,L_[::-1,0],L_[::-1,1]))[...,None]*.45; white=white*(1-g)+rgb('#f4b4a8')*g
-        cr=U_+[0,5.2]; q=poly(stroke(cr[10:74],1.05*np.sin(np.pi*np.linspace(.08,.96,64))**.7),blur=2.0); put(q*.62,F['crease'])   # 二重
-        t=np.linspace(0,1,80); wd=np.interp(t,[0,.15,.45,.75,1],[.35,1.5,3.1,4.3,3.6]); n=norm2(U_); n*=np.sign(n[:,1:2]+1e-6); top=U_+n*wd[:,None]; band=np.vstack([U_-n*.5,[(65.5,88.6),(70.5,93.2)],top[::-1]])
+        cr=U_+[0,5.2]; q=poly(stroke(cr[10:74],1.05*np.sin(np.pi*np.linspace(.08,.96,64))**.7),blur=2.0); put(q*F['crk'],F['crease'])   # 二重
+        t=np.linspace(0,1,80); wd=np.interp(t,[0,.15,.45,.75,1],F['wd']); n=norm2(U_); n*=np.sign(n[:,1:2]+1e-6); top=U_+n*wd[:,None]; band=np.vstack([U_-n*.5,F['tip'],top[::-1]])
         P=[band]+[] if not F.get('tufts',1) else [band]+[spike(U_[i]+n[i]*w0,U_[i]+np.array(d),w,b_) for i,w0,d,w,b_ in ((78,1.2,(9.6,3.8),5.6,.16),(72,1.6,(9.4,7.6),5.6,.18),(63,1.6,(7.4,8.4),5.0,.18),(53,1.6,(4.6,6.8),3.6,.14))]
         m=poly(*P,blur=1.0); inner=gf(m,7.); ed=np.clip((.80-inner)/.40,0,1)[...,None]; edge=ed*.85*(1-.5*ss(103,90,GZ)[...,None]*0); put(m,ink*(1-edge)+wine*edge)
         t=np.linspace(0,1,80); q=poly(stroke(L_,np.interp(t,[0,.2,.5,.8,1],[1.5,1.3,.7,.4,.15])),blur=1.4); k=ss(66,30,GX)[...,None]; put(q*np.interp(GX,[25,36,50,60],[.35,.55,.8,.95]),wine*(1-k)+rgb(F['rim'])*k)   # 下まぶたの赤い線
-        P=[spike(L_[i],L_[i]+np.array(d),w,b_) for i,d,w,b_ in ((12,(4.4,-2.6),1.7,-.14),(20,(3.2,-3.4),1.6,-.14),(28,(1.8,-3.0),1.3,-.1))]; put(poly(*P,blur=1.0)*.85,wine*.8)
+        P=[spike(L_[i],L_[i]+np.array(d),w,b_) for i,d,w,b_ in ((12,(4.4,-2.6),1.7,-.14),(20,(3.2,-3.4),1.6,-.14),(28,(1.8,-3.0),1.3,-.1))]; put(poly(*P,blur=1.0)*.85*F['low'],wine*.8)
     else:
         c=cur(F[{'shut':'shut','happy':'happy','hurt':'hurt'}[mode]]); t=np.linspace(0,1,80); s=-1 if mode=='shut' else 1; wd=np.interp(t,[0,.2,.55,.85,1],[.8,2.4,3.6,3.4,1.0]); n=norm2(c); n*=np.sign(n[:,1:2]+1e-6)
         P=[stroke(c,wd)]; 
         if not F.get('tufts',1): pass
         elif mode=='shut': P+=[spike(c[i],c[i]+np.array(d),w,b_) for i,d,w,b_ in ((78,(7.0,-1.6),3.2,-.14),(70,(6.4,-5.6),3.0,-.14),(60,(4.2,-6.6),2.6,-.12),(48,(2.0,-5.8),2.0,-.08))]
         else: P+=[spike(c[i],c[i]+np.array(d),w,b_) for i,d,w,b_ in ((78,(7.4,-1.0),3.0,.12),(72,(7.6,3.4),3.0,.12),(63,(6.0,6.4),2.6,.1))]
-        if mode=='hurt': P+=[stroke(cur([(28,75),(38,79),(50,81.5),(60,81)]),np.interp(t,[0,.5,1],[.4,2.2,3.]))]
+        if mode=='hurt': P+=[stroke(cur(F['hurt2']),np.interp(t,[0,.5,1],[.4,2.2,3.]))]
         m=poly(*P,blur=1.0); ed=np.clip((.80-gf(m,6.))/.40,0,1)[...,None]*.8; put(m,ink*(1-ed)+wine*ed)
         put(poly(stroke(c+[0,(9 if mode=='shut' else 5.5)],.9*np.sin(np.pi*np.linspace(.1,.94,80))),blur=2.)*.6,F['crease'])
     return (white,op),(col,lw)
@@ -88,9 +89,9 @@ def lash(head,F=None):
                 for q,hh,ww in zip(p,h,w): x=min(q[0],77.); V.append((q[0],float(Y(x,q[1]))-(q[0]-x)*1.2+hh,q[1])); wine.append(ww)
             Fc.extend([(o+i,o+i+1,o+m+i+1,o+m+i) for i in range(m-1)])
         if mode in('open','angry','wide'):
-            up=np.array(F['up'],float); up[1:-1,1]+={'angry':-np.array([4.2,5.2,4.0,2.2,.8]),'wide':np.array([.8,1.8,2.2,1.8,.8]),'open':np.zeros(5)}[mode]; c=cur(up); wd=np.interp(np.linspace(0,1,80),[0,.15,.45,.75,1],[.35,1.5,3.1,4.3,3.6]); T=TUFT['open']
+            up=np.array(F['up'],float); up[1:-1,1]+={'angry':-np.array(F['drop']),'wide':np.array([.8,1.8,2.2,1.8,.8]),'open':np.zeros(5)}[mode]; c=cur(up); wd=np.interp(np.linspace(0,1,80),[0,.15,.45,.75,1],F['wd']); T=F.get('tuft',TUFT)['open']
         else:
-            c=cur(F[mode]); wd=np.interp(np.linspace(0,1,80),[0,.2,.55,.85,1],[.4,1.2,1.8,1.7,.5]); T=TUFT['shut' if mode=='shut' else 'happy']
+            c=cur(F[mode]); wd=np.interp(np.linspace(0,1,80),[0,.2,.55,.85,1],[.4,1.2,1.8,1.7,.5]); T=F.get('tuft',TUFT)['shut' if mode=='shut' else 'happy']
         n=norm2(c); n*=np.sign(n[:,1:2]+1e-6); t=np.linspace(0,1,80); i=np.arange(0,80,3); i=np.r_[i,79]; pr=np.interp(t,[0,.3,1],[.35,1.4,2.8]); strip(c[i]-n[i]*.3,(c+n*wd[:,None])[i],np.full(len(i),.3),pr[i],np.zeros(len(i)))
         for j,w0,d,w,b in T:
             a=c[j]+n[j]*w0; q=spike(a,c[j]+np.array(d,float),w,b); m=len(q)//2; s=np.linspace(0,1,m); h=pr[j]*.6+s**1.2*6.5; g=np.arange(0,m,3); g=np.r_[g,m-1]; strip(q[:m][g],q[m:][::-1][g],h[g]+.25,h[g],s[g]**1.6)
@@ -106,8 +107,8 @@ def face(path,F,base):
         a,_=D.norm(F['id'],i,F['skin']); d=np.abs(a-sk).max(-1); f=D.paint(sk+(a-sk)*(np.clip((d-5)/12,0,1)*D.mask(F['rest'],5))[...,None],F); im=Image.fromarray(np.clip(f,0,255).astype('uint8')).crop((D.N//2-400,0,D.N//2+400,D.N)); o.paste(FS.on(im),((i%4)*800,(i//4)*1280))
     o.save(path); sheets(base,{**F.get('kit',{}),'tufts':0})
 if __name__=='__main__':
-    import sys; b=sys.argv[1]; sheets(b); A,B,I=[Image.open(b+s) for s in ('_eyew.png','_eyel.png','_eyei.png')]; w,h=A.size; bg=Image.new('RGBA',A.size,'#fdd9c0'); ir=Image.new('RGBA',A.size); 
+    import sys; b=sys.argv[1]; K_=__import__('char').KIT if len(sys.argv)>2 else {}; ax,az,ar,ah=K_.get('iris_at',(42.5,87.5,12.5,16)); sheets(b,K_); A,B,I=[Image.open(b+s) for s in ('_eyew.png','_eyel.png','_eyei.png')]; w,h=A.size; bg=Image.new('RGBA',A.size,'#fdd9c0'); ir=Image.new('RGBA',A.size); 
     for i in range(8):
-        for s in (1,-1): j=I.resize((200,256),Image.LANCZOS); ir.paste(j,(int((i%4)*1280+(80+s*42.5)*8-100),int((i//4)*560+(130-87.5)*8-128)))
+        for s in (1,-1): j=I.resize((int(ar*16),int(ah*16)),Image.LANCZOS); ir.paste(j,(int((i%4)*1280+(80+s*ax)*8-ar*8),int((i//4)*560+(130-az)*8-ah*8)))
     from PIL import ImageChops; m=ImageChops.multiply(A.getchannel('A'),ir.getchannel('A')); bg.alpha_composite(A); bg.paste(ir,(0,0),m); bg.alpha_composite(B); bg.convert('RGB').resize((w//2,h//2),Image.LANCZOS).save('/tmp/n/eye.jpg',quality=93)
     bg.crop((0,0,1280,560)).convert('RGB').save('/tmp/n/eye1.jpg',quality=93)

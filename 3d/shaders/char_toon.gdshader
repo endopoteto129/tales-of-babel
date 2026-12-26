@@ -113,7 +113,7 @@ void fragment() {
 			vec2 rr = iris_at.zw * (face_id == 6 ? 0.86 : 1.0), iu = vec2(q.x - ic.x, ic.y - q.y) / rr * 0.5 + 0.5;
 			vec4 ir = textureGrad(eyei, clamp(iu, vec2(0.0), vec2(1.0)), vec2(qx.x, -qx.y) / rr * 0.5, vec2(qy.x, -qy.y) / rr * 0.5);
 			vec3 e = mix(wt.rgb, ir.rgb, ir.a);
-			float ls = eye_tex(eyel, q + vec2(0.0, 3.2), cell, gx, gy).a * step(q.y, 104.0);
+			float ls = eye_tex(eyel, q + vec2(0.0, 3.2), cell, gx, gy).a * step(q.y, iris_at.y + 16.5);
 			e *= mix(vec3(1.0), vec3(0.66, 0.58, 0.74), ls * 0.8);
 			float gz = smoothstep(0.02, 0.10, abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), VIEW)));   // 横から見て輪郭の縁に細く残る、奥の目の切れ端を消す
 			c = mix(c, e, wt.a * gz);
