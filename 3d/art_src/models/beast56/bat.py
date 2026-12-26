@@ -126,7 +126,7 @@ def specs():
     S={n:{'tex':'/tmp/bat_%s.png'%n,'mul':m,'th':t,'kind':0.2 if n=='wing' else 0.0} for n,m,t in (('wing','#75689c',-.35),('ear','#a87f92',.0),('tuft','#655c8e',.12),('gold','#b9785a',.12),('dgold','#b88468',.05))}
     for n,b,s in (('pur',PUR,DPUR),('goldf',GOLD,'#c98a5c'),('brow','#7a5c84','#5c4468'),('dark','#1d1628','#15101e'),('eye','#ffbf3c','#e08c28'),('white','#fffaf0','#e8d8cc'),('fluff','#d8c2b8','#a88f90'),('claw','#ecdcc4','#a8937f')): S[n]={'base':b,'shade':s,'th':.02}
     return S
-SC=2.45/1416; NAME='bat'; SZ={'wing':(1340,1154)}
+SC=2.45/1416; NAME='bat'; AOK=(6.,90.); SZ={'wing':(1340,1154)}
 BONES=[('Root',None,(0,0,0)),('Hips','Root',(0,-30,400)),('Chest','Hips',(0,0,470)),('Head','Chest',(0,40,600))]; LEG={}
 for m,s in ((1,'L'),(-1,'R')): BONES+=[('Ear'+s,'Head',(m*55,60,700)),('W1'+s,'Chest',(m*85,-26,560)),('W2'+s,'W1'+s,(m*330,-44,600)),('W3'+s,'W2'+s,(m*520,-58,560)),('Leg'+s,'Hips',(m*62,-44,320)),('Shin'+s,'Leg'+s,(m*63,-40,216)),('Foot'+s,'Shin'+s,(m*61,-32,120))]
 ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))

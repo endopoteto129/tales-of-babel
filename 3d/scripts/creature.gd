@@ -78,6 +78,7 @@ func _use_model(k: String) -> void:
 		if d.has("toon"):
 			(mi as MeshInstance3D).material_override = _toon_mat(d.toon, 2.2)
 			_toons[d.toon].set_shader_parameter("cloth_gain", d.get("gain", 0.8))
+			_toons[d.toon].set_shader_parameter("hair_gain", d.get("gain", 0.8))
 			(mi as MeshInstance3D).extra_cull_margin = 0.6
 			continue
 		# 単色モデルの塗り替え（草原ウルフは白だと浮くので枯れ草色に）
@@ -120,10 +121,15 @@ static func _toon_mat(path: String, near_cut := 0.0) -> ShaderMaterial:   # near
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://shaders/char_toon.gdshader")
 		m.set_shader_parameter("atlas", load(path))
+		m.set_shader_parameter("hair_gloss", 0.0)   # 毛には照りの帯を出さない
+		m.set_shader_parameter("hair_deep", 1.7)
+		m.set_shader_parameter("hair_edge", -1.0)
+		m.set_shader_parameter("hair_rim", Vector3(0.40, 0.40, 0.34))
 		m.next_pass = ShaderMaterial.new()
 		(m.next_pass as ShaderMaterial).shader = preload("res://shaders/char_ink.gdshader")
 		m.set_shader_parameter("near_cut", near_cut)
 		(m.next_pass as ShaderMaterial).set_shader_parameter("near_cut", near_cut)
+		(m.next_pass as ShaderMaterial).set_shader_parameter("hair_tint", 0.30)   # 毛の線は毛の色を濃くした色
 		_toons[path] = m
 	return _toons[path]
 

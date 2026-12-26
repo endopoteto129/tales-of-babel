@@ -76,6 +76,7 @@ func cut(pos: Vector3, look: Vector3, fov := 40.0, push := 0.06, hand := 1.0) ->
 	if _cs_out != "":
 		_cs += 1
 	if _rim: _rim.visible = false
+	if f.post: (cam.attributes as CameraAttributesPractical).dof_blur_near_enabled = false
 	HitFeel.base_fov = fov
 	cam.fov = fov
 	_focus(pos.distance_to(look))
@@ -96,6 +97,22 @@ func on(h: Humanoid, yaw: float, dist: float, up := 0.0, fov := 30.0, side := 0.
 	var rt := fw.cross(Vector3.UP)
 	cut(hd + fw * dist + Vector3(0, up, 0) + rt * side * 0.3, hd + rt * side * 0.8, fov, push)
 	_kick(h, hd - fw * 0.75 + rt * (0.75 if yaw >= 0.0 else -0.75) + Vector3(0, 0.45, 0))
+
+# 肩ごし：聞き手の頭を手前にぼかして入れ、その向こうの話し手を撮る。side=聞き手を画面のどちらへ寄せるか（＋で左）
+func ots(speaker: Humanoid, listener: Humanoid, side := 1.0, back := 1.0, fov := 26.0, off := 0.34, up := 0.10, push := 0.04) -> void:
+	var a: Vector3 = listener.head_at()
+	var b: Vector3 = speaker.head_at() - Vector3(0, 0.16, 0)
+	var d := b - a
+	d.y = 0.0
+	d = d.normalized()
+	var rt := d.cross(Vector3.UP)
+	cut(a - d * back + rt * side * off + Vector3(0, up, 0), b - rt * side * 0.22, fov, push)
+	if f.post:   # 手前の頭もぼかす
+		var at := cam.attributes as CameraAttributesPractical
+		at.dof_blur_near_enabled = true
+		at.dof_blur_near_distance = back + 0.5
+		at.dof_blur_near_transition = 0.6
+	_kick(speaker, b + d * 0.75 + rt * 0.75 + Vector3(0, 0.6, 0))
 
 # 人物だけに当たる、斜め後ろからの縁の光。寄りのカットで髪と肩を背景から切り離す
 func _kick(h: Humanoid, from: Vector3, power := 1.7) -> void:
@@ -166,6 +183,7 @@ func finish() -> void:
 	_on = false
 	if _rim: _rim.visible = false
 	if f.post: (cam.attributes as CameraAttributesPractical).dof_blur_amount = 0.006
+	if f.post: (cam.attributes as CameraAttributesPractical).dof_blur_near_enabled = false
 	pots.look_to = null
 	pots.mood = 0
 	HitFeel.base_fov = FOV_WALK
@@ -359,10 +377,12 @@ func camp() -> void:
 	# 6. 首をかしげるナイン。レンはちらりと見る
 	nine.gest("")
 	nine.act("angry", ren, 0.22, 0.0, 0.12)
-	on(nine, 16.0, 1.15, 0.0, 32.0, 0.12)
+	pots.visible = false   # レンの頭の真上に重なるので、このカットだけ外す
+	ots(nine, ren, 1.0, 1.25, 20.0, 0.40)
 	await wait(0.3)
 	await say("nine", "レンって、いつもそういう言い方するよね")
 	ren.act("", nine, 0.0, 0.0, 0.0, 7.0)
+	pots.visible = true
 	on(ren, 8.0, 1.0, 0.0, 28.0, 0.0)
 	await wait(0.8)
 	ren.act("blink", fire, 0.0, 0.12, 0.0, 4.0)

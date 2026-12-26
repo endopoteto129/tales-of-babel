@@ -7,8 +7,10 @@ FX=lambda px:(px-783)*.695
 FZ=lambda py:(1055-py)*.695
 def paint():
     r=np.random.default_rng(4)
-    for n,b,hi,dk in (('olive',OL,'#a8953a','#544a1c'),('oliveb','#5c5220','#7a6c2a','#3b3416'),('cream',CR,'#ead0a4','#ae8764')):
-        im=Image.new('RGB',(128,256),b); d=ImageDraw.Draw(im); d.polygon([(0,0),(26,0),(20,190),(40,256),(0,256)],fill=hi); d.polygon([(76,0),(92,0),(84,170)],fill=dk); d.polygon([(48,0),(56,0),(52,120)],fill=dk); im.save('/tmp/gr_%s.png'%n)
+    for n,b,hi,dk in (('olive',OL,'#96832f','#4e461c'),('oliveb','#6b5f27','#7a6c2a','#3f3a1a'),('cream',CR,'#e4c79c','#a87f62')):   # 毛束：先へ細く抜ける筋を中心を外して入れる
+        im=Image.new('RGB',(128,256),b); d=ImageDraw.Draw(im)
+        for x0,x1,y1,w,q in ((14,42,160,16,dk),(50,60,100,9,dk),(92,76,190,20,dk),(120,98,120,12,dk),(70,66,210,10,hi)): d.polygon([(x0-w/2,0),(x0+w/2,0),(x1,y1)],fill=q)
+        im.save('/tmp/gr_%s.png'%n)
     W=512; pt=r.uniform(0,W,(26,2)); yy,xx=np.mgrid[0:W,0:W]; f=lambda a:np.minimum(np.abs(a),W-np.abs(a)); D=np.stack([np.hypot(f(xx-a),f(yy-b)) for a,b in pt]); s=np.sort(D,0); O=np.argsort(D,0)[:2]; g=np.maximum(np.hypot(f(pt[O[0]][...,0]-pt[O[1]][...,0]),f(pt[O[0]][...,1]-pt[O[1]][...,1])),8); e=(s[1]**2-s[0]**2)/(2*g); w=1.0+1.6*np.clip(np.sin(xx*.021+1)*np.sin(yy*.017+2),-.6,1)
     c=np.tile(np.array([226,196,154.]),(W,W,1)); c[(O[0]%3)==0]=(236,210,170); c[e<w]=(140,104,82); im=Image.fromarray(c.astype(np.uint8)); d=ImageDraw.Draw(im)
     for _ in range(22): x,y=r.uniform(0,W,2); d.polygon([(x+r.uniform(-15,15),y+r.uniform(-9,9)) for _ in range(6)],fill='#b39a55')
@@ -18,7 +20,11 @@ def A(q,g,root=None):
     if root is not None: q.root=np.array(root,float)
     P.append(q); return q
 def T(path,up,w,mat,g='skin',**k):
-    k={**dict(th=.3,n=9,wide=.42,ol=1.0),**k}; return A(tuft(path,up,w,mat,**k),g)
+    k={**dict(th=.3,n=9,wide=.42,ol=1.0),**k}
+    if mat in ('olive','oliveb','cream') and w>40:   # 葉に見えないよう、細い毛束2本（長い方と、横へ少し開く短い方）に割る
+        q=np.array(path,float); e=U(q[-1]-q[0]); s=U(np.cross(e,np.array(up,float))); L=np.linalg.norm(q[-1]-q[0]); z=np.linspace(0,1,len(q))[:,None]; m=1 if RG.random()<.5 else -1; k={**k,'n':7,'wide':.30,'th':.26}
+        A(tuft(q+s*m*w*(.20-.10*z)+e*L*.16*z**2-s*m*L*.10*z**2.5,up,w*.66,mat,**k),g); return A(tuft(q-s*m*w*(.24+.12*z)-e*L*.10*z-s*m*L*.07*z**2,up,w*.56,mat,**k),g)
+    return A(tuft(path,up,w,mat,**k),g)
 def blob(chains,mat,g,step=3.,keep=.45,ol=1.0,k=8,name='blob',uv=None):
     b=Body()
     for c in chains: b.add(c,k)
@@ -155,7 +161,7 @@ def specs():
     S={'olive':{'tex':'/tmp/gr_olive.png','mul':'#5a5688','th':.14},'oliveb':{'tex':'/tmp/gr_oliveb.png','mul':'#5a5688','th':.14},'cream':{'tex':'/tmp/gr_cream.png','mul':'#8c7086','th':.12},'bone':{'tex':'/tmp/gr_bone.png','mul':'#806c86','th':.12}}
     for n,b,s in (('brown',BR,'#4a3340'),('under','#66531f','#3b3340'),('creamf',CR,'#a98a88'),('nose','#6b4038','#3d2832'),('mouth','#3c1d28','#28141f'),('tongue','#c0545a','#7f3547'),('tooth','#fff3dc','#cdb5a8'),('boneflat',BN,'#a98f94'),('earin','#a8665a','#6d4048'),('dark','#231820','#1a1218')): S[n]={'base':b,'shade':s,'th':.03}
     S['red']={'base':'#ff2418','shade':'#ff2418','th':-1.5,'kind':3.0}; S['redhi']={'base':'#ffd9a0','shade':'#ffd9a0','th':-1.5,'kind':3.0}; return S
-SC=.0052; NAME='granbauros'; SZ={}
+SC=.0052; NAME='granbauros'; AOK=(6.,90.); SZ={}
 BONES=[('Root',None,(0,0,0)),('Hips','Root',(0,-340,410)),('Spine','Hips',(0,-150,420)),('Chest','Spine',(0,110,412)),('Neck','Chest',(0,330,440)),('Head','Neck',(0,425,490)),('Jaw','Head',(0,452,468)),('Arm1','Chest',(-150,60,480)),('Arm2','Arm1',(-262,10,722)),('Hand','Arm2',(-338,168,716)),('Claw','Hand',(-368,310,570))]
 LEG={}
 for m,s in ((1,'L'),(-1,'R')):

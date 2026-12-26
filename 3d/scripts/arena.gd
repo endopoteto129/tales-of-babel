@@ -548,7 +548,20 @@ static func ruin(root: Node3D, at: Vector3, yaw: float, rng: RandomNumberGenerat
 	r.rotation.y = yaw
 	r.scale = Vector3.ONE * sc
 	root.add_child(r)
-	var box := func(size: Vector3, pos: Vector3, rot := Vector3.ZERO) -> void:
+	# foot=1：地面に立つ石。坂の低い側で宙に浮かないよう、下へ伸ばして地面に届かせる。2：転がった石を、その場の地面に置く
+	var box := func(size: Vector3, pos: Vector3, rot := Vector3.ZERO, foot := 0) -> void:
+		if foot > 0:
+			var low := 1e9
+			for c: Vector2 in ([Vector2(-.5, -.5), Vector2(.5, -.5), Vector2(-.5, .5), Vector2(.5, .5)] if foot == 1 else [Vector2.ZERO]):
+				var w: Vector3 = r.position + Basis(Vector3.UP, yaw) * (pos + Vector3(c.x * size.x, 0, c.y * size.z)) * sc
+				low = minf(low, (h(w.x, w.z) - r.position.y) / sc)
+			var bottom := pos.y - size.y * 0.5
+			if foot == 2:
+				pos.y = low + size.y * 0.32
+			elif low - 0.15 < bottom:
+				var top := pos.y + size.y * 0.5
+				size.y = top - low + 0.15
+				pos.y = top - size.y * 0.5
 		var mi := MeshInstance3D.new()
 		var bm := BoxMesh.new()
 		bm.size = size
@@ -565,8 +578,8 @@ static func ruin(root: Node3D, at: Vector3, yaw: float, rng: RandomNumberGenerat
 		var pw := 1.5
 		var dp := 1.3
 		for sx in [-1.0, 1.0]:
-			box.call(Vector3(pw, leg, dp), Vector3(sx * (span + pw * 0.5), leg * 0.5, 0))
-			box.call(Vector3(pw + 0.3, 0.4, dp + 0.3), Vector3(sx * (span + pw * 0.5), 0.2, 0))
+			box.call(Vector3(pw, leg, dp), Vector3(sx * (span + pw * 0.5), leg * 0.5, 0), Vector3.ZERO, 1)
+			box.call(Vector3(pw + 0.3, 0.4, dp + 0.3), Vector3(sx * (span + pw * 0.5), 0.2, 0), Vector3.ZERO, 1)
 			box.call(Vector3(pw + 0.24, 0.32, dp + 0.24), Vector3(sx * (span + pw * 0.5), leg, 0))
 		# くさび石を半円に並べる
 		for k in 9:
@@ -584,10 +597,10 @@ static func ruin(root: Node3D, at: Vector3, yaw: float, rng: RandomNumberGenerat
 	var wh := rng.randf_range(2.0, 2.8)
 	for k in 4:
 		var hh := wh * (1.0 - k * 0.24)
-		box.call(Vector3(1.5, hh, 1.05), Vector3(flip * (wx + k * 1.48), hh * 0.5, 0))
+		box.call(Vector3(1.5, hh, 1.05), Vector3(flip * (wx + k * 1.48), hh * 0.5, 0), Vector3.ZERO, 1)
 	for k in 4:   # 落ちた石材
 		var sz := Vector3(0.95, 0.6, 0.7) * rng.randf_range(0.7, 1.3)
-		box.call(sz, Vector3(rng.randf_range(-3.5, 4.5) * flip, sz.y * 0.4, rng.randf_range(1.0, 2.6)), Vector3(rng.randf_range(-0.15, 0.15), rng.randf() * PI, rng.randf_range(-0.2, 0.2)))
+		box.call(sz, Vector3(rng.randf_range(-3.5, 4.5) * flip, sz.y * 0.4, rng.randf_range(1.0, 2.6)), Vector3(rng.randf_range(-0.15, 0.15), rng.randf() * PI, rng.randf_range(-0.2, 0.2)), 2)
 	# 蔦：手描きの葉の板を、壁の上端から垂らす
 	if _leaf_mat:
 		var mm := MultiMesh.new()

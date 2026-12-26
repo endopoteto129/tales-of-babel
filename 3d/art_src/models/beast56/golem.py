@@ -165,7 +165,7 @@ def specs():
     S={'stone%d'%k:{'tex':'/tmp/go_stone%d.png'%k,'mul':'#605c86','th':.12} for k in range(3)}; S['rune']={'tex':'/tmp/go_rune.png','mul':'#ffffff','th':-1.5,'kind':3.0}; S['leaf']={'tex':'/tmp/go_leaf.png','mul':'#7c96a0','th':.05}
     for n,b,s in (('edge','#e6c896','#7c6c7a'),('under','#7b7079','#565064'),('dark','#4a4854','#33313f'),('leafd','#5f7f2c','#3c5a34'),('petal','#fff8ea','#d5c8d2'),('yolk','#f3b13a','#c07a34'),('gold','#e8bd86','#a87a68'),('goldd','#c0905f','#845e58')): S[n]={'base':b,'shade':s,'th':.04}
     S['glow']={'base':'#a6fff0','shade':'#a6fff0','th':-1.5,'kind':3.0}; S['glowd']={'base':'#22b3a4','shade':'#22b3a4','th':-1.5,'kind':3.0}; return S
-SC=3.1/1130; NAME='golem'; SZ={'rune':(1024,96)}; LEG={}
+SC=3.1/1130; NAME='golem'; AOK=(6.,60.); SZ={'rune':(1024,96)}; LEG={}
 J=lambda px,py,y=0.:tuple(Q(px,py,y))
 BONES=[('Root',None,(0,0,0)),('Hips','Root',J(600,640)),('Chest','Hips',J(600,500)),('Head','Chest',J(600,255,14))]
 for m,s in ((-1,'R'),(1,'L')): f=lambda px,py,y=0.,m=m:J(600-m*(px-600),py,y); BONES+=[('Sho'+s,'Chest',f(340,325)),('UArm'+s,'Sho'+s,f(325,335)),('FArm'+s,'UArm'+s,f(296,508)),('Thigh'+s,'Hips',f(490,640)),('Shin'+s,'Thigh'+s,f(468,845)),('Foot'+s,'Shin'+s,f(432,1085))]
