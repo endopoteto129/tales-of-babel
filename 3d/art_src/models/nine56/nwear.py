@@ -117,7 +117,7 @@ def arm(m):
         if p.name.startswith(('hand','glove')): p.v=f(p.v-(p.n*.9 if p.name.startswith('glove') else 0)); p.mat='skin'; P.append(p)
     return P
 def build():
-    G=[('top',top()+tube('decol',[(0,-2,668,8,8),(0,-1,666,19,17),(0,0,662,30,24),(0,0,655,40,27),(0,0,645,41,28)],'skin',24,12)),('skirt',skirt()),('belts',belts()+pelvis()),('pouch',pouch())]
+    G=[('top',top()+tube('decol',[(0,-2,668,8,8),(0,-1,666,19,17),(0,0,662,30,24),(0,0,655,40,27),(0,0,645,41,28)],'cream',24,12)),('skirt',skirt()),('belts',belts()+pelvis()),('pouch',pouch())]
     for m in (1,-1): G+=[('leg%d'%m,leg(m)+shorts(m)),('boot%d'%m,boots(m)),('arm%d'%m,arm(m))]
     return [p for g,ps in G for p in SW.grp(ps,g)]
 def specs():

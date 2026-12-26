@@ -51,5 +51,5 @@ def weight(p,W,L,t):   # 服ごとの重み。t = rig.py の道具（ss, spineW,
 class Cap:   # body.mats の定義をそのまま読み取る
     def toon(s,n,spec,l): return spec
 def specs(game=False):
-    S=body.mats(Cap(),None); S['neckd']={'base':'#d08a6c','shade':'#c07c60'}; S['face']={'tex':'/tmp/face.png','mul':'#dea493','th':-0.05}; S['hair']={'tex':'/tmp/hair.png','mul':'#a9a0c0','th':0.12}
-    S['hairgold']={'tex':'/tmp/hairg.png','mul':'#c89470','th':0.12}; S['hairdark']={'base':'#1d1926','shade':'#1d1926'}; S['hairline']={'base':'#17121f','shade':'#130e1a'}; return S
+    S=body.mats(Cap(),None); S['neckd']={'base':'#d08a6c','shade':'#c07c60'}; S['face']={'tex':'/tmp/face.png','mul':'#dea493','th':-0.05}; S['hair']={'tex':'/tmp/hair.png','mul':'#b09aa8','th':0.12}
+    S['hairgold']={'tex':'/tmp/hairg.png','mul':'#e0a068','th':0.12}; S['hairdark']={'base':'#1f151b','shade':'#1f151b'}; S['hairline']={'base':'#180f15','shade':'#130b10'}; return S

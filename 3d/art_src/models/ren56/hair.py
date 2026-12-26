@@ -205,4 +205,4 @@ def build():
     FS.bake(L,path='/tmp/face.png',tint=(.90,.70,.62),dz=-7.)
     return L+S
 def tex(path):
-    locktex(path,'#332b3a','#251f2e','#17131d','#5a4751','#725a62','#130f18',hl=(.2,.5)); locktex(path.replace('.png','g.png'),'#f6b94c','#dc9838','#b0702c','#ffd778','#ffeaa8','#b87a30',hl=(.12,.55))
+    locktex(path,'#3a2a30','#271c23','#170f15','#6a3c40','#8a5450','#130c11',hl=(.2,.5)); locktex(path.replace('.png','g.png'),'#f8bd4e','#e8a23c','#c07a30','#ffdb80','#ffeeb4','#c8862f',hl=(.12,.55))

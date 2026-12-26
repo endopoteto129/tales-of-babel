@@ -7,7 +7,7 @@ Z=dict(head=(656,676,.3),spine=(530,565,600),knee=(228,292),hip=(400,440),ankle=
 sheet=face.sheet
 def parts():
     nhead.setup(); face.draw('/tmp/ni_face.png',*face.FACES[0]); nhead.tex('/tmp/ni_hair.png'); H=nhead.build()
-    for p in H: p.v=p.v*KH+HO; p.ol*=.85
+    for p in H: p.v=p.v*KH+HO; p.ol*=1.1
     return H+nwear.build()
 def joints():
     J={'Root':(0,0,0),'Hips':(0,0,470),'Spine':(0,0,525),'Chest':(0,0,565),'UpperChest':(0,-2,600),'Neck':(0,-4,650),'Head':(0,-6,676)}
