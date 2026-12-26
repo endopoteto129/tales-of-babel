@@ -57,10 +57,10 @@ static func setup_env(e: Environment, sun: DirectionalLight3D) -> void:
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	e.ambient_light_sky_contribution = 0.45
 	e.ambient_light_color = Color(0.58, 0.62, 0.86)
-	e.ambient_light_energy = 0.55
+	e.ambient_light_energy = 0.72
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC   # AgX は色が灰色に寄り、画風Cの金と紺が濁った
-	e.tonemap_exposure = 0.95
+	e.tonemap_exposure = 1.08
 	e.tonemap_white = 6.0
 	e.adjustment_enabled = true
 	e.adjustment_saturation = 1.0
@@ -69,7 +69,7 @@ static func setup_env(e: Environment, sun: DirectionalLight3D) -> void:
 	# 空気遠近：遠いものほど空の色に溶ける。低いところに薄い霞
 	e.fog_enabled = true
 	e.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	e.fog_light_color = Color(0.86, 0.8, 0.68)   # 画風C：遠景は金がかったクリームの霞（青紫だと内壁が桃色に濁った）
+	e.fog_light_color = Color(0.84, 0.81, 0.76)   # 画風C：遠景は金がかったクリームの霞（青紫だと内壁が桃色に濁った）
 	e.fog_light_energy = 1.0
 	e.fog_sun_scatter = 0.25
 	e.fog_density = 0.0011
@@ -79,7 +79,7 @@ static func setup_env(e: Environment, sun: DirectionalLight3D) -> void:
 	e.fog_height_density = 0.01
 	e.volumetric_fog_enabled = true
 	e.volumetric_fog_density = 0.0012
-	e.volumetric_fog_albedo = Color(1.0, 0.95, 0.85)
+	e.volumetric_fog_albedo = Color(1.0, 0.97, 0.93)
 	e.volumetric_fog_anisotropy = 0.6
 	e.volumetric_fog_length = 70.0
 	e.volumetric_fog_sky_affect = 0.0
@@ -101,8 +101,8 @@ static func setup_env(e: Environment, sun: DirectionalLight3D) -> void:
 	e.ssao_light_affect = 0.15
 	e.ssil_enabled = true
 	e.ssil_intensity = 0.8
-	sun.light_color = Color(1.0, 0.88, 0.72)   # キーアートの夕方の金色
-	sun.light_energy = 1.7
+	sun.light_color = Color(1.0, 0.94, 0.85)   # キーアートの夕方の金色
+	sun.light_energy = 1.75
 	sun.rotation_degrees = Vector3(-38, 35, 0)
 	sun.shadow_blur = 1.2
 	sun.shadow_normal_bias = 3.0   # 髪や襟の細い面に影の点々が出ないように

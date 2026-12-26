@@ -54,7 +54,9 @@ void sky() {
 	c += LIGHT0_COLOR * smoothstep(0.9993, 0.9997, sd) * 6.0;
 	if (use_pano > 0.5) {
 		float u = fract(atan(d.x, -d.z) / TAU + 0.5 + pano_turn);
-		float v = min(acos(clamp(y, -1.0, 1.0)) / PI + 0.07, 1.0);   // 金色の地平を外周の壁の上まで持ち上げる
+		// 戦闘と探索の画面には地平から20度ほどしか空が入らない。紺の空と雲をそこまで引き下ろし、金色は地平の帯だけに残す
+		float el = clamp(1.0 - acos(clamp(y, -1.0, 1.0)) / PI * 2.0, 0.0, 1.0);
+		float v = y > 0.0 ? 0.55 - 0.55 * pow(el, 0.6) : min(acos(clamp(y, -1.0, 1.0)) / PI + 0.05, 1.0);
 		vec3 pc = textureLod(pano, vec2(u, v), 0.0).rgb;
 		pc += LIGHT0_COLOR * pow(sd, 32.0) * 0.15 * LIGHT0_ENERGY;
 		float pl = dot(pc, vec3(0.2126, 0.7152, 0.0722));

@@ -60,6 +60,7 @@ void fragment() {
 		vec3 gt = mix(texture(grass_tex, wpos.xz / 5.0).rgb, texture(grass_tex, wpos.xz / 13.0 + 0.37).rgb, 0.35 + mix2 * 0.3);
 		g = gt * (0.88 + n * 0.24);
 		vec3 dt = mix(texture(path_tex, wpos.xz / 4.0).rgb, texture(path_tex, wpos.xz / 11.0 + 0.61).rgb, 0.3);
+		dt = mix(dt, dot(dt, vec3(0.3, 0.59, 0.11)) * vec3(1.32, 1.12, 0.86), 0.55);   // 赤土の鮮やかさを抑え、画風Cのクリーム色の道へ
 		dirt = mix(dt * (0.92 + mott * 0.16), g * 0.95, smoothstep(0.6, 0.9, noise(wpos.xz * 2.3)) * (1.0 - pathv) * 0.6);
 	}
 	vec3 col = mix(g, dirt, p);
