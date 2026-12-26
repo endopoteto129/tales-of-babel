@@ -99,6 +99,12 @@ void fragment() {
 		float gp = smoothstep(0.49, 0.52, noise(wpos.xz * 0.11 + 4.0) + (noise(wpos.xz * 1.1) - 0.5) * 0.22);
 		g = gt * mix(vec3(0.84, 0.90, 0.92), vec3(1.02, 1.00, 0.88), gp);
 		vec3 dt = mix(texture(path_tex, wpos.xz / 4.0).rgb, texture(path_tex, wpos.zx / 5.2 + 0.61).rgb, sw);
+		// 絵の土は濃淡3色の斑で、広い所では迷彩柄に見える。斑だけ差を縮め、小石と草の株はそのまま残す
+		vec3 soil = vec3(0.50, 0.205, 0.052);
+		dt = mix(mix(soil, dt, 0.34), dt, smoothstep(0.26, 0.36, distance(dt, soil)));
+		// 風と足に掃かれた細い筋
+		float sweep = noise(vec2(wpos.x * 0.45 + wpos.z * 0.12, wpos.z * 3.4 - wpos.x * 0.9) + (pn - 0.5) * 0.5);
+		dt *= mix(1.0, 0.86, step(0.70, sweep) * step(0.45, noise(wpos.xz * 0.33 + 21.0)));
 		dt = mix(dt, dot(dt, vec3(0.3, 0.59, 0.11)) * vec3(1.32, 1.12, 0.86), 0.55);   // 赤土の鮮やかさを抑え、画風Cのクリーム色の道へ
 		dirt = dt * mix(0.90, 1.04, gp);
 		// 古い敷石：道の芯ほど多く残り、縁では草に埋もれる
@@ -132,6 +138,8 @@ void fragment() {
 		dirt = mix(dirt, vec3(0.15, 0.10, 0.085), claw);
 		// 縁の草：土の上に草の面がくっきり食い込む
 		float over = pathv + (noise(wpos.xz * 1.1) - 0.5) * 0.35 + (noise(wpos.xz * 5.0) - 0.5) * 0.18;
+		// 広場の中にも、踏み残された草の島を少し
+		over -= 0.9 * step(0.76, noise(wpos.xz * 0.42 + 7.0) + (noise(wpos.xz * 4.0) - 0.5) * 0.16) * max(max(ra, rb), 1.0 - use_trail) * (1.0 - pave);
 		p = smoothstep(0.50, 0.54, over);
 		g *= mix(1.0, 0.80, smoothstep(0.34, 0.50, over) * (1.0 - p));   // 境目の草の影
 	}
