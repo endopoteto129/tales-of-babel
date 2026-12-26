@@ -2,7 +2,7 @@
 import numpy as np, faceshade as FS, hair as HB, head as H
 from core import *; from cloth import U; from cloth import path3 as curve3; from facetex import P as PX, smooth, S, WPX, HPX
 from PIL import Image, ImageDraw
-INK='#1c1216'; SKIN='#fcc795'; LN='#8a4a34'
+INK='#1c1216'; SKIN='#fbc9a4'; LN='#8a4a34'
 def setup():
     H.SOCK=(-38,119,25,11,4.0); H.M_FACE=15.0; H.EARK=1.14
     HB.C=np.array([0,-10,160.]); HB.E=np.array([78,108,98.]); HB.WH=np.array([12,70,240.]); H.NECK=(58,54); H.NCY=-32.; H.NR=(66,120); H.SCALP=178.; H.EAR=(77,-12,102)
@@ -93,7 +93,7 @@ def build():
         tn=U(S[-1]-S[-2]); n_=U((S[-1]-HB.C)/HB.E); d=U(tn*(1-out_)+n_*out_); LK.extend(HB.blade(w,S+[S[-1]+d*kick*.55+[0,0,-up*.35],S[-1]+d*kick+[0,0,up]],mat='hair',**{**K,**dict(under='hairb',wide=.5,tp=1.05,root=.16,th=.32,ku=.12,horn=.35,n=30),**k}))
     # 真後ろ：設定画(heads_v5/john/d.png)の後ろ姿の房を1本ずつなぞった線。中央から左右へ流れ、先が外へ反る。下の段から順に重ねる
     def bk(P,w,l,yt=None,ss=(1,-1),lt=None,**k):
-        q=np.array(P,float); q=np.stack([500+(q[:,0]-320)/1.6/.4,500-((865-q[:,1])/1.6-115)/.4],1); rear(q,w*1.55,l,lt or l+.26,ss,yt,**{**dict(under='hairb',th=.26,root=.3,wide=.5,ku=.0,horn=.2,mass=.95),**k})
+        q=np.array(P,float); q=np.stack([500+(q[:,0]-320)/1.6/.4,500-((865-q[:,1])/1.6-115)/.4],1); rear(q,w*1.55,l,lt or l+.26,ss,yt,**{**dict(under='hairsh',th=.26,root=.3,wide=.5,ku=.0,horn=.2,mass=.95),**k})
     bk([(322,560),(326,660),(322,770),(319,880)],84,1.10,-142,ss=(1,)); bk([(338,600),(352,700),(350,780),(338,850)],60,1.07,-136)
     for P,w,l,yt in (([(334,650),(350,720),(368,790),(420,800)],52,1.08,-118),([(344,600),(372,690),(392,752),(456,752)],58,1.11,-104),([(330,560),(346,640),(352,712),(372,752)],50,1.10,None),
         ([(328,520),(348,600),(384,668),(462,656)],66,1.17,-112),
@@ -114,7 +114,7 @@ def build():
     f(40,[(6,82,194),(-24,100,222),(-60,100,206),(-80,82,162),(-86,66,118),(-70,68,86)]); f(28,[(6,82,192),(-20,106,212),(-42,113,190),(-42,112,160),(-28,110,136)])
     # 頭頂から前へ跳ねる束
     f(44,[(4,85,187),(14,82,212),(26,72,236),(16,62,276),(-14,46,290),(-44,24,276)],n=24); f(34,[(8,86,186),(20,84,206),(38,82,228),(58,82,258),(52,80,286)]); f(30,[(4,40,214),(-40,26,254),(-84,8,252),(-112,-4,254),(-124,-8,276)])
-    h=list(LK); rv=np.random.default_rng(2)
+    HB.puff(LK,1.08); h=list(LK); rv=np.random.default_rng(2)
     for p in h:   # 房ごとの絵（毛筋、陰の側、光の筋）。陰は下を向いた側へ
         if hasattr(p,'path') and p.mat=='hair' and not getattr(p,'under',False):
             n=len(p.wd); u=np.array([.01,.2,.5,.8,.99]); m=n//2
@@ -124,5 +124,5 @@ def build():
     FS.bake(h,path='/tmp/jo_face.png',tint=(.93,.70,.60),dz=-9.,soft=4,fade=(56,78)); hd=H.head(); hd.f=[f for f in hd.f if max(hd.v[i][1] for i in f)<-24]; P_=[hd,H.plate(60,-70,60)]+H.neck()+h   # 顔と耳は土台（nface.py）を使う
     for p in P_: p.grp='head'
     return P_
-def tex(path): HB.cleantex(path,'#eda24c','#cf7f38','#8a4a2a','#f6b763','#ffdc9c','#b0622a',tipd=.6,vary=(1.,1.09,.88,1.03))
-SPEC={'lash':{'base':'#1c1216','shade':'#1c1216','th':-.35},'neckd':{'base':'#d89a72','shade':'#c98a66'},'hair':{'tex':'/tmp/jo_hair.png','mul':'#d2aa96','th':.10},'hairsh':{'base':'#7a4434','shade':'#54302c','th':.1},'hairb':{'base':'#d18a3a','shade':'#9c5c2c','th':.1},'hairdark':{'base':'#6a3a30','shade':'#4c2a28'},'hairline':{'base':'#9a5a30','shade':'#6e3e28'},'face':{'tex':'/tmp/jo_face.png','mul':'#e2ac8e','th':-0.35},'skin':{'base':SKIN,'shade':'#d6905e','th':.02},'black':{'base':'#2a2350','shade':'#19152f','th':.02},'gold_flat':{'base':'#eaa63e','shade':'#a9672a'}}
+def tex(path): HB.cleantex(path,'#e69c50','#c47a3c','#7c4428','#f0b066','#ffdca6','#9c5a30',tipd=.6,vary=(1.,1.09,.88,1.03))
+SPEC={'lash':{'base':'#1c1216','shade':'#1c1216','th':-.35},'neckd':{'base':'#dc9f82','shade':'#cd8f74'},'hair':{'tex':'/tmp/jo_hair.png','mul':'#c09a90','th':.10},'hairsh':{'base':'#7a4434','shade':'#54302c','th':.1},'hairb':{'base':'#d18a3a','shade':'#9c5c2c','th':.1},'hairdark':{'base':'#6a3a30','shade':'#4c2a28'},'hairline':{'base':'#9a5a30','shade':'#6e3e28'},'face':{'tex':'/tmp/jo_face.png','mul':'#e2ac8e','th':-0.35},'skin':{'base':SKIN,'shade':'#dda083','th':.02},'black':{'base':'#2a2350','shade':'#19152f','th':.02},'gold_flat':{'base':'#eaa63e','shade':'#a9672a'}}

@@ -138,7 +138,7 @@ for n,i in im:
         cut+=[r for r in ((a,b,X-a,d),(X+w,b,a+c-X-w,d),(a,b,c,Y-b),(a,Y+h,c,b+d-Y-h)) if r[2]>2*g and r[3]>2*g]
     cut=list(set(cut)); free=[r for r in cut if not any(q!=r and q[0]<=r[0] and q[1]<=r[1] and q[0]+q[2]>=r[0]+r[2] and q[1]+q[3]>=r[1]+r[3] for q in cut)]
 # ---------- 1つのメッシュへ
-KIND={'face':2.0,'skin':1.0,'neckd':1.0,'hair':0.5,'hairdark':0.5,'hairline':0.5,'hairsh':0.69,'hairgold':0.69,'hairb':0.69}   # 0.69=明るさは服と同じまま、線と影だけ髪の扱い
+KIND={**dict.fromkeys(('gold','goldlit','gold_flat','metlit','plate1','plate-1','hplate'),.25),'face':2.0,'skin':1.0,'neckd':1.0,'hair':0.5,'hairdark':0.5,'napeg':0.5,'hairline':0.5,'hairsh':0.69,'hairgold':0.69,'hairb':0.69}   # 0.69=明るさは服と同じまま、線と影だけ髪の扱い
 KIND.update(getattr(char,'KINDS',{}))   # 髪の明るさをキャラごとに変えるとき（shaderのhair_gainに掛かる）
 def face_rec(v):   # 同じ高さの正面（鼻の脇）より、どれだけ奥へ引っ込んでいるか。目尻より外では0へ戻す
     x=np.abs(v[:,0]); W=np.interp(v[:,2],*(lambda z:(z,[x[(np.abs(v[:,2]-k)<4)].max(initial=1.) for k in z]))(np.linspace(v[:,2].min(),v[:,2].max(),40)))
@@ -148,6 +148,7 @@ def lash_rec(q):   # まつげは、すぐ下の顔の面と同じ量だけ動�
     from scipy.interpolate import griddata
     f=next(p for p in P if p.mat=='face'); k=f.v[:,1]>f.v[:,1].mean(); a=f.v[k][:,[0,2]]; b=face_rec(f.v)[k]; o=griddata(a,b,q.v[:,[0,2]]); return np.where(np.isnan(o),griddata(a,b,q.v[:,[0,2]],method='nearest'),o)
 HAIR=[m for m in set(p.mat for p in P) if .3<KIND.get(m,0.)<.7]; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..')); import hairao; AO=hairao.bake(P,HAIR) if hasattr(char,'base') else {}   # 髪の重なりの暗がり。UV2.x に 2+暗さ として入れる
+CAO=hairao.bake(P,[m for m in set(p.mat for p in P) if m not in HAIR+['face','lash']],1.5,24.) if hasattr(char,'base') else {}   # 服と肌：奥まった所ほど早く影に入る（影の境目をずらす）
 VV=[];NN=[];T0=[];T1=[];CO=[];JJ=[];WW=[];FF=[];o=0
 for ip,p in enumerate(P):
     n=p.n if p.n is not None else normals(p.v,p.f); x,y,w,hh=pos[p.mat]; uv=p.uv if (p.uv is not None and 'tex' in S[p.mat]) else np.full((len(p.v),2),0.5); uv=np.clip(uv,0,1)
@@ -158,6 +159,7 @@ for ip,p in enumerate(P):
     else: T=np.stack([(x+uv[:,0]*w)/A,(y+(1-uv[:,1])*hh)/A],1)
     VV.append(C(p.v)); NN.append(np.nan_to_num(C(n)/SC)); T0.append(T); T1.append(np.c_[lash_rec(p)*SC,np.full(len(p.v),2.7)] if hasattr(p,'lash') else np.c_[face_rec(p.v)*SC,np.full(len(p.v),2.0)+.4*getattr(p,'under',0.)] if p.mat=='face' else np.tile([p.th if p.mat=='skin' and getattr(p,'th',None) else s.get('th',0.02),0.1 if p.name.startswith(char.THIN) else KIND.get(p.mat,0.0)],(len(p.v),1)))
     if ip in AO: T1[-1][:,0]=2+np.clip(AO[ip],0,.98)
+    elif ip in CAO and not hasattr(p,'lash'): T1[-1][:,0]=np.minimum(T1[-1][:,0]+np.clip(CAO[ip]-.30,0,.6)*1.5,1.2)
    
     ol=p.ol*getattr(p,'olw',np.ones(len(p.v))); ol=np.maximum(ol,.05) if ol.max()>.05 else ol; CO.append(np.tile([p.lash[0]/10,0,0,0],(len(p.v),1)) if hasattr(p,'lash') else np.c_[np.tile(sh,(len(p.v),1)),np.clip(ol/2,0,1)]); JJ.append(j); WW.append(wt); FF.append(tri(p.f)[:,::-1]+o); o+=len(p.v)
 VV,NN,T0,T1,CO,JJ,WW,FF=[np.concatenate(q) for q in (VV,NN,T0,T1,CO,JJ,WW,FF)]

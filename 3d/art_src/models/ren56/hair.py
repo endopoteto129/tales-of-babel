@@ -196,6 +196,12 @@ def flow(rj,z,rx,ry,az,w,mat='hair',hook=17,dz=(62,40,12),da=(92,54,24),jz=8,ja=
             for p in P: p[0]*=s
             R+=blade(w*rj.uniform(.9,1.12),P,mat=mat,**{**dict(ku=.8*(1-.85*c),horn=1.2*(1-.8*c),wide=.42),**k})
     return R
+def puff(L,k,c=C):   # 髪の量を設定画に合わせる：横と後ろの房を頭の中心から外へ広げる。前髪と生え際は動かさない
+    for p in L:
+        if p.name in ('haircap','cap','capd','nape'): continue
+        f=lambda v:c+(v-c)*(1+(k-1)*np.clip((62-v[:,1:2])/50,0,1)*np.clip((v[:,2:3]-10)/60,0,1)*np.array([1,1,.8]))
+        p.v=f(p.v)
+        if hasattr(p,'path'): p.path=f(p.path)
 def build():
     c0=cap(); c0.mat='hair'; c0.uv=skyuv(c0.v); c0.n=unit((c0.v-C)/E**2); L=[c0,nape()]; W=W0
     def A(w,*pts,**k): m_=k.get('mat','hair'); L.extend(blade(w*1.12,pts,**{**dict(under='hairdark',ink=(.08,.4),mass=.8,th=.4,wide=.55),**k}))
@@ -236,6 +242,7 @@ def build():
     S=[]; rg=np.random.default_rng(5)
     for i,p in enumerate(L[2:]):   # 房どうしの面が重なってちらつかないよう、高さをずらす
         k=(.045+.004*(i%3)) if p.mat=='hairgold' else .012*(i%3); p.v=C+(p.v-C)*(1+k); p.path=C+(p.path-C)*(1+k)
+    puff(L,1.13)
     lockuv(L,('hair','hairgold'))
     import faceshade as FS
     FS.bake(L,path='/tmp/face.png',tint=(.95,.77,.72),dz=-7.,soft=7,fade=(56,78))
