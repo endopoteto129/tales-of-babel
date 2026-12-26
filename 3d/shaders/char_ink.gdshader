@@ -33,6 +33,10 @@ void vertex() {
 		vec3 cam = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 		VERTEX += normalize(VERTEX - cam) * 0.006;
 	}
+	if (UV2.y > 1.5 && UV2.y < 2.5) {   // 顔も3mm奥へ下げ、あごや頬の面に線の点々が透けて出ないようにする
+		vec3 cam = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+		VERTEX += normalize(VERTEX - cam) * 0.003;
+	}
 	if (COLOR.a < 0.02) VERTEX = vec3(0.0, 0.5, 0.0);   // 線の要らない部品は1点につぶす
 }
 

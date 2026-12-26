@@ -5,7 +5,8 @@ uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D faces : source_color, filter_linear_mipmap_anisotropic;   // 表情4x2
 instance uniform int face_id : instance_index(0) = 0;
 uniform float rim = 0.10;
-uniform float skin_gain = 0.72;
+uniform float skin_gain = 0.70;
+uniform vec3 skin_tint = vec3(1.0, 0.94, 0.88);   // 日なたの肌が白く飛ばないよう、わずかに赤みへ寄せる
 uniform float hair_gain = 0.5;
 uniform vec3 hair_rim = vec3(1.0, 0.62, 0.2);   // 髪の縁の光の色（キャラごと）
 uniform float cloth_gain = 0.8;
@@ -56,7 +57,7 @@ void fragment() {
 		float m = nose_hide * smoothstep(0.44, 0.45, fu.x) * smoothstep(0.545, 0.535, fu.x) * step(nose_z.x, fu.y) * step(fu.y, nose_z.y);
 		if (m > 0.0) c = mix(c, texture(faces, (vec2(0.572, fu.y) + cell) / vec2(4.0, 2.0)).rgb, m);
 	} else c = texture(atlas, UV).rgb;
-	ALBEDO = kind > 0.7 ? pow(c, vec3(1.2)) * skin_gain : c * (kind > 0.3 ? hair_gain * kind * 2.0 : cloth_gain);
+	ALBEDO = kind > 0.7 ? pow(c, vec3(1.35)) * skin_tint * skin_gain : c * (kind > 0.3 ? hair_gain * kind * 2.0 : cloth_gain);
 	ROUGHNESS = nd < 0.99 ? 0.97 : 1.0;   // 透かしている間は仕上げの輪郭線を引かない（網目の縁が全部黒くなるため）
 	SPECULAR = 0.0;
 	// 髪：丸みの縁へ向かう面を一段濃くして、房のかたまりが平らに見えないようにする
