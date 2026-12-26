@@ -215,10 +215,10 @@ def build():
     def row(z,rx,ry,l,az,w,sides=(1,-1),O=None,**k):   # つむじから毛先まで一続きの房を、下の段から順に重ねる
         for s_ in sides:
             for n_,a in enumerate(az):
-                r=np.radians(a+rj.uniform(-4,4)); c=max(0,np.cos(r))**1.5; zz=z+rj.uniform(-8,8)-16*c; q=1-.15*c; T=(s_*np.sin(r)*rx*q,-14-np.cos(r)*(ry-14)*q,zz);   # 真後ろの房は跳ねず、とがった先を下へ向ける
+                r=np.radians(a+rj.uniform(-4,4)); c=max(0,np.cos(r))**1.5; m_=np.exp(-((a-62)/22)**2); zz=z+rj.uniform(-8,8)-16*c-38*m_; q=(1-.15*c)*(1-.17*m_); T=(s_*np.sin(r)*rx*q,-14-np.cos(r)*(ry-14)*q,zz);   # 真後ろと斜め後ろ(m_)の房は跳ねず、とがった先を下へ向ける。斜め後ろで外へ跳ねると、先を正面から見る形になり丸い塊に見える
                 g_=s_>0 and a>=54 and z>=96; T=(T[0]*(.84 if g_ else 1),T[1],T[2]); lg=l-(.10 if g_ else 0)   # 金の房の下になる側は、突き抜けないよう低く
                 o=O or (W0[0]*.5+s_*np.sin(r)*16,-6-np.cos(r)*18,242)
-                L.extend(gl(T,w*rj.uniform(.93,1.08),lg+(.022 if n_%2 else 0),O=o,bend=s_*(.34 if n_%2 else -.16),hook=13*(1-c)-3*c,**{**dict(under='hairdark',mat='hair',kd=(0,-.5,.85),ku=.5*(1-c),wide=.36,tp=1.15,t3=(.12,.32,.55,.76)),**k}))
+                L.extend(gl(T,w*rj.uniform(.93,1.08),lg+(.022 if n_%2 else 0),O=o,bend=s_*(.34 if n_%2 else -.16),hook=(13*(1-c)-3*c)*(1-m_)-26*m_,**{**dict(under='hairdark',mat='hair',kd=(0,-.5,.85),ku=.5*(1-c)*(1-m_),wide=.36,tp=1.15,t3=(.12,.32,.55,.76)),**k}))
     row(58,108,122,1.015,(40,58,78),72,mass=.9,th=.27); row(98,136,156,1.052,(50,74),76,mass=.9,th=.27); row(142,156,176,1.098,(48,68,88),76,mass=.9,th=.27); row(188,148,168,1.145,(46,64,84),84,mass=.9,th=.27); row(228,124,134,1.13,(56,78),52)
     # 後ろ：設定画(heads_v5/ren/d.png を480画素に縮めた図)の房をなぞる。つむじから放射に下り、外の房ほど先が外へ跳ね、下の段ほど中央へ集まる
     def rs(px,py,l):
