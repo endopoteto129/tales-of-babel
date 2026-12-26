@@ -66,14 +66,14 @@ def parts():
             s0=np.array([m*(44 if g=='fl' else 50),y,z]); d=U(np.array([m*d0[0],d0[1],d0[2]])); T([s0,s0+d*L*.5+np.array([m*2,0,0]),s0+d*L],(m*.7,-.6,.2),24,mt,g+('1' if m>0 else '-1'))
         for y,L in ((0,74),(-28,70),(-58,62),(-88,52)): s0=np.array([m*20,y,216+max(0,-y-50)*0.18]); d=U(np.array([m*.12,-.88,-.42])); T([s0,s0+d*L*.5+np.array([0,0,-3]),s0+d*L],(m*.5,0,-.8),24,'tuftc','spine0')
     # 尾
-    tl=path3([(0,-238,318),(0,-310,336),(0,-410,334),(0,-505,296),(0,-590,236),(0,-668,196)],40); tr=interp([(0,14),(.15,24),(.4,38),(.65,38),(.85,22),(1,4)]); tan=U(np.gradient(tl,axis=0)); k=0
+    tl=path3([(0,-238,318),(0,-292,346),(0,-370,366),(0,-446,344),(0,-508,290),(0,-548,232)],40); tr=interp([(0,14),(.15,24),(.4,38),(.65,38),(.85,22),(1,4)]); tan=U(np.gradient(tl,axis=0)); k=0
     b2=Body().add([(*tl[i],tr(i/39)*.8,tr(i/39)*.9) for i in range(0,34,3)],4); v,f,n=b2.mesh(6,0.5); q=Part('tailcore',v,f,'tuft',np.full((len(v),2),(.1,.1)),n,0.6); q.grp='tail'; P.append(q)
     for i,t in enumerate(np.linspace(0.02,0.88,12)):
         c=tl[int(t*39)]; e=tan[int(t*39)]; r=float(tr(t)); m=6
         for j in range(m):
-            a=2*np.pi*(j+.5*(i%2))/m; sd=np.array([1.,0,0]); up=np.cross(sd,e); up=up if up[2]>0 else -up; o=sd*np.sin(a)+up*np.cos(a); L=RG.uniform(150,225)*np.interp(t,[0,.3,1],[.6,1,.85]); s0=c+o*r*.55; i2=min(39,int(t*39)+int(L/15)); e2=tan[i2]
+            a=2*np.pi*(j+.5*(i%2))/m; sd=np.array([1.,0,0]); up=np.cross(sd,e); up=up if up[2]>0 else -up; o=sd*np.sin(a)+up*np.cos(a); L=RG.uniform(125,185)*np.interp(t,[0,.3,1],[.6,1,.85]); s0=c+o*r*.55; i2=min(39,int(t*39)+int(L/15)); e2=tan[i2]
             fl=o*L*np.interp(t,[0,.4,1],[.04,.16,.30]); T([s0,s0+o*r*.6+e*L*.4+fl*.3,s0+o*r*.7+e*L*.4+e2*L*.32+fl*.7,s0+o*r*.6+e*L*.4+e2*L*.62+fl+np.array([0,0,L*.10])],o,RG.uniform(62,82),'tuftd' if o@up<-0.2 or (i+j)%4==0 else 'tuft','tail')
-    T([tl[33],tl[36],tl[39]+np.array([0,-46,6])],(0,-1,0),46,'tuft','tail')
+    T([tl[33],tl[36],tl[39]+np.array([0,-34,-12])],(0,-1,0),46,'tuft','tail')
     # 耳
     for m in (1,-1):
         for off,w,mt,s in ((0,46,'tuft',1.0),(15,27,'earin',.80)):
@@ -109,14 +109,14 @@ LEG={}
 for m,s in ((1,'L'),(-1,'R')):
     BONES+=[('F1'+s,'Chest',(m*45,30,240)),('F2'+s,'F1'+s,(m*50,20,186)),('F3'+s,'F2'+s,(m*52,30,52)),('H1'+s,'Hips',(m*42,-222,292)),('H2'+s,'H1'+s,(m*50,-226,212)),('H3'+s,'H2'+s,(m*67,-304,146)),('H4'+s,'H3'+s,(m*73,-306,42))]
     LEG['F'+s]=['F1'+s,'F2'+s,'F3'+s]; LEG['H'+s]=['H1'+s,'H2'+s,'H3'+s,'H4'+s]
-_tl=[(0,-238,318),(0,-330,337),(0,-430,328),(0,-520,287),(0,-600,229)]; BONES+=[('T%d'%i,'Hips' if i==0 else 'T%d'%(i-1),q) for i,q in enumerate(_tl)]
+_tl=[(0,-238,318),(0,-308,352),(0,-388,365),(0,-458,336),(0,-514,282)]; BONES+=[('T%d'%i,'Hips' if i==0 else 'T%d'%(i-1),q) for i,q in enumerate(_tl)]
 SEG=[('Hips',(0,-245,298),(0,-190,292),44),('Spine',(0,-150,282),(0,-70,270),54),('Chest',(0,-30,268),(0,35,266),56),('Neck',(0,72,302),(0,125,345),46),('Head',(0,160,368),(0,245,345),30)]
 for m,s in ((1,'L'),(-1,'R')): SEG+=[('F1'+s,(m*46,32,226),(m*49,24,196),24),('F2'+s,(m*50,24,170),(m*52,30,74),15),('F3'+s,(m*53,40,26),(m*54,80,14),18),('H1'+s,(m*44,-226,270),(m*50,-226,226),36),('H2'+s,(m*55,-240,192),(m*63,-288,158),18),('H3'+s,(m*68,-306,134),(m*73,-307,66),14),('H4'+s,(m*74,-300,24),(m*75,-262,14),18)]
 def weight(p,bi):
     """毛は根元の骨ごと1つの塊で、体はなめらかに、尾は長さに沿って"""
     V=p.v; W=np.zeros((len(V),len(bi))); g=p.grp
     if g=='tail':
-        q=np.array(_tl+[(0,-668,196)],float); y=np.stack([np.linalg.norm(V[:,1:]-c,axis=1) for c in path3(q,51)[:,1:]],1).argmin(1)/10.
+        q=np.array(_tl+[(0,-548,232)],float); y=np.stack([np.linalg.norm(V[:,1:]-c,axis=1) for c in path3(q,51)[:,1:]],1).argmin(1)/10.
         for i in range(5): W[:,bi['T%d'%i]]=np.maximum(0,1-np.abs(np.clip(y,0.5,4.5)-0.5-i))
         return W
     fix={'head':'Head','jaw':'Jaw','mane0':'Neck','chest':'Chest','ff1':'F3L','ff-1':'F3R','hf1':'H4L','hf-1':'H4R'}

@@ -147,6 +147,26 @@ func _idle(delta: float) -> void:
 		if off.length() < md and off.length() > 0.01:
 			position += off.normalized() * (md - off.length()) * 0.5
 
+# 体の長い敵（狼）は、丸い当たりのほかに背骨から尻尾までの線でも押し分ける。相手をどけるための移動量を返す
+func spine_push(p: Vector3, r: float) -> Vector3:
+	if kind != "wolf" or dead:
+		return Vector3.ZERO
+	var f := forward()
+	f.y = 0
+	f = f.normalized()
+	var off := p - global_position
+	off.y = 0
+	var along := off.dot(f)
+	var near := f * clampf(along, -1.45, 0.75)
+	var gap := off - near
+	var md := r + 0.38
+	if gap.length() >= md:
+		return Vector3.ZERO
+	var side := f.cross(Vector3.UP)
+	side *= 1.0 if off.dot(side) >= 0.0 else -1.0
+	# 尻尾の先では横へ回り込ませる（後ろから攻める人が届かなくならないように）
+	return (gap.normalized() + side).normalized() * (md - gap.length()) * 0.3
+
 func _start_attack(a: Dictionary, chained := false) -> void:
 	atk_cur = a
 	state = "windup"
