@@ -128,8 +128,8 @@ void fragment() {
 		cp.y += cp.x * cp.x * 0.16;
 		float cl = abs(cp.y) < 0.66 ? abs(fract(cp.y / 0.44 + 0.5) - 0.5) * 0.44 : 1.0;
 		float cw = 0.085 * (1.0 - smoothstep(0.3, 1.25, abs(cp.x + 0.2)));
-		float claw = step(cl, cw) * step(0.35, hash(ci + 9.0)) * step(0.5, rb);
-		dirt = mix(dirt, vec3(0.20, 0.13, 0.11), claw);
+		float claw = step(cl, cw) * step(0.35, hash(ci + 9.0)) * step(0.5, rb) * (1.0 - stone);   // 敷石の上には付けない
+		dirt = mix(dirt, vec3(0.15, 0.10, 0.085), claw);
 		// 縁の草：土の上に草の面がくっきり食い込む
 		float over = pathv + (noise(wpos.xz * 1.1) - 0.5) * 0.35 + (noise(wpos.xz * 5.0) - 0.5) * 0.18;
 		p = smoothstep(0.50, 0.54, over);
