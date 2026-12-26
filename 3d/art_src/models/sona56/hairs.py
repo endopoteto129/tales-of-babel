@@ -23,10 +23,10 @@ def bob(a,zt,w,k=1.0,sw=0.12,mid=62,th=0.42,mat='hair',inw=20):
 def shell():   # 房の奥の暗い面
     V=[];F=[];n=41;m=10
     for i in range(m+1):
-        z=np.interp(i/m,[0,.3,1],[165,120,22])
+        z=np.interp(i/m,[0,.3,1],[165,120,56])
         for j in range(n):
-            a=np.radians(103)+(2*np.pi-2*np.radians(103))*j/(n-1); e=1/np.sqrt((np.sin(a)/E[0])**2+(np.cos(a)/E[1])**2)*np.sqrt(max(0.05,1-((z-140)/E[2])**2)); r=min(rout(a)*0.86,e*0.95) if z>120 else rout(a)*np.interp(z,[22,60,120],[0.70,0.86,0.80])
-            V.append(pol(a,r,z+(8 if j%2 else 0)*(i==m)))
+            a=np.radians(103)+(2*np.pi-2*np.radians(103))*j/(n-1); e=1/np.sqrt((np.sin(a)/E[0])**2+(np.cos(a)/E[1])**2)*np.sqrt(max(0.05,1-((z-140)/E[2])**2)); r=min(rout(a)*0.86,e*0.95) if z>120 else rout(a)*np.interp(z,[56,80,120],[0.62,0.84,0.80])
+            V.append(pol(a,r,z))
     for i in range(m):
         for j in range(n-1): q=i*n+j; F.append((q,q+1,q+n+1,q+n))
     V=np.array(V); nn=normals(V,F)
@@ -38,9 +38,9 @@ def hair():
     def A(w,*p,**k): L.extend(HB.blade(w*1.08,p,**{**dict(under=None if k.get('mat') else 'hairsh',ink=(.12,.4),mass=.75,th=.45,wide=.55),**k}))
     def bob(a,zt,w,k=1.0,sw=.1,z1=104,z2=62,inw=22,**o):
         d=lambda t:C+(lambda q:q*HB.rad(q,1.03*k))(HB.slerp(U(W-C),U(np.array([np.sin(a)*E[0],np.cos(a)*E[1],0])),np.array([t]))[0]); R=rout(a)*k; s_=np.sign(np.sin(a)+1e-6)*sw
-        A(w,d(.04),d(.45),d(.82),pol(a+s_*.3,R*.96,z1),pol(a+s_*.6,R,z2),pol(a+s_,R-inw*.4,zt+18),pol(a+s_*1.4,R-inw,zt),wide=.68,root=.45,n=26,**o)
+        A(w,d(.04),d(.45),d(.82),pol(a+s_*.3,R*.96,z1),pol(a+s_*.6,R,z2),pol(a+s_,R-inw*.4,zt+18),pol(a+s_*1.4,R-inw,zt),**{**dict(wide=.55,tp=1.15,root=.4,n=30,dn_=.85),**o})
     for i,a in enumerate(np.linspace(108,252,10)): bob(r(a),3+6*(i%2),54,.93,.08,mat='hairsh',th=.4)          # 内側の暗い毛先
-    for i,a in enumerate((114,126,138,150,162,174,186,198,210,222,234,246)): bob(r(a),(10,30,14,38,18,34,20,40,14,34,10,28)[i],46,1.0+.03*(i%2),.2,z2=66+8*(i%2),th=.55,inw=26)
+    for i,a in enumerate((113,129,145,161,177,193,209,225,241,250)): bob(r(a),(8,32,12,36,14,34,10,36,8,28)[i],62,1.0+.03*(i%2),.2,z2=66+8*(i%2),th=.55,inw=26)
     for i,a in enumerate((120,144,-144,-120)): bob(r(a),(50,64,60,48)[i],40,1.08,.26,z1=116,z2=90,th=.5)
     for s in (1,-1):   # 後ろ中央へ集まる逆三角の重なり
         A(40,W,bk(s*56,205,1.08),bk(s*76,150,1.13),bk(s*44,104,1.16),bk(s*5,78,1.17),th=.42,wide=.6,root=.5); A(38,W,bk(s*40,218,1.11),bk(s*54,172,1.17),bk(s*30,130,1.2),bk(s*2,108,1.2),th=.42,wide=.6,root=.5)
@@ -97,7 +97,7 @@ def flower():
     P=[]; n=U(np.array([0.62,0.76,0.16])); c=np.array([112,26,156.]); a=U(np.cross([0,0,1.],n)); b=np.cross(n,a)
     for i in range(6):
         t=np.pi/2+i*np.pi/3+0.05; u=a*np.cos(t)+b*np.sin(t); s=np.cross(n,u)
-        for k,mt,off in ((1.0,'gold',0),(0.70,'white',1.6)):
+        for k,mt,off in ((1.0,'gold',0),(0.80,'white',1.6)):
             pr=[(0.10,0.10),(0.35,0.78),(0.6,1.0),(0.82,0.72),(0.96,0.3),(1.0,0)]; V=[];ln=len(pr)
             for r,w in pr:
                 r2=r*45 if k==1 else 7+r*34; V+=[c+u*r2+s*w*14*k+n*(off+4*np.sin(r*2.4)),c+u*r2+n*(off+2.4+4*np.sin(r*2.4)),c+u*r2-s*w*14*k+n*(off+4*np.sin(r*2.4))]
@@ -113,7 +113,7 @@ def flower():
         p=path3([c-n*2+np.array([2,0,-14]),e1,e2],14); P+=ribbon('hribbon',p,np.tile(n,(14,1)),w,1.6,'ribbon',0.9)
     return P
 def build(): return [H.head()]+H.ears()+hair()+goggles()+flower()
-def tex(path): HB.locktex(path,'#aa9b9d','#8f8187','#6d5f68','#c9b8b3','#ddd0c8','#71636b',hl=(.14,.46))
-SPEC={'neckd':{'base':'#c98a70','shade':'#b97860'},'black':{'base':'#4d3e42','shade':'#33282d'},'hair':{'tex':'/tmp/hair_s.png','mul':'#b3a5b0','th':0.10},'hairsh':{'base':'#857a80','shade':'#5d5055','th':0.2},'hairdark':{'base':'#6d5f66','shade':'#5a4c54'},'hairline':{'base':'#4a3d44','shade':'#4a3d44'},
+def tex(path): HB.softtex(path,'#b19c9f','#927f87','#6f5d67','#d2bab5','#ecd6cb','#75636c',tipd=.75)
+SPEC={'neckd':{'base':'#c98a70','shade':'#b97860'},'black':{'base':'#4d3e42','shade':'#33282d'},'hair':{'tex':'/tmp/hair_s.png','mul':'#b09aa8','th':0.10},'hairsh':{'base':'#84727b','shade':'#5f4e58','th':0.2},'hairdark':{'base':'#6d5f66','shade':'#5a4c54'},'hairline':{'base':'#4a3d44','shade':'#4a3d44'},
  'lens':{'base':'#1f8a94','shade':'#17707c'},'lenslit':{'base':'#5fd8c2','shade':'#3fae9f'},'white':{'base':'#fffaf2','shade':'#dcc9c0'},'ribbon':{'base':'#138f97','shade':'#0c6570'},
  'strap':{'base':'#4d3e42','shade':'#33282d'},'gold':{'base':'#eaa63e','shade':'#a9672a'},'goldlit':{'base':'#f7c566','shade':'#c98334'},'skin':{'base':'#fdd6ba','shade':'#e0a084'},'face':{'tex':'/tmp/face_s.png','mul':'#e2a88f','th':-0.35}}

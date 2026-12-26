@@ -139,7 +139,7 @@ def locktex(path,base,shade,deep,lit,top,gap,size=(2048,1024),hl=(.16,.66)):
         d.rectangle([k*w,0,(k+1)*w,H_*.028],fill=gap)
         for u0,u1 in ((0,.045),(.955,1)): d.rectangle([(k+u0)*w,0,(k+u1)*w,H_],fill=deep)
     im.save(path)
-def softtex(path,base,shade,deep,lit,top,gap,size=(2048,1024),seed=5):
+def softtex(path,base,shade,deep,lit,top,gap,size=(2048,1024),seed=5,tipd=0.):   # tipd=毛先へ向かって影色に沈める量
     """房の絵を4種類（なめらかな陰）。横=房の幅（左が陰の側）、縦=根元（上）から毛先。段の境目を少しぼかし、面の中でもゆるく明るさを変える"""
     from PIL import Image
     c=lambda h:np.array([int(h[i:i+2],16) for i in (1,3,5)],float); W_,H_=size; w=W_//4; u,v=np.meshgrid((np.arange(w)+.5)/w,(np.arange(H_)+.5)/H_); ss=lambda a,b,x:(lambda q:q*q*(3-2*q))(np.clip((x-a)/(b-a),0,1)); rg=np.random.default_rng(seed); out=[]
@@ -148,7 +148,7 @@ def softtex(path,base,shade,deep,lit,top,gap,size=(2048,1024),seed=5):
         e=.30+.05*np.sin(v*4.2+k*1.7); im=mix(c(shade)[None,None],c(base)[None,None],ss(e-.05,e+.05,u)); im=mix(im,c(deep)[None,None],.75*ss(e*.62,.0,u)*ss(.05,.35,v)); im=mix(im,c(lit)[None,None],.75*ss(.42,.72,u)*ss(1.02,.80,u)*ss(.04,.2,v)*ss(.92,.45,v))
         m=.62+.03*np.sin(v*5+k); q=np.sin(np.pi*np.clip((v-.16)/.36,0,1))**.7; im=mix(im,c(top)[None,None],.9*ss(.075*q+1e-6,.045*q,np.abs(u-m))*(q>.02))
         for x0,wd,a in ((.47,.010,.5),(.83,.012,.55),(.72,.006,.35)): x=x0+rg.uniform(-.03,.03)+.03*np.sin(v*4+k+x0*9); im=mix(im,c(deep)[None,None],a*ss(wd,wd*.3,np.abs(u-x))*ss(.1,.3,v)*ss(.97,.75,v))   # 毛筋
-        im=mix(im,c(gap)[None,None],ss(.10,.0,v)*.9); im=mix(im,c(deep)[None,None],np.maximum(ss(.03,.012,u),ss(.975,.99,u))); out.append(im)
+        im=mix(im,c(shade)[None,None],tipd*ss(.52,.92,v)); im=mix(im,c(gap)[None,None],ss(.10,.0,v)*.9); im=mix(im,c(deep)[None,None],np.maximum(ss(.03,.012,u),ss(.975,.99,u))); out.append(im)
     Image.fromarray(np.clip(np.concatenate(out,1),0,255).astype('uint8')).save(path)
 def at(a,z,l=1.0):   # 頭の楕円の上の点。a=真後ろ0度・横90度・正面180度、z=高さ
     r=np.radians(a); q=np.sqrt(max(.1,1-((z-C[2])/E[2])**2)); return C+np.array([E[0]*q*np.sin(r)*l,-E[1]*q*np.cos(r)*l,z-C[2]])

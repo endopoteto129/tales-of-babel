@@ -32,9 +32,9 @@ def longhair():   # 首の後ろから広がり、うねって先で巻く長い
         s,c=np.sin(a),np.cos(a); o=np.array([s,c*0.80,0]); t=np.array([c,-s*0.80,0]); q=lambda r,z,tt=0:np.array([0,-24,0.])+o*r+t*tt+np.array([0,0,z]); k=ln/430
         A(w,[q(72*r0,168),q(114*r0,100,ph*.1),q(127*r0,25,ph*.5),q(max(R*.47,134),-70*k,ph),q(R*.80,-200*k,-ph*.4),q(R*.90,-300*k,-ph),q(R*.90,-385*k,0),q(R*.95+hook*.7,-436*k,ph*.6),q(R*.97+hook*1.5,-418*k,ph*.9),q(R*.95+hook*1.55,-370*k,ph)],th,mat,'long',wide=.62)
     for i,a in enumerate(np.linspace(112,248,8)): lk(np.radians(a),RG.uniform(390,440),205,92,14,'hairsh',14,.3,.92)
-    for i,a in enumerate(np.linspace(110,250,12)): lk(np.radians(a),[470,400,440,380][i%4],[285,330,300,345][i%4],88,[84,70,96,76][i%4],'hair',(92 if i%2 else -92))
-    for i,a in enumerate(np.linspace(108,252,9)): lk(np.radians(a),[270,330][i%2],[300,270][i%2],74,[60,50,56][i%3],'hair',(-70 if i%2 else 70),.45,1.05)
-    for i,a in enumerate(np.linspace(114,246,6)): lk(np.radians(a),[360,300][i%2],[205,235][i%2],78,40,'hair',(42 if i%2 else -42),.42,1.08)
+    for i,a in enumerate(np.linspace(88,250,14)): lk(np.radians(a),[470,400,440,380][i%4],[285,330,300,345][i%4],74,[84,70,96,76][i%4],'hair',[78,92,70,86][i%4])
+    for i,a in enumerate(np.linspace(92,252,10)): lk(np.radians(a),[270,330][i%2],[300,270][i%2],60,[60,50,56][i%3],'hair',[64,78][i%2],.45,1.05)
+    for i,a in enumerate(np.linspace(114,246,6)): lk(np.radians(a),[360,300][i%2],[205,235][i%2],56,40,'hair',[50,62][i%2],.42,1.08)
     for m in (1,-1):   # 肩の前へ落ちる毛束（ケープの上）
         M=lambda l:[(m*x,y,z) for x,y,z in l]
         A(58,M([(74,-4,170),(114,8,80),(124,44,-10),(132,104,-90),(148,134,-180),(182,126,-270),(222,110,-334),(258,100,-326),(266,96,-292)]),.42,'hair','long',wide=.62)
@@ -56,14 +56,14 @@ def braid():
     for i in range(n):
         j=int(4+i*48/n); w=35-1.8*i; 
         for m in (1,-1):
-            k=j+(1 if m<0 else 0); s=U(np.cross(tan[k],up))*m; p0=c[max(0,k-4)]+s*w*0.62; g=lambda d:c[int(np.clip(k+d,0,59))]; q=tube('braid',[(*(g(-4)+s*w*.20-up*7),3,3),(*(g(-3)+s*w*.34-up*3),w*.24,w*.30),(*(g(0)+s*w*.36+up*1),w*.36,w*.42),(*(g(4)+s*w*.24+up*4),w*.32,w*.38),(*(g(8)+s*w*.06+up*5),w*.17,w*.24),(*(g(11)-s*w*.04+up*3),1.5,2)],'hair',12,12,ref=up,cap=False,ol=1.0); P+=q
+            k=j+(1 if m<0 else 0); s=U(np.cross(tan[k],up))*m; p0=c[max(0,k-4)]+s*w*0.62; g=lambda d:c[int(np.clip(k+d,0,59))]; q=tube('braid',[(*(g(-4)+s*w*.20-up*7),3,3),(*(g(-3)+s*w*.34-up*3),w*.24,w*.30),(*(g(0)+s*w*.36+up*1),w*.36,w*.42),(*(g(4)+s*w*.24+up*4),w*.32,w*.38),(*(g(8)+s*w*.06+up*5),w*.17,w*.24),(*(g(11)-s*w*.04+up*3),1.5,2)],'hair',12,12,ref=up,cap=False,ol=1.7); P+=q
     P+=tube('braidband',[(*(c[-1]+np.array([0,0,8])),9,9),(*(c[-1]+np.array([0,0,5])),11.5,11.5),(*(c[-1]-np.array([0,0,5])),11.5,11.5),(*(c[-1]-np.array([0,0,8])),9,9)],'gold',14,8)
     e=c[-1]
     for dx,ln,w in ((0,76,30),(-7,62,20),(8,64,20)): q=HB.lock((0,0,0),w,line=curve3([e,e+np.array([dx*1.3,3,-28.]),e+np.array([dx*.8,1,-ln])],44),fl=True,th=0.6,mat='hair'); P.append(q)
     for p in P:   # 編み目ごとに、上と外を明るく、下と内を影に塗る
         p.grp='braid'
         if p.name=='braidband': continue
-        n=normals(p.v,p.f); z=(p.v[:,2]-p.v[:,2].min())/max(1,np.ptp(p.v[:,2])); p.uv=np.stack([.125*(1+np.clip(.55*n[:,2]+.45*(z*2-1)+.1,-.92,.12)),.88-.6*(1-z)],1)
+        n=normals(p.v,p.f); z=(p.v[:,2]-p.v[:,2].min())/max(1,np.ptp(p.v[:,2])); p.uv=np.stack([.125*(1+np.clip(.55*n[:,2]+.45*(z*2-1)+.1,-.92,.12)),.32-.12*(1-z)],1)
     return P
 # ---------- 帽子
 HC=np.array([-8,-14,162.]); HN=U(np.array([0.21,-0.20,1.0])); HX=U(np.cross([0,1.,0],HN)); HY=np.cross(HN,HX)   # つばの中心と傾き
@@ -115,7 +115,7 @@ def build():
     C_=brim()+crown()+flower()
     for p in P+C_: p.grp='head'
     return P+h+S+C_+braid()
-def tex(path): HB.locktex(path,'#e0506b','#bd3a5a','#8e2648','#f27f8c','#ffa9a8','#8e2648',hl=(.10,.42))
-SPEC={'neckd':{'base':'#c98a70','shade':'#b97860'},'gold_flat':{'base':'#eaa63e','shade':'#a9672a','th':0.02},'hair':{'tex':'/tmp/ag_hair.png','mul':'#a86a86','th':0.10},'hairsh':{'base':'#a8385a','shade':'#7c2850','th':0.15},'hairdark':{'base':'#6e2448','shade':'#5a1c3e'},'hairline':{'base':'#8c2a4c','shade':'#7a2246'},
+def tex(path): HB.softtex(path,'#e94c68','#c23a5a','#8a2246','#f26a7c','#ff8c98','#8a2246')
+SPEC={'neckd':{'base':'#c98a70','shade':'#b97860'},'gold_flat':{'base':'#eaa63e','shade':'#a9672a','th':0.02},'hair':{'tex':'/tmp/ag_hair.png','mul':'#b06884','th':0.10},'hairsh':{'base':'#a8385a','shade':'#7c2850','th':0.15},'hairdark':{'base':'#6e2448','shade':'#5a1c3e'},'hairline':{'base':'#8c2a4c','shade':'#7a2246'},
  'brim':{'tex':'/tmp/ag_brim.png','mul':'#9590b4','th':0.02},'brimin':{'tex':'/tmp/ag_brimin.png','mul':'#9a88b0','th':0.02},'crown':{'tex':'/tmp/ag_crown.png','mul':'#9590b4','th':0.02},'petal':{'base':'#fff4e2','shade':'#e2c3b4','th':0.05},
  'bowr':{'base':'#b03058','shade':'#7c2148','th':0.02},'redl':{'base':'#b03058','shade':'#7c2148','th':0.02},'gold':{'base':'#eaa63e','shade':'#a9672a','th':0.02},'goldlit':{'base':'#f7c566','shade':'#c98334','th':0.02},'goldd':{'base':'#b8702c','shade':'#8a4f24','th':0.02},'black':{'base':'#2b2850','shade':'#1c1a3a','th':0.02},'skin':{'base':'#fdd6ba','shade':'#e0a084','th':0.02},'face':{'tex':'/tmp/ag_face.png','mul':'#e2a88f','th':-0.35}}
