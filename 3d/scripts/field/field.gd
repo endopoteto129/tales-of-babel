@@ -456,7 +456,7 @@ func _bark() -> StandardMaterial3D:
 # 草を生やさない輪に、土の色をやわらかく落とす（キャラはレイヤー2なので映り込まない）
 func _dirt(parent: Node3D, size: float, alpha := 1.0) -> void:
 	var dirt := Decal.new()
-	dirt.size = Vector3(size, 2.0, size)
+	dirt.size = Vector3(size, 0.6, size)   # 高くすると、箱に入った草や人の顔まで土色にかすむ
 	var gt := GradientTexture2D.new()
 	gt.fill = GradientTexture2D.FILL_RADIAL
 	gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1.0, 0.5)

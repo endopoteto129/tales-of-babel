@@ -51,6 +51,7 @@ void vertex() {
 		nose_hide = smoothstep(0.42, 0.68, -dot(normalize(cam - VERTEX), cross(head_up, head_fwd)));
 	}
 	sh = COLOR.rgb;
+	if (kind > 0.7 && kind < 2.5) sh = mix(sh, vec3(0.97, 0.84, 0.86), 0.5);   // 肌の影は薄く桃色寄りに。濃い橙だと日焼けして見える
 	wup = normalize((MODEL_MATRIX * vec4(head_up, 0.0)).xyz);
 	wfwd = normalize((MODEL_MATRIX * vec4(head_fwd, 0.0)).xyz);
 }

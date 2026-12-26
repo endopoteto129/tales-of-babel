@@ -76,7 +76,7 @@ def shade_map(p,path,nose=1.0):
     ys=gf(y,(7,6)); det=gf(y,1.0)-ys; nz=np.exp(-(gx/13)**2)*np.clip((gz-44)/6,0,1)*np.clip((112-gz)/12,0,1); Y=ys+det*nz*nose
     dy,dx=np.gradient(Y); n=np.dstack([-dx,np.ones_like(Y),dy*(.3+.7*nz)]); n/=np.linalg.norm(n,axis=2,keepdims=True); A=np.radians(np.arange(0,181,3)); T=np.full((h,w),181.); xi,zi=np.meshgrid(np.arange(w),np.arange(h))
     for a in A[::-1]:
-        L=np.array([np.sin(a),np.cos(a),.35]); L/=np.linalg.norm(L); dark=n@L<.02
+        L=np.array([np.sin(a),np.cos(a),.35]); L/=np.linalg.norm(L); dark=n@L<-.2
         for t in range(2,46,2):   # 高さの地図の上を光の来る方へたどり、鼻に当たれば影
             X=np.clip(xi+L[0]*t,0,w-1).astype(int); Z=np.clip(zi-L[2]*t,0,h-1).astype(int); dark|=(Y[Z,X]>Y+L[1]*t+1.2)&(np.abs(X-100)<14)&(np.abs(xi-100)<46)
         T[dark]=np.degrees(a)
