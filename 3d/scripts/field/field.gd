@@ -191,6 +191,7 @@ func _ready() -> void:
 	_symbols()
 	_ui()
 	cam_focus = party[0].global_position + Vector3(0, 1.4, 0)
+	_camera(0.0)   # 最初の1枚で、カメラが地面の中にあるのを防ぐ
 	Game.bgm("field1", -10)
 	if Game.has_field_pos:
 		Fx.flash_in(0.5)

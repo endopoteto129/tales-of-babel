@@ -740,6 +740,7 @@ func on_enemy_windup(e: Enemy, a: Dictionary) -> void:
 # ---------------- 飛び道具・範囲術
 func spawn_projectile(att: Fighter, from: Vector3, dir: Vector3, pj: Dictionary, power: float, cls: String, col: Color, tg: Node3D) -> void:
 	var p := Projectile.new()
+	p.add_to_group("projectile")
 	p.setup(att, from, dir, pj, power, cls, col, tg)
 	add_child(p)
 	projectiles.append(p)

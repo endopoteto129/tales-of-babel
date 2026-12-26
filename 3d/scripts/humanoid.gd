@@ -1012,6 +1012,8 @@ func _process(delta: float) -> void:
 		flash = max(0.0, flash - delta * 7.0)
 		for m in _mats:
 			m.set_shader_parameter("flash", flash * 0.4)
+		if face3d:
+			face3d.mi.set_instance_shader_parameter("flash", flash * 0.4)
 	if vrm:
 		_move_tick(delta)
 		_vrm_anim()

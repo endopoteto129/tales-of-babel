@@ -7,7 +7,8 @@ uniform vec3 tint = vec3(1.04, 0.955, 0.90);
 uniform vec3 shade : source_color = vec3(0.93, 0.70, 0.66);   // 影の側の肌の色味
 uniform float gain = 0.56;
 instance uniform vec2 gaze : instance_index(0) = vec2(0.0);   // 瞳のずれ(m)
-varying vec3 vh;
+uniform vec4 flash_color : source_color = vec4(1.0);
+instance uniform float flash : instance_index(1) = 0.0;   // 被弾の光
 
 void vertex() {
 	if (part == 3 || part == 5) VERTEX.xy += gaze;
@@ -18,6 +19,7 @@ void fragment() {
 	ALBEDO = pow(c.rgb, vec3(1.12)) * (part == 3 ? vec3(1.0) : tint) * gain;
 	if (part == 3 && c.a < 0.5) discard;
 	if (part >= 2 && !FRONT_FACING) discard;   // 首の後ろの下から、目の裏側が見えないように
+	EMISSION = flash_color.rgb * flash;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	if (part == 0) {
