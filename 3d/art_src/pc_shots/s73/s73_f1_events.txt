@@ -1,0 +1,18 @@
+ENCOUNTER g_tut1 t=1.6
+VICTORY t=20.0 stats={ "strikes": 0, "boosts": 0, "counters": 0, "perfect": 0, "chains": 0, "switches": 0, "links": 0, "follows": 0, "breaks": 0 } maxcombo=14 hp=[1136]
+ENCOUNTER g_wolves t=20.2
+VICTORY t=29.7 stats={ "strikes": 0, "boosts": 0, "counters": 0, "perfect": 0, "chains": 0, "switches": 0, "links": 0, "follows": 0, "breaks": 0 } maxcombo=15 hp=[1137]
+ENCOUNTER g_ramp t=2.2
+VICTORY t=7.8 stats={ "strikes": 0, "boosts": 0, "counters": 0, "perfect": 0, "chains": 0, "switches": 0, "links": 0, "follows": 0, "breaks": 0 } maxcombo=17 hp=[1200]
+CHEST chest_hill opened t=3.9
+ENCOUNTER g_golem t=23.5
+VICTORY t=40.0 stats={ "strikes": 0, "boosts": 0, "counters": 0, "perfect": 0, "chains": 0, "switches": 0, "links": 0, "follows": 0, "breaks": 0 } maxcombo=85 hp=[1149]
+CHEST chest_east opened t=1.2
+CHEST chest_west opened t=14.0
+ENCOUNTER g_west t=14.5
+VICTORY t=26.6 stats={ "strikes": 0, "boosts": 0, "counters": 0, "perfect": 0, "chains": 0, "switches": 0, "links": 0, "follows": 0, "breaks": 0 } maxcombo=21 hp=[1147]
+ENCOUNTER g_path t=4.6
+VICTORY t=16.0 stats={ "strikes": 0, "boosts": 0, "counters": 0, "perfect": 0, "chains": 0, "switches": 0, "links": 0, "follows": 0, "breaks": 0 } maxcombo=14 hp=[1200]
+ENCOUNTER g_boss t=4.8
+VICTORY t=136.2 stats={ "strikes": 0, "boosts": 0, "counters": 0, "perfect": 0, "chains": 0, "switches": 0, "links": 0, "follows": 0, "breaks": 2 } maxcombo=308 hp=[943]
+F1 CLEAR t=23.6
