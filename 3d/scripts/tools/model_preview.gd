@@ -103,6 +103,13 @@ func _ready() -> void:
 				hs.append(h)
 			cam.fov = 32
 			_reel(hs, cam)
+		"headreel":
+			# 動画用：1人ずつ、頭のまわりを高さを変えながら一周する（1人4秒）  --cast=ren,sona
+			var hc := "ren,nine,angie,sona,john"
+			for a2 in OS.get_cmdline_user_args():
+				if a2.begins_with("--cast="): hc = a2.substr(7)
+			cam.fov = 22
+			_head_reel(hc.split(","), cam)
 		"clip":
 			# 1つの動きを6コマ並べる（当たりの瞬間を探す用）: --clip=ual1/Punch_Cross
 			var clip := "ual1/Idle"
@@ -241,6 +248,30 @@ func _ready() -> void:
 			cam.position = Vector3(0, 1.3, 6.8)
 			cam.look_at(Vector3(0, 0.9, 0))
 
+func _head_reel(ids: PackedStringArray, cam: Camera3D) -> void:
+	var hs := {}
+	for id in ids:   # 先に全員を立たせ、構えと揺れものが落ち着いてから1人ずつ映す
+		var n := Humanoid.new().setup(id)
+		add_child(n)
+		n.rotation_degrees.y = 180.0
+		n.visible = false
+		if n.weapon: n.weapon.visible = false
+		hs[id] = n
+	for id in ids:
+		var h: Humanoid = hs[id]
+		h.visible = true
+		var sk: Skeleton3D = h.find_children("*", "Skeleton3D", true, false)[0]
+		var t := 0.0
+		while t < 4.0:
+			var y := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head"))).origin + Vector3(0, 0.1, 0)
+			var a := TAU * smoothstep(0.0, 1.0, t / 4.0)
+			var p := deg_to_rad(28.0) * sin(TAU * t / 4.0)   # 前半は上から、後半は下から
+			cam.position = y + Vector3(sin(a) * cos(p), sin(p), cos(a) * cos(p)) * (2.1 if id == "angie" else 1.5)
+			cam.look_at(y)
+			await get_tree().process_frame
+			t += get_process_delta_time()
+		h.queue_free()
+	get_tree().quit()
 func _reel(hs: Array[Humanoid], cam: Camera3D) -> void:
 	# [開始秒, 動き, 長さ, カメラの角度, 距離, 高さ]
 	var plan := [[0.0, "", 0.0, 0.0, 4.6, 1.0], [2.0, "run", 0.0, 60.0, 4.6, 1.0], [4.2, "stance", 0.0, 150.0, 4.6, 1.0], [4.5, "atk1", 0.55, 170.0, 4.6, 1.0], [5.1, "atk2", 0.55, 190.0, 4.6, 1.0], [5.7, "atk3", 0.7, 210.0, 4.6, 1.0],
