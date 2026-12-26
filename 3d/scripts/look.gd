@@ -15,9 +15,10 @@ static func _grade(c: Color) -> Color:
 	var l := v.dot(Vector3(0.2126, 0.7152, 0.0722))
 	# 黄緑→オリーブ：緑が勝っている分だけ灰色へ寄せ、赤を足して黄みに
 	var dg: float = max(0.0, v.y - max(v.x, v.z))
-	v = v.lerp(Vector3(l, l, l), clamp(dg * 1.6, 0.0, 0.35))
-	v.x += dg * 0.1
+	v = v.lerp(Vector3(l, l, l), clamp(dg * 2.4, 0.0, 0.5))
+	v.x += dg * 0.08
 	v.z -= dg * 0.04
+	v *= 1.0 - minf(dg * 0.9, 0.3)   # 草は人物より一段暗く
 	# 全体の彩度を少し落とし、色数が少なく見えるように
 	v = v.lerp(Vector3(l, l, l), 0.04)
 	# 影を紺へ、明部をクリームへ（スプリットトーン）

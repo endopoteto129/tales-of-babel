@@ -280,6 +280,7 @@ func _setup_rigged(char_id: String) -> void:
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://shaders/char_toon.gdshader")
 		m.set_shader_parameter("atlas", load(RIGGED[char_id] + "_atlas.png"))
+		m.set_shader_parameter("edge_light", 0.55)
 		if char_id in ["ren", "john"]:
 			m.set_shader_parameter("nose_z", Vector2(0.545, 0.655) if char_id == "ren" else Vector2(0.40, 0.60))
 		m.set_shader_parameter("faces", load(RIGGED[char_id] + "_faces.png"))

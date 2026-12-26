@@ -7,7 +7,8 @@ instance uniform int face_id : instance_index(0) = 0;
 uniform float rim = 0.10;
 uniform float skin_gain = 0.72;
 uniform float hair_gain = 0.5;
-uniform float cloth_gain = 0.7;
+uniform float cloth_gain = 0.8;
+uniform float edge_light = 0.0;   // 人物だけに使う。 太陽の側の縁に入る、はっきりした光の帯の強さ（紺の服を草から切り離す）
 uniform float hair_edge = 0.42;
 uniform float glow = 1.1;
 varying flat float th;
@@ -77,5 +78,9 @@ void light() {
 	vec3 lc = kind > 0.7 ? mix(LIGHT_COLOR, vec3(dot(LIGHT_COLOR, vec3(0.3, 0.59, 0.11))), 0.5) : LIGHT_COLOR;
 	float soft = kind > 0.7 && kind < 2.5 ? 0.07 : 0.025;   // 肌の影の境目は少しぼかす
 	float lit = smoothstep(th - soft, th + soft, ndl) * at;
+	if (LIGHT_IS_DIRECTIONAL && kind < 1.5) {
+		float e = smoothstep(0.60, 0.68, 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0)) * smoothstep(0.05, 0.2, ndl) * at;
+		SPECULAR_LIGHT += vec3(1.0, 0.84, 0.6) * e * edge_light * (kind > 0.3 ? 0.45 : 1.0) / PI * LIGHT_COLOR;
+	}
 	DIFFUSE_LIGHT += mix(sh, vec3(1.0), lit) * lc / PI * (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION);
 }
