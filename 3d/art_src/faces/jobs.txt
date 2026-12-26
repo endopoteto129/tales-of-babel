@@ -1,0 +1,10 @@
+ren CHAR: Ren, 18 year old prince, cool and handsome. Narrow sharp eyes with deep crimson irises, slim straight dark eyebrows close to the eyes (much thinner than a finger, tapered at both ends), a thin nose-bridge line with a small triangular shadow, a small thin mouth line.
+nine CHAR: Nine, 10 year old cheerful girl, cute. Large but gentle blue eyes with a clear blue iris, small neat dark-brown lashes (2 tiny lash points at the outer corner only), a thin double-eyelid line, thin light-brown eyebrows, a tiny dot nose, a small soft smile, very faint blush.
+EXPR 0 neutral (ren: calm and serious, mouth closed / nine: soft smile, mouth closed)
+EXPR 1 blink: eyes closed as a calm downward curve, mouth as in 0
+EXPR 2 battle shout: eyes open and fierce, brows lowered, mouth open shouting (natural size, upper teeth and tongue visible)
+EXPR 3 pain: eyes squeezed shut, brows knitted, teeth clenched, small mouth
+EXPR 4 happy: eyes closed as cheerful upward arcs, open smile (ren: small gentle smile, mouth closed)
+EXPR 5 talking: eyes as in 0, mouth half open, small
+EXPR 6 surprised: eyes a little wider, brows raised, small open mouth
+EXPR 7 confident: eyes as in 0, small one-sided smile

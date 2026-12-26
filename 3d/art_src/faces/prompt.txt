@@ -1,0 +1,10 @@
+Use your built-in image generation / image editing tool (do NOT draw with code). Output exactly ONE square image.
+
+IMAGE 1 (guide.png) is a bald 3D head seen exactly from the front, orthographic. Thin blue lines mark where the eyes, irises, eyebrows, nose and mouth belong.
+IMAGE 2 (concept.png) is the approved design of this character's face.
+
+Repaint IMAGE 1 as finished, top quality modern TV-anime / JRPG key-visual art: draw the eyes, eyebrows, nose and mouth of IMAGE 2 on the bald head at the marked positions, and remove every blue guide line.
+STRICT: keep the head, ears, neck, outline, framing, scale and background exactly as in IMAGE 1. The character stays BALD: no hair, no bangs, no hair shadow. Skin stays one flat colour, no gradients, no cheek shading, no forehead lines. The face is symmetrical and looks straight at the viewer.
+Eyes: follow the shape in IMAGE 2 closely. Elegant tapered upper lash line (thin at the inner corner, thicker at the outer corner), delicate lower lash line, iris partly covered by the upper lid, soft shadow of the lid on the upper iris and on the white, rich iris painting with a dark upper part, bright lower part, a clear pupil and 2 crisp highlights. No bulging, staring, over-round or cross-eyed look. Do not make the eyes wider or taller than the marks.
+{CHAR}
+EXPRESSION: {EXPR}
