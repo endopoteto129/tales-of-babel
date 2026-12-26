@@ -1,13 +1,18 @@
 # アンジー：rig.py と test_body.py に渡す設定（部品、関節、揺れる布と髪、重み、材質）
 import os,sys; _d=os.path.dirname(os.path.abspath(__file__)); sys.path+=[p for p in (_d+'/../ren56',_d+'/../sona56',_d+'/../beast56') if p not in sys.path]
 import numpy as np, ahair, face, awear
-KH=1.25/2.146; HO=np.array([0,2,842.5]); SC=0.00172; NAME='angie'; HAND=awear.HAND; THIN=('coat_','ruf','redin','capelet','bowt')
+KH=1.25/2.146; HO=np.array([0,2,842.5]); SC=0.00172; NAME='angie'; KINDS={'lash':2.7}; HAND=awear.HAND; THIN=('coat_','ruf','redin','capelet','bowt')
 SZ={'face':(1024,1024),'hair':(1024,512),'coat_lol':(900,900),'coat_lor':(900,900),'coat_upl':(800,800),'coat_upr':(800,800),'coat_back':(700,700),'capelet':(1400,700),'brim':(1600,400),'crown':(800,800),'bodice':(800,800),'collar':(700,176)}
 Z=dict(head=(818,842,.3),spine=(655,690,732),knee=(288,358),hip=(560,596),ankle=(62,92),toe=(30,58,40,70),collar=(812,842))
-FACE=dict(ring=.55,grow=3,wsat=36,lid_k=.3,id='angie',skin='#fdd6ba',hue=150,at=(42,94),w=26,h=20,eyes=[[(8,76),(8,146),(72,146),(71.3,103),(61,76)]],rest=[[(0,50),(0,74),(10,74),(10,50)],[(0,10),(0,50),(26,50),(20,12)]],soft=[((48,60,20,12),'#f7a094',.42),((0,60,8,5),'#f3ac92',.45),((72,92,16,40),'#f0a48c',.35),((0,28,11,4),'#ecaa94',.45)])   # 絵で描いた顔：肌の色、瞳の色相、目の位置、部品がある範囲、ぼかして重ねる赤み
-def sheet(path):
-    sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); import drawnface
-    drawnface.sheet(path,FACE) if drawnface.has(FACE['id']) else face.sheet(path)
+KIT=dict(cx=43,cz=94,up=[(20.5,90.5),(25.5,96.6),(32.5,100.8),(41,102.9),(50,103.6),(58.5,103.),(65,101.4)],lo=[(65,101.4),(61,92.8),(53,86.8),(44,84.4),(34.5,84.6),(26.5,87.2),(20.5,90.5)],
+  shut=[(21.5,91),(29,87),(38,85),(47,85.2),(56,88),(65,94.5)],happy=[(21.5,86.5),(28,93.4),(36.5,97.8),(46,98),(55.5,94.6),(65,88)],hurt=[(22,94),(34,91.4),(47,89.6),(65,89.4)],hurt2=[(26,84.4),(37,87.4),(50,89),(62,89)],
+  brow=[(16,109.6),(28,113.8),(41,117.8),(54,121.2),(68,123.6)],bw=2.7,browc='#7e2038',bfade=(12,19),bshape=(.2,.85,1.05,.65,.05),bmove=dict(shut=(-.5,-1.5),angry=(-3.5,3.),hurt=(-1.,-5.5),happy=(1.5,-3.5),wide=(4.,-2.)),
+  ink='#200e18',wine='#702438',rim='#b04a54',crease='#9c4a50',crk=.6,red=((23,88.4,4.5,.5),(63,97.5,5.,.4)),tip=[(68.5,101.6),(75,107.)],wd=(.8,2.5,3.7,4.8,4.4),drop=(2.2,2.8,2.,1.,.3),low=.6,
+  tuft=dict(open=((78,1.2,(9.6,5.),5.8,.16),(71,1.6,(8.4,7.4),4.8,.18)),shut=((78,0,(8.,.4),3.6,-.14),(69,0,(6.4,-4.),3.2,-.14)),happy=((78,0,(8.,-1.),3.6,.12),(70,0,(7.4,3.),3.2,.14))),
+  iris=dict(dark='#2e0c48',mid='#8c2ca4',light='#e07ae6',glow='#ffd8ff',pup='#1c062c'),iris_at=(40,93.8,11.,12.8))   # 目：つり目、切れ長、細い眉（設定画の寸法）
+FACE=dict(id='angie',skin='#fdd6ba',rest=[[(0,50),(0,74),(8,74),(8,50)],[(0,12),(0,50),(26,50),(20,14)]],soft=[((52,66,18,10),'#ff968c',.34),((0,63,8,5),'#f3a892',.33),((43,110,24,8),'#f2a096',.24),((43,76,24,6),'#f4a098',.16),((0,29,9,3),'#e8909a',.45),((0,2,40,10),'#f0b098',.33)],kit=KIT)   # 顔の絵：肌の色、口と鼻のある範囲、ぼかして重ねる赤み
+sys.path.append(os.path.dirname(_d)); ahair.KIT=KIT
+def sheet(path): import eyekit; eyekit.face(path,FACE,path[:-len('_faces.png')])
 def parts():
     ahair.setup(); face.draw('/tmp/ag_face.png',btilt=6,bup=-6,mouth='flat'); ahair.tex('/tmp/ag_hair.png'); H=ahair.build()
     for p in H: p.v=p.v*KH+HO; p.ol*=.85
@@ -16,7 +21,7 @@ def specs(game=False):
     S={**awear.specs(),**ahair.SPEC}
     if game:   # char_toon は髪を暗めに出すので、その分だけ明るくしておく
         from PIL import Image
-        up=lambda h:'#'+''.join('%02x'%min(255,round(int(h[i:i+2],16)*1.3)) for i in (1,3,5)); Image.open('/tmp/ag_hair.png').point(lambda v:min(255,round(v*1.3))).save('/tmp/ag_hairg.png')
+        up=lambda h:'#'+''.join('%02x'%min(255,round(int(h[i:i+2],16)*1.14)) for i in (1,3,5)); Image.open('/tmp/ag_hair.png').point(lambda v:min(255,round(v*1.14))).save('/tmp/ag_hairg.png')
         S['hair']=dict(S['hair'],tex='/tmp/ag_hairg.png'); S.update({k:dict(S[k],base=up(S[k]['base']),shade=up(S[k]['shade'])) for k in ('hairdark','hairline')})
     return S
 def joints():

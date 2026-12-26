@@ -10,7 +10,7 @@ NECK=(41,45); NCY=0.0; NR=(50,99); SCALP=138.0; EAR=(82,-10,92)   # 首の前後
 def ell(X,Y,Z,c,r): return ((X-c[0])/r[0])**2+((Y-c[1])/r[1])**2+((Z-c[2])/r[2])**2<1
 P_FACE=2.35; M_FACE=26.0; HB=[(50,7),(56,9.5),(66,7.5),(80,5),(99,3.5)]   # 顔の正面の平らさ、顔の幅が最大になる前後位置、鼻の幅（鼻の範囲を50〜99に直した高さ）
 SOCK=(-39,86,27,15,4.0); CHIN=9.0   # 目のくぼみ（中心x, z, 半幅, 半高さ, 深さ）、あご先を丸める高さ
-S45=None; LIPS=(38,13,5.,1.8); CHINB=(8,14,7.,1.5); DENT=(23,12,4.5,-1.4); SMO=5.   # S45=斜め45度から見た奥側の輪郭（高さごとの半径）。頬の張りの位置を決める。口元・あご先・くちびるの下のくぼみ=(高さ, 横幅, 縦幅, 出っ張り)
+S45=None; LIPS=(38,13,5.,1.8); CHINB=(8,14,7.,1.5); DENT=(23,12,4.5,-1.4); SMO=5.; LOWM=.45; JAWK=.9   # JAWK=あごの後ろ半分をすぼめる強さ。大きいほど、下から見た輪郭が卵形になる。 LOWM=あごの幅がいちばん広くなる前後位置（0=後ろ、1=正面）。前に寄せるほど、下から見たあごが丸くなる。S45=斜め45度から見た奥側の輪郭（高さごとの半径）。頬の張りの位置を決める。口元・あご先・くちびるの下のくぼみ=(高さ, 横幅, 縦幅, 出っ張り)
 def section_p(w,m,fr,s45,z):
     """高さごとの輪の丸みを、斜め45度の輪郭が s45 になるように決める。正面の幅と横顔だけで決めると、頬が目の横で張り、あごがこける"""
     c=np.linspace(0,1,400)[None]; lo=np.full(len(w),1.15); hi=np.full(len(w),5.)
@@ -21,7 +21,7 @@ def head():
     """高さごとの輪を積んだ顔。正面は平らに近く、目の外側で横へ回る。鼻と目のくぼみは前後の押し引きで作る"""
     z=np.unique(np.r_[-1.2+15.2*np.linspace(0,1,12)**1.7,np.linspace(14,48,15),np.linspace(48,116,46),np.linspace(116,250,20)] if S45 is None else np.r_[-1.2+15.2*np.linspace(0,1,18)**1.6,np.linspace(14,50,33),np.linspace(50,116,58),np.linspace(116,250,30)]); fine=np.arange(-6,256,.5)
     sm=lambda f:np.interp(z,fine,gaussian_filter1d(f(np.clip(fine,-2,250)),4.0,mode='nearest'))
-    w,fr,bk=sm(W),sm(F),sm(B); rd=np.sqrt(np.clip(1-((CHIN-z)/(CHIN+1.4)).clip(0,1)**2,.02,1)); w=w*rd; cc=fr-12; fr=cc+(fr-cc)*(.35+.65*rd); b9=np.interp(CHIN,z,bk); bk=np.where(z<CHIN,cc-(cc-b9)*rd,bk); low=bk+(fr-bk)*.28
+    w,fr,bk=sm(W),sm(F),sm(B); rd=np.sqrt(np.clip(1-((CHIN-z)/(CHIN+1.4)).clip(0,1)**2,.02,1)); w=w*rd; cc=fr-12; fr=cc+(fr-cc)*(.35+.65*rd); b9=np.interp(CHIN,z,bk); bk=np.where(z<CHIN,cc-(cc-b9)*rd,bk); low=bk+(fr-bk)*(.28 if S45 is None else LOWM)
     m=np.where(z<60,low,np.interp(z,[60,84,120,170],[np.interp(60,z,low),M_FACE,M_FACE-4,-8])); m=np.minimum(m,fr-14)
     pf=np.interp(z,[-2,JAW_Z,JAW_Z+26,125,170,250],[P_JAW-.05,P_JAW,P_FACE,P_FACE,2.1,2.0])
     if S45 is not None: m=np.minimum(np.interp(z,fine,gaussian_filter1d(np.interp(fine,z,m),6.,mode='nearest')),fr-14)
@@ -29,7 +29,7 @@ def head():
     c=np.r_[np.linspace(0,.16,9),np.linspace(.16,.86,22 if S45 is None else 38)[1:],[.9,.94,.97,.99,1.0]]; c=np.r_[-c[:0:-1],c]; bt=np.linspace(np.pi/2,3*np.pi/2,34)[1:-1]
     nf,na=len(c),len(c)+len(bt); V=np.zeros((len(z),na,3)); V[:,:,2]=z[:,None]
     V[:,:nf,0]=w[:,None]*c; fy=(1-np.abs(c)[None,:]**pf[:,None])**(1/pf[:,None]); V[:,:nf,1]=m[:,None]+(fr-m)[:,None]*fy
-    V[:,nf:,0]=w[:,None]*np.sin(bt); V[:,nf:,1]=m[:,None]+(m-bk)[:,None]*np.cos(bt)
+    sb=np.sin(bt)[None]; kb_=1+JAWK*(0 if S45 is None else 1)*np.clip((66-z)/34,0,1)[:,None]; V[:,nf:,0]=w[:,None]*np.sign(sb)*np.abs(sb)**kb_; V[:,nf:,1]=m[:,None]+(m-bk)[:,None]*np.cos(bt)
     x=V[:,:nf,0]; Z=z[:,None]
     # 鼻：細い稜線。鼻先だけ少し広い
     q=np.clip((z-NR[0])/(NR[1]-NR[0]),0,1); R=interp(NOSE)(np.clip(z,*NR)); hb=interp(HB)(50+49*q); hgt=np.maximum(R-fr,0)*np.clip(np.minimum((z-NR[0]+2)/4,(NR[1]+8-z)/10),0,1)

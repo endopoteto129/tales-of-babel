@@ -7,11 +7,14 @@ import hairs as SH   # ソナの部品（lathe, disc）
 from shape import tuft,crystal
 face.RING='#4a1660'; face.IR0=(104,38,140); face.IR1=(226,120,236); face.PUP='#2c0c40'; face.GL='#ffd6ff'; face.BROW='#8c2f49'; face.INK='#24101c'; face.EYE=(1.08,.9,-.5,-1)
 face.FACES[:]=[('open',-6,6,'flat'),('shut',0,2,'flat'),('open',-3,6,'shout'),('squeeze',-1,5,'grit'),('happy',2,0,'smile'),('open',1,1,'talk'),('wide',5,-1,'o'),('open',0,3,'smirk')]
+KIT=None
 def setup():
-    H.SOCK=(-41,89,28,19,3.8); H.M_FACE=16.; H.P_FACE=2.0; H.P_JAW=1.66; H.JAW_Z=42.; H.CHIN=6.; H.NMAT='neckd'; H.EAR=(80,-14,84)
-    HB.C=np.array([0,-14,136.]); HB.E=np.array([92,108,98.]); HB.WH=np.array([0,-20,234.]); H.NECK=(30,36); H.NOSE=[(48,88),(54,92),(59,96.5),(63,99),(69,96),(79,88.5),(90,83.5),(99,81.5)]
-    H.W=interp([(-2,3),(0,7),(3,11),(8,18),(17,33),(28,48),(36,54),(45,58.5),(60,63),(80,67),(100,71),(125,76),(150,80),(180,78),(205,69),(225,54),(238,37),(246,20),(250,6)])
-    H.F=interp([(-2,71),(0,75),(7,79),(14,81),(22,83),(31,85.5),(37,84.5),(44,87),(54,88.5),(62,88),(75,84.5),(90,81.5),(101,83),(115,89),(130,93),(150,91),(180,82),(205,68),(225,49),(238,31),(246,13),(250,-3)]); H.B=interp([(-2,72),(0,66),(4,56),(9,42),(20,24),(29,8),(40,-4),(50,-14),(60,-24),(68,-40),(80,-68),(100,-98),(130,-112),(155,-114),(185,-106),(210,-88),(228,-64),(240,-42),(246,-26),(250,-12)])
+    H.SOCK=(-41,94,30,21,2.0); H.M_FACE=16.; H.P_FACE=2.0; H.P_JAW=1.66; H.JAW_Z=42.; H.CHIN=6.; H.NMAT='neckd'; H.EAR=(80,-14,84)
+    HB.C=np.array([0,-14,136.]); HB.E=np.array([92,108,98.]); HB.WH=np.array([0,-20,234.]); H.NECK=(30,36); H.NOSE=[(48,92),(54,94.5),(59,99.5),(63,102),(68,99),(76,92),(86,87.5),(99,86)]
+    H.W=interp([(-2,4),(0,9),(3,14),(8,23.5),(17,37.5),(28,50.5),(36,58),(45,64),(60,69.5),(80,73),(100,75.5),(125,79),(150,81),(180,78.5),(205,69.5),(225,54),(238,37),(246,20),(250,6)])
+    H.F=interp([(-2,71),(0,74),(6,79),(14,82.5),(24,85.5),(36,88),(50,90),(62,89.5),(75,87.5),(90,86.5),(105,87.5),(125,91),(140,92),(155,90),(180,81),(205,67),(225,49),(238,31),(246,13),(250,-3)])
+    H.S45=[(2,53.5),(8,60),(14,64.5),(20,68.8),(28,74),(36,78.2),(44,81.5),(52,84),(60,85),(70,84.6),(80,83.6),(90,84),(100,85.6),(112,87.8),(125,90),(140,90.4),(155,89),(180,81),(205,67),(225,50),(238,33),(246,17),(250,5)]
+    H.B=interp([(-2,72),(0,66),(4,56),(9,42),(20,24),(29,8),(40,-4),(50,-14),(60,-24),(68,-40),(80,-68),(100,-98),(130,-112),(155,-114),(185,-106),(210,-88),(228,-64),(240,-42),(246,-26),(250,-12)])
 RG=np.random.default_rng(11); L=[]
 def A(w,line,th=0.42,mat='hair',g='head',name='lock',n=None,wide=0.45):
     """毛束。長い髪は首の芯から外を向かせ、裏は影色にする"""
@@ -106,16 +109,17 @@ def flower():
     P+=crystal(c+n*8-b*14,c+n*8+b*14,22,('goldlit','gold','goldd'),4); return P
 def build():
     setup(); L.clear(); front(); back(); longhair(); h=list(L); S=[]
-    HB.finer(h,20,k=(2,4),big=34,fan=.5); HB.lockuv(h)
+    HB.lockuv(h)
     for p in h+S:   # 髪の根元はつばの下に押さえる
         d=(p.v-HC)@HN; p.v=p.v-np.outer(np.maximum(d+9,0),HN)
     import faceshade as FS
-    FS.bake(h,path='/tmp/ag_face.png',tint=(.90,.68,.64),dz=-8.); P=[H.head()]+H.ears()
+    FS.bake(h,path='/tmp/ag_face.png',tint=(.96,.76,.72),dz=-8.,soft=8,fade=(56,80)); hd=H.head(); P=[hd]+H.ears()
+    if KIT: import eyekit; P+=eyekit.lash(hd,KIT)
     for p in P: d=(p.v-HC)@HN; p.v=p.v-np.outer(np.maximum(d+16,0),HN)   # 頭皮がつばの下からのぞかないように
     C_=brim()+crown()+flower()
     for p in P+C_: p.grp='head'
     return P+h+S+C_+braid()
-def tex(path): HB.softtex(path,'#e94c68','#c23a5a','#8a2246','#f26a7c','#ff8c98','#8a2246')
-SPEC={'neckd':{'base':'#c98a70','shade':'#b97860'},'gold_flat':{'base':'#eaa63e','shade':'#a9672a','th':0.02},'hair':{'tex':'/tmp/ag_hair.png','mul':'#b06884','th':0.10},'hairsh':{'base':'#a8385a','shade':'#7c2850','th':0.15},'hairdark':{'base':'#6e2448','shade':'#5a1c3e'},'hairline':{'base':'#8c2a4c','shade':'#7a2246'},
+def tex(path): HB.cleantex(path,'#cf465b','#98304c','#6a1c38','#e0606c','#f7a29c','#98304c',tipd=.6)
+SPEC={'lash':{'base':'#200e18','shade':'#200e18','th':-.35},'neckd':{'base':'#c98a70','shade':'#b97860'},'gold_flat':{'base':'#eaa63e','shade':'#a9672a','th':0.02},'hair':{'tex':'/tmp/ag_hair.png','mul':'#b06884','th':0.10},'hairsh':{'base':'#a8385a','shade':'#7c2850','th':0.15},'hairdark':{'base':'#6e2448','shade':'#5a1c3e'},'hairline':{'base':'#8c2a4c','shade':'#7a2246'},
  'brim':{'tex':'/tmp/ag_brim.png','mul':'#9590b4','th':0.02},'brimin':{'tex':'/tmp/ag_brimin.png','mul':'#9a88b0','th':0.02},'crown':{'tex':'/tmp/ag_crown.png','mul':'#9590b4','th':0.02},'petal':{'base':'#fff4e2','shade':'#e2c3b4','th':0.05},
  'bowr':{'base':'#b03058','shade':'#7c2148','th':0.02},'redl':{'base':'#b03058','shade':'#7c2148','th':0.02},'gold':{'base':'#eaa63e','shade':'#a9672a','th':0.02},'goldlit':{'base':'#f7c566','shade':'#c98334','th':0.02},'goldd':{'base':'#b8702c','shade':'#8a4f24','th':0.02},'black':{'base':'#2b2850','shade':'#1c1a3a','th':0.02},'skin':{'base':'#fdd6ba','shade':'#e0a084','th':0.02},'face':{'tex':'/tmp/ag_face.png','mul':'#e2a88f','th':-0.35}}

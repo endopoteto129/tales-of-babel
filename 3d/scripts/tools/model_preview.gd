@@ -261,6 +261,8 @@ func _orbit(h: Humanoid, cam: Camera3D) -> void:
 	h.process_mode = Node.PROCESS_MODE_DISABLED   # 揺れとまばたきを止めて、同じ瞬間を撮る
 	var sk: Skeleton3D = h.find_children("*", "Skeleton3D", true, false)[0]
 	var y := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head"))).origin + Vector3(0, 0.1, 0)
+	if OS.has_environment("HEADONLY"): _head_only(h, sk)   # 首から上だけを残す（下からの角度で体が隠さない）
+	if OS.has_environment("FOV"): cam.fov = float(OS.get_environment("FOV"))
 	var yaws := [0.0, 25.0, 45.0, 65.0, 90.0, 135.0, 180.0, -45.0]
 	if OS.has_environment("YAWS"):
 		yaws = Array(OS.get_environment("YAWS").split_floats(","))
@@ -280,6 +282,33 @@ func _orbit(h: Humanoid, cam: Camera3D) -> void:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_jpg("%s/o_%d_%d.jpg" % [out, r, c], 0.95)
 	get_tree().quit()
+func _head_only(h: Humanoid, sk: Skeleton3D) -> void:
+	var mi := h._face_mi
+	var keep := {}
+	for b in mi.skin.get_bind_count():
+		var i := sk.find_bone(mi.skin.get_bind_name(b)) if mi.skin.get_bind_name(b) != &"" else mi.skin.get_bind_bone(b)
+		while i >= 0 and not sk.get_bone_name(i) in ["Head", "Neck"]: i = sk.get_bone_parent(i)
+		keep[b] = i >= 0
+	var out := ArrayMesh.new()
+	for s in mi.mesh.get_surface_count():
+		var a := mi.mesh.surface_get_arrays(s)
+		var bn: PackedInt32Array = a[Mesh.ARRAY_BONES]
+		var wt: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+		var nv: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var st := bn.size() / nv
+		var ok := PackedByteArray(); ok.resize(nv)
+		for v in nv:
+			var w := 0.0
+			for k in st: if keep[bn[v * st + k]]: w += wt[v * st + k]
+			ok[v] = 1 if w > 0.5 else 0
+		var ix := PackedInt32Array()
+		var src: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for t in range(0, src.size(), 3):
+			if ok[src[t]] + ok[src[t + 1]] + ok[src[t + 2]] == 3: ix.append_array([src[t], src[t + 1], src[t + 2]])
+		a[Mesh.ARRAY_INDEX] = ix
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if st == 8 else 0)
+		out.surface_set_material(s, mi.mesh.surface_get_material(s))
+	mi.mesh = out
 func _head_reel(ids: PackedStringArray, cam: Camera3D) -> void:
 	var hs := {}
 	for id in ids:   # 先に全員を立たせ、構えと揺れものが落ち着いてから1人ずつ映す
