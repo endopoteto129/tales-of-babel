@@ -185,4 +185,5 @@ G['buffers'][0]['byteLength']=len(buf); js=json.dumps(G).encode(); js+=b' '*(-le
 open(out,'wb').write(struct.pack('<III',0x46546C67,2,28+len(js)+len(buf))+struct.pack('<II',len(js),0x4E4F534A)+js+struct.pack('<II',len(buf),0x004E4942)+bytes(buf))
 at.save(os.path.splitext(out)[0]+'_atlas.png'); char.sheet(os.path.splitext(out)[0]+'_faces.png')
 if os.path.exists(os.path.splitext(out)[0]+'_iris.png') or os.path.exists(os.path.splitext(out)[0]+'_eyei.png'): import drawnface; drawnface.shade_map(next(p for p in P if p.mat=='face'),os.path.splitext(out)[0]+'_fshade.png')   # 層に分けた顔だけ、影の地図も作る
+if hasattr(char,'base'): char.base(os.path.splitext(out)[0],np.array(ib[bi['Head']]).reshape(4,4).T,C)   # 土台の顔を使う人物は、顔だけ別のメッシュに書き出す
 print('ok',out,os.path.getsize(out)//1024,'KB')

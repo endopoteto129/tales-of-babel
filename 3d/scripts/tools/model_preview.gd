@@ -345,7 +345,9 @@ func _orbit(h: Humanoid, cam: Camera3D) -> void:
 	var fid := OS.get_environment("FID").split(",", false)   # 列ごとの表情の番号
 	for r in rows.size():
 		for c in yaws.size():
-			if fid.size() > c: h._face_mi.set_instance_shader_parameter("face_id", int(fid[c]))
+			if fid.size() > c:
+				h._face_mi.set_instance_shader_parameter("face_id", int(fid[c]))
+				if h.face3d: h.face3d.tick(0.0, int(fid[c]), -1, Vector2.ZERO)
 			var a := deg_to_rad(yaws[c]); var p := deg_to_rad(rows[r])
 			cam.position = y + Vector3(sin(a) * cos(p), sin(p), cos(a) * cos(p)) * dist
 			cam.look_at(y)

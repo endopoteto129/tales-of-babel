@@ -1,0 +1,58 @@
+class_name Face3D
+extends BoneAttachment3D
+# 土台のある顔。まぶた・眉・口を本当に動かす。humanoid.gd から表情の番号と口の番号を受け取る
+const E := {   # 表情の番号（Humanoid.EXPR）-> 目と眉
+	0: {}, 1: {"blink": 1.0}, 2: {"eangry": 0.7, "bangry": 1.0}, 3: {"esad": 0.6, "bsad": 1.0, "blink": 0.45},
+	4: {"joy": 1.0, "bjoy": 0.7}, 5: {}, 6: {"wide": 0.8, "bup": 0.9}, 7: {"blink": 0.12, "bfun": 0.6},
+}
+const M := {   # 口の番号 -> 口の形
+	0: {"smile": 0.45}, 1: {"smile": 0.45}, 2: {"a": 0.75, "mangry": 0.3}, 3: {"i": 0.8, "msad": 0.4}, 4: {"grin": 0.9},
+	5: {"a": 0.45, "smile": 0.2}, 6: {"o": 0.5}, 7: {"smile": 1.0},
+}
+const PARTS := {"skin": 0, "mouth": 1, "white": 2, "iris": 3, "line": 4, "lash": 4, "high": 5, "brow": 6}
+var mi: MeshInstance3D
+var _w := {}
+var _blend := {}
+
+func setup(path: String, overlay: Material) -> Face3D:
+	bone_name = "Head"
+	var n: Node = (load(path + "_face.glb") as PackedScene).instantiate()
+	mi = n if n is MeshInstance3D else n.find_children("*", "MeshInstance3D", true, false)[0]
+	mi.owner = null
+	if mi.get_parent():
+		mi.get_parent().remove_child(mi)
+	if n != mi:
+		n.free()
+	add_child(mi)
+	mi.transform = Transform3D.IDENTITY
+	mi.extra_cull_margin = 0.3
+	mi.material_overlay = overlay
+	for i in mi.mesh.get_surface_count():
+		var k: String = mi.mesh.surface_get_material(i).resource_name
+		var m := ShaderMaterial.new()
+		var p: int = PARTS[k]
+		m.shader = preload("res://shaders/char_face_line.gdshader") if p >= 4 else preload("res://shaders/char_face.gdshader")
+		m.set_shader_parameter("part", p)
+		m.set_shader_parameter("tex", load(path + "_f" + k + ".png"))
+		m.render_priority = {"line": 2, "lash": 3, "high": 1, "brow": 4}.get(k, 0)
+		if k == "high":
+			m.set_shader_parameter("glow", 0.5)
+		if k == "brow":
+			m.set_shader_parameter("alpha", 0.6)
+			m.set_shader_parameter("lift", 0.05)
+		mi.set_surface_override_material(i, m)
+	for i in mi.mesh.get_blend_shape_count():
+		_blend[String(mi.mesh.get_blend_shape_name(i))] = i
+	return self
+
+func tick(delta: float, f: int, mouth: int, gaze: Vector2) -> void:
+	var want := {}
+	for d: Dictionary in [E.get(f, {}), M.get(mouth if mouth >= 0 else f, {})]:
+		for k in d:
+			want[k] = d[k]
+	for k: String in _blend:
+		var t: float = want.get(k, 0.0)
+		var fast := 26.0 if k in ["blink", "a", "i", "u", "e", "o"] else 12.0
+		_w[k] = t if delta <= 0.0 else lerpf(_w.get(k, 0.0), t, 1.0 - exp(-fast * delta))
+		mi.set_blend_shape_value(_blend[k], _w[k])
+	mi.set_instance_shader_parameter("gaze", gaze)
