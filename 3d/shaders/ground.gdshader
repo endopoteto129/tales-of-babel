@@ -11,6 +11,7 @@ uniform sampler2D trail_mask : hint_default_black, filter_linear, repeat_disable
 uniform float use_trail = 0.0;
 uniform float dirt_in = 4.0;    // 戦闘場の土の広場の半径（内側〜外側）
 uniform float dirt_out = 8.0;
+uniform float pave = 0.0;       // 1=土の広場を古い石畳にする
 // 手描きテクスチャ（コンセプトアートの筆致）。2つの縮尺で重ねて繰り返しを目立たせない
 uniform sampler2D grass_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D path_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -69,6 +70,22 @@ void fragment() {
 		vec3 dt = mix(texture(path_tex, wpos.xz / 4.0).rgb, texture(path_tex, wpos.xz / 11.0 + 0.61).rgb, 0.3);
 		dt = mix(dt, dot(dt, vec3(0.3, 0.59, 0.11)) * vec3(1.32, 1.12, 0.86), 0.55);   // 赤土の鮮やかさを抑え、画風Cのクリーム色の道へ
 		dirt = mix(dt * (0.92 + mott * 0.16), g * 0.95, smoothstep(0.6, 0.9, noise(wpos.xz * 2.3)) * (1.0 - pathv) * 0.6);
+	}
+	if (pave > 0.5) {
+		// 古い石畳：段ごとに半分ずらした敷石。ところどころ欠けて土がのぞく
+		vec2 q = wpos.xz / vec2(1.5, 1.0);
+		q.x += 0.5 * mod(floor(q.y), 2.0) + (hash(vec2(floor(q.y), 7.0)) - 0.5) * 0.3;
+		vec2 id = floor(q), f = (fract(q) - 0.5) * vec2(1.5, 1.0);
+		vec2 e = vec2(0.75, 0.5) - abs(f) + (noise(wpos.xz * 4.0) - 0.5) * 0.08;
+		float gap = min(e.x, e.y);
+		float have = step(0.14, hash(id + 31.0)) * smoothstep(0.02, 0.05, gap);
+		vec3 slab = vec3(0.43, 0.35, 0.25) * (0.78 + 0.34 * hash(id)) * (0.86 + 0.28 * mott);
+		// ひび：石ごとに向きの違う細い線
+		float ck = abs(dot(f, vec2(cos(hash(id + 3.0) * 6.28), sin(hash(id + 3.0) * 6.28))) + (noise(wpos.xz * 3.0) - 0.5) * 0.5);
+		slab *= 1.0 - 0.35 * step(hash(id + 17.0), 0.4) * (1.0 - smoothstep(0.012, 0.03, ck));
+		slab = mix(slab, slab * vec3(0.72, 0.84, 0.6), smoothstep(0.6, 0.85, noise(wpos.xz * 0.5 + 9.0)) * 0.7);   // 苔
+		slab *= mix(1.16, 1.0, smoothstep(0.05, 0.11, gap));    // 角の明るい縁
+		dirt = mix(dirt * 0.62, slab, have);
 	}
 	vec3 col = mix(g, dirt, p);
 	// 起伏のあるフィールド用：急な斜面は岩肌（横縞の地層）、水の下は川底の砂利

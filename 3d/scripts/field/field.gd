@@ -131,7 +131,7 @@ func _ready() -> void:
 	Game.floor_no = FLOOR
 	_terrain_setup()
 	Arena.battle_ring = false
-	Arena.lair = false
+	Arena.theme = "meadow"
 	Arena.build(self)
 	Arena.grass_clear = []
 	Arena.prop_clear = []

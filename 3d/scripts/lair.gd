@@ -113,15 +113,62 @@ static func claw(root: Node3D, at: Vector3, yaw: float, length: float) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)
 
-# ボス戦の戦闘場
-static func dress(root: Node3D) -> void:
+# 立っている柱。上は折れている
+static func pillar(root: Node3D, at: Vector3, tall: float, rng: RandomNumberGenerator) -> void:
+	var c := Node3D.new()
+	c.position = at
+	c.rotation = Vector3(rng.randf_range(-0.03, 0.03), rng.randf() * TAU, rng.randf_range(-0.03, 0.03))
+	root.add_child(c)
+	var part := func(m: PrimitiveMesh, y: float) -> MeshInstance3D:
+		var mi := MeshInstance3D.new()
+		mi.mesh = m
+		mi.material_override = Arena.ruin_mat()
+		mi.position.y = y
+		c.add_child(mi)
+		return mi
+	var base := BoxMesh.new(); base.size = Vector3(2.3, 0.5, 2.3)
+	part.call(base, 0.25)
+	var plinth := CylinderMesh.new(); plinth.top_radius = 0.95; plinth.bottom_radius = 1.08; plinth.height = 0.4; plinth.radial_segments = 16
+	part.call(plinth, 0.7)
+	var y := 0.9
+	while y < tall:
+		var d := CylinderMesh.new()
+		d.height = minf(1.7, tall - y + 0.3)
+		d.bottom_radius = 0.82 - y * 0.012; d.top_radius = d.bottom_radius - 0.02; d.radial_segments = 16
+		var mi: MeshInstance3D = part.call(d, y + d.height * 0.5)
+		mi.rotation = Vector3(0, rng.randf() * TAU, 0.0)
+		y += d.height
+	if rng.randf() < 0.5:
+		var cap := BoxMesh.new(); cap.size = Vector3(2.2, 0.45, 2.2)
+		part.call(cap, y + 0.2)
+	else:
+		var br := CylinderMesh.new(); br.bottom_radius = 0.72; br.top_radius = 0.28; br.height = 0.7; br.radial_segments = 7
+		(part.call(br, y + 0.25) as MeshInstance3D).position.x = 0.12
+
+# 戦闘場の景色ごとの大きな置き物
+static func dress(root: Node3D, theme: String) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 21
-	ribs(root, Vector3.ZERO, 22.5, 14, 9.0)
-	for i in 6:
-		var a := TAU * (i + 0.3) / 6.0
-		column(root, Vector3(cos(a) * 19.0, 0, sin(a) * 19.0), rng.randf() * TAU, rng)
-	for i in 6:
-		var a := TAU * i / 6.0 + rng.randf_range(-0.3, 0.3)
-		var d := rng.randf_range(5.0, 14.0)
-		claw(root, Vector3(cos(a) * d, 0, sin(a) * d), rng.randf() * TAU, rng.randf_range(2.6, 4.2))
+	match theme:
+		"lair":
+			ribs(root, Vector3.ZERO, 22.5, 14, 9.0)
+			for i in 6:
+				var a := TAU * (i + 0.3) / 6.0
+				column(root, Vector3(cos(a) * 20.0, 0, sin(a) * 20.0), rng.randf() * TAU, rng)
+			for i in 6:
+				var a := TAU * i / 6.0 + rng.randf_range(-0.3, 0.3)
+				var d := rng.randf_range(5.0, 14.0)
+				claw(root, Vector3(cos(a) * d, 0, sin(a) * d), rng.randf() * TAU, rng.randf_range(2.6, 4.2))
+		"court":
+			for i in 14:
+				var a := TAU * i / 14.0
+				var p := Vector3(cos(a), 0, sin(a)) * 21.8
+				if i % 5 == 3:
+					column(root, p, rng.randf() * TAU, rng)
+				else:
+					pillar(root, p, rng.randf_range(3.2, 8.5), rng)
+		"rocks":
+			for i in 16:
+				var a := TAU * i / 16.0 + rng.randf_range(-0.12, 0.12)
+				var d := rng.randf_range(25.0, 31.0)
+				Arena._place(root, "Rock_Medium_%d" % (1 + i % 3), Vector3(cos(a) * d, -0.6, sin(a) * d), rng.randf() * TAU, rng.randf_range(2.0, 3.3))

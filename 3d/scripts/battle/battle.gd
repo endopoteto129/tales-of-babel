@@ -60,8 +60,7 @@ func _ready() -> void:
 	Arena.trail_tex = null
 	Arena.grass_h = Callable()
 	Arena.battle_ring = true
-	Arena.lair = Game.encounter.get("id", "") == "g_boss" or _arg("lair") != ""
-	Arena.build(self)
+	_build_arena(_theme_for(int(_arg("wave", "0")) if Game.encounter.is_empty() else 0))
 	cam = Camera3D.new()
 	cam.fov = 62.0
 	cam.near = 0.1
@@ -123,6 +122,55 @@ func _arg(key: String, def := "") -> String:
 	return def
 
 # ---------------- ウェーブ
+# 戦う場所の景色：フィールドの群れの居場所に合わせる。体験版は wave ごとに場所が変わる
+const THEMES := {"g_tut1": "meadow", "g_wolves": "wood", "g_path": "rocks", "g_ramp": "meadow", "g_golem": "court", "g_west": "wood", "g_boss": "lair"}
+func _theme_for(i: int) -> String:
+	if _arg("theme") != "":
+		return _arg("theme")
+	if Game.encounter.is_empty():
+		return ["meadow", "court", "lair"][clampi(i, 0, 2)]
+	return THEMES.get(Game.encounter.get("id", ""), "meadow")
+
+var arena_root: Node3D
+func _build_arena(theme: String) -> void:
+	if arena_root:
+		arena_root.free()
+	Arena.theme = theme
+	arena_root = Node3D.new()
+	add_child(arena_root)
+	Arena.build(arena_root)
+
+func _next_wave() -> void:
+	var th := _theme_for(wave + 1)
+	if th == Arena.theme:
+		_start_wave(wave + 1)
+		return
+	# 場所が変わるときは、画面をクリーム色で覆っている間に建て替える
+	var cl := CanvasLayer.new()
+	cl.layer = 40
+	var r := ColorRect.new()
+	r.color = Color(0.965, 0.915, 0.8, 0.0)
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cl.add_child(r)
+	add_child(cl)
+	var tw := create_tween()
+	tw.tween_property(r, "color:a", 1.0, 0.3)
+	await tw.finished
+	_build_arena(th)
+	# 全員を中央の手前へ並べ直す
+	var k := 0
+	for f in party:
+		f.global_position = Vector3((k - (party.size() - 1) * 0.5) * 2.0, 0, 5.0 + (0.0 if f == ctrl else 1.0))
+		k += 1
+	cam_yaw = 0.0
+	_start_wave(wave + 1)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var tw2 := create_tween()
+	tw2.tween_property(r, "color:a", 0.0, 0.5)
+	tw2.tween_callback(cl.queue_free)
+
 func _start_wave(i: int) -> void:
 	wave = i
 	var w: Dictionary = wave_list[i]
@@ -257,7 +305,7 @@ func _process(delta: float) -> void:
 				if is_instance_valid(e): e.queue_free()
 			enemies.clear()
 			if wave + 1 < wave_list.size():
-				_start_wave(wave + 1)
+				_next_wave()
 			else:
 				_victory()
 				return
@@ -1073,7 +1121,7 @@ func _camera(dt: float) -> void:
 				if along > 0.0 and along < cd and (ed - ct * along).length() < e.radius * 0.75:
 					block = true
 			occ = occ or block
-			e.body.see_through(ctrl.global_position + Vector3(0, 0.95, 0), block, dt)
+			e.body.see_through(ctrl.global_position + Vector3(0, 0.95, 0), true, dt)   # 抜くのは手前の面だけなので常に効かせる（脚の陰にも隠れない）
 			if block and cam_manual_t <= 0.0:
 				# 透かすのは一瞬にして、大きな敵が操作キャラの向こう側へ来るまでカメラを回り込ませる
 				var tb: Vector3 = e.global_position - ctrl.global_position

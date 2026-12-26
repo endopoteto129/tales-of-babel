@@ -17,7 +17,8 @@ static var trail: Callable
 static var trail_tex: Texture2D
 static var grass_h: Callable
 const TRAIL_HALF := 56.0
-static var lair := false          # ボス戦：巨獣の住みか（広く踏み荒らされた土、あばら骨、爪あと）
+# 戦闘場の景色。meadow=花の草原、wood=森、court=遺跡の石畳、rocks=岩場、lair=巨獣の住みか
+static var theme := "meadow"
 static var battle_ring := false   # 戦闘場：輪の中の草を短くして足元を見せる
 static var height: Callable = Callable()
 # 層ごとの空気（環境・太陽の色）を上書きする関数 (Environment, DirectionalLight3D)。戦闘場にも引き継ぐ
@@ -122,8 +123,8 @@ static func build(root: Node3D) -> void:
 	_grass(root)
 	_trees(root)
 	_stones(root)   # 木を先に：蔦が木の葉の素材を使う
-	if lair:
-		preload("res://scripts/lair.gd").dress(root)
+	if not trail.is_valid():
+		preload("res://scripts/lair.gd").dress(root, theme)
 	_tower(root)
 	if Look.is_pc():
 		_mountains(root)
@@ -142,9 +143,11 @@ static func _ground(root: Node3D) -> void:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/ground.gdshader")
 	_paint_ground(m)
-	if lair:
+	if theme == "lair" or theme == "court":
 		m.set_shader_parameter("dirt_in", 11.5)
 		m.set_shader_parameter("dirt_out", 18.0)
+	if theme == "court":
+		m.set_shader_parameter("pave", 1.0)
 	mi.material_override = m
 	root.add_child(mi)
 
@@ -284,7 +287,7 @@ static func _grass_pc(root: Node3D) -> void:
 	fn.seed = 5
 	fn.frequency = 0.06
 	var cell := 12.0
-	var bare := 8.0 if lair else 0.0   # 土の広場が広いぶん、草を外へ
+	var bare := 8.0 if theme == "lair" or theme == "court" else 0.0   # 土の広場が広いぶん、草を外へ
 	for gx in range(-6, 6):
 		for gz in range(-6, 6):
 			var c0 := Vector2(gx * cell, gz * cell)
@@ -434,7 +437,7 @@ static func _place(root: Node3D, name: String, pos: Vector3, yaw: float, sc: flo
 	pos.y += base_h
 	if not trail.is_valid() and name.begins_with("Flower"):
 		# 戦う広さ（半径21m）の中の花は膝の高さまで。キャラを隠さない
-		sc *= 0.24 if Vector2(pos.x, pos.z).length() < 23.0 else 0.55
+		sc *= (0.42 if theme == "meadow" else 0.24) if Vector2(pos.x, pos.z).length() < 23.0 else 0.55
 	if trail.is_valid() and (name.begins_with("Flower") or name.contains("Tall")):
 		sc *= 0.6   # 草花はキャラより小さく（手前で狼を隠さない）
 	var solid := name.contains("Tree") or name.begins_with("Pine") or name.begins_with("Rock") or name.begins_with("Bush")
@@ -598,8 +601,9 @@ static func _stones(root: Node3D) -> void:
 	var rocks := ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]
 	# 戦闘場を囲む、崩れたアーチと石壁の遺跡。隙間にだけ岩を置く（フィールドは field.gd が道に合わせて遺跡を置く）
 	if not trail.is_valid():
-		for i in 9:
-			var a := TAU * (i + 0.5) / 9.0 + rng.randf_range(-0.1, 0.1)
+		var ruins: int = {"wood": 3, "rocks": 4}.get(theme, 9)
+		for i in ruins:
+			var a := TAU * (i + 0.5) / float(ruins) + rng.randf_range(-0.1, 0.1)
 			var d := rng.randf_range(26.0, 30.0)
 			ruin(root, Vector3(cos(a) * d, -0.2, sin(a) * d), PI * 0.5 - a + rng.randf_range(-0.3, 0.3), rng, i % 3 != 1)
 	for i in (7 if not trail.is_valid() else 14):
@@ -620,21 +624,26 @@ static func _trees(root: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	var trees := ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "CommonTree_5", "CommonTree_1", "CommonTree_3", "CommonTree_4", "Pine_1", "Pine_2", "Pine_3"]
-	for i in 70:
+	# 戦闘場の景色ごとの植え方（フィールドは meadow と同じ）
+	var flat := not trail.is_valid()
+	var wood := flat and theme == "wood"
+	if flat and theme == "rocks":
+		trees = ["Pine_1", "Pine_2", "Pine_3", "Pine_1", "CommonTree_2"]
+	for i in (120 if wood else 70):
 		var a := rng.randf() * TAU
-		var d := rng.randf_range(30.0, 80.0)
+		var d := rng.randf_range(23.5, 60.0) if wood else rng.randf_range(30.0, 80.0)
 		_place(root, trees[rng.randi() % trees.size()], Vector3(cos(a) * d, -0.2, sin(a) * d), rng.randf() * TAU, rng.randf_range(1.1, 1.9))
 	var bushes := ["Bush_Common", "Bush_Common_Flowers", "Fern_1", "Plant_1_Big"]
-	for i in 60:
+	for i in (110 if wood else 60):
 		var a := rng.randf() * TAU
-		var d := rng.randf_range(22.0, 40.0)
+		var d := rng.randf_range(21.5 if wood else 22.0, 32.0 if wood else 40.0)
 		_place(root, bushes[rng.randi() % bushes.size()], Vector3(cos(a) * d, -0.1, sin(a) * d), rng.randf() * TAU, rng.randf_range(0.9, 1.6))
 	var flowers := ["Flower_3_Group", "Flower_4_Group", "Grass_Common_Tall", "Grass_Wispy_Tall", "Clover_1", "Mushroom_Common"]
-	for i in 140:
+	for i in (300 if flat and theme == "meadow" else 60 if flat and theme != "wood" else 140):
 		var a := rng.randf() * TAU
 		var k := rng.randi() % flowers.size()
 		# 背の高い草はカメラの前をふさがないよう外側だけ
-		var d := rng.randf_range(24.0, 36.0) if k == 2 or k == 3 else rng.randf_range(14.0, 34.0)
+		var d := rng.randf_range(24.0, 36.0) if k == 2 or k == 3 else rng.randf_range(10.0 if flat and theme == "meadow" else 14.0, 34.0)
 		_place(root, flowers[k], Vector3(cos(a) * d, 0, sin(a) * d), rng.randf() * TAU, rng.randf_range(0.8, 1.4))
 
 # 塔の中の草原：遠くに円筒の内壁がうっすら見え、天井の開口部から光が落ちる
