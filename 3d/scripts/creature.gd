@@ -32,6 +32,16 @@ const MODELS := {
 			"grab": "grab", "hold": "hold", "die": "die"}},
 }
 static var model_scale_override := {}
+
+# 次の戦いに出る敵を、戦っている間に裏で読み込んでおく（戦いが切り替わる瞬間のひっかかりを減らす）
+static func read_ahead(kinds: Array) -> void:
+	if OS.has_feature("web"):
+		return
+	for k in kinds:
+		if MODELS.has(k):
+			for path: String in [MODELS[k].path, MODELS[k].toon]:
+				if not ResourceLoader.has_cached(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+					ResourceLoader.load_threaded_request(path)
 var model: Node3D
 var ap: AnimationPlayer
 var _clip := ""
