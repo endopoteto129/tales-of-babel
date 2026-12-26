@@ -24,6 +24,9 @@ var last_pair := ""
 var hinted := 0
 var stats := {"calls": 0, "stops": 0, "wrong": 0, "rushes": 0, "just": 0, "pairs": 0}
 var _bot_t := 0.0
+var cam_e: Enemy           # カメラを向ける相手（呼んだ直後だけ）
+var cam_t := 0.0
+var cam_side := 1.0
 
 var sign_box: Control
 var sign_mark: Mark
@@ -195,6 +198,7 @@ func step(real: float) -> void:
 		cool[k] = maxf(0.0, cool[k] - real * clampf(Engine.time_scale, 0.0, 1.0))
 	shut_t -= real
 	say_t -= real
+	cam_t -= real
 	if battle.auto:
 		_bot(real)
 	elif open:
@@ -259,16 +263,35 @@ func _pick(cid: String) -> void:
 		stats.wrong += 1
 	battle.assist_word = "コール"
 	battle._assist_attack(f, e, false, true)
+	_look(e, f)
 	battle.chat_cd = 0.0
 	battle.chat_char("call" if right else "switch", cid)
 	if right and cid == "john":
 		# 受け止める：操作キャラと敵の間に立つ
 		var d: Vector3 = battle.ctrl.global_position - e.global_position
 		d.y = 0
-		f.global_position = e.global_position + d.normalized() * (e.radius + 1.5)
+		f.global_position = e.global_position + d.normalized() * (e.radius + 1.3)
+		# 近すぎる時は、操作キャラが一歩さがって場所をゆずる
+		if d.length() < e.radius + 3.2:
+			battle.ctrl.global_position = e.global_position + d.normalized() * (e.radius + 3.2)
 		f.face_dir(f.flat_dir_to(e.global_position), 1.0)
 	if right:
 		get_tree().create_timer(0.24).timeout.connect(func(): _stopped(e, f))
+
+# 呼んだ仲間と敵を画面に入れる。遠距離の仲間は、操作キャラの斜め前に立たせる
+func _look(e: Enemy, f: Fighter) -> void:
+	cam_e = e
+	cam_t = 1.1
+	var d: Vector3 = e.global_position - battle.ctrl.global_position
+	d.y = 0
+	d = d.normalized() if d.length() > 0.1 else battle.ctrl.forward()
+	var right := d.cross(Vector3.UP)
+	cam_side = 1.0 if randf() < 0.5 else -1.0
+	if f.data.role in ["caster", "gunner"]:
+		var gap: float = maxf(battle.ctrl.global_position.distance_to(e.global_position) * 0.35, 0.6)
+		f.global_position = battle.ctrl.global_position + d * gap + right * 1.7 * cam_side
+	f.body.visible = true
+	f.face_dir(f.flat_dir_to(e.global_position), 1.0)
 
 # 技を止めた
 func _stopped(e: Enemy, f: Fighter) -> void:
@@ -317,6 +340,7 @@ func on_just(e: Enemy) -> void:
 	e.stun = maxf(e.stun, 1.8)
 	battle.assist_word = "反撃"
 	battle._assist_attack(pair, e, false, true)
+	_look(e, pair)
 	HitFeel.slow_mo(0.4, 0.8)
 
 func _pair_go() -> void:
@@ -329,12 +353,18 @@ func _pair_go() -> void:
 
 # テスト：合図を見て 0.35 秒後に正しい仲間を呼び、二人技も押す
 func _bot(real: float) -> void:
+	# テスト：--justat=秒 で、その時刻にギリギリ回避が決まったことにする
+	var at: String = battle._arg("justat")
+	if at != "" and battle.elapsed >= float(at) and battle.elapsed - real < float(at):
+		var t: Node3D = battle.pick_target(battle.ctrl)
+		if t: on_just(t)
+	if pair and pair_t < PAIR_T - 0.6:
+		_pair_go()
+		return
 	if battle._arg("nocall") != "":
 		return
 	var e := signal_enemy()
-	if pair and pair_t < PAIR_T - 0.6:
-		_pair_go()
-	elif open:
+	if open:
 		if open_t < OPEN_T - 0.5:
 			if e: _pick(e.atk_cur.call)
 			else: _close()
@@ -343,11 +373,6 @@ func _bot(real: float) -> void:
 		if _bot_t > 0.35:
 			_bot_t = 0.0
 			_open()
-	# テスト：--justat=秒 で、その時刻にギリギリ回避が決まったことにする
-	var at: String = battle._arg("justat")
-	if at != "" and battle.elapsed >= float(at) and battle.elapsed - real < float(at):
-		var t: Node3D = battle.pick_target(battle.ctrl)
-		if t: on_just(t)
 
 func _draw_ui() -> void:
 	var cut: bool = battle.paused_for_cut or battle.finished
@@ -360,7 +385,7 @@ func _draw_ui() -> void:
 		var s := cam.unproject_position(p)
 		if cam.is_position_behind(p):
 			s = Vector2(vp.x - s.x, vp.y)   # うしろの敵は、画面の端に出す
-		sign_box.position = Vector2(clampf(s.x, 70.0, vp.x - 70.0), clampf(s.y, 130.0, vp.y - 260.0))
+		sign_box.position = Vector2(clampf(s.x, 70.0, vp.x - 70.0), clampf(s.y, 215.0 if s.x < 520.0 else 130.0, vp.y - 260.0))
 		sign_box.scale = Vector2.ONE * (1.0 + 0.08 * sin(battle.elapsed * 16.0))
 		if sign_mark.who != e.atk_cur.call:
 			sign_mark.who = e.atk_cur.call

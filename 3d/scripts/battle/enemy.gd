@@ -48,7 +48,7 @@ func setup(k: String, b: Node) -> Enemy:
 	if data.get("fly", false):
 		fly_height = 1.0
 	for a in data.attacks:
-		cools[a.id] = randf_range(0.5, 2.0)
+		cools[a.id] = randf_range(0.5, 2.0) + (1.6 if battle.calls else 0.0)   # 開始の題字が消えてから合図を出す
 	return self
 
 func center() -> Vector3:

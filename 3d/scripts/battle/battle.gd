@@ -46,6 +46,7 @@ var assist_word := "援護"     # 交代攻撃の名前の前につく言葉    
 var switch_cd := 0.0
 var cam_lock := false        # R3 でロック中だけカメラが敵へ向く
 
+var cam_pull := 0.0
 var calls: CallMode          # 仲間コール（バトル体験版）。null なら AG と交代の従来のバトル（第1層の物語）
 
 func _ready() -> void:
@@ -934,14 +935,19 @@ func _do_strike(short := false) -> void:
 	dir.y = 0
 	dir = dir.normalized() if dir.length() > 0.1 else Vector3.BACK
 	var side := dir.cross(Vector3.UP)
-	var reach := e.radius + 1.8
+	var reach := e.radius + (3.4 if short and e.kind == "beast" else 1.8)   # 巨獣は頭が前へ出ているぶん離れる
 	a.global_position = c + dir * reach + side * 1.2
 	p.global_position = c + dir * reach - side * 1.2
 	if p.data.role in ["caster", "gunner"]:
-		p.global_position = c + dir * (reach + 3.0) - side * 2.0
+		p.global_position = c + dir * (reach + (1.2 if short else 3.0)) - side * 2.0
 	a.face_dir(a.flat_dir_to(c), 1.0)
 	p.face_dir(p.flat_dir_to(c), 1.0)
-	cut_cam = {"center": e.center(), "yaw": atan2(dir.x, dir.z) + 0.9, "dist": 6.5 + e.radius, "t": 0.0}
+	# 二人と敵が必ず入るよう、間の点を真横に近い角度から見る
+	var mid: Vector3 = e.center().lerp((a.global_position + p.global_position) * 0.5 + Vector3(0, 1.0, 0), 0.45)
+	cut_cam = {"center": mid if short else e.center(), "yaw": atan2(dir.x, dir.z) + (1.15 if short else 0.9), "dist": 6.5 + e.radius, "t": 0.0}
+	if short:
+		cut_cam["cast"] = [a, p]
+		hud.chat_t = 0.0
 	var tw := create_tween()
 	tw.set_process_mode(Tween.TWEEN_PROCESS_IDLE)
 	tw.tween_interval(0.38 if short else 0.55)
@@ -1102,6 +1108,8 @@ func _camera(dt: float) -> void:
 		cam.global_position = cam.global_position.lerp(pos, 1.0 - exp(-dt * 8.0))
 		cam.look_at(c, Vector3.UP)
 		cam.rotation.z += HitFeel.roll
+		for pf in party:
+			pf.body.visible = not cut_cam.has("cast") or pf in cut_cam.cast   # 直前に隠れていた仲間も必ず見せる。二人技はその二人だけ
 		return
 	cam_manual_t -= dt
 	var f: Vector3 = ctrl.global_position
@@ -1119,11 +1127,21 @@ func _camera(dt: float) -> void:
 			if to.length() > 1.0:
 				var want := atan2(-to.x, -to.z)
 				cam_yaw = lerp_angle(cam_yaw, want, 1.0 - exp(-dt * 0.9))
+	# 仲間コール：呼んだ仲間と敵が入るように、短い間だけ敵の方へ向き直って少し引く
+	var pull := 0.0
+	if calls and calls.cam_t > 0.0 and is_instance_valid(calls.cam_e):
+		var ce: Vector3 = calls.cam_e.global_position
+		pull = 1.6
+		focus = (f + Vector3(0, 1.3, 0)).lerp(Vector3(ce.x, 1.3, ce.z), 0.5)
+		var cto := ce - f
+		if Vector2(cto.x, cto.z).length() > 0.8:
+			cam_yaw = lerp_angle(cam_yaw, atan2(-cto.x, -cto.z) + 0.42 * calls.cam_side, 1.0 - exp(-dt * 7.0))
+	cam_pull = lerpf(cam_pull, pull, 1.0 - exp(-dt * 6.0))
 	if finished and not _alive_party().is_empty():
 		cam_yaw += dt * 0.25
 	cam_focus = cam_focus.lerp(focus, 1.0 - exp(-dt * 7.0))
 	var back := Vector3(sin(cam_yaw), 0, cos(cam_yaw))
-	var dist := cam_dist + (3.0 if boss_wave else 0.0) + (0.4 if party.size() >= 3 else 0.0) + 1.4 * cam_occ
+	var dist := cam_dist + (3.0 if boss_wave else 0.0) + (0.4 if party.size() >= 3 else 0.0) + 1.4 * cam_occ + cam_pull
 	var pos := cam_focus + back * dist * cos(cam_pitch) + Vector3(0, -sin(cam_pitch) * dist + 1.6 * cam_occ, 0)
 	cam.global_position = pos
 	cam.look_at(cam_focus, Vector3.UP)

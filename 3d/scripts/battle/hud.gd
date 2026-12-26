@@ -575,7 +575,7 @@ func break_banner(e: Node3D) -> void:
 	break_sub.text = "チャンス！　術技%sで畳みかけろ" % ("と連携" if battle.party.size() > 1 else "")
 	break_lbl.text = "BREAK" if battle.calls == null else "総攻撃！"
 	if battle.calls:
-		UiKit.use(break_lbl, UiKit.title_font())
+		UiKit.use(break_lbl, UiKit.title_font(), 84)
 		break_sub.text = "倒れている間に、全員でたたみかけろ"
 	break_t = 2.2
 	hint_t = 0.0
@@ -718,8 +718,8 @@ func strike_end() -> void:
 	var l := root.get_node_or_null("strike_name")
 	if l:
 		var t2 := create_tween()
-		t2.tween_interval(0.6)
-		t2.tween_property(l, "modulate:a", 0.0, 0.3)
+		t2.tween_interval(0.6 if battle.calls == null else 0.1)
+		t2.tween_property(l, "modulate:a", 0.0, 0.3 if battle.calls == null else 0.15)
 		t2.tween_callback(l.queue_free)
 
 func victory() -> void:
