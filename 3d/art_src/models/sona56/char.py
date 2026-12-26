@@ -4,12 +4,18 @@ import numpy as np, hairs, face, wear
 KH=1/1.80; HO=np.array([0,-13,824.]); SC=0.00172; NAME='sona'; HAND=wear.HAND; THIN=('sk_','under','frill','hribbon')
 SZ={'jk':(2048,1024),'face':(1024,1024),'hair':(1024,512),'collar':(1000,250),'collarin':(1000,250),'shirt':(1024,1024),'sleeve1':(700,700),'sleeve-1':(700,700),'sk_f':(640,640),'sk_b':(640,640)}
 Z=dict(head=(800,824,0.3),spine=(642,684,726),knee=(292,362),hip=(560,596),ankle=(62,92),toe=(30,58,40,70),collar=(796,822))
-FACE=dict(ring=.55,grow=3,wsat=36,lid_k=.3,id='sona',skin='#fdd6ba',hue=88,at=(42,92),w=26,h=20,eyes=[[(8,74),(8,146),(71,146),(70.5,100),(61,74)]],rest=[[(0,48),(0,72),(10,72),(10,48)],[(0,10),(0,48),(26,48),(20,12)]],soft=[((48,60,20,12),'#f7a48e',.42),((0,58,8,5),'#f3ac92',.45),((72,92,16,40),'#f0a48c',.35),((0,28,11,4),'#ecaa94',.45)])   # 絵で描いた顔：肌の色、瞳の色相、目の位置、部品がある範囲、ぼかして重ねる赤み
-def sheet(path):
-    sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); import drawnface
-    drawnface.sheet(path,FACE) if drawnface.has(FACE['id']) else face.sheet(path)
+KIT=dict(cx=43,cz=90,up=[(22,86.5),(26.2,94),(33,99.6),(41,101.8),(50,101.4),(58,98.8),(64,95.2)],lo=[(64,95.2),(60.5,86.5),(53,80.2),(44,77.6),(34.5,78.2),(27,81.4),(22,86.5)],
+  shut=[(23,87.5),(30,82.6),(38,80),(47,80),(56,83),(64.5,89.5)],happy=[(23,81.5),(29,89),(37,94),(46,94.4),(55,90.6),(64,83)],hurt=[(24,89.5),(35,86.6),(47,84.4),(64,83)],hurt2=[(27,78),(38,81.6),(50,84),(61,83.5)],
+  brow=[(20,111.5),(31,115.4),(42,116.6),(54,114.8),(66,109.6)],bw=2.,browc='#54434a',bfade=(17,25),ink='#1c1016',wine='#6a2a34',rim='#b8564e',crease='#a0604e',crk=.55,
+  red=((24.5,84,4.5,.6),(62,91.5,5.,.45)),tip=[(67,94.6),(73.5,99.8)],wd=(.7,2.4,3.8,4.8,4.2),drop=(3.4,4.2,3.2,1.8,.6),low=.5,
+  tuft=dict(open=((78,1.2,(10.,4.6),5.8,.16),(71,1.6,(9.,8.),5.2,.18),(61,1.6,(5.6,7.2),3.6,.15)),shut=((78,0,(8.,.2),3.8,-.14),(69,0,(6.6,-4.2),3.4,-.14)),happy=((78,0,(8.2,-1.),3.8,.12),(70,0,(7.8,3.2),3.4,.14))),
+  iris=dict(dark='#07343e',mid='#138a94',light='#56dcd2',glow='#d2fff2',pup='#041c24'),iris_at=(40.5,90,11.6,14.4))   # 目：切れ長で目尻のまつげが太く長い（設定画の寸法）
+FACE=dict(id='sona',skin='#fdd6ba',rest=[[(0,48),(0,72),(8,72),(8,48)],[(0,12),(0,48),(26,48),(20,14)]],soft=[((52,64,18,10),'#ff9c88',.42),((0,62,8,5),'#f3a892',.35),((43,108,24,8),'#f2a692',.24),((43,72,24,6),'#f4a692',.18),((0,28,9,3),'#ea9c88',.4),((0,2,40,10),'#f0b098',.33)],kit=KIT)   # 顔の絵：肌の色、口と鼻のある範囲、ぼかして重ねる赤み
+KINDS={'lash':2.7}
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+def sheet(path): import eyekit; eyekit.face(path,FACE,path[:-len('_faces.png')])
 def parts():
-    face.draw('/tmp/face_s.png'); hairs.tex('/tmp/hair_s.png'); H=hairs.build()
+    face.draw('/tmp/face_s.png'); hairs.tex('/tmp/hair_s.png'); H=hairs.build(KIT)
     for p in H: p.v=p.v*KH+HO; p.ol*=0.8; p.grp='head'
     P=H+wear.build()
     for p in P:
