@@ -74,6 +74,9 @@ def boxframe(c,ax,ay,az,w,h,t,d,mat='gold'):
         if normals(v,f)[4:].sum(0)@az<0: f=[q[::-1] for q in f]
         P.append(Part('buckle',v,f,mat,None,None,0.6))
     return P
+def tones(base,k=(.72,.52,1.22)):
+    """地の色から、しわの (影, 濃い影, 明るい面)。影は少し紫へ寄せる"""
+    c=np.array([int(base[i:i+2],16) for i in (1,3,5)],float); f=lambda m,t:'#%02x%02x%02x'%tuple(int(v) for v in np.clip(c*m+np.array(t),0,255)); return f(k[0],(0,0,3)),f(k[1],(0,0,4)),f(k[2],(2,2,3))
 class Paint:
     """sheet/tube の格子の実寸を使って、世界の太さで線を引く"""
     def __init__(s,grid,base,size=(1024,1024),ss=2):
@@ -90,6 +93,37 @@ class Paint:
             u=(i+.5+rg.uniform(-.25,.25))/n; L=rg.uniform(*ln)*(1 if i%2 else .62); b=rg.uniform(-bend,bend); t=np.linspace(0,1,14); c=u+b*t**1.6
             for k,(ww,ll,off) in enumerate(((w,1.0,0),(w*.38,.78,w*.45))):
                 h=ww*(1-t)**.75; v=v0+d*L*ll*t; q=[(a+off-e,z) for a,e,z in zip(c,h,v)]+[(a+off+e,z) for a,e,z in zip(c[::-1],h[::-1],v[::-1])]; s.poly(q,cs[k])
+    # ---- 服のしわ。cs=(影, 濃い影, 明るい面) は tones(地の色) で作る。縁取りや刺しゅうより先に描く
+    def toward(s,d,v):
+        """高さ v の輪で、向き d（世界の向き）にいちばん出ている所の u。筒の「ひじの内側」などを探す"""
+        r=s.G[int(round(v*(len(s.G)-1)))]; return float(np.argmax((r-r.mean(0))@np.asarray(d,float)))/(r.shape[0]-1)
+    def fold(s,pts,w,cs,side=1,wrap=False):
+        """1本のしわ。pts=UVの通り道、w=いちばん太い所（実寸）。片側はまっすぐな折り目、反対側（side）へふくらみ、両端はとがる"""
+        from facetex import smooth
+        c=np.array(smooth(pts),float); t=np.linspace(0,1,len(c)); lu=np.array([s.LU(v) for v in c[:,1]]); lv=np.array([s.LV(u) for u in c[:,0]%1.0001])
+        d=np.gradient(c,axis=0)*np.stack([lu,lv],1); d/=np.maximum(np.linalg.norm(d,axis=1,keepdims=True),1e-9); n=np.stack([-d[:,1]/lu,d[:,0]/lv],1)*side
+        h=np.interp(t,[0,.22,.55,1],[0,1,.62,0])*w
+        for x in ((-1,0,1) if wrap else (0,)):
+            o=c+np.array([x,0])
+            if len(cs)>2 and cs[2]: s.poly(np.vstack([o,(o-n*h[:,None]*.42)[::-1]]),cs[2])
+            s.poly(np.vstack([o,(o+n*h[:,None])[::-1]]),cs[0]); k=t<.8; g=np.interp(t[k],[0,.2,.8],[0,.45,0])*w; s.poly(np.vstack([o[k],(o[k]+n[k]*g[:,None])[::-1]]),cs[1])
+    def crush(s,u0,v0,n,reach,rise,w,cs,seed=0,tilt=0.):
+        """曲がる所（ひじ・ひざ・腰）のしわ。押された点 (u0,v0) から左右へ扇状に走る。reach=横の長さ(u), rise=上下の開き(v)"""
+        rg=np.random.default_rng(seed)
+        for m in (1,-1):
+            for i in range(n):
+                k=(i+.5)/n*2-1; L=reach*rg.uniform(.6,1.); a=np.array([u0+m*rg.uniform(.0,.05),v0+k*rise*.38]); b=np.array([u0+m*L,v0+k*rise*rg.uniform(.85,1.15)+tilt*m]); c=(a+b)/2+np.array([0,rise*.10*(1 if k>0 else -1)])
+                s.fold([a,c,b],w*rg.uniform(.65,1.),cs,side=m*(1 if k>0 else -1),wrap=True)
+    def hang(s,us,v0,v1,w,cs,seed=0,lean=.0):
+        """吊られた布の長いひだ。us=並べる位置、v0→v1 へ落ちる。長短と折り目の向きを交互に変える"""
+        rg=np.random.default_rng(seed)
+        for i,u in enumerate(us):
+            e=v0+(v1-v0)*((1. if i%2 else .62)*rg.uniform(.9,1.)); d=lean*(u-.5)+rg.uniform(-.008,.008); s.fold([(u,v0),(u+d*.4+rg.uniform(-.006,.006),(v0+e)/2),(u+d,e)],w*rg.uniform(.75,1.),cs,side=1 if i%2 else -1)
+    def bunch(s,v0,v1,n,w,cs,seed=0):
+        """長さが余って溜まる所（袖口の上、すそ）のしわ。互いちがいに斜めへ走る短いしわ"""
+        rg=np.random.default_rng(seed)
+        for i in range(n):
+            u=(i*.382+rg.uniform(-.04,.04))%1; v=v0+(v1-v0)*(i+.5)/n; m=1 if i%2 else -1; L=rg.uniform(.16,.27); r=(v1-v0)*rg.uniform(.10,.2); s.fold([(u,v),(u+m*L*.5,v+r*.75),(u+m*L,v+r*.8)],w*rg.uniform(.7,1.),cs,side=m,wrap=True)
     def line(s,p,w,c=GOLD,taper=False):
         p=np.array(p,float); L=[];R=[]; n=len(p)
         for i in range(n):
@@ -103,8 +137,12 @@ class Paint:
             if 'r' in sides: s.poly([(1,v) for v in vs]+[(1-ww/s.LU(v),v) for v in vs[::-1]],cc)
             if 'b' in sides: s.poly([(u,1) for u in vs]+[(u,1-ww/s.LV(u)) for u in vs[::-1]],cc)
             if 't' in sides: s.poly([(u,0) for u in vs]+[(u,ww/s.LV(u)) for u in vs[::-1]],cc)
-    def loc(s,o,q):   # o=(u,v) からの実寸ずれ q=(右,上)
-        return (o[0]+q[0]/s.LU(o[1]), o[1]-q[1]/s.LV(o[0]))
+    def loc(s,o,q):   # o=(u,v) からの実寸ずれ q=(右,上)。格子の幅が場所で違っても、紋がゆがまないように道のりで測る
+        nv,nu=s.G.shape[:2]; u,v=o; row=s.G[int(round(np.clip(v,0,1)*(nv-1)))]; col=s.G[:,int(round((u%1.0001)*(nu-1)))]
+        def go(l,t,d,avg):
+            c=np.r_[0,np.cumsum(np.linalg.norm(np.diff(l,axis=0),axis=1))]; k=np.linspace(0,1,len(c)); e=np.interp(t,k,c)+d
+            return t+d/avg if c[-1]<1e-6 or not 0<=t<=1 or not 0<=e<=c[-1] else float(np.interp(e,c,k))
+        return go(row,u,q[0],s.LU(v)),go(col,v,-q[1],s.LV(u))
     def fleur(s,o,k=1.0,c=GOLD,flip=1):
         """百合の紋：中央の槍と左右の巻き"""
         g=lambda l:[s.loc(o,(flip*x*k,y*k)) for x,y in l]

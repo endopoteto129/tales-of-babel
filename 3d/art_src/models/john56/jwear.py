@@ -9,6 +9,9 @@ def at(x,z,g): th=SW.thx(lambda q,k:torso(q,k,g),z,abs(x)); p=torso(th*np.sign(x
 def nr(p,z): a=np.arctan2(p[0]/W(z),p[1]/F(z)); return U(np.array([np.sin(a)/W(z)*60,np.cos(a)/F(z)*60,.0]))
 def shirt():
     s=sheet('shirt',lambda u,v:torso(2*np.pi*u+np.pi,770+(478-770)*v),52,40,'shirt',closed=True); q=Paint(s[0].grid,NAVY_,(1024,1024)); vz=lambda z:(770-z)/292; g=lambda l:[q.loc((.5,vz(z)),(x,0)) for x,z in l]
+    cs=tones(NAVY_,NK)
+    for m in (1,-1):
+        for l in ([(20,600),(26,625),(34,655)],[(8,575),(16,600),(22,630)],[(24,690),(34,672),(46,662)],[(20,660),(30,645),(44,640)]): q.fold(g([(m*x,z) for x,z in l]),6,cs,m)
     q.poly(g([(-26,770),(26,770),(27,745),(15,724),(2,708),(-13,726),(-27,745)]),'#fcc795'); q.poly(g([(-26,770),(26,770),(14,752),(0,745),(-14,752)]),'#d6905e'); q.line(g([(-20,742),(-9,737),(-4,730)]),1.2,'#a8603f'); q.line(g([(20,742),(10,737),(5,730)]),1.2,'#a8603f')
     for m in (1,-1): q.line(g([(m*29,748),(m*17,725),(2,706)]),2.2,'#1a1534')
     q.line(g([(2,706),(0,640),(0,560)]),1.4,'#1a1534')
@@ -22,7 +25,10 @@ def buckle(c,n,w,h): n=U(np.array(n,float)); a=U(np.cross([0,0,1.],n)); return b
 def vest():
     P=[]; zt,zb=754,574; gv=5.5
     def f(u,v): z=zt+(zb-zt)*v; a=SW.thx(lambda q,k:torso(q,k,gv),z,EDG(z)); return torso(a+(2*np.pi-2*a)*u,z,gv)
-    s=sheet('vest',f,72,30,'vest','navyin',2.2); P+=s; q=Paint(s[0].grid,BR,(2048,1024)); vz=lambda z:(zt-z)/(zt-zb)
+    s=sheet('vest',f,72,30,'vest','navyin',2.2); P+=s; q=Paint(s[0].grid,BR,(2048,1024)); vz=lambda z:(zt-z)/(zt-zb); cs=tones(BR,(.70,.50,1.22))
+    for m in (0,1):   # 革の胴着：わきと腰だけ
+        f=lambda l:[(1-u,v) if m else (u,v) for u,v in l]; sd=-1 if m else 1
+        for l,w in (([(.23,.34),(.18,.44),(.13,.48)],6),([(.24,.42),(.21,.58),(.17,.66)],6),([(.27,.36),(.32,.48),(.37,.54)],6),([(.26,1),(.27,.88),(.31,.76)],6),([(.38,1),(.385,.88),(.42,.78)],6)): q.fold(f(l),w,cs,sd)
     for m in (0,1):
         d=1 if m==0 else -1; g=lambda l:[q.loc((m,vz(z)),(d*(x-23),0)) for x,z in l]
         q.line(g([(48,672),(37,652),(56,640),(56,574)]),4.2); q.line(g([(56,640),(66,652)]),4.2); q.line(g([(45,684),(53,676),(61,684)]),3.4); q.line(g([(47,712),(37,690),(41,672)]),2.4,'#3a1f1c')
@@ -69,23 +75,23 @@ def skirt():
     P=[]
     def fl(a0,a1,z1a,z1b,nm,g=8,w=22):
         def f(u,v): t=a0+(a1-a0)*u; z=530+(z1a+(z1b-z1a)*u-530)*v; x,y=SK(t,z,g+7*v); return (x,y,z)
-        s=sheet(nm,f,w,16,nm,'strapd',2.8); q=Paint(s[0].grid,BR,(768,512)); q.border(8,'lrb'); 
+        s=sheet(nm,f,w,16,nm,'strapd',2.8); q=Paint(s[0].grid,BR,(768,512)); q.hang((.22,.4,.6,.78),0,.8,7,tones(BR,(.70,.50,1.22)),4); q.border(8,'lrb'); 
         for u in (.12,.88): q.poly([q.loc((u,.88),(3*np.cos(a),3*np.sin(a))) for a in np.linspace(0,6.3,9)],CRM)
         q.save(T+nm+'.png'); return s
     P+=fl(.62,2.75,448,430,'flapl'); P+=fl(-.86,-.36,424,414,'flapr',7,8)
     wv=lambda f,am,k:(lambda u,v:(lambda p:p+U(np.array([p[0],p[1],0])+1e-6)*am*v*np.sin(u*np.pi*k+.8))(f(u,v)))
-    b=wv(pan([[(-66,48,520),(-98,44,400),(-128,34,300),(-150,22,192)],[(-88,-8,520),(-126,-16,400),(-156,-26,320),(-170,-34,236)],[(-34,-70,520),(-56,-86,420),(-60,-94,360),(-42,-92,312)]]),7,6); s=sheet('red_b',b,40,28,'red_b','redd',2.2); q=Paint(s[0].grid,RED_,(1024,1024)); q.border(5.5,'lb'); q.save(T+'red_b.png'); P+=s
-    a=wv(pan([[(-28,66,520),(-46,68,440),(-62,66,380),(-74,64,326)],[(-60,60,520),(-86,62,420),(-108,58,340),(-124,54,288)],[(-86,22,520),(-114,30,420),(-138,32,340),(-148,32,268)]]),4,4); s=sheet('red_a',a,30,26,'red_a','redd',2.2); q=Paint(s[0].grid,RED_,(1024,1024)); q.border(9,'b'); q.border(4.5,'l'); q.fleur(q.loc((.42,1),(0,42)),2.0); q.line([q.loc((.42,1),p) for p in smooth([(-44,8),(-24,26),(0,34),(26,26),(48,8)])],4.5); q.save(T+'red_a.png'); P+=s; return P
+    b=wv(pan([[(-66,48,520),(-98,44,400),(-128,34,300),(-150,22,192)],[(-88,-8,520),(-126,-16,400),(-156,-26,320),(-170,-34,236)],[(-34,-70,520),(-56,-86,420),(-60,-94,360),(-42,-92,312)]]),7,6); s=sheet('red_b',b,40,28,'red_b','redd',2.2); q=Paint(s[0].grid,RED_,(1024,1024)); q.hang((.14,.3,.44,.6,.75,.88),0,.96,10,tones(RED_,(.76,.55,1.16)),5,.05); q.border(5.5,'lb'); q.save(T+'red_b.png'); P+=s
+    a=wv(pan([[(-28,66,520),(-46,68,440),(-62,66,380),(-74,64,326)],[(-60,60,520),(-86,62,420),(-108,58,340),(-124,54,288)],[(-86,22,520),(-114,30,420),(-138,32,340),(-148,32,268)]]),4,4); s=sheet('red_a',a,30,26,'red_a','redd',2.2); q=Paint(s[0].grid,RED_,(1024,1024)); q.hang((.16,.32,.5,.68,.84),0,.92,9,tones(RED_,(.76,.55,1.16)),6,.05); q.border(9,'b'); q.border(4.5,'l'); q.fleur(q.loc((.42,1),(0,42)),2.0); q.line([q.loc((.42,1),p) for p in smooth([(-44,8),(-24,26),(0,34),(26,26),(48,8)])],4.5); q.save(T+'red_a.png'); P+=s; return P
 def pouch(c,n,w,h,d,mt='strap'):
     n=U(np.array(n,float)); a=U(np.cross([0,0,1.],n)); b=np.cross(n,a); c=np.array(c,float); P=box(c,a,b,n,w,h,d,'strap'); P+=box(c+n*(d-1)+b*h*.22,a,b,n,w+3,h*.60,2.6,'orange'); P+=box(c+n*2+b*h*.24,a,b,n,w-2,h*.52,d+3,'strap',None,.0); P+=box(c+n*(d+5)-b*h*.08,a,b,n,8,15,3,'metlit')
     for p in P: p.ctr=c
     return P
+NK=(.62,.40,1.36)   # 紺の布のしわの濃さ
 def leg(m):
     pt=[(m*33,0,505,38,52),(m*38,-2,470,42,54),(m*46,-3,420,42,52),(m*54,-5,370,41,50),(m*63,-9,320,42,51),(m*71,-13,280,46,54),(m*75,-15,250,49,54),(m*76,-16,228,44,49),(m*77,-17,210,37,41),(m*78,-18,196,32,36),(m*78,-18,185,28,31)]
     s=tube('leg%d'%m,pt,'pants%d'%m,34,54,wob=lambda u,v:(.05*np.sin(v*34+np.sin(u*6.28)*2.2)+.03*np.sin(u*6.28*3+v*20))*np.clip((v-.42)/.2,0,1)*np.clip((1-v)/.08,0,1)+.018*np.sin(v*22+u*12)*np.clip((v-.12)/.2,0,1)); q=Paint(s[0].grid,NAVY_,(1024,1024))
-    rg=np.random.default_rng(3)
-    for i in range(20):
-        u=rg.uniform(.06,.94); v=rg.choice([.30,.48,.58,.66,.74,.82,.90])+rg.uniform(-.02,.02); k=rg.uniform(.8,1.5)*(1 if v>.4 else .8); d=rg.choice([-1,1]); q.poly([q.loc((u,v),(x*k*d,y*k)) for x,y in ((-26,9),(-6,8),(26,-9),(4,-5),(-10,0))],'#1d1838')
+    cs=tones(NAVY_,NK); FR=q.toward((0,1,0),.45); BK=q.toward((0,-1,0),.5)
+    q.crush(FR,.06,4,.30,.16,10,cs,21); q.crush(BK,.52,4,.38,.16,10,cs,22); q.crush(FR,.62,3,.26,.10,9,cs,23); q.bunch(.66,.95,10,10,cs,24)
     q.save(T+'pants%d.png'%m); P=s
     X=m*(47 if m<0 else 47); th=np.linspace(0,2*np.pi,41); z=392; p=np.stack([m*50+np.sin(th)*45,-4+np.cos(th)*54,z-6*np.sin(th)*m],1); P+=ribbon('thb',p,np.stack([np.sin(th),np.cos(th),0*th],1),18,3,'strap',.9,True)
     if m>0: P+=pouch((94,-6,368),(1,.12,0),40,46,14); P+=met(boxframe((82,40,392),U(np.array([.62,-.78,0])),(0,0,1),U(np.array([.78,.62,0])),22,24,4,3))
@@ -116,7 +122,7 @@ def boots(m):
     cc=np.array(R((0,28,66))); s=pl(cc[0],cc[1],cc[2],lambda v:(-np.interp(v,[0,.5,1],[17,14,19]),np.interp(v,[0,.5,1],[17,14,19])),.018,'instep',(-20,11),.7,4); P+=s; return P
 def arm(m):
     S=np.array([m*88,-8,706.]); E=np.array([m*143,-12,603.]); Wr=np.array([m*203,-14,492.]); d=U(E-S); e=U(Wr-E); k=lambda t:E+e*t; P=[]
-    s=tube('sleeveu%d'%m,[(*(S-d*22+np.array([-m*14,0,-6])),8,14),(*(S-d*6+np.array([0,0,-4])),23,31),(*(S+d*20),31,39),(*(S+d*60),33,39),(*(S+d*90),32,36),(*(S+d*104),33,37)],'sleeve%d'%m,28,26,wob=lambda u,v:.03*np.sin(v*26+np.sin(u*6.28)*2)*np.clip((v-.4)/.2,0,1),cap=False); q=Paint(s[0].grid,NAVY_,(768,768)); u0=0 if m>0 else .5
+    s=tube('sleeveu%d'%m,[(*(S-d*22+np.array([-m*14,0,-6])),8,14),(*(S-d*6+np.array([0,0,-4])),23,31),(*(S+d*20),31,39),(*(S+d*60),33,39),(*(S+d*90),32,36),(*(S+d*104),33,37)],'sleeve%d'%m,28,26,wob=lambda u,v:.03*np.sin(v*26+np.sin(u*6.28)*2)*np.clip((v-.4)/.2,0,1),cap=False); q=Paint(s[0].grid,NAVY_,(768,768)); cs=tones(NAVY_,NK); q.crush(q.toward((-m,.3,-.5),.5),.40,4,.32,.34,9,cs,25+m); q.crush(q.toward((0,1,0),.9),.86,3,.34,.16,8,cs,28+m); u0=0 if m>0 else .5
     for uu in {u0,u0+1 if m>0 else .5}: q.poly([q.loc((uu,.72),p) for p in ((-16,16),(0,8),(12,22),(6,-8),(-6,-30),(-8,-6))],GOLD)
     q.save(T+'sleeve%d.png'%m); P+=s; s=tube('sleevec%d'%m,[(*(E-e*22),32,36),(*(E-e*18),37,41),(*(E-e*6),38,42),(*(E-e*2),35.5,39),(*(E+e*2),38,41.5),(*(E+e*12),37,40),(*(E+e*16),32,34)],'scuff',28,18); P+=s; q=Paint(s[0].grid,NAVY_,(768,384)); q.line([(u,.12) for u in np.linspace(0,1,30)],4.5); q.line([(u,.55) for u in np.linspace(0,1,30)],2.5); q.save(T+'scuff.png')
     P+=tube('fore%d'%m,[(*k(4),27,30),(*k(26),28,31),(*k(50),26,28.5),(*k(80),21,23),(*k(108),16,18)],'skin',22,16); s=tube('cuffb%d'%m,[(*k(38),27.2,29.8),(*k(41),28.4,31),(*k(60),26,28.4),(*k(92),20.5,22.6)],'wrap',24,14); P+=s; q=Paint(s[0].grid,'#f6e8d2',(768,512))

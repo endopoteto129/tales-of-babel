@@ -261,6 +261,7 @@ func _orbit(h: Humanoid, cam: Camera3D) -> void:
 	h.process_mode = Node.PROCESS_MODE_DISABLED   # 揺れとまばたきを止めて、同じ瞬間を撮る
 	var sk: Skeleton3D = h.find_children("*", "Skeleton3D", true, false)[0]
 	var y := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head"))).origin + Vector3(0, 0.1, 0)
+	if OS.has_environment("LOOKY"): y.y = float(OS.get_environment("LOOKY"))   # 全身を撮るとき、見る高さ（m）
 	if OS.has_environment("HEADONLY"): _head_only(h, sk)   # 首から上だけを残す（下からの角度で体が隠さない）
 	if OS.has_environment("FOV"): cam.fov = float(OS.get_environment("FOV"))
 	var yaws := [0.0, 25.0, 45.0, 65.0, 90.0, 135.0, 180.0, -45.0]

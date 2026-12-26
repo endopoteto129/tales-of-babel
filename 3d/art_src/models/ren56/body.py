@@ -4,6 +4,7 @@ from cloth import *
 from facetex import smooth
 from scipy.ndimage import gaussian_filter
 I=lambda t: interp(t)
+NK=(.62,.40,1.34)   # 紺のしわの濃さ
 T='/tmp/tex_'
 # ---- 胴（シャツ）の断面
 TW=I([(560,64),(600,63),(615,62),(642,60),(680,70),(710,79),(740,88),(757,88),(768,74),(778,52),(786,37),(800,31)])
@@ -27,7 +28,11 @@ def coat():
     def up(u,v):
         z=zt+(zb-zt)*v; a=edge(z); th=a+(2*np.pi-2*a)*u; p=torso(th,z,4.2+1.2*np.sin(v*3.1)); return p
     s=sheet('coat_up',up,72,30,'coatup','red',1.8); P+=s
-    q=Paint(s[0].grid,NAVY,(2048,1024)); q.border(5.5,'lr')
+    q=Paint(s[0].grid,NAVY,(2048,1024)); cs=tones(NAVY,NK)
+    for m in (0,1):   # わきから腰と胸へ、帯の上に溜まるしわ
+        f=lambda l:[(1-u,v) if m else (u,v) for u,v in l]; sd=-1 if m else 1
+        for l,w in (([(.20,.30),(.15,.40),(.07,.46)],7),([(.21,.36),(.17,.52),(.10,.64)],6),([(.03,.97),(.07,.84),(.13,.74)],7),([(.12,.99),(.15,.88),(.20,.80)],6),([(.24,.99),(.25,.86),(.30,.74)],7),([(.29,.32),(.34,.42),(.40,.46)],7),([(.38,.98),(.39,.86),(.44,.76)],6),([(.28,.42),(.31,.56),(.37,.66)],5)): q.fold(f(l),w,cs,sd)
+    q.border(5.5,'lr')
     for m in (0,1):
         f=lambda l:[(1-u,v) if m else (u,v) for u,v in l]
         q.line(f(smooth([(0.085,0.24),(0.10,0.5),(0.125,0.83)])),2.6,GOLD,'both')           # 脇前の切り替え線
@@ -49,7 +54,10 @@ def coat():
             z=616+(hemz(u)-616)*v; vv=(616-z)/370; op=np.clip((465-z)/200,0,1); a=th0-0.07*vv; b=thb-0.24*op**0.9
             th=a+(b-a)*u; x,y=skirt(th,vv,2); return (m*x,y,z)
         s=sheet('coat_skirt%d'%m,sk,54,30,'skirt','red',2.0,out=lambda V:np.stack([V[:,0]*0,V[:,1]*0-5,V[:,2]],1)); P+=s
-    q=Paint(s[0].grid,NAVY,(2048,2048)); q.border(5.5,'lrb')
+    q=Paint(s[0].grid,NAVY,(2048,2048)); cs=tones(NAVY,NK)
+    # 腰から落ちる長いひだ。帯の下で絞られ、裾へ向かって消える
+    for l,w,sd in (([(.10,0),(.095,.25),(.06,.62)],9,1),([(.17,0),(.18,.2),(.165,.45)],7,1),([(.33,0),(.34,.35),(.37,.80)],12,-1),([(.42,0),(.43,.2),(.41,.48)],8,1),([(.52,0),(.525,.4),(.56,.86)],13,-1),([(.62,0),(.615,.22),(.64,.5)],8,-1),([(.80,0),(.81,.35),(.84,.78)],11,-1),([(.90,0),(.89,.2),(.905,.45)],7,1),([(.29,1),(.30,.86),(.315,.66)],8,1),([(.60,1),(.605,.84),(.60,.62)],9,-1),([(.86,1),(.87,.85),(.88,.7)],7,1)): q.fold(l,w,cs,sd)
+    q.border(5.5,'lrb')
     q.line(smooth([(0.20,0.0),(0.17,0.4),(0.13,0.75),(0.10,0.985)]) if 0 else [(0.24,0.02),(0.235,0.985)],3.4)
     q.line(smooth([(0.02,0.42),(0.07,0.62),(0.16,0.82),(0.235,0.95)]),2.8)
     q.line([(0.70,0.02),(0.70,0.985)],3.4)
@@ -96,8 +104,11 @@ def shirt():
     for v in (0.38,0.60,0.80): q.poly([q.loc((0.5,v),p) for p in [(0,5),(2.6,0),(0,-5),(-2.6,0)]],GOLD)
     q.save(T+'shirt.png'); return s
 def leg(m):
-    P=tube('leg%d'%m,[(m*26,-3,616,33,40),(m*28,-3,575,34,40),(m*32,-1,520,33,38),(m*38,1,450,29,33),(m*46,4,385,25.5,29),(m*52,5,330,25,28),(m*57,3,280,26,29),(m*62,3,238,29,31),(m*65,3,212,31,32),(m*66,3,196,27,28),(m*67,3,180,24,25)],'black',26,46,
+    P=tube('leg%d'%m,[(m*26,-3,616,33,40),(m*28,-3,575,34,40),(m*32,-1,520,33,38),(m*38,1,450,29,33),(m*46,4,385,25.5,29),(m*52,5,330,25,28),(m*57,3,280,26,29),(m*62,3,238,29,31),(m*65,3,212,31,32),(m*66,3,196,27,28),(m*67,3,180,24,25)],'pants',26,46,
         wob=lambda u,v:0.035*np.sin(v*46+np.sin(u*6.28)*1.6)*np.clip((v-0.62)/0.15,0,1)+0.02*np.sin(v*24+u*9)*np.clip((v-.3)/.2,0,1)*np.clip((0.7-v)/.1,0,1))
+    if m>0:   # 左右で同じ絵を使う
+        q=Paint(P[0].grid,BLACK,(1024,2048)); cs=tones(BLACK,(.66,.44,1.30)); F=q.toward((0,1,0),.5); B=q.toward((0,-1,0),.55)
+        q.crush(F,.04,3,.24,.13,8,cs,1); q.crush(B,.55,4,.36,.13,9,cs,2); q.crush(F,.60,2,.20,.07,7,cs,3); q.bunch(.70,.93,11,9,cs,4); q.save(T+'pants.png')
     return P
 def boots(m):
     P=[]; X=m*67
@@ -131,12 +142,14 @@ def arm(m):
     P=[]; S=np.array([m*84,-6,752]); E=np.array([m*131,-10,618]); Wr=np.array([m*186,-4,526]); d=U(E-S); e=U(Wr-E)
     # 袖（紺）
     s=tube('sleeve%d'%m,[(*(S+d*0),22,24),(*(S+d*40),20.5,22),(*(S+d*85),18.5,20),(*(S+d*118),18.5,19.5),(*(E+e*2),19,19.5),(*(E+e*16),17,17.5)],'sleeve',22,30,wob=lambda u,v:0.045*np.sin(v*30+np.sin(u*6.28)*2)*np.clip((v-.45)/.2,0,1)); P+=s
-    q=Paint(s[0].grid,NAVY,(512,1024)); q.line([(0.0,0),(0.0,1)],5); q.line([(1.0,0),(1.0,1)],5); q.save(T+'sleeve.png')
+    q=Paint(s[0].grid,NAVY,(768,1024)); cs=tones(NAVY,NK); q.crush(q.toward((0,1,0),.72),.70,4,.34,.20,7,cs,5); q.bunch(.38,.98,8,6,cs,6)
+    q.line([(0.0,0),(0.0,1)],5); q.line([(1.0,0),(1.0,1)],5); q.save(T+'sleeve.png')
     # 半袖の外袖：肩から広がる
     tl=[(*(S-d*20+np.array([-m*16,0,2])),4,8),(*(S-d*16+np.array([-m*11,0,1])),15,22),(*(S-d*4+np.array([-m*4,0,-1])),22,28),(*(S+d*14),25,29.5),(*(S+d*38),30,31),(*(S+d*62),33,33)]
     s=tube('cap%d'%m,tl,'cap%d'%m,26,22,cap=False); P+=s
     g=s[0]; 
-    q=Paint(g.grid,NAVY,(1024,1024)); q.border(5,'b'); q.line([(u,0.86) for u in np.linspace(0,1,30)],1.4)
+    q=Paint(g.grid,NAVY,(1024,1024)); cs=tones(NAVY,NK); q.crush(q.toward((-m,.35,-.4),.6),.52,4,.30,.36,8,cs,7+m); q.gather(.12,1,11,(.18,.42),cs[:2],8,.011)
+    q.border(5,'b'); q.line([(u,0.86) for u in np.linspace(0,1,30)],1.4)
     for u0 in (0.0,1.0) if m>0 else (0.5,): q.fleur((u0,0.80),1.05); 
     if m>0: q.fleur((0.5,2.0),1)
     for u0 in (0.25,0.75): q.line(smooth([(u0-0.02,0.28),(u0,0.55),(u0+0.01,0.94)]),2.4)
@@ -212,37 +225,52 @@ def belts():
 def cape():
     P=[]; BR=np.array([44,56,749.])
     fold=lambda u,k,a,ph=0: a*np.sin(u*np.pi*2*k+ph)
+    def clear(x,y,z,g):   # コートの裾より必ず g だけ外側に置く
+        if z>650: return x,y
+        t=np.arctan2(x,y); sx,sy=skirt(t,max(0,(616-z)/370),g); r=np.hypot(sx,sy)/np.hypot(x,y); k=min(1,(650-z)/40); q=1+max(r-1,0)*k; return x*q,y*q
     # 前に垂れる布：ブローチから膝下まで
     def fr(u,v):
         z0=745+8*u; zh=np.interp(u,[0,0.15,0.5,0.8,1],[306,303,296,286,302]); z=z0+(zh-z0)*v
         x=np.interp(v,[0,0.3,0.65,1],[37,40,58,91])+u*np.interp(v,[0,0.12,0.4,0.75,1],[14,30,52,70,78]); y=np.interp(v,[0,0.15,0.4,1],[54,57,57,88])-u**1.4*np.interp(v,[0,.3,1],[8,22,34])+fold(u,1.7,1.5+7*v,0.7)
+        x,y=clear(x,y,z,13+7*np.clip(1-abs(z-592)/45,0,1))
         return (x,y,z)
     s=sheet('cape_f',fr,34,34,'capef','reddark',1.8,out=lambda V:V*np.array([1,0,1])); P+=s
-    q=Paint(s[0].grid,RED,(1024,2048)); q.border(5.5,'lb'); q.fleur(q.loc((0,1),(36,34)),1.5); q.line([q.loc((0,1),p) for p in smooth([(3,72),(12,34),(34,14),(80,3)])],2.8,GOLD,'both')
+    q=Paint(s[0].grid,RED,(1024,2048)); cs=tones(RED,(.76,.55,1.16)); 
+    for l,w,sd in (([(.30,0),(.33,.35),(.30,.88)],11,-1),([(.62,0),(.66,.4),(.70,.97)],14,-1),([(.12,.04),(.14,.3),(.12,.6)],7,1),([(.86,.1),(.88,.45),(.92,.9)],11,-1),([(.48,1),(.49,.8),(.47,.55)],9,1)): q.fold(l,w,cs,sd)
+    q.border(5.5,'lb'); q.fleur(q.loc((0,1),(36,34)),1.5); q.line([q.loc((0,1),p) for p in smooth([(3,72),(12,34),(34,14),(80,3)])],2.8,GOLD,'both')
     q.save(T+'capef.png')
     def fr2(u,v):   # 上に重なる短い布
         z0=742; zh=np.interp(u,[0,0.4,1],[480,470,432]); z=z0+(zh-z0)*v; k=(745-z)/440
-        x=np.interp(v,[0,1],[50,86])+u*np.interp(v,[0,0.2,0.6,1],[8,26,46,58]); _,y,_=fr(np.clip((x-np.interp(k,[0,.3,.65,1],[37,40,58,91]))/np.interp(k,[0,.12,.4,.75,1],[14,30,52,70,78]),0,1),np.clip(k,0,1)); return (x,y+5+fold(u,1.2,2.5*v),z)
+        x=np.interp(v,[0,1],[50,86])+u*np.interp(v,[0,0.2,0.6,1],[8,26,46,58]); _,y,_=fr(np.clip((x-np.interp(k,[0,.3,.65,1],[37,40,58,91]))/np.interp(k,[0,.12,.4,.75,1],[14,30,52,70,78]),0,1),np.clip(k,0,1)); x,y=clear(x,y+5+fold(u,1.2,2.5*v),z,19+7*np.clip(1-abs(z-592)/45,0,1)); return (x,y,z)
     s=sheet('cape_f2',fr2,22,24,'capef2','reddark',1.6,out=lambda V:V*np.array([1,0,1])); P+=s
-    q=Paint(s[0].grid,RED,(512,1024)); q.border(5.5,'lb'); q.fleur(q.loc((0,1),(20,24)),0.95); q.save(T+'capef2.png')
+    q=Paint(s[0].grid,RED,(512,1024)); cs=tones(RED,(.76,.55,1.16)); 
+    for l,w,sd in (([(.28,0),(.36,.4),(.42,.9)],9,-1),([(.6,0),(.68,.4),(.76,.95)],10,-1),([(.1,.02),(.14,.25),(.16,.55)],6,1)): q.fold(l,w,cs,sd)
+    q.border(5.5,'lb'); q.fleur(q.loc((0,1),(20,24)),0.95); q.save(T+'capef2.png')
     # 肩を包むひだ：ブローチから扇状に広がり、肩を越えて背中へ
     def sh(u,v):   # u: 前の下端→肩の上→背中側, v: ブローチ側→外側
         tip=np.array([np.interp(u,[0,0.2,0.45,0.7,0.85,1],[143,146,134,112,98,66]),np.interp(u,[0,0.2,0.45,0.7,0.85,1],[30,6,-14,-44,-52,-58]),np.interp(u,[0,0.2,0.45,0.7,0.85,1],[664,692,738,770,764,750])])
         r=BR+np.array([4,0,-6+18*u]); mid=(r+tip)/2+np.array([22+8*(1-u),30*(1-u)**0.8+2,12+20*np.sin(np.pi*min(1,u*1.05))])
         p=(1-v)**2*r+2*v*(1-v)*mid+v*v*tip; ff=abs(((u*5.2+0.25*v)%1)-0.5)*2; w=(ff**0.7-0.4)*8.5*np.clip(v*2.2,0,1); return p+w*U(p-np.array([70,-5,715.]))
     s=sheet('cape_s',sh,96,20,'capes','reddark',1.8,out=np.array([70,-10,690.]) if 0 else (lambda V:np.tile([72,-8,700.],(len(V),1)))); P+=s
-    q=Paint(s[0].grid,RED,(1024,512)); q.border(5.5,'l'); q.save(T+'capes.png')
+    q=Paint(s[0].grid,RED,(1024,512)); cs=tones(RED,(.76,.55,1.16))
+    for k in range(6):   # ブローチから扇状に広がるひだの谷
+        u=.06+k*.17; q.fold([(u+.02,.06),(u+.005,.45),(u-.03,.98 if k%2 else .8)],10 if k%2 else 7,cs,1)
+    q.border(5.5,'l'); q.save(T+'capes.png')
     # 外側の縁から腕の上に落ちる布
     def dr(u,v):
         a,b=sh(u*0.72,1.0),None; dn=np.interp(u,[0,0.3,0.6,1],[6,34,70,120])*v; return a+np.array([-3*v+5*np.sin(u*14)*v,-12*v*u,-dn])
     s=sheet('cape_d',dr,30,8,'caped','reddark',1.6,out=lambda V:np.tile([72,-8,690.],(len(V),1))); P+=s
-    q=Paint(s[0].grid,RED,(512,256)); q.border(5.5,'b'); q.save(T+'caped.png')
+    q=Paint(s[0].grid,RED,(512,256))
+    for u in (.1,.3,.47,.68,.86): q.fold([(u,0),(u+.02,.5),(u+.01,1.)],8,cs,1)
+    q.border(5.5,'b'); q.save(T+'caped.png')
     # 背中に垂れる布
     def bk(u,v):   # u: 背骨側→外
         x0=np.interp(u,[0,1],[44,112]); z0=np.interp(u,[0,0.4,0.8,1],[752,768,752,728]); zh=np.interp(u,[0,0.08,0.45,0.75,0.9,1],[356,350,322,280,215,180]); z=z0+(zh-z0)*v
         x=x0+np.interp(v,[0,0.4,1],[0,8,10])*(1-u)+u*np.interp(v,[0,0.15,0.5,0.8,1],[0,18,42,76,92]); y=np.interp(v,[0,0.12,0.5,1],[-47,-58,-74,-122])+u**2*np.interp(v,[0,.5,1],[26,22,44])+fold(u,2.2,1.5+8*v,0.2); return (x,y,z)
     s=sheet('cape_b',bk,44,36,'capeb','reddark',1.8,out=lambda V:V*np.array([1,0,1])+np.array([0,0,0])); P+=s
-    q=Paint(s[0].grid,RED,(1024,2048)); q.border(5.5,'lb'); q.fleur(q.loc((0,1),(38,34)),1.6); q.line([q.loc((0,1),p) for p in smooth([(3,90),(14,40),(40,16),(110,3)])],2.8,GOLD,'both'); q.save(T+'capeb.png')
+    q=Paint(s[0].grid,RED,(1024,2048)); cs=tones(RED,(.76,.55,1.16)); 
+    for l,w,sd in (([(.18,0),(.20,.35),(.17,.85)],11,1),([(.36,0),(.40,.4),(.42,.97)],14,-1),([(.55,0),(.58,.3),(.57,.7)],10,1),([(.74,.02),(.79,.4),(.82,.93)],14,-1),([(.9,.05),(.92,.3),(.93,.6)],8,-1),([(.29,1),(.30,.8),(.28,.58)],9,1),([(.66,1),(.67,.82),(.69,.62)],9,-1)): q.fold(l,w,cs,sd)
+    q.border(5.5,'lb'); q.fleur(q.loc((0,1),(38,34)),1.6); q.line([q.loc((0,1),p) for p in smooth([(3,90),(14,40),(40,16),(110,3)])],2.8,GOLD,'both'); q.save(T+'capeb.png')
     # ブローチ：四方に尖る立体の星（表と背中）
     for c,nz,k in ((BR+np.array([0,7,0]),np.array([0.18,1,0.05]),1.0),(np.array([50,-62,750.]),np.array([0.15,-1,0.05]),1.0)):
         nz=U(nz); ax=U(np.cross([0,0,1],nz)); ay=np.cross(nz,ax); R1,R2=21*k,13.2*k
@@ -279,7 +307,7 @@ def build():
     return [p for _,ps in G for p in ps]
 def mats(R,light):
     t=lambda n,mul='#a197ac',th=0.02:R.toon(n,{'tex':T+n+'.png','mul':mul,'th':th},light); M={}
-    for n in ('coatup','skirt','collar','sleeve','cap1','cap-1','shirt','stand','cuff'): M[n]=t(n)
+    for n in ('coatup','skirt','collar','sleeve','pants','cap1','cap-1','shirt','stand','cuff'): M[n]=t(n)
     for n in ('capef','capef2','capes','caped','capeb','collarin'): M[n]=t(n,'#a07090')
     for n in ('boot','foot'): M[n]=t(n,'#a08898')
     for n,b,s in (('navy',NAVY,'#1c1a2f'),('black',BLACK,'#1c1922'),('red',RED,'#741530'),('reddark','#8a1a30','#5e1230'),('gold',GOLD,'#b8752c'),('goldlit','#ffe09a','#f0b24c'),('gold_flat','#e0a040','#b8752c'),('golddark','#5a3a22','#3c2620'),('strap','#6a4738','#432c2c'),('brown',BROWN,'#3c2828'),('sole','#4a322e','#2e2024'),('skin','#fbd0ac','#dc9c80')): M[n]=R.toon(n,{'base':b,'shade':s,'th':0.02},light)

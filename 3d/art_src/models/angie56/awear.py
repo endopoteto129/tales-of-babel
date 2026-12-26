@@ -22,7 +22,7 @@ def capelet():
     def f(u,v):
         k=2*u-1; sg=np.sign(k) if k else 1; a0=np.interp(v,[0,.25,1],[0.10,0.22,0.74]); a=np.pi-(np.pi-a0)*abs(k)  # u=.5 が背中
         zz=hz(max(a,.3)); z=824+(zz-824)*v; e=v**0.62; rx=26+108*e; yf=24+52*e; yb=-(27+52*e); x,y=sect(sg*a,rx,yf,yb,2.0); w=1+0.03*v*np.sin(a*7); return (x*w,y*w,z)
-    s=sheet('capelet',f,81,22,'capelet','redl',2.4); q=Paint(s[0].grid,NAVY_,(2048,1024)); q.border(9,'lrb')
+    s=sheet('capelet',f,81,22,'capelet','redl',2.4); q=Paint(s[0].grid,NAVY_,(2048,1024)); cs=tones(NAVY_,NK); q.hang((.09,.17,.30,.37,.44,.56,.63,.70,.83,.91),.10,.86,8,cs,3,.05); q.border(9,'lrb')
     for u,k in ((.5,1.35),(.235,1.15),(.765,1.15)): q.fleur(q.loc((u,1),(0,24)),k)
     for m in (0,1):
         o=(m,1); d=1 if m==0 else -1
@@ -50,7 +50,7 @@ def coat():
         for nm,f,am,k,bw in (('lo',fo(lo,9,5),0,0,9),('up',fo(up,7,4),0,0,8)):
             s=sheet('coat_%s%s'%(nm,n),f,40,30,'coat_%s%s'%(nm,n),'redl',2.6,out=lambda V:V*0+np.array([m*20,-20,0])); 
             for p in s: p.sd=m
-            q=Paint(s[0].grid,NAVY_,(1024,1024)); q.border(bw,'lrb'); 
+            q=Paint(s[0].grid,NAVY_,(1024,1024)); cs=tones(NAVY_,NK); q.hang((.13,.25,.40,.55,.70,.85),0,.84,13,cs,5+len(nm),.06); q.border(bw,'lrb'); 
             for uu,d in ((0,1),(1,-1),(.5,1),(.5,-1)):
                 o=(uu,1); 
                 for l,w in (([(16,14),(30,24),(34,44),(26,58)],6.5),([(22,12),(48,16),(62,34),(56,46)],6),([(12,40),(20,56),(14,74)],5)): q.line([q.loc(o,(d*x,y)) for x,y in smooth(l)],w,GOLD,True)
@@ -58,24 +58,27 @@ def coat():
             q.save(T+'coat_%s%s.png'%(nm,n)); P+=s
     # 前で斜めに重なる布（左腰から右下へ）
     f=pan([[(34,62,670),(20,72,600),(-14,86,540),(-60,88,470),(-130,36,448)],[(4,68,670),(-14,72,600),(-44,76,556),(-84,74,506),(-138,26,474)],[(-38,60,670),(-54,54,606),(-74,48,576),(-100,46,540),(-140,14,502)]])
-    s=sheet('coat_wrap',f,16,24,'coat_wrap','redl',2.2); q=Paint(s[0].grid,NAVY_,(512,512)); q.border(8,'lb'); q.save(T+'coat_wrap.png'); P+=s; return P
+    s=sheet('coat_wrap',f,16,24,'coat_wrap','redl',2.2); q=Paint(s[0].grid,NAVY_,(512,512)); q.hang((.25,.5,.75),0,.95,9,tones(NAVY_,NK),7); q.border(8,'lb'); q.save(T+'coat_wrap.png'); P+=s; return P
 def under():
     P=[]; hz=I([(0,518),(.45,506),(.85,452),(1.2,380),(1.7,300),(2.2,250),(2.7,226),(3.1416,216)]); Rr=I([(0,56),(.45,62),(.9,92),(1.3,120),(1.9,150),(2.5,150),(3.1416,146)])
     def f(g,am,k,dz):
         def h(u,v):
             a=2*np.pi*u+np.pi; b=abs((a+np.pi)%(2*np.pi)-np.pi); z1=hz(b)+dz; z=644+(z1-644)*v; w=np.sin(a*k)+.35*np.sin(a*k*2+1); e=v**.85; r=46+(Rr(b)-46)*e+g+am*np.interp(b,[0,.6,1.2],[.45,.6,1])*v**1.1*w; yo=8*(np.cos(a)>0)*np.cos(a)*v; return (np.sin(a)*(r+8),np.cos(a)*r*.98+yo+4,z+am*.5*v*np.cos(a*k+.5))
         return h
-    P+=sheet('ruf1',f(0,15,13,0),233,18,'ruf','lilac',2.0,closed=True); P+=sheet('ruf2',f(-9,11,11,-26),199,14,'creamsh','lilac',2.0,closed=True,ol=.7)
+    P+=sheet('ruf1',f(0,15,13,0),233,18,'ruf','rufin',2.0,closed=True); P+=sheet('ruf2',f(-9,11,11,-26),199,14,'creamsh','rufin',2.0,closed=True,ol=.7)
     q=Paint(P[0].grid,CREAM,(2048,512))   # ひだの谷に藤色の影を描く
     for i in range(13):
         for d,wd,v0,c in ((0,.017,.18,LIL),(.030,.006,.55,'#d9b3cc')): u=((-.25+i)/13+d-.5)%1; q.poly([(u,v0),(u+wd,1),(u-wd,1)],c)
-    q.save(T+'ruf.png'); hz2=I([(1.2,300),(1.7,190),(2.0,150),(2.35,215),(2.7,190),(3.1416,205)])
-    def rd(u,v): a=1.35+(2*np.pi-2.7)*u; b=abs((a+np.pi)%(2*np.pi)-np.pi); z=640+(hz2(b)-640)*v; r=44+72*v**.9+5*v*np.sin(a*9); return (np.sin(a)*r,np.cos(a)*r,z)
-    P+=sheet('redin',rd,48,14,'redl','redd',2.0)
+    q.save(T+'ruf.png')
+    # 内側：横は藤色、背中の中央は紫と赤の裏地（別の布を重ねると、引いた足の太ももが突き抜ける）
+    q=Paint(P[0].grid,'#b48cbc',(1536,512)); D='#7a3f78'; R='#a8305a'
+    for a,b,c in ((-.17,.17,R),(-.105,.105,D)):
+        for o in (0,1): q.poly([(o+a*.55,0),(o+b*.55,0),(o+b,1),(o+a,1)],c)
+    q.hang((.20,.26,.32,.38,.62,.68,.74,.80),.1,.97,13,tones('#b48cbc',(.80,.64,1.)),12); q.hang((.03,.07,.93,.97),.1,.95,11,tones(D,(.74,.55,1.)),13); q.hang((.125,.15,.85,.875),.2,.95,9,tones(R,(.74,.55,1.)),14); q.save(T+'rufin.png')
     # 背中の紫の垂れ布
     def bk(u,v):
         k=2*u-1; w=np.interp(v,[0,.3,.75,1],[12,34,60,68]); z=650+((176+70*abs(k)**1.1)-650)*v; return (k*w,-(46+118*v**.8)+10*k*k*v,z)
-    s=sheet('coat_back',bk,24,30,'coat_back','redl',2.4); q=Paint(s[0].grid,PUR,(1024,1024)); q.border(9,'b'); q.fleur(q.loc((.5,1),(0,62)),3.0); q.poly([q.loc((.5,1),p) for p in ((0,210),(7,184),(0,160),(-7,184))],GOLD); q.save(T+'coat_back.png'); P+=s; return P
+    s=sheet('coat_back',bk,24,30,'coat_back','redl',2.4); q=Paint(s[0].grid,PUR,(1024,1024)); q.hang((.12,.28,.42,.58,.72,.88),0,.95,13,tones(PUR,(.74,.55,1.2)),8); q.border(9,'b'); q.fleur(q.loc((.5,1),(0,62)),3.0); q.poly([q.loc((.5,1),p) for p in ((0,210),(7,184),(0,160),(-7,184))],GOLD); q.save(T+'coat_back.png'); P+=s; return P
 def SK(t,z,g):   # 腰回りの断面（ベルト用）
     k=np.clip((660-z)/110,0,1); x,y=sect(t,W(max(z,650))+g+30*k,F(max(z,650))+g+20*k,B(max(z,650))-g-32*k); return x,y
 def ring(zf,g,wd,nm,mat='brown',trim=True,n=61):
@@ -127,10 +130,11 @@ def boots(m):
     for i in range(len(ys)-1): Fc+=[(i*4+k,i*4+(k+1)%4,i*4+4+(k+1)%4,i*4+4+k) for k in range(4)]
     V=np.array(V); c=V.reshape(-1,4,3).mean(1).repeat(4,0); Fc=Fc if (normals(V,Fc)*(V-c)).sum()>0 else [f[::-1] for f in Fc]; P.append(Part('sole',V,Fc,'gold',None,None,.8))
     P+=tube('heel',[(*R((0,-20,44)),15,12),(*R((0,-21,26)),10,9),(*R((0,-22,8)),8,7.5),(*R((0,-22,0)),8.5,8)],'gold',16,8,ref=(0,1,0)); return P
+NK=(.52,.34,1.55)   # 紺の布のしわの濃さ
 def arm(m):
     S=np.array([m*76,-4,794.]); E=np.array([m*131,-12,690.]); Wr=np.array([m*199,-22,574.]); d=U(E-S); e=U(Wr-E); k=lambda t:E+e*t; P=[]
     P+=tube('sleeveu%d'%m,[(*(S-d*24+np.array([-m*14,2,0])),8,14),(*(S-d*6),21,26),(*(S+d*24),23,27),(*(S+d*44),23,26),(*(S+d*50),20,23)],'navy',26,18,cap=False)
-    s=tube('sleeve%d'%m,[(*(S+d*36),22,25),(*(S+d*70),24,28),(*(E-e*8),29,33),(*k(20),34,37),(*k(44),35,38),(*k(62),28,31),(*k(74),17,20)],'sleeve',34,34,wob=lambda u,v:.04*np.sin(u*6.28*7)*np.clip((v-.6)/.25,0,1)+.03*np.sin(u*6.28*5)*np.clip((.35-v)/.3,0,1)); P+=s; q=Paint(s[0].grid,CREAM,(1024,1024))
+    s=tube('sleeve%d'%m,[(*(S+d*36),22,25),(*(S+d*70),24,28),(*(E-e*8),29,33),(*k(20),34,37),(*k(44),35,38),(*k(62),28,31),(*k(74),17,20)],'sleeve',34,34,wob=lambda u,v:.04*np.sin(u*6.28*7)*np.clip((v-.6)/.25,0,1)+.03*np.sin(u*6.28*5)*np.clip((.35-v)/.3,0,1)); P+=s; q=Paint(s[0].grid,CREAM,(1024,1024)); q.gather(1,-1,15,(.16,.34),('#ecd3cf','#cfa9b6'),9,.013); q.gather(.02,1,13,(.16,.36),('#ecd3cf','#cfa9b6'),10,.013); q.crush(q.toward((0,1,0),.5),.47,3,.30,.18,7,('#ecd3cf','#cfa9b6'),11)
     for u in (0,.25,.5,.75,1):
         g=lambda l:[q.loc((u,.60),p) for p in l]; q.line(g([(0,24),(15,0),(0,-24),(-15,0),(0,24)]),4.6); q.line(g([(0,11),(0,-11)]),3.4)
     for u in np.linspace(.03,.97,9): q.line([(u,1),(u+.01,.93),(u+.005,.86)],2.0,'#c9a3b8',True)
@@ -148,6 +152,6 @@ def build():
     for m in (1,-1): G+=[('leg%d'%m,leg(m)),('boot%d'%m,boots(m)),('arm%d'%m,arm(m))]
     return [p for g,ps in G for p in SW.grp(ps,g)]
 def specs():
-    t=lambda n,mul='#9590b4':{'tex':T+n+'.png','mul':mul,'th':.02}; M={n:t(n) for n in ('bodice','capelet','collar','coat_lol','coat_lor','coat_upl','coat_upr','coat_wrap','boot','cuffb','foot','wcuff')}; M.update({'ruf':t('ruf','#c8a6bc'),'coat_back':t('coat_back','#9a88b0'),'book':t('book','#a08890'),'sleeve1':t('sleeve1','#c8a6bc'),'sleeve-1':t('sleeve-1','#c8a6bc')})
+    t=lambda n,mul='#9590b4':{'tex':T+n+'.png','mul':mul,'th':.02}; M={n:t(n) for n in ('bodice','capelet','collar','coat_lol','coat_lor','coat_upl','coat_upr','coat_wrap','boot','cuffb','foot','wcuff')}; M.update({'ruf':t('ruf','#c8a6bc'),'rufin':t('rufin','#a888b0'),'coat_back':t('coat_back','#9a88b0'),'book':t('book','#a08890'),'sleeve1':t('sleeve1','#c8a6bc'),'sleeve-1':t('sleeve-1','#c8a6bc')})
     for n,b,s in (('navy',NAVY_,'#1c1a3a'),('cream',CREAM,'#cfaec0'),('creamsh','#dcbcc8','#b592b0'),('lilac',LIL,'#8f63a0'),('redl',RED_,'#772048'),('redd','#7c2148','#5a1838'),('brown',BRN,'#4c2c2c'),('strap',BRN,'#4c2c2c'),('leather','#6b3b34','#472626'),('gem','#a63be0','#6a1fa8'),('gemlit','#f3c8ff','#d58af5')): M[n]={'base':b,'shade':s,'th':.02}
     return M

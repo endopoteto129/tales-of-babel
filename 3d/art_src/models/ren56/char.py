@@ -2,7 +2,7 @@
 import os, sys
 import numpy as np, head as H, hair, facetex, renhead, body
 SC=0.00184; HAND=body.HAND; THIN=('cape_','coat_skirt','lining'); NAME='ren'; KINDS={'hairgold':.68,'lash':2.7}
-SZ={'skirt':(1536,1536),'coatup':(2048,1024),'capef':(1000,1700),'capeb':(1000,1700),'capef2':(500,1000),'capes':(1000,500),'collar':(1000,250),'collarin':(1000,250),'face':(1024,1024),'hair':(1024,512),'hairgold':(1024,512)}
+SZ={'pants':(560,1120),'sleeve':(500,700),'cap1':(560,560),'cap-1':(560,560),'skirt':(1536,1536),'coatup':(2048,1024),'capef':(1000,1700),'capeb':(1000,1700),'capef2':(500,1000),'capes':(1000,500),'collar':(1000,250),'collarin':(1000,250),'face':(1024,1024),'hair':(1024,512),'hairgold':(1024,512)}
 Z=dict(head=(792,812,0.3),spine=(638,678,716),knee=(290,360),hip=(575,605),ankle=(62,92),toe=(36,64,40,70),collar=(785,812))
 KIT=dict(cx=41,cz=99,up=[(22,97.),(26.5,101.2),(33,104.2),(41,105.8),(50,106.4),(57.5,106.2),(63.5,104.8)],lo=[(63.5,104.8),(59,98.2),(52,93.8),(43.5,91.2),(34.5,91.4),(27,93.8),(22,97.)],
   shut=[(22.5,97),(29,93.6),(37,91.8),(46,91.8),(55,94.2),(64,99)],happy=[(22.5,93),(29,98.6),(37,102),(46,102),(55,99),(64,93)],hurt=[(23,99.5),(34,97.4),(47,96),(64,95.6)],hurt2=[(26,91),(37,93.4),(50,94.8),(61,95)],
@@ -50,7 +50,8 @@ def weight(p,W,L,t):   # 服ごとの重み。t = rig.py の道具（ss, spineW,
         else: L('Hips',1)
     elif g=='cape':
         if p.name.startswith('cape_b'): t.chainW(V,[c for c in t.CH if c[0].startswith('CapeB')],W)
-        elif p.name.startswith('cape_f'): t.chainW(V,[c for c in t.CH if c[0].startswith('CapeF')],W)
+        elif p.name.startswith('cape_f'):   # 腰から下はコートの裾と一緒に動かす（足を出したとき、裾が前の布を突き抜けない）
+            A=np.zeros_like(W); B=np.zeros_like(W); t.chainW(V,[c for c in t.CH if c[0].startswith('CapeF')],A); t.chainW(V,[c for c in t.CH if c[0].startswith('SkirtL')],B); k=(.96*(1-ss(560,640,z)))[:,None]; W[:]=A*(1-k)+B*k
         elif p.name.startswith('brooch'): L('UpperChest',1)
         else: t.shoulderW(V,W,'Left',0.7*ss(62,125,x))
     elif g=='chains': t.shoulderW(V,W,'Left',0.7*ss(62,125,x)) if x.mean()>30 else t.spineW(z,W)

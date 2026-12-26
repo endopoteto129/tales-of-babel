@@ -129,11 +129,14 @@ S=char.specs(True)
 used=sorted({p.mat for p in P}); SZ=char.SZ
 A=4096; at=Image.new('RGB',(A,A),'#2c2a45'); im=[(n,Image.open(S[n]['tex']).convert('RGB')) for n in used if 'tex' in S[n]]
 im=[(n,i.resize(SZ.get(n,(min(i.width,500),min(i.height,500))),Image.LANCZOS)) for n,i in im]+[(n,Image.new('RGB',(16,16),S[n]['base'])) for n in used if 'tex' not in S[n]]
-im.sort(key=lambda q:-q[1].height); X=Y=h=0; pos={}; g=8
+im.sort(key=lambda q:-max(q[1].size)); pos={}; g=8; free=[(0,0,A,A)]   # 空いた四角の一覧へ、いちばんぴったり収まる所から詰める
 for n,i in im:
-    if X+i.width+2*g>A: X=0; Y+=h; h=0
-    e=Image.fromarray(np.pad(np.array(i),((g,g),(g,g),(0,0)),'edge')); at.paste(e,(X,Y)); pos[n]=(X+g,Y+g,i.width,i.height); X+=e.width; h=max(h,e.height)
-assert Y+h<=A,(Y,h)
+    w,h=i.width+2*g,i.height+2*g; fit=[(min(r[2]-w,r[3]-h),r) for r in free if r[2]>=w and r[3]>=h]; assert fit,('アトラスに入りきらない',n)
+    X,Y=min(fit)[1][:2]; e=Image.fromarray(np.pad(np.array(i),((g,g),(g,g),(0,0)),'edge')); at.paste(e,(X,Y)); pos[n]=(X+g,Y+g,i.width,i.height); cut=[]
+    for a,b,c,d in free:
+        if X>=a+c or X+w<=a or Y>=b+d or Y+h<=b: cut.append((a,b,c,d)); continue
+        cut+=[r for r in ((a,b,X-a,d),(X+w,b,a+c-X-w,d),(a,b,c,Y-b),(a,Y+h,c,b+d-Y-h)) if r[2]>2*g and r[3]>2*g]
+    cut=list(set(cut)); free=[r for r in cut if not any(q!=r and q[0]<=r[0] and q[1]<=r[1] and q[0]+q[2]>=r[0]+r[2] and q[1]+q[3]>=r[1]+r[3] for q in cut)]
 # ---------- 1つのメッシュへ
 KIND={'face':2.0,'skin':1.0,'neckd':1.0,'hair':0.5,'hairdark':0.5,'hairline':0.5,'hairsh':0.69,'hairgold':0.69,'hairb':0.69}   # 0.69=明るさは服と同じまま、線と影だけ髪の扱い
 KIND.update(getattr(char,'KINDS',{}))   # 髪の明るさをキャラごとに変えるとき（shaderのhair_gainに掛かる）

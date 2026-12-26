@@ -18,7 +18,9 @@ def thx(fn,z,x):   # 断面で横位置xになる角度
 def nrm(fn,th,z): a=fn(th+0.02,z)-fn(th-0.02,z); return U(np.array([-a[1],a[0],0.0])*(1 if (-a[1]*np.sin(th)+a[0]*np.cos(th))>0 else -1))
 def skirt(th,v,g=0): return sect(th,60+62*v**0.9+g,56+43*v**0.9+g,-(42+52*v**0.9)-g,2.0)
 def shirt():
-    s=sheet('shirt',lambda u,v: torso(2*np.pi*u+np.pi,806+(640-806)*v,0),52,34,'shirt',closed=True); q=Paint(s[0].grid,CREAM,(1024,1024))
+    s=sheet('shirt',lambda u,v: torso(2*np.pi*u+np.pi,806+(640-806)*v,0),52,34,'shirt',closed=True); q=Paint(s[0].grid,CREAM,(1024,1024)); cs=tones(CREAM,(.86,.74,1.))
+    for m in (1,-1):   # 胸の下と腰のしわ
+        for l,w in (([(.5+m*.030,.60),(.5+m*.075,.50),(.5+m*.135,.44)],6),([(.5+m*.035,.99),(.5+m*.05,.86),(.5+m*.085,.72)],6),([(.5+m*.10,.99),(.5+m*.105,.88),(.5+m*.13,.76)],5),([(.5+m*.02,.10),(.5+m*.06,.17),(.5+m*.12,.20)],5)): q.fold(l,w,cs,m)
     for o in (-6,6): q.line([q.loc((0.5,v),(o,0)) for v in np.linspace(0.1,1,20)],0.8,'#b9a097')
     for m in (1,-1): q.line([q.loc((0.5,v),(m*x,0)) for v,x in smooth([(0.24,20),(0.42,30),(0.6,28),(0.8,18),(1,17)])],0.8,'#b9a097')
     for z in (736,713,703,677,663): v=(806-z)/166; q.poly([q.loc((0.5,v),(2.7*np.cos(t),2.7*np.sin(t))) for t in np.linspace(0,6.28,14)],GOLD)
@@ -36,7 +38,11 @@ def jacket():
     P=[]; zt,zb=798,672; edge=I([(668,42),(700,43),(735,45),(760,44),(778,38),(798,31)])
     def up(u,v):
         k=abs(2*u-1); z=zt+((zb+ (8*k**4)+5*np.sin(np.pi*k)*0)-zt)*v; a=thx(jack,z,edge(z)); th=a+(2*np.pi-2*a)*u; return jack(th,z,0.6*np.sin(v*9+u*5)*v)
-    s=sheet('jk_up',up,72,30,'jk','tealin',1.8); P+=s; q=Paint(s[0].grid,TEAL,(2048,1024)); q.border(5.2,'lrb')
+    s=sheet('jk_up',up,72,30,'jk','tealin',1.8); P+=s; q=Paint(s[0].grid,TEAL,(2048,1024)); cs=tones(TEAL,TK)
+    for m in (0,1):   # わきへ引かれるしわと、裾から上がる短いひだ
+        f=lambda l:[(1-u,v) if m else (u,v) for u,v in l]; sd=-1 if m else 1
+        for l,w in (([(.215,.34),(.16,.44),(.09,.50)],7),([(.225,.42),(.18,.60),(.12,.74)],6),([(.28,.36),(.33,.46),(.40,.52)],7),([(.27,.44),(.30,.62),(.36,.76)],6),([(.16,1),(.17,.86),(.20,.70)],6),([(.41,1),(.405,.86),(.38,.70)],6)): q.fold(f(l),w,cs,sd)
+    q.border(5.2,'lrb')
     for m in (0,1):
         f=lambda l:[(1-u,v) if m else (u,v) for u,v in l]; e=1 if not m else 0; sg=1 if not m else -1
         for o,sx in (((0.0,1.0),1),((0.27,1.0),-1)):   # 裾の角の葉
@@ -97,7 +103,7 @@ def skirts():
     def panel(nm,a0,a1,hem,flp=False):
         def f(u,v):
             v1=v; z=zt+(np.interp(u,[0,.5,1],hem)-zt)*v; a=a0+(a1-a0)*(0.5+(u-0.5)*(0.80+0.20*v)); x,y=skirt(a,np.clip((634-z)/122,0,1.05),2.5+2.0*np.sin(np.pi*u)*v); return (x,y,z)
-        s=sheet('sk_'+nm,f,22,16,'sk_'+nm,'tealin',1.6); q=Paint(s[0].grid,TEAL,(768,768)); q.border(6,'lrb'); q.fleur(q.loc((0.5,1),(0,22)),1.25)
+        s=sheet('sk_'+nm,f,22,16,'sk_'+nm,'tealin',1.6); q=Paint(s[0].grid,TEAL,(768,768)); q.hang((.14,.30,.44,.60,.74,.88),0,.82,7,tones(TEAL,TK),len(nm),.12); q.border(6,'lrb'); q.fleur(q.loc((0.5,1),(0,22)),1.25)
         for m in (1,-1): o=(0,1) if m>0 else (1,1); q.line([q.loc(o,(m*x,y)) for x,y in smooth([(8,9),(14,14),(20,22)])],4,GOLD,True); q.line([q.loc(o,(m*x,y)) for x,y in smooth([(12,10),(20,12),(26,19)])],2.8,GOLD,True)
         q.save(T+'sk_%s.png'%nm); return s
     P+=panel('f',-0.40,0.40,(508,511,508)); P+=panel('b',np.pi-0.44,np.pi+0.44,(522,528,522))
@@ -142,9 +148,13 @@ def pouches():
         c=np.concatenate([p.v for p in ps]).mean(0)
         for p in ps: p.ctr=c   # 1個を1つの塊として動かす
     return sum(P,[])
+TK=(.70,.48,1.26)   # 青緑の布のしわの濃さ
+def PT(p):   # 黒いタイツ：ひざの裏とひざ下、足首に少しだけ寄るしわ
+    q=Paint(p.grid,'#463a40',(768,1536)); cs=tones('#463a40',(.74,.54,1.22)); B=q.toward((0,-1,0),.66)
+    q.crush(B,.66,3,.30,.09,5,cs,11); q.bunch(.86,.99,5,5,cs,13); q.save(T+'tightx.png')
 def leg(m):
     pt=[(m*36,4,630,30,40),(m*46,5,560,38,44),(m*53,6,490,37,43),(m*54.5,3,440,33,39),(m*56,-1,390,27.5,34),(m*58,-6,350,25.5,31),(m*63,-8,325,26,30),(m*71,-11,300,29,30),(m*75,-13,268,29.5,29.5),(m*76,-14,230,25,25),(m*77,-14,205,20,20),(m*78,-14,180,19,19)]
-    P=tube('leg%d'%m,pt,'tights',26,44); a=np.array(pt); from scipy.interpolate import PchipInterpolator as PI; t_=np.r_[0,np.cumsum(np.linalg.norm(np.diff(a[:,:3],axis=0),axis=1))]; o=PI(t_,a)(np.linspace(t_[2],t_[-1],40)); q=np.stack([o[:,0]+m*(o[:,3]+0.9),o[:,1]+5,o[:,2]],1); P+=ribbon('stripe',q,np.tile([m*1.,0,0],(40,1)),6.5,1.4,'gold',0.35); return P
+    P=tube('leg%d'%m,pt,'tightx',26,44); PT(P[0]); a=np.array(pt); from scipy.interpolate import PchipInterpolator as PI; t_=np.r_[0,np.cumsum(np.linalg.norm(np.diff(a[:,:3],axis=0),axis=1))]; o=PI(t_,a)(np.linspace(t_[2],t_[-1],40)); q=np.stack([o[:,0]+m*(o[:,3]+0.9),o[:,1]+5,o[:,2]],1); P+=ribbon('stripe',q,np.tile([m*1.,0,0],(40,1)),6.5,1.4,'gold',0.35); return P
 def lsec(m,z):
     t=np.array([(490,53,6,37,43),(440,54.5,3,33,39),(418,55.3,1,30.5,37),(390,56,-1,27.5,34)])[::-1]; return [np.interp(z,t[:,0],t[:,k]) for k in range(1,5)]
 def thigh():
@@ -192,7 +202,7 @@ def arm(m):
     P=[]; S=np.array([m*72,-20,768.]); E=np.array([m*124,-28,655.]); Wr=np.array([m*170,-26,565.]); d=U(E-S); e=U(Wr-E); L=np.linalg.norm(E-S)
     k=lambda t:S+d*t
     s=tube('sleeve%d'%m,[(*(k(-20)+np.array([-m*17,4,0])),5,12),(*(k(-15)+np.array([-m*11,3,0])),16,25),(*(k(-3)+np.array([-m*3,0,0])),22,31),(*k(18),23.5,31),(*k(44),25,32),(*k(58),28.5,34),(*k(66),27.5,33),(*k(74),22,29),(*k(100),21,28),(*k(L-2),20,27),(*(E+e*8),19,25)],'sleeve%d'%m,30,40,ref=(0,1,0),wob=lambda u,v:0.03*np.sin(v*34+np.sin(u*6.28)*2)*np.clip((v-.6)/.1,0,1),cap=False); P+=s
-    q=Paint(s[0].grid,TEAL,(1024,1024)); o0=0.0 if m>0 else 0.5; us=[0.0,1.0] if m>0 else [0.5]
+    q=Paint(s[0].grid,TEAL,(1024,1024)); cs=tones(TEAL,TK); q.crush(q.toward((0,1,0),.8),.84,4,.36,.20,6.5,cs,14); q.crush(q.toward((-m,.3,-.5),.45),.40,3,.26,.22,6,cs,15); q.gather(.60,1,9,(.08,.16),cs[:2],16,.012); o0=0.0 if m>0 else 0.5; us=[0.0,1.0] if m>0 else [0.5]
     for u in us:
         o=(u,0.36); g=lambda l:[q.loc(o,p) for p in l]; q.line([(u,0.05),(u,0.2)],5); q.line([(u,0.66),(u,1)],5)
         q.poly(g([(0,26),(8,8),(3,2),(-3,2),(-8,8)]),GOLD); q.poly(g([(0,-26),(6,-10),(3,-2),(-3,-2),(-6,-10)]),GOLD)
@@ -210,7 +220,7 @@ def build():
     for m in (1,-1): G+=[('leg%d'%m,leg(m)),('boot%d'%m,boots(m)),('arm%d'%m,arm(m))]
     return [p for g,ps in G for p in grp(ps,g)]
 def specs():
-    t=lambda n,mul='#9c9cb4':{'tex':T+n+'.png','mul':mul,'th':0.02}; M={n:t(n) for n in ('jk','collar','collarin','sleeve1','sleeve-1','sk_f','sk_b','sk_s1l','sk_s1r','sk_s2l','sk_s2r')}
+    t=lambda n,mul='#9c9cb4':{'tex':T+n+'.png','mul':mul,'th':0.02}; M={n:t(n) for n in ('jk','collar','collarin','sleeve1','sleeve-1','sk_f','sk_b','sk_s1l','sk_s1r','sk_s2l','sk_s2r')}; M['tightx']=t('tightx','#a59aa8')
     M.update({'shirt':t('shirt','#d2bdb8'),'boot':t('boot','#a89098'),'foot':t('foot','#a89098'),'holst':t('holst','#a89098')}); M.update({'pch_'+n:t('pch_'+n,'#a89098') for n in 'rlb'})
     for n,b,s in (('teal',TEAL,'#1d3f4d'),('tealin','#234a59','#183543'),('tealsh','#1f4352','#173441'),('cream',CREAM,'#cdb5ac'),('creamsh','#bfa79f','#a38c87'),('strap',LEA,'#33282d'),('leather','#46383c','#30262a'),('black','#40343a','#2c2328'),('tights',TIGHT,'#30272c'),('sole','#372c31','#261d21'),('gold',GOLD,'#a9672a'),('goldlit','#f7c566','#c98334'),('gold_flat',GOLD,'#a9672a'),('golddark','#7a5428','#553a20'),('glow','#35d3dd','#22a9ba'),('white','#fffaf2','#dcc9c0'),('skin','#fdd6ba','#e0a084')): M[n]={'base':b,'shade':s,'th':0.02}
     return M
