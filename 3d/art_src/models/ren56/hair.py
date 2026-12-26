@@ -99,12 +99,12 @@ def curl(w,pts,th=.5,mat='hair',n=22,wide=.55,root=.35):
     V=np.array([p[i]+S_[i]*a*wd[i]+U_[i]*h*wd[i]*th for i in range(n) for a,h in c5]); F=[(i*m+j,i*m+(j+1)%m,(i+1)*m+(j+1)%m,(i+1)*m+j) for i in range(n-1) for j in range(m)]
     if (normals(V,F)*(V-np.repeat(p,m,0))).sum()<0: F=[f[::-1] for f in F]
     N=unit(normals(V,F)*.6+np.repeat(U_,m,0)*.55); P=Part('lock',V,F,mat,skyuv(V),N,1.15); P.olw=np.repeat(np.clip(wd/5,.12,1),m); P.path,P.side,P.up,P.wd,P.th,P.w=p,S_,U_,wd,th,w; return P
-def blade(w,pts,th=.34,mat='hair',under='hairsh',n=24,wide=.5,root=.5,ink=(.28,.62),mass=1.0,k_=.75,ku=.0,horn=.0,gf=None,kd=(0,0,1.)):
+def blade(w,pts,th=.34,mat='hair',under='hairsh',n=24,wide=.5,root=.5,ink=(.28,.62),mass=1.0,k_=.75,ku=.0,horn=.0,gf=None,kd=(0,0,1.),tp=1.6):
     """設定画の髪の描き方に合わせた房。根元は髪全体の面に溶けて線も段差も出ず、毛先だけが離れて線と裏の影色を持つ。[表, 裏] を返す"""
     from scipy.interpolate import CubicSpline
     q=np.array(pts,float); k=np.r_[0,np.cumsum(np.linalg.norm(np.diff(q,axis=0),axis=1)**.7)]; p=CubicSpline(k,q,bc_type='natural')(np.linspace(0,k[-1],200))
     ln=np.r_[0,np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))]; ln/=ln[-1]; t=np.linspace(0,1,n); p=np.stack([np.interp(t,ln,p[:,i]) for i in range(3)],1); ss=lambda a,b,x:(lambda q:q*q*(3-2*q))(np.clip((x-a)/(b-a),0,1))
-    wd=w/2*np.where(t<wide,root+(1-root)*np.sin(t/wide*np.pi/2),1-np.clip((t-wide)/(1-wide),0,1)**1.6); tan=unit(np.gradient(p,axis=0)); gf=gf or (lambda v:unit((v-C)/E**2)); g=gf(p); u=g[0]; S_=[];U_=[]   # gf=外向きを返す関数（結んだ髪は自分の芯から外を向く）
+    wd=w/2*np.where(t<wide,root+(1-root)*np.sin(t/wide*np.pi/2),1-np.clip((t-wide)/(1-wide),0,1)**tp); tan=unit(np.gradient(p,axis=0)); gf=gf or (lambda v:unit((v-C)/E**2)); g=gf(p); u=g[0]; S_=[];U_=[]   # gf=外向きを返す関数（結んだ髪は自分の芯から外を向く）
     for i in range(n): u=unit(u*.55+g[i]*.45*(t[i]<k_)+1e-9); u=unit(u-tan[i]*(u@tan[i])); v=u+np.array(kd)*3*ku*ss(.4,.85,t[i]); v=unit(v-tan[i]*(v@tan[i])); S_.append(np.cross(tan[i],v)); U_.append(v)   # ku=毛先の表を上へ向ける量
     S_,U_=np.array(S_),np.array(U_); m=5; tk=th*(.25+.75*ss(.1,.6,t))*(1+horn*ss(.45,.85,t)); up=[(-1,0),(-.6,.6),(0,.9),(.6,.6),(1,0)]; dn=[(1,0),(.5,-.38),(0,-.5),(-.5,-.38),(-1,0)]; out=[]; own=ss(.35,.85,t)*mass+(1-mass); ol=ss(ink[0],ink[1],t)*np.clip(wd/5,.12,1)
     for c5,mt in ((up,mat),(dn,under or mat)):

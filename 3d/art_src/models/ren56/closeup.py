@@ -2,7 +2,7 @@
 import sys,os; HERE=os.path.dirname(os.path.abspath(__file__)); ID=sys.argv[1]; sys.path[:0]=[f'{HERE}/../{ID}56',HERE,HERE+'/../sona56',HERE+'/../beast56']
 import render as R, head as H, math, bpy
 from PIL import Image
-R.reset(); T=f'/tmp/cu_{ID}_'
+R.reset(); T=f'/tmp/cu_{ID}_{os.getpid()}_'
 if ID=='ren':
     import hair,facetex,renhead; facetex.draw('/tmp/face.png'); hair.tex('/tmp/hair.png'); ps=renhead.head()+hair.build(); SP={'neckd':{'base':'#d08a6c','shade':'#c07c60'},'face':{'tex':'/tmp/face.png','mul':'#dea493','th':-.35},'skin':{'base':'#fbd0ac','shade':'#dc9c80'},'hair':{'tex':'/tmp/hair.png','mul':'#a9a0c0','th':.12},'hairdark':{'base':'#1d1926','shade':'#1d1926'},'hairline':{'base':'#17121f','shade':'#130e1a'},'hairgold':{'base':'#f0b24c','shade':'#b8752c','th':.12}}
 elif ID=='sona':
