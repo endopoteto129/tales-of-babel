@@ -209,6 +209,9 @@ static func _ground_hf(root: Node3D) -> void:
 		m.set_shader_parameter("trail_half", TRAIL_HALF)
 		m.set_shader_parameter("rock_hi", 0.5)
 		m.set_shader_parameter("rock_lo", 0.3)
+		for k in mini(grass_clear.size(), 2):   # 焚き火のまわりと、巨獣の寝床
+			var gc: Array = grass_clear[k]
+			m.set_shader_parameter(["spot_a", "spot_b"][k], Vector4(gc[0].x, gc[0].y, gc[1] * (0.8 if k == 0 else 1.05), 0.8 if k == 0 else 0.3))
 	mi.material_override = m
 	root.add_child(mi)
 
@@ -235,7 +238,10 @@ static func _grass(root: Node3D) -> void:
 		b = b.rotated(Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(), rng.randf_range(0, 0.3))
 		var gx := cos(a) * r
 		var gz := sin(a) * r
-		if not placeable(gx, gz):
+		var bald := not placeable(gx, gz)
+		for z in grass_clear:   # 焚き火のまわりと寝床には生やさない（PC版と同じ）
+			bald = bald or Vector2(gx, gz).distance_to(z[0]) < z[1]
+		if bald:
 			b = b.scaled(Vector3.ZERO)
 		mm.set_instance_transform(i, Transform3D(b, Vector3(gx, h(gx, gz), gz)))
 		mm.set_instance_color(i, Color(rng.randf(), rng.randf(), 0))

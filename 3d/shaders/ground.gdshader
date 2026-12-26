@@ -17,6 +17,8 @@ uniform sampler2D grass_tex : source_color, filter_linear_mipmap_anisotropic, re
 uniform sampler2D path_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float use_paint = 0.0;
+uniform vec4 spot_a = vec4(0.0);   // 踏み荒らした土の広場：x, z, 半径, 敷石の残る割合（半径0なら無し）
+uniform vec4 spot_b = vec4(0.0);
 uniform vec3 stone_gain = vec3(1.0); // ブラウザ版は露出が違うので、石の色だけ明るくして合わせる
 uniform float flags = 1.0;      // 道に残る敷石の多さ（0で土だけ）
 uniform float trail_half = 56.0;
@@ -81,6 +83,10 @@ void fragment() {
 	// フィールド：踏み固められた道の筋（マスクの縁を雑音で崩す）
 	float tm = texture(trail_mask, (wpos.xz + trail_half) / (2.0 * trail_half)).r;
 	pathv = mix(pathv, tm + en * 0.25 * tm, use_trail);
+	float ra = (1.0 - smoothstep(spot_a.z * 0.75, spot_a.z * 1.25, distance(wpos.xz, spot_a.xy) + en * 2.5)) * step(0.01, spot_a.z);
+	float rb = (1.0 - smoothstep(spot_b.z * 0.75, spot_b.z * 1.25, distance(wpos.xz, spot_b.xy) + en * 2.5)) * step(0.01, spot_b.z);
+	pathv = max(pathv, max(ra, rb));
+	float spot_keep = min(mix(1.0, spot_a.w, step(0.3, ra)), mix(1.0, spot_b.w, step(0.3, rb)));
 	float p = smoothstep(0.35, 0.7, pathv + (pn - 0.5) * 0.35);
 	float mott = noise(wpos.xz * 0.6) * 0.6 + noise(wpos.xz * 3.1) * 0.4;
 	vec3 dirt = path_col.rgb * (0.82 + mott * 0.3);
@@ -100,7 +106,7 @@ void fragment() {
 		vec4 fc = flag_cell(fq);
 		float fe = fc.z + (noise(wpos.xz * 6.0) - 0.5) * 0.035;
 		float keep = hash(fc.xy + 23.0) + (noise((fc.xy) * 0.31 + 2.0) - 0.5) * 0.9;
-		float stone = step(1.0 - 0.72 * flags * smoothstep(0.45, 0.95, pathv), keep) * (1.0 - pave);
+		float stone = step(1.0 - 0.72 * flags * spot_keep * smoothstep(0.45, 0.95, pathv), keep) * (1.0 - pave);
 		float px = fwidth(fc.z) + 0.004;
 		float top = smoothstep(0.045, 0.045 + px, fe);
 		float gap2 = smoothstep(0.012, 0.012 + px, fe);
@@ -113,6 +119,17 @@ void fragment() {
 		vec3 joint = mix(vec3(0.17, 0.12, 0.11), g * 0.6, step(0.52, noise(wpos.xz * 0.9 + 13.0)));
 		vec3 st = mix(mix(joint, side, gap2), sc, top) * stone_gain;
 		dirt = mix(dirt, st, stone);
+		// 巨獣の爪あと：3本ひと組の、先細りの深い溝（寝床だけ）
+		vec2 cq = wpos.xz / 3.4;
+		vec2 ci = floor(cq);
+		float ca = 0.6 + (hash(ci + 3.0) - 0.5) * 2.2;
+		vec2 cp = (fract(cq) - 0.5) * 3.4;
+		cp = vec2(cp.x * cos(ca) + cp.y * sin(ca), cp.y * cos(ca) - cp.x * sin(ca));
+		cp.y += cp.x * cp.x * 0.16;
+		float cl = abs(cp.y) < 0.66 ? abs(fract(cp.y / 0.44 + 0.5) - 0.5) * 0.44 : 1.0;
+		float cw = 0.085 * (1.0 - smoothstep(0.3, 1.25, abs(cp.x + 0.2)));
+		float claw = step(cl, cw) * step(0.35, hash(ci + 9.0)) * step(0.5, rb) * (1.0 - stone);   // 敷石の上には付けない
+		dirt = mix(dirt, vec3(0.15, 0.10, 0.085), claw);
 		// 縁の草：土の上に草の面がくっきり食い込む
 		float over = pathv + (noise(wpos.xz * 1.1) - 0.5) * 0.35 + (noise(wpos.xz * 5.0) - 0.5) * 0.18;
 		p = smoothstep(0.50, 0.54, over);
@@ -144,11 +161,11 @@ void fragment() {
 	rock = mix(rock, g * 0.75, smoothstep(0.62, 0.8, noise(wpos.xz * 0.7 + 11.0)) * 0.55);
 	if (use_paint > 0.5) {
 		// 斜面は横から貼る（x と z のどちらに向いているかで切り替え）
-		vec3 rx = texture(rock_tex, vec2(wpos.z, wpos.y) / 4.0).rgb;
-		vec3 rz = texture(rock_tex, vec2(wpos.x, wpos.y) / 4.0).rgb;
+		vec3 rx = texture(rock_tex, vec2(wpos.z, wpos.y) / 7.5).rgb;
+		vec3 rz = texture(rock_tex, vec2(wpos.x, wpos.y) / 7.5).rgb;
 		float bx = smoothstep(0.3, 0.7, abs(normalize(cross(dFdx(wpos), dFdy(wpos))).x));
 		rock = mix(rz, rx, step(0.5, bx));
-		rock = mix(vec3(0.15, 0.11, 0.13), mix(vec3(0.34, 0.26, 0.19), vec3(0.52, 0.40, 0.25), smoothstep(0.62, 0.70, rock.g)), smoothstep(0.28, 0.40, rock.r)) * stone_gain;
+		rock = mix(vec3(0.15, 0.11, 0.13), mix(vec3(0.36, 0.26, 0.17), vec3(0.54, 0.395, 0.225), smoothstep(0.62, 0.70, rock.g)), smoothstep(0.28, 0.40, rock.r)) * stone_gain;
 	}
 	// 岩棚：高さ0.7mごとの段に、上面は明るく下端は暗い帯（地層の段差に見せる）
 	float ly = wpos.y * 1.45 + noise(wpos.xz * 0.5) * 0.6;
