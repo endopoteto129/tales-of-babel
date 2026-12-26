@@ -1,0 +1,14 @@
+g01: LEVEL, straight front.
+g02: LEVEL, three-quarter front. The head is turned 45 degrees and faces the LEFT edge of the picture; we see his own left ear.
+g03: LEVEL, exact side profile facing the LEFT edge of the picture; his own left ear.
+g04: LEVEL, three-quarter BACK. Mostly the back of the head, only the cheek edge visible at the left. No eyes, no nose.
+g05: LEVEL, exact BACK of the head. No face visible at all.
+g06: LEVEL, exact side profile facing the RIGHT edge of the picture; his own right ear.
+g07: LEVEL, three-quarter front. The head is turned 45 degrees and faces the RIGHT edge of the picture; we see his own right ear.
+g08: HIGH ANGLE, camera 35 degrees ABOVE, front. The top of the head and its hair flow fill the upper half; the face is foreshortened, forehead large, chin small.
+g09: HIGH ANGLE, camera 35 degrees ABOVE, three-quarter front facing the LEFT edge. The top of the head is clearly visible.
+g10: HIGH ANGLE, camera 35 degrees ABOVE, side view facing the LEFT edge. The top of the head is clearly visible.
+g11: LOW ANGLE, camera 30 degrees BELOW, front. The flat underside of the jaw and the nostril side of the nose are visible; the top of the head is hidden.
+g12: LOW ANGLE, camera 30 degrees BELOW, three-quarter front facing the LEFT edge. The underside of the jaw is visible.
+g13: LOW ANGLE, camera 30 degrees BELOW, side view facing the LEFT edge. The underside of the jaw is visible.
+g14: HIGH ANGLE, camera 35 degrees ABOVE, from BEHIND. The crown and the back of the hair fill the picture. No face visible at all.

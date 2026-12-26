@@ -1,0 +1,10 @@
+Use your built-in image generation tool (do NOT draw with code). Generate exactly ONE square image containing exactly ONE head. No grid, no body, no clothes, no collar, no text, no border.
+
+This is a repaint of image 1. Image 1 is a rough 3D render of a man's HEAD ONLY; it defines the camera. Keep the same camera: same direction the head faces, same camera height (seen from above / level / seen from below), same scale and position in the frame, same position of eyes, nose, mouth, ear, chin. The camera for this image is:
+>>> {VIEW}
+
+Image 2 (4 heads) shows the correct finished look: this exact man, this exact hair, this quality. Image 3 (row of 5 heads) is the original approved design of the same head; follow it for left/right placement of the locks and for the back of the head.
+
+Fix these faults of image 1 instead of copying them: hair that looks like roof tiles or patches, broken hairline, small stray bits. The hair must be large thick tapered locks that start at the hairline and crown, flow backward over the skull, overlap in long S-curves, and flick outward only at the tips. Dark brown shorter layer at the nape and sideburns. One long forelock falls on HIS OWN RIGHT side of the forehead; a tuft springs up and forward from the top of the forehead.
+Face: adult man, thick straight dark eyebrows, narrow green eyes, straight nose, square jaw, thick bare skin-coloured neck cut off cleanly at the bottom. Neutral closed mouth.
+Orthographic (no perspective distortion). Clean cel shading with 2 tones and clear dark outlines. Light from the upper left of the picture. Plain flat light grey background.
