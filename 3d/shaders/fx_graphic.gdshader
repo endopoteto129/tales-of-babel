@@ -25,8 +25,14 @@ void fragment() {
 	float core_at = 0.45;    // ここより内側は生成り色
 	float ink_w = 0.07;
 	if (shape == 1) {
-		// 雲形：もこもこした縁の円
-		v = 0.98 * alpha - 0.13 * alpha * pow(1.0 - abs(sin(ang * 3.0 + seed * 6.0)), 2.0) - r;   // 小さくなっても玉のまま（花の形に見せない）
+		// 土煙：大きさの違う丸を4つ重ねた、こんもりした雲。小さくなる時も丸どうしは離さない（泡に見せない）
+		v = -9.0;
+		for (int i = 0; i < 4; i++) {
+			float h = hash(float(i) + floor(seed * 60.0));
+			float q = 1.5708 * (float(i) + h * 0.7) + seed * 6.0;
+			vec2 o = vec2(cos(q), sin(q) * 0.75) * (0.34 + 0.12 * h) * (0.25 + 0.75 * alpha);
+			v = max(v, (0.40 + 0.16 * h) * alpha - length(p - o));
+		}
 	} else if (shape == 2) {
 		float wd = 0.14 * alpha * thick;
 		v = (wd - abs(r - 0.99 + 0.13 * thick)) * 4.0 / thick;
@@ -107,7 +113,18 @@ void fragment() {
 	base = clamp(mix(vec3(lum), base, 1.35), 0.0, 1.0);
 	vec3 c = mix(INK, base, cut(v - ink_w));
 	c = mix(c, CREAM * 1.12, cut(v - core_at));
-	if (shape == 1) { c = mix(base * vec3(0.80, 0.76, 0.80), mix(base, CREAM, 0.35), cut(min(v - 0.05, 0.70 - length(p - vec2(-0.12, -0.24)) - e))); }
+	if (shape == 1) {
+		// 上から光が当たる2段の明暗。もとの色のまま塗る（鮮やかにすると黄色い玉に見える）
+		vec3 d = color.rgb / mx;
+		float lit = -9.0;
+		for (int i = 0; i < 4; i++) {
+			float h = hash(float(i) + floor(seed * 60.0));
+			float q = 1.5708 * (float(i) + h * 0.7) + seed * 6.0;
+			vec2 o = vec2(cos(q), sin(q) * 0.75) * (0.34 + 0.12 * h) * (0.25 + 0.75 * alpha) + vec2(-0.08, -0.15);
+			lit = max(lit, (0.36 + 0.14 * h) * alpha - length(p - o));
+		}
+		c = mix(d * vec3(0.74, 0.66, 0.68), mix(d, CREAM, 0.35), cut(lit));
+	}
 	ALBEDO = c;
 	// カメラ直前のエフェクトは画面をふさぐので消す
 	ALPHA = mask * smoothstep(1.2, 3.0, -VERTEX.z);

@@ -187,6 +187,48 @@ static func fire_pillar(pos: Vector3, radius := 2.0, height := 6.0, dur := 0.8) 
 	rise_sparks(pos, Color(1.0, 0.6, 0.25), 14)
 	dust(pos, radius * 0.8)
 
+# 飛ぶ火の玉の見た目。頭の半径 r。-Z が進む向き
+const _FIREBALL := preload("res://shaders/fireball.gdshader")
+static func fireball(r := 0.44) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var q := _quad(Vector2(2.0, 3.0) * r)
+	q.center_offset = Vector3(0, r * 0.5, 0)   # 頭の中心を原点に置く
+	mi.mesh = q
+	var m := ShaderMaterial.new()
+	m.shader = _FIREBALL
+	m.set_shader_parameter("seed", randf() * 10.0)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.custom_aabb = AABB(Vector3.ONE * -r * 3.0, Vector3.ONE * r * 6.0)   # 向きをシェーダーで変えるので、広めに取る
+	return mi
+
+# 火の粉：小さな炎が後ろへ流れ、上へ昇りながら燃え尽きる
+static func ember(pos: Vector3, dir: Vector3, r := 0.13, spd := 0.7, dur := 0.28) -> void:
+	var mi := fireball(r * randf_range(0.7, 1.3))
+	_add(mi)
+	if not mi.is_inside_tree():
+		mi.free()
+		return
+	var j := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1))
+	mi.global_position = pos + j * 0.16
+	var to := mi.global_position + (dir + j * 0.35).normalized() * spd + Vector3(0, 0.25, 0)
+	mi.look_at(to, Vector3.UP if absf((to - mi.global_position).normalized().y) < 0.95 else Vector3.RIGHT)
+	var m: ShaderMaterial = mi.material_override
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "global_position", to, dur).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.parallel().tween_method(func(v): m.set_shader_parameter("fade", v), 0.0, 1.0, dur).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_callback(mi.queue_free)
+
+# 火の玉が当たった時：炎が四方へはじける
+static func fire_hit(pos: Vector3, dir: Vector3) -> void:
+	burst(pos, Color(1.0, 0.45, 0.15), 1.1, 0.2)
+	var side := dir.cross(Vector3.UP).normalized()
+	if side.length() < 0.5:
+		side = Vector3.RIGHT
+	for i in 7:
+		var a := TAU * i / 7.0 + randf_range(-0.3, 0.3)
+		ember(pos, (side * cos(a) + Vector3.UP * sin(a) - dir * 0.35).normalized(), 0.22, randf_range(0.7, 1.2), 0.34)
+
 static func sparks(pos: Vector3, color: Color, n := 8, spd := 6.0) -> void:
 	for i in n:
 		var mi := MeshInstance3D.new()
@@ -283,7 +325,7 @@ static func circle(pos: Vector3, color: Color, size := 2.0, dur := 0.6) -> MeshI
 
 # 土煙：地面に広がる茶色い円と、舞い上がる粒
 static func dust(pos: Vector3, size := 1.0) -> void:
-	var col := Color(0.93, 0.80, 0.60)
+	var col := Color(0.90, 0.80, 0.68)
 	ring(pos, col, size * 3.0, 0.45)
 	# 大きな土煙は、玉を大きくせず数を増やして輪の上に並べる（画面をふさがない）
 	var ball: float = minf(size, 1.0)
