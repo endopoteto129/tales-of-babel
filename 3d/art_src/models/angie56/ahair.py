@@ -122,7 +122,7 @@ def build():
     C_=brim()+crown()+flower()
     for p in P+C_: p.grp='head'
     return P+h+S+C_+braid()
-def tex(path): HB.cleantex(path,'#c95e70','#8a3c5a','#5e2440','#d6737e','#e89a98','#8a3c5a',tipd=.7)
+def tex(path): HB.cleantex(path,'#c95e70','#8a3c5a','#5e2440','#cf6674','#e08c8e','#8a3c5a',tipd=.7)
 SPEC={'lash':{'base':'#200e18','shade':'#200e18','th':-.35},'neckd':{'base':'#c98a70','shade':'#b97860'},'gold_flat':{'base':'#eaa63e','shade':'#a9672a','th':0.02},'hair':{'tex':'/tmp/ag_hair.png','mul':'#b06884','th':0.10},'hairsh':{'base':'#a8385a','shade':'#7c2850','th':0.15},'hairdark':{'base':'#6e2448','shade':'#5a1c3e'},'hairline':{'base':'#8c2a4c','shade':'#7a2246'},
  'brim':{'tex':'/tmp/ag_brim.png','mul':'#9590b4','th':0.02},'brimin':{'tex':'/tmp/ag_brimin.png','mul':'#9a88b0','th':0.02},'crown':{'tex':'/tmp/ag_crown.png','mul':'#9590b4','th':0.02},'petal':{'base':'#fff4e2','shade':'#e2c3b4','th':0.05},
  'bowr':{'base':'#b03058','shade':'#7c2148','th':0.02},'redl':{'base':'#b03058','shade':'#7c2148','th':0.02},'gold':{'base':'#eaa63e','shade':'#a9672a','th':0.02},'goldlit':{'base':'#f7c566','shade':'#c98334','th':0.02},'goldd':{'base':'#b8702c','shade':'#8a4f24','th':0.02},'black':{'base':'#2b2850','shade':'#1c1a3a','th':0.02},'skin':{'base':'#fdd6ba','shade':'#e0a084','th':0.02},'face':{'tex':'/tmp/ag_face.png','mul':'#e2a88f','th':-0.35}}

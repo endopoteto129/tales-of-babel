@@ -109,7 +109,7 @@ def face(path,F,base):
     import drawnface as D, faceshade as FS
     o=Image.new('RGB',(3200,2560)); sk=D.rgb(F['skin'])
     for i in range(8):
-        a,_=D.norm(F['id'],i,F['skin']); d=np.abs(a-sk).max(-1); f=D.paint(sk+(a-sk)*(np.clip((d-5)/12,0,1)*D.mask(F['rest'],5))[...,None],F); im=Image.fromarray(np.clip(f,0,255).astype('uint8')).crop((D.N//2-400,0,D.N//2+400,D.N)); o.paste(FS.on(im),((i%4)*800,(i//4)*1280))
+        a,_=D.norm(F['id'],i,F['skin']); d=np.abs(a-sk).max(-1); f=D.paint(sk+(a-sk)*(np.clip((d-5)/12,0,1)*D.mask(F.get('rest%d'%i,F['rest']),5))[...,None],F); im=Image.fromarray(np.clip(f,0,255).astype('uint8')).crop((D.N//2-400,0,D.N//2+400,D.N)); o.paste(FS.on(im),((i%4)*800,(i//4)*1280))
     o.save(path); sheets(base,{**F.get('kit',{}),'tufts':0})
 if __name__=='__main__':
     import sys; sys.path.insert(0,'.'); b=sys.argv[1]; K_=__import__('char').KIT if len(sys.argv)>2 else {}; ax,az,ar,ah=K_.get('iris_at',(42.5,87.5,12.5,16)); sheets(b,K_); A,B,I=[Image.open(b+s) for s in ('_eyew.png','_eyel.png','_eyei.png')]; w,h=A.size; bg=Image.new('RGBA',A.size,'#fdd9c0'); ir=Image.new('RGBA',A.size); 

@@ -109,7 +109,7 @@ def build():
             if p.side[m][2]>0: u=1-u
             k=rv.integers(4); p.uv=np.stack([np.tile((u+k)/4,n),1-np.repeat(np.linspace(.035,.99,n),5)],1)
         elif p.name=='cap': p.uv=np.full((len(p.v),2),(.05,.5))
-    FS.bake(h,path='/tmp/jo_face.png',tint=(.95,.82,.75),dz=-6.,soft=8,fade=(56,78)); hd=H.head(); P_=jaw(hd)+H.ears()+h
+    FS.bake(h,path='/tmp/jo_face.png',tint=(.93,.70,.60),dz=-9.,soft=4,fade=(56,78)); hd=H.head(); P_=jaw(hd)+H.ears()+h
     if KIT: import eyekit; P_+=eyekit.lash(hd,KIT)
     for p in P_: p.grp='head'
     return P_
