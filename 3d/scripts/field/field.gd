@@ -455,6 +455,8 @@ func _bark() -> StandardMaterial3D:
 
 # 草を生やさない輪に、土の色をやわらかく落とす（キャラはレイヤー2なので映り込まない）
 func _dirt(parent: Node3D, size: float, alpha := 1.0) -> void:
+	if Arena.trail.is_valid():
+		return   # 道のある層では、地面のシェーダーが土の広場を描く（spot_a / spot_b）
 	var dirt := Decal.new()
 	dirt.size = Vector3(size, 0.6, size)   # 高くすると、箱に入った草や人の顔まで土色にかすむ
 	var gt := GradientTexture2D.new()
@@ -926,7 +928,7 @@ func _chest(parent: Node3D, id: String) -> void:
 		var beam := MeshInstance3D.new()
 		beam.name = "beam"
 		var cy := CylinderMesh.new()
-		cy.top_radius = 0.18; cy.bottom_radius = 0.75; cy.height = 9.0
+		cy.top_radius = 0.10; cy.bottom_radius = 0.5; cy.height = 9.0
 		cy.cap_top = false; cy.cap_bottom = false
 		beam.mesh = cy
 		beam.position = Vector3(0, 4.6, 0)
@@ -937,10 +939,10 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 void fragment() {
 	float v = UV.y;   // 0 = 上, 1 = 下
 	float fade = smoothstep(0.0, 0.85, v) * (1.0 - smoothstep(0.93, 1.0, v));
-	float rim = pow(clamp(1.0 - abs(dot(NORMAL, VIEW)), 0.0, 1.0), 1.5);
+	float core = pow(abs(dot(normalize(NORMAL.xz), normalize(VIEW.xz))), 2.5);   // 芯だけ明るく、縁は消す（筒に見せない）
 	float flick = 0.85 + 0.15 * sin(TIME * 2.4 + v * 9.0);
-	float far = smoothstep(6.0, 25.0, length(VERTEX));   // 遠いほど明るく（近くではまぶしくしない）
-	ALBEDO = vec3(1.0, 0.7, 0.3) * mix(0.5, 1.3, far) * fade * (0.35 + rim) * flick;
+	float far = smoothstep(7.0, 20.0, length(VERTEX));   // 遠くの目印。近くでは消す
+	ALBEDO = vec3(1.0, 0.7, 0.3) * 1.2 * far * fade * core * flick;
 }"""
 		var bm := ShaderMaterial.new()
 		bm.shader = bsh
@@ -1380,8 +1382,10 @@ func _camera(delta: float) -> void:
 		if a.begins_with("--look="):
 			look = a.substr(7)
 	if look != "":
-		# 確認用の固定カメラ：--look=x,y,z,lx,ly,lz
+		# 確認用の固定カメラ：--look=x,y,z,lx,ly,lz。4つなら x,z,lx,lz で、高さは地面から目の高さに合わせる
 		var v := look.split_floats(",")
+		if v.size() == 4:
+			v = PackedFloat64Array([v[0], Terrain.ground(v[0], v[1]) + 2.6, v[1], v[2], Terrain.ground(v[2], v[3]) + 1.2, v[3]])
 		cam.global_position = Vector3(v[0], v[1], v[2])
 		cam.look_at(Vector3(v[3], v[4], v[5]), Vector3.UP)
 		return
