@@ -9,8 +9,7 @@ uniform sampler2D atlas : source_color, filter_linear_mipmap;
 uniform float hair_tint = 0.0;   // 0より大きいと、髪の線を黒でなく髪色を濃くした色で引く（値=髪色に掛ける明るさ）
 varying flat float skin;
 varying flat float hair;
-uniform float near_min = 0.0;   // 透かしても残す濃さ（敵の予備動作が読めるように）
-uniform float near_cut = 0.0;
+#include "res://shaders/see_through.gdshaderinc"
 instance uniform vec3 head_up : instance_index(1) = vec3(0.0, 1.0, 0.0);
 instance uniform vec3 head_fwd : instance_index(2) = vec3(0.0, 0.0, 1.0);
 uniform float face_level = 0.8;   // 上や下から見たとき、顔の丸みで目がつり上がる（たれる）ぶんを戻す割合
@@ -39,11 +38,8 @@ void vertex() {
 
 void fragment() {
 	// カメラが大きな敵の中へ入ったとき、すぐ前の面を網目状に抜いて視界を残す（near_cut=0 で無効）
-	if (near_cut > 3.0) discard;   // 体を透かしている間は線を消す（体の裏側の線が網目から黒く見えるため）
-	if (near_cut > 0.0) {
-		float nd = max(smoothstep(near_cut * 0.5, near_cut, -VERTEX.z), near_min * smoothstep(1.2, 2.4, -VERTEX.z));
-		vec2 bp = mod(floor(FRAGCOORD.xy), 2.0);   // 2x2の規則的な網目：半分透かすとき市松になり、ざらつかない
-		if (nd < (bp.x == bp.y ? 0.125 : 0.625) + bp.y * 0.25) discard;
+	if (near_cut > 0.0 || hole_on > 0.01) {
+		if (see_density(VERTEX, VIEW_MATRIX, PROJECTION_MATRIX) < 0.75) discard;   // 抜いた所は線も消す（体の裏側の線が網目から黒く見えるため）
 	}
 	vec3 c = mix(color.rgb, skin_line.rgb, skin);
 	if (hair > 0.5) { vec3 h = texture(atlas, UV).rgb; c = mix(vec3(dot(h, vec3(0.33))), h, 1.35) * hair_tint + color.rgb * 0.5; }

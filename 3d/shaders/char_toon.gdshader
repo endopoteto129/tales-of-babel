@@ -15,8 +15,7 @@ varying flat float th;
 varying flat float kind;
 varying vec3 sh;
 
-uniform float near_min = 0.0;   // 透かしても残す濃さ（敵の予備動作が読めるように）
-uniform float near_cut = 0.0;
+#include "res://shaders/see_through.gdshaderinc"
 instance uniform vec3 head_up : instance_index(1) = vec3(0.0, 1.0, 0.0);
 instance uniform vec3 head_fwd : instance_index(2) = vec3(0.0, 0.0, 1.0);
 uniform float face_level = 0.8;   // 上や下から見たとき、顔の丸みで目がつり上がる（たれる）ぶんを戻す割合
@@ -43,10 +42,10 @@ void vertex() {
 
 void fragment() {
 	// カメラが大きな敵の中へ入ったとき、すぐ前の面を網目状に抜いて視界を残す（near_cut=0 で無効）
-	if (near_cut > 0.0) {
-		float nd = max(smoothstep(near_cut * 0.5, near_cut, -VERTEX.z), near_min * smoothstep(1.2, 2.4, -VERTEX.z));
-		vec2 bp = mod(floor(FRAGCOORD.xy), 2.0);   // 2x2の規則的な網目：半分透かすとき市松になり、ざらつかない
-		if (nd < (bp.x == bp.y ? 0.125 : 0.625) + bp.y * 0.25) discard;
+	float nd = 1.0;
+	if (near_cut > 0.0 || hole_on > 0.01) {
+		nd = see_density(VERTEX, VIEW_MATRIX, PROJECTION_MATRIX);
+		if (see_cut(nd, FRAGCOORD.xy)) discard;
 	}
 	// ゲームの光は設定画の「明るい面=元の色」より強いので、種類ごとに元の色を抑える
 	vec3 c;
@@ -57,7 +56,7 @@ void fragment() {
 		if (m > 0.0) c = mix(c, texture(faces, (vec2(0.572, fu.y) + cell) / vec2(4.0, 2.0)).rgb, m);
 	} else c = texture(atlas, UV).rgb;
 	ALBEDO = kind > 0.7 ? pow(c, vec3(1.2)) * skin_gain : c * (kind > 0.3 ? hair_gain * kind * 2.0 : cloth_gain);
-	ROUGHNESS = near_cut > 3.0 ? 0.97 : 1.0;   // 透かしている間は仕上げの輪郭線を引かない（網目の縁が全部黒くなるため）
+	ROUGHNESS = nd < 0.99 ? 0.97 : 1.0;   // 透かしている間は仕上げの輪郭線を引かない（網目の縁が全部黒くなるため）
 	SPECULAR = 0.0;
 	// 髪：丸みの縁へ向かう面を一段濃くして、房のかたまりが平らに見えないようにする
 	if (kind > 0.3 && kind < 0.7) ALBEDO *= mix(vec3(1.0), mix(sh, vec3(1.0), 0.35), smoothstep(hair_edge + 0.05, hair_edge - 0.05, dot(NORMAL, VIEW)));

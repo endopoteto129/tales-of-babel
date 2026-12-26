@@ -1538,7 +1538,7 @@ func _skit_next() -> void:
 		_end_skit()
 		return
 	var cid: String = lines[skit_i][0]
-	var c: Dictionary = D.CHARS.get(cid, {"name": "ポッツ" if cid == "pots" else cid, "color": Color(0.45, 0.75, 0.9)})
+	var c: Dictionary = D.CHARS.get(cid, {"name": {"pots": "ポッツ", "nine": "ナイン"}.get(cid, cid), "color": Color(1.0, 0.62, 0.3) if cid == "nine" else Color(0.45, 0.75, 0.9)})
 	skit_box.visible = true
 	skit_name.text = c.name
 	skit_name.add_theme_color_override("font_color", c.color.lerp(Color.WHITE, 0.3))
@@ -1639,6 +1639,12 @@ func _rescue() -> void:
 		ui.get_child(0).get_node(nm).visible = false
 	var bp: Vector3 = GROUPS.g_boss.pos
 	var ren: Humanoid = party[0]
+	# 岩山の木の影が2人の立ち位置をすっぽり覆って暗いので、この場面だけ大きな木と岩の影を切る（人物の影は残る）
+	for g in find_children("*", "GeometryInstance3D", true, false):
+		var gi := g as GeometryInstance3D
+		var far := gi is MeshInstance3D and gi.global_position.distance_to(bp) > 40.0
+		if not far and gi.is_visible_in_tree() and (gi is MultiMeshInstance3D or gi.global_transform.basis.get_scale().y * gi.get_aabb().size.y > 2.6):
+			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# 立ち位置：南から巨獣を囲む。ナインは少し前に出てしまっている
 	var face := func(n: Node3D, at: Vector3):
 		var d := at - n.global_position
@@ -1752,7 +1758,7 @@ func _rescue() -> void:
 			(n as Humanoid).run = 0.25
 		create_tween().tween_property(n, "global_position", spot, 2.2)
 	var fade := ColorRect.new()
-	fade.color = Color(1, 1, 1, 0)
+	fade.color = Color(0.965, 0.915, 0.8, 0)   # 画風の基準のクリーム色
 	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui.add_child(fade)
 	var tw5 := create_tween()
@@ -1760,12 +1766,23 @@ func _rescue() -> void:
 	tw5.tween_property(fade, "color:a", 1.0, 1.4)
 	await tw5.finished
 	Game.flags["f1_clear"] = true
-	var card := _lbl("第1層　塔の草原　クリア\n\n― つづく ―", 46, Color(0.2, 0.18, 0.3), 0)
-	card.set_anchors_preset(Control.PRESET_CENTER)
-	card.position = Vector2(-400, -80)
-	card.custom_minimum_size = Vector2(800, 0)
-	card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ui.add_child(card)
+	# 締めの札：クリーム地に紺の大きな題字、深紅の線1本
+	var navy := Color(0.09, 0.11, 0.25)
+	for row in [["第1層", 30, -120.0], ["塔の草原", 84, -84.0], ["クリア", 34, 48.0]]:
+		var card := _lbl(row[0], row[1], navy, 0)
+		card.set_anchors_preset(Control.PRESET_CENTER)
+		card.position = Vector2(-400, row[2])
+		card.custom_minimum_size = Vector2(800, 0)
+		card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ui.add_child(card)
+	var rule := ColorRect.new()
+	rule.color = Color(0.72, 0.1, 0.16)
+	ui.add_child(rule)
+	rule.set_anchors_preset(Control.PRESET_CENTER)
+	rule.offset_top = 34; rule.offset_bottom = 39
+	var twr := create_tween().set_parallel().set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_OUT)
+	twr.tween_property(rule, "offset_left", -190.0, 0.7)
+	twr.tween_property(rule, "offset_right", 190.0, 0.7)
 	Game.bgm("victory", -8)
 	print("F1 CLEAR t=%.1f" % t)
 	await _wait(5.0)

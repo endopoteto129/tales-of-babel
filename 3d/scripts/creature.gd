@@ -25,9 +25,9 @@ const MODELS := {
 		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt"}},
 	"bat": {"path": "res://assets/enemies/bat56.glb", "scale": 1.0, "yaw": 180.0, "y": -0.81, "toon": "res://assets/enemies/bat56_atlas.png",
 		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt"}},
-	"golem": {"path": "res://assets/enemies/golem56.glb", "scale": 1.0, "yaw": 180.0, "y": 0.0, "toon": "res://assets/enemies/golem56_atlas.png",
+	"golem": {"path": "res://assets/enemies/golem56.glb", "scale": 1.0, "yaw": 180.0, "y": 0.0, "toon": "res://assets/enemies/golem56_atlas.png", "gain": 0.5,   # 石が日なたで白く飛ばないように
 		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt"}},
-	"beast": {"path": "res://assets/enemies/granbauros56.glb", "scale": 1.0, "yaw": 180.0, "y": 0.0, "toon": "res://assets/enemies/granbauros56_atlas.png",
+	"beast": {"path": "res://assets/enemies/granbauros56.glb", "scale": 1.0, "yaw": 180.0, "y": 0.0, "toon": "res://assets/enemies/granbauros56_atlas.png", "gain": 0.7,
 		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt", "roar": "roar", "swipe_windup": "swipe_windup", "swipe": "swipe",
 			"grab": "grab", "hold": "hold", "die": "die"}},
 }
@@ -77,6 +77,7 @@ func _use_model(k: String) -> void:
 		(mi as MeshInstance3D).material_overlay = ov
 		if d.has("toon"):
 			(mi as MeshInstance3D).material_override = _toon_mat(d.toon, 2.2)
+			_toons[d.toon].set_shader_parameter("cloth_gain", d.get("gain", 0.8))
 			(mi as MeshInstance3D).extra_cull_margin = 0.6
 			continue
 		# 単色モデルの塗り替え（草原ウルフは白だと浮くので枯れ草色に）
@@ -104,15 +105,15 @@ func _use_model(k: String) -> void:
 		_model_rim(model)
 
 static var _toons := {}
-# 手前の面を透かす距離をなめらかに変える（battle.gd から毎フレーム）
-var _near := 2.2
-func near_fade(to: float, delta: float) -> void:
-	_near = lerpf(_near, to, 1.0 - exp(-delta * 10.0))
+# 大きな敵が操作キャラを隠している間、キャラの周りだけ丸く透かす（battle.gd から毎フレーム）
+var _hole := 0.0
+func see_through(at: Vector3, on: bool, delta: float) -> void:
+	_hole = lerpf(_hole, 1.0 if on else 0.0, 1.0 - exp(-delta * 10.0))
 	var path: String = MODELS.get(kind, {}).get("toon", "")
 	if path != "" and _toons.has(path):
 		for m in [_toons[path], _toons[path].next_pass] + _mats:
-			m.set_shader_parameter("near_cut", _near)
-			m.set_shader_parameter("near_min", 0.5)
+			m.set_shader_parameter("hole_on", _hole)
+			m.set_shader_parameter("hole_pos", at)
 
 static func _toon_mat(path: String, near_cut := 0.0) -> ShaderMaterial:   # near_cut：大きな敵だけ、カメラが中に入ったとき透かす
 	if not _toons.has(path):

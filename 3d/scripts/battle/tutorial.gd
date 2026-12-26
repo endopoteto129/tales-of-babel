@@ -31,7 +31,7 @@ var next_t := -1.0
 var step_t := 0.0
 var panel: Panel
 var head: Label
-var body: Label
+var body: RichTextLabel
 var bar: ProgressBar
 
 func setup(b: Node, which: int) -> Node:
@@ -45,7 +45,7 @@ func _ready() -> void:
 	add_child(layer)
 	panel = Panel.new()
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.06, 0.07, 0.17, 0.62)
+	st.bg_color = Color(0.06, 0.07, 0.17, 0.78)
 	st.border_color = Color(0.8, 0.16, 0.22, 0.95)
 	st.border_width_left = 4
 	panel.add_theme_stylebox_override("panel", st)
@@ -58,9 +58,15 @@ func _ready() -> void:
 	head = _lbl(17, Color(1.0, 0.85, 0.4))
 	head.position = Vector2(18, 6)
 	panel.add_child(head)
-	body = _lbl(20, Color.WHITE)
-	body.position = Vector2(18, 30)
-	body.size = Vector2(466, 60)
+	body = RichTextLabel.new()   # ボタンは絵で見せる（文字の□は線が細くて読めなかった）
+	body.bbcode_enabled = true
+	body.scroll_active = false
+	body.add_theme_font_override("normal_font", preload("res://assets/fonts/NotoSansJP-Bold.ttf"))
+	body.add_theme_font_size_override("normal_font_size", 20)
+	body.add_theme_color_override("font_outline_color", Color(0.03, 0.03, 0.08))
+	body.add_theme_constant_override("outline_size", 6)
+	body.position = Vector2(18, 32)
+	body.size = Vector2(470, 62)
 	body.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY   # 長い説明が画面の右に切れていた
 	panel.add_child(body)
 	_show()
@@ -73,6 +79,19 @@ func _lbl(sz: int, col: Color) -> Label:
 	l.add_theme_color_override("font_outline_color", Color(0.03, 0.03, 0.08))
 	l.add_theme_constant_override("outline_size", 6)
 	return l
+
+# 文中のボタン名を、左下の一覧と同じ絵に置き換える
+func _fmt(t: String) -> String:
+	var out := ""
+	var k := 0
+	while k < t.length():
+		if t.substr(k, 2) in ["R1", "L1"]:
+			out += battle.hud.btn(t.substr(k, 2)); k += 2
+		elif t[k] in ["△", "×", "□"]:
+			out += battle.hud.btn(t[k]); k += 1
+		else:
+			out += t[k]; k += 1
+	return out
 
 func _show() -> void:
 	if i >= steps.size():
@@ -91,8 +110,8 @@ func _show() -> void:
 	elif many and was_solo and not battle.tut_solo:
 		battle.hud.chat("angie", "よし、ここからは全員でいくわよ！")
 	head.text = "操作ガイド　%d / %d" % [i + 1, steps.size()]
-	body.text = s.text + ("（0 / %d）" % int(s.n) if int(s.n) > 1 else "")
-	body.add_theme_color_override("font_color", Color.WHITE)
+	body.text = _fmt(s.text) + ("（0 / %d）" % int(s.n) if int(s.n) > 1 else "")
+	body.add_theme_color_override("default_color", Color.WHITE)
 	panel.modulate.a = 1.0
 	panel.scale = Vector2(1, 1)
 	if s.get("fill", false):
@@ -110,11 +129,11 @@ func note(key: String) -> void:
 		return
 	count += 1
 	if int(s.n) > 1 and count < int(s.n):
-		body.text = "%s（%d / %d）" % [s.text, count, int(s.n)]
+		body.text = "%s（%d / %d）" % [_fmt(s.text), count, int(s.n)]
 	if count >= int(s.n) or key == "win":
 		print("TUT %d step %d done (%s)" % [steps.size(), i + 1, key])
-		body.text = "✓ " + s.text
-		body.add_theme_color_override("font_color", Color(1.0, 0.82, 0.42))
+		body.text = "✓ " + _fmt(s.text)
+		body.add_theme_color_override("default_color", Color(1.0, 0.82, 0.42))
 		Game.sfx("select", -4, 1.4)
 		next_t = 0.9 if key != "win" else 99.0
 

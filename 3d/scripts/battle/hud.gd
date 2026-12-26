@@ -219,7 +219,7 @@ func _build() -> void:
 		agrow.add_child(pip)
 		ag_pips.append(pip)
 	root.add_child(agrow)
-	# 左下のコマンド欄（設定画のモックアップ）：術技は紅の帯、ほかは紺の板に1つずつ
+	# 左下のコマンド欄（練習の戦闘だけ）：飾り枠なしの文字だけ
 	for k in 4:
 		var l := RichTextLabel.new()
 		l.bbcode_enabled = true
@@ -228,11 +228,10 @@ func _build() -> void:
 		l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		l.custom_minimum_size = Vector2(250, 0)
-		if k == 0:
-			l.add_theme_stylebox_override("normal", _tex_style("banner_m", 46, 0, 62, 0, Vector4(44, 4, 56, 4)))
-		else:
-			l.add_theme_stylebox_override("normal", _tex_style("plate", 34, 8, 34, 8, Vector4(26, 3, 26, 3)))
-		l.add_theme_font_size_override("normal_font_size", 17)
+		var lb := StyleBoxEmpty.new()
+		lb.content_margin_left = 6; lb.content_margin_top = 3; lb.content_margin_bottom = 3
+		l.add_theme_stylebox_override("normal", lb)
+		l.add_theme_font_size_override("normal_font_size", 19)
 		l.add_theme_constant_override("outline_size", 6)
 		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -262,14 +261,14 @@ func _build() -> void:
 	target_box.add_child(bl)
 	# コンボ（左）
 	# コンボ数：モックアップどおり右側に、金の大きな数字を深紅の縁取りで
-	combo_lbl = _lbl("", 30, Color(1.0, 0.88, 0.5), 10)
+	combo_lbl = _lbl("", 40, Color(1.0, 0.88, 0.5), 10)
 	combo_lbl.add_theme_color_override("font_outline_color", Color(0.4, 0.05, 0.08))
 	combo_lbl.anchor_left = 1.0; combo_lbl.anchor_right = 1.0
-	combo_lbl.position = Vector2(-290, 210)
+	combo_lbl.position = Vector2(-290, 200)
 	combo_lbl.custom_minimum_size = Vector2(260, 0)
 	combo_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	root.add_child(combo_lbl)
-	combo_dmg_lbl = _lbl("", 14, Color(1, 1, 1, 0.9), 5)
+	combo_dmg_lbl = _lbl("", 18, Color(1, 1, 1, 0.9), 5)
 	combo_dmg_lbl.anchor_left = 1.0; combo_dmg_lbl.anchor_right = 1.0
 	combo_dmg_lbl.position = Vector2(-290, 254)
 	combo_dmg_lbl.custom_minimum_size = Vector2(260, 0)
@@ -369,7 +368,7 @@ func _build() -> void:
 	break_lbl.pivot_offset = Vector2(400, 50)
 	break_lbl.modulate.a = 0.0
 	root.add_child(break_lbl)
-	break_sub = _lbl("チャンス！　術技と連携で畳みかけろ", 22, Color.WHITE, 7)
+	break_sub = _lbl("", 22, Color.WHITE, 7)
 	break_sub.anchor_left = 0.5; break_sub.anchor_right = 0.5; break_sub.anchor_top = 0.5; break_sub.anchor_bottom = 0.5
 	break_sub.position = Vector2(-450, -150)
 	break_sub.custom_minimum_size = Vector2(900, 0)
@@ -471,7 +470,7 @@ func refresh() -> void:
 		arte_lbls[k].text = lines[k]
 		arte_lbls[k].custom_minimum_size.x = widths[k]
 		# 操作の一覧はチュートリアルの戦闘だけ出す（ふだんは画面をすっきりさせる）
-		arte_lbls[k].visible = battle.tut != null
+		arte_lbls[k].visible = battle.tut != null and (k < 3 or battle.party.size() > 1)
 	ag_warn = max(0.0, ag_warn - dt)
 	# ため段階の光り（上がった瞬間に大きく）
 	charge_flash = max(0.0, charge_flash - dt * 3.0)
@@ -513,6 +512,8 @@ func refresh() -> void:
 	help.modulate.a = clamp((9.0 - battle.elapsed) * 0.5, 0.0, 0.8) if battle.tut != null and not battle.finished and Input.get_connected_joypads().is_empty() else 0.0
 	if not Input.get_connected_joypads().is_empty():
 		help.visible = false
+	if battle.party.size() < 2 and "交代" in help.text:
+		help.text = help.text.replace("交代 C　連携 F　", "")
 	# 連携フィニッシュの案内が出ている間は、ほかの案内文を消して重ねない
 	if prompt_lbl.visible:
 		hint_t = min(hint_t, 0.0)
@@ -561,6 +562,7 @@ func charge_pulse(n: int, full: bool) -> void:
 		hint("AG MAX！　△ 連打で術技をつなげ", Color(1.0, 0.9, 0.5))
 
 func break_banner(e: Node3D) -> void:
+	break_sub.text = "チャンス！　術技%sで畳みかけろ" % ("と連携" if battle.party.size() > 1 else "")
 	break_t = 2.2
 	hint_t = 0.0
 
@@ -589,7 +591,7 @@ func hint(text: String, col: Color) -> void:
 
 func chat(cid: String, text: String) -> void:
 	var D := preload("res://data/battle_data.gd")
-	var c: Dictionary = D.CHARS.get(cid, {"name": cid, "color": Color.WHITE})
+	var c: Dictionary = D.CHARS.get(cid, {"name": "ポッツ" if cid == "pots" else cid, "color": Color(0.45, 0.75, 0.9)})
 	chat_name.text = c.name
 	chat_name.add_theme_color_override("font_color", c.color.lerp(Color.WHITE, 0.3))
 	chat_text.text = text

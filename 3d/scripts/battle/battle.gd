@@ -142,7 +142,7 @@ func _start_wave(i: int) -> void:
 		var atk_k: float = [0.72, 0.85, 0.95, 1.0][n_party - 1]
 		# 1人で挑む巨獣は、通常攻撃の弱体化（v3）のぶん長引くので体力を控えめに（目安2分）
 		if n_party == 1 and e.data.get("boss", false):
-			hp_k *= 0.62
+			hp_k *= 0.52
 		e.max_hp = int(e.max_hp * hp_k); e.hp = e.max_hp
 		e.atk = int(e.atk * atk_k)
 		e.armor_max *= hp_k; e.armor = e.armor_max
@@ -948,7 +948,7 @@ func _victory() -> void:
 		# フィールドから来た戦闘：勝ったら少し余韻を見せて元の場所へ戻る
 		Game.defeated[Game.encounter.id] = true
 		get_tree().create_timer(5.5, true, false, true).timeout.connect(_back_to_field)
-	var lines: Array = D.CHATS.victory[0]
+	var lines: Array = _present(D.CHATS.victory + D.CHATS.victory_few)
 	var tw := create_tween()
 	for l in lines:
 		tw.tween_callback(func(): hud.chat(l[0], l[1]))
@@ -966,13 +966,23 @@ func _back_to_field() -> void:
 func chat_event(key: String) -> void:
 	if not D.CHATS.has(key):
 		return
-	var v = D.CHATS[key]
-	var lines: Array
-	if v is Array and v.size() > 0 and v[0] is Array and v[0].size() > 0 and v[0][0] is Array:
-		lines = v[randi() % v.size()]
-	else:
-		lines = [v[randi() % v.size()]]
-	_play_chat(lines)
+	var lines := _present(D.CHATS[key] + D.CHATS.get(key + "_few", []))
+	if not lines.is_empty():
+		_play_chat(lines)
+
+# まだ仲間になっていないキャラの声は出さない。全員がその場にいる掛け合いを優先し、無ければ少人数用から選ぶ
+func _present(sets: Array) -> Array:
+	var here := ["pots"]   # ポッツは最初からついてくる
+	for f in party:
+		here.append(f.cid)
+	var full := []
+	var few := []
+	for v in sets:
+		var ls: Array = v if v[0] is Array else [v]
+		if ls.all(func(l): return l[0] in here):
+			(few if ls.any(func(l): return l[0] == "pots") else full).append(ls)
+	var pool: Array = few if party.size() < 3 and not few.is_empty() else full
+	return pool[randi() % pool.size()] if not pool.is_empty() else []
 
 func chat_char(key: String, cid: String) -> void:
 	var v: Dictionary = D.CHATS[key]
@@ -1062,7 +1072,7 @@ func _camera(dt: float) -> void:
 				if along > 0.0 and along < cd and (ed - ct * along).length() < e.radius * 0.75:
 					block = true
 			occ = occ or block
-			e.body.near_fade(cd * 1.15 if block else 2.2, dt)
+			e.body.see_through(ctrl.global_position + Vector3(0, 0.95, 0), block, dt)
 			if block and cam_manual_t <= 0.0:
 				# 透かすのは一瞬にして、大きな敵が操作キャラの向こう側へ来るまでカメラを回り込ませる
 				var tb: Vector3 = e.global_position - ctrl.global_position
