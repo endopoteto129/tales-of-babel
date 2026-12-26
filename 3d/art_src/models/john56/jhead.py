@@ -111,9 +111,7 @@ def build():
     for d,y,o,w in ((58,252,20,50),(34,282,18,50),(10,322,10,48)): tr([(d*.28,110),(d*.80,170),(d*1.02,y-54),(d*1.02,y)],w,1.06,o)
     bk([(328,520),(348,600),(384,668),(462,656)],64,1.15,-112)
     for d,y,o,w in ((64,232,24,54),(36,250,24,56),(8,268,18,54)): tr([(d*.12+2,82),(d*.62,122),(d*.98,y-54),(d*1.06,y)],w,1.115,o)
-    bk([(326,490),(350,560),(394,618),(486,584)],72,1.21,-104)
     for d,y,o,w in ((60,172,26,56),(30,192,26,58),(0,206,20,52)): tr([(d*.10+2,78),(d*.60,100),(d*.98,y-48),(d*1.08,y)],w,1.165,o)
-    bk([(322,478),(366,506),(410,552),(494,506)],64,1.26,-92)
     # 真横：設定画(heads_v5/john/c.png)の横顔の房をなぞった線。額の生え際から後ろへ流れ、先が上へ反る
     def sk(P,w,l,xt,ss=(1,-1),**k):
         q=np.array(P,float); y=80-(q[:,0]-175)/1.6; z=(880-q[:,1])/1.6; side(np.stack([500-(y+10)/.4,500-(z-115)/.4],1),w*1.55,xt,l,ss,**{**dict(th=.26,root=.3,wide=.5,ku=.0,horn=.2,mass=.95),**k})
@@ -140,4 +138,4 @@ def build():
     for p in P_: p.grp='head'
     return P_
 def tex(path): HB.cleantex(path,'#e69c50','#c47a3c','#7c4428','#f0b066','#ffdca6','#9c5a30',tipd=.6,vary=(1.,1.09,.88,1.03))
-SPEC={'lash':{'base':'#1c1216','shade':'#1c1216','th':-.35},'neckd':{'base':'#dc9f82','shade':'#cd8f74'},'hair':{'tex':'/tmp/jo_hair.png','mul':'#c4aa94','th':.10},'hairsh':{'base':'#7a4434','shade':'#54302c','th':.1},'hairb':{'base':'#d18a3a','shade':'#9c5c2c','th':.1},'hairdark':{'base':'#6a3a30','shade':'#4c2a28'},'hairline':{'base':'#9a5a30','shade':'#6e3e28'},'face':{'tex':'/tmp/jo_face.png','mul':'#e2ac8e','th':-0.35},'skin':{'base':SKIN,'shade':'#dda083','th':.02},'black':{'base':'#2a2350','shade':'#19152f','th':.02},'gold_flat':{'base':'#eaa63e','shade':'#a9672a'}}
+SPEC={'lash':{'base':'#1c1216','shade':'#1c1216','th':-.35},'neckd':{'base':'#dc9f82','shade':'#cd8f74'},'hair':{'tex':'/tmp/jo_hair.png','mul':'#b0b090','th':.10},'hairsh':{'base':'#7a4434','shade':'#54302c','th':.1},'hairb':{'base':'#d18a3a','shade':'#9c5c2c','th':.1},'hairdark':{'base':'#6a3a30','shade':'#4c2a28'},'hairline':{'base':'#9a5a30','shade':'#6e3e28'},'face':{'tex':'/tmp/jo_face.png','mul':'#e2ac8e','th':-0.35},'skin':{'base':SKIN,'shade':'#dda083','th':.02},'black':{'base':'#2a2350','shade':'#19152f','th':.02},'gold_flat':{'base':'#eaa63e','shade':'#a9672a'}}
