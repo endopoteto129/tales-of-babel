@@ -16,9 +16,9 @@ static func rock_mat() -> ShaderMaterial:
 		_rock_painted.set_shader_parameter("paint", 1.0)
 		_rock_painted.set_shader_parameter("paint_scale", 0.17)
 		_rock_painted.set_shader_parameter("facet", 1.0)
-		_rock_painted.set_shader_parameter("stone_gain", Vector3.ONE if Look.is_pc() else Vector3(1.48, 1.52, 1.6))
+		_rock_painted.set_shader_parameter("stone_gain", Vector3(0.80, 0.76, 0.66) if Look.is_pc() else Vector3(1.48, 1.52, 1.6))
 		_rock_painted.set_shader_parameter("rim", 0.08)
-		_rock_painted.set_shader_parameter("shade", Color(0.62, 0.6, 0.8))
+		_rock_painted.set_shader_parameter("shade", Color(0.66, 0.54, 0.60))
 	return _rock_painted
 
 static func mat(c: Color, outline := 0.012, glow := 0.0, rim := 0.28) -> ShaderMaterial:
