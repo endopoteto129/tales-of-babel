@@ -17,6 +17,7 @@ uniform sampler2D grass_tex : source_color, filter_linear_mipmap_anisotropic, re
 uniform sampler2D path_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float use_paint = 0.0;
+uniform float flags = 1.0;      // 道に残る敷石の多さ（0で土だけ）
 uniform float trail_half = 56.0;
 // 岩肌になる斜面の向き（上向き成分）。フィールドの谷は草の斜面にしたいので低めにする
 uniform float rock_hi = 0.82;
@@ -35,6 +36,26 @@ float noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 
+
+// 不ぞろいな敷石：いちばん近い石の番号と、石の縁までの距離を返す
+vec4 flag_cell(vec2 q) {
+	vec2 ip = floor(q), fp = fract(q);
+	vec2 mg = vec2(0.0), mr = vec2(0.0);
+	float md = 8.0;
+	for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+		vec2 g = vec2(float(i), float(j));
+		vec2 r = g + 0.5 + 0.36 * (vec2(hash(ip + g), hash(ip + g + 57.0)) * 2.0 - 1.0) - fp;
+		float d = dot(r, r);
+		if (d < md) { md = d; mr = r; mg = g; }
+	}
+	md = 8.0;
+	for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+		vec2 g = mg + vec2(float(i), float(j));
+		vec2 r = g + 0.5 + 0.36 * (vec2(hash(ip + g), hash(ip + g + 57.0)) * 2.0 - 1.0) - fp;
+		if (dot(mr - r, mr - r) > 0.0001) md = min(md, dot(0.5 * (mr + r), normalize(r - mr)));
+	}
+	return vec4(ip + mg, md, mr.x + mr.y * 1.7);
+}
 
 float cloud_shadow(vec2 xz, float t) {
 	vec2 p = xz * 0.025 + vec2(t * 0.012, t * 0.006);
@@ -64,12 +85,37 @@ void fragment() {
 	vec3 dirt = path_col.rgb * (0.82 + mott * 0.3);
 	dirt = mix(dirt, g * 0.9, smoothstep(0.55, 0.85, noise(wpos.xz * 2.3)) * (1.0 - pathv) * 0.8);
 	if (use_paint > 0.5) {
-		float mix2 = noise(wpos.xz * 0.07);
-		vec3 gt = mix(texture(grass_tex, wpos.xz / 5.0).rgb, texture(grass_tex, wpos.xz / 13.0 + 0.37).rgb, 0.35 + mix2 * 0.3);
-		g = gt * (0.88 + n * 0.24);
-		vec3 dt = mix(texture(path_tex, wpos.xz / 4.0).rgb, texture(path_tex, wpos.xz / 11.0 + 0.61).rgb, 0.3);
+		// 2つの縮尺は、にじませずに場所で切り替える（重ねると絵がぼやける）
+		float sw = step(0.5, noise(wpos.xz * 0.16) + (pn - 0.5) * 0.25);
+		vec3 gt = mix(texture(grass_tex, wpos.xz / 5.0).rgb, texture(grass_tex, wpos.zx / 6.5 + 0.37).rgb, sw);
+		// 草地の大きな色の面：日なたの黄緑と、沈んだ緑の2段
+		float gp = smoothstep(0.49, 0.52, noise(wpos.xz * 0.11 + 4.0) + (noise(wpos.xz * 1.1) - 0.5) * 0.22);
+		g = gt * mix(vec3(0.84, 0.90, 0.92), vec3(1.10, 1.06, 0.92), gp);
+		vec3 dt = mix(texture(path_tex, wpos.xz / 4.0).rgb, texture(path_tex, wpos.zx / 5.2 + 0.61).rgb, sw);
 		dt = mix(dt, dot(dt, vec3(0.3, 0.59, 0.11)) * vec3(1.32, 1.12, 0.86), 0.55);   // 赤土の鮮やかさを抑え、画風Cのクリーム色の道へ
-		dirt = mix(dt * (0.92 + mott * 0.16), g * 0.95, smoothstep(0.6, 0.9, noise(wpos.xz * 2.3)) * (1.0 - pathv) * 0.6);
+		dirt = dt * mix(0.90, 1.04, gp);
+		// 古い敷石：道の芯ほど多く残り、縁では草に埋もれる
+		vec2 fq = wpos.xz * vec2(0.98, 1.22) + (vec2(noise(wpos.xz * 1.6), noise(wpos.zx * 1.6 + 5.0)) - 0.5) * 0.20;
+		vec4 fc = flag_cell(fq);
+		float fe = fc.z + (noise(wpos.xz * 6.0) - 0.5) * 0.035;
+		float keep = hash(fc.xy + 23.0) + (noise((fc.xy) * 0.31 + 2.0) - 0.5) * 0.9;
+		float stone = step(1.0 - 0.72 * flags * smoothstep(0.45, 0.95, pathv), keep) * (1.0 - pave);
+		float px = fwidth(fc.z) + 0.004;
+		float top = smoothstep(0.045, 0.045 + px, fe);
+		float gap2 = smoothstep(0.012, 0.012 + px, fe);
+		vec3 sc = mix(vec3(0.46, 0.355, 0.235), vec3(0.63, 0.47, 0.28), hash(fc.xy + 5.0));
+		sc *= mix(0.88, 1.0, step(0.42, noise(wpos.xz * vec2(1.3, 2.6) + fc.xy * 3.0)));   // 石の上の平らな影の面
+		float ck2 = abs(fc.w * 0.6 + (noise(wpos.xz * 2.4) - 0.5) * 0.34);
+		sc *= 1.0 - 0.34 * step(hash(fc.xy + 71.0), 0.38) * (1.0 - smoothstep(0.008, 0.008 + px * 2.0, ck2));
+		vec3 side = vec3(0.27, 0.19, 0.15);
+		// 目地：ところどころ草が生え、残りは土
+		vec3 joint = mix(vec3(0.17, 0.12, 0.11), g * 0.6, step(0.52, noise(wpos.xz * 0.9 + 13.0)));
+		vec3 st = mix(mix(joint, side, gap2), sc, top);
+		dirt = mix(dirt, st, stone);
+		// 縁の草：土の上に草の面がくっきり食い込む
+		float over = pathv + (noise(wpos.xz * 1.1) - 0.5) * 0.35 + (noise(wpos.xz * 5.0) - 0.5) * 0.18;
+		p = smoothstep(0.50, 0.54, over);
+		g *= mix(1.0, 0.80, smoothstep(0.34, 0.50, over) * (1.0 - p));   // 境目の草の影
 	}
 	if (pave > 0.5) {
 		// 古い石畳：段ごとに半分ずらした敷石。ところどころ欠けて土がのぞく

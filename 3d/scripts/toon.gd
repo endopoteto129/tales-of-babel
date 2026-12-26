@@ -15,6 +15,8 @@ static func rock_mat() -> ShaderMaterial:
 		_rock_painted.set_shader_parameter("paint_tex", load("res://assets/painted/rock.png"))
 		_rock_painted.set_shader_parameter("paint", 1.0)
 		_rock_painted.set_shader_parameter("paint_scale", 0.17)
+		_rock_painted.set_shader_parameter("facet", 1.0)
+		_rock_painted.set_shader_parameter("rim", 0.08)
 		_rock_painted.set_shader_parameter("shade", Color(0.62, 0.6, 0.8))
 	return _rock_painted
 

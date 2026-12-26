@@ -148,6 +148,7 @@ static func _ground(root: Node3D) -> void:
 		m.set_shader_parameter("dirt_out", 18.0)
 	if theme == "court":
 		m.set_shader_parameter("pave", 1.0)
+	m.set_shader_parameter("flags", {"wood": 0.45, "rocks": 0.3, "lair": 0.0}.get(theme, 0.8))
 	mi.material_override = m
 	root.add_child(mi)
 
