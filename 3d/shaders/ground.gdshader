@@ -94,7 +94,7 @@ void fragment() {
 	if (use_paint > 0.5) {
 		// 2つの縮尺は、にじませずに場所で切り替える（重ねると絵がぼやける）
 		float sw = step(0.5, noise(wpos.xz * 0.16) + (pn - 0.5) * 0.25);
-		vec3 gt = mix(texture(grass_tex, wpos.xz / 5.0).rgb, texture(grass_tex, wpos.zx / 6.5 + 0.37).rgb, sw);
+		vec3 gt = mix(texture(grass_tex, wpos.xz / 3.3).rgb, texture(grass_tex, wpos.zx / 4.2 + 0.37).rgb, sw);
 		// 草地の大きな色の面：日なたの黄緑と、沈んだ緑の2段
 		float gp = smoothstep(0.49, 0.52, noise(wpos.xz * 0.11 + 4.0) + (noise(wpos.xz * 1.1) - 0.5) * 0.22);
 		g = gt * mix(vec3(0.84, 0.90, 0.92), vec3(1.02, 1.00, 0.88), gp);

@@ -32,6 +32,6 @@ void light() {
 	float at = LIGHT_IS_DIRECTIONAL ? mix(1.0, smoothstep(0.05, 0.6, ATTENUATION), 0.12) : ATTENUATION;
 	vec3 lc = mix(LIGHT_COLOR, vec3(dot(LIGHT_COLOR, vec3(0.3, 0.59, 0.11))), 0.72);   // 夕方の光でも肌を黄ばませない
 	float lit = 1.0;
-	if (part == 0) lit = smoothstep(-0.55, 0.30, dot(NORMAL, LIGHT));   // 影の境目は幅広くぼかす
+	if (part == 0) lit = smoothstep(-0.30, 0.22, dot(NORMAL, LIGHT));   // 影の境目はやわらかく、ただし形は分かる幅で
 	DIFFUSE_LIGHT += mix(shade, vec3(1.0), lit) * lc * at / PI;
 }

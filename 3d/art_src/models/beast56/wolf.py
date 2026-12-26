@@ -26,10 +26,10 @@ def paint():   # 横から見た塗り分け
     for x,y,L,w in ((330,170,70,16),(372,182,80,18),(424,174,84,18),(470,186,78,16),(512,176,70,16),(400,212,70,13),(456,214,60,12),(545,190,74,20),(572,214,70,18),(536,236,60,15),(300,214,56,14),(286,250,50,12),(276,196,54,13),(590,262,46,11),(566,282,40,10)):
         pl([(x,y-w*.5),(x+L*.55,y-w*.1),(x+L,y+L*.34),(x+L*.52,y+w*.7),(x+L*.62,y+w*1.7),(x+L*.2,y+w*.8),(x+L*.16,y+w*1.5)],DEEP)
     im.save('/tmp/wolf_side.png')
-    for n,b,c,t in (('tuft',BLUE,DEEP,0.30),('tuftd',DEEP,None,0),('tuftw',BLUE,CREAM,0.16),('tuftc',CREAM,None,0)):
+    for n,b,c in (('tuft',BLUE,DEEP),('tuftd','#3d4870',DEEP),('tuftw',BLUE,CREAM),('tuftc',CREAM,'#dcc3a4')):   # 毛束：根元から先へ細く抜ける濃い筋を、中心を外して入れる
         im=Image.new('RGB',(128,256),b); d=ImageDraw.Draw(im)
-        if c: d.polygon([(0,0),(128,0),(128,60),(100,256*t),(84,70),(64,256*t*1.25),(44,70),(28,256*t),(0,60)],fill=c)
-        d.line([(64,60),(64,200)],fill='#39446a' if b==BLUE else '#1f2846' if b==DEEP else '#c9ab8c',width=5); im.save('/tmp/wolf_%s.png'%n)
+        for x0,x1,y1,w in ((14,40,150,16),(52,60,96,10),(92,76,186,20),(120,96,120,12)): d.polygon([(x0-w/2,0),(x0+w/2,0),(x1,y1)],fill=c)
+        im.save('/tmp/wolf_%s.png'%n)
 def eye(b,m):   # 目：斜めのつり目を顔の面に貼る
     o=np.array([m*70,230,390.]); c=np.array([m*20,186,374.]); d=U(c-o); r=U(np.cross(d,[0,0,1.])); r=r if r[1]>0 else -r; u=np.cross(r,d); u=u if u[2]>0 else -u; P=[]   # r=鼻の方, u=上
     def poly(q,mat,h):
@@ -41,15 +41,15 @@ def eye(b,m):   # 目：斜めのつり目を顔の面に貼る
     poly([(17,-6),(8,-7),(-4,-5),(-14,3),(-20,12),(-6,10),(6,4),(15,-2)],'dark',0.8); poly([(11,-4),(5,-5.5),(-4,-3.5),(-10,3),(-9,6.5),(-1,5.5),(6,1.5)],'eye',1.6); poly([(2.4,-3.6),(-1.2,-2.4),(-2.6,2),(-1,4.6),(1.6,2)],'dark',2.2); poly([(-3,2),(-5.5,2),(-5,4.4),(-3,4.4)],'white',2.8); return P
 def parts():
     paint(); b=body(); v,f,n=b.mesh(3.6,0.34); uv=np.stack([(330-v[:,1])/1000,1-(479-v[:,2])/500],1); p=Part('body',v,f,'side',uv,n,1.0); P=[p]
-    def T(path,up,w,mat,g,**k): q=tuft(path,up,w,mat,**k); q.grp=g; P.append(q)
+    def T(path,up,w,mat,g,**k): q=tuft(path,up,w,mat,**{**({'ol':.35} if mat=='tuftc' else {}),**k}); q.grp=g; P.append(q)
     # たてがみ：首の軸に沿った輪
     ax=lambda t:np.array([0,np.interp(t,[0,1],[140,8]),np.interp(t,[0,.5,1],[372,330,300])])
-    for i,t in enumerate(np.linspace(0,1,7)):
-        c=ax(t); r=np.interp(t,[0,.4,1],[34,50,58]); m=10+i//2; back=U(np.array([0,-1,-0.35-0.25*t]))
+    for i,t in enumerate(np.linspace(0,1,8)):
+        c=ax(t); r=np.interp(t,[0,.4,1],[34,50,58]); m=12+i//2; back=U(np.array([0,-1,-0.35-0.25*t]))
         for j in range(m):
-            a=2*np.pi*(j+0.5*(i%2))/m+RG.uniform(-.1,.1); o=np.array([np.sin(a),0.30*-np.cos(a),np.cos(a)]); low=np.cos(a)<-0.25; o=U(o); s0=c+o*r*0.80; L=RG.uniform(66,104)*(1.0 if not low else 0.95)
+            a=2*np.pi*(j+0.5*(i%2))/m+RG.uniform(-.1,.1); o=np.array([np.sin(a),0.30*-np.cos(a),np.cos(a)]); low=np.cos(a)<-0.25; o=U(o); s0=c+o*r*0.80; L=RG.uniform(76,126)*(1.0 if not low else 0.95)
             bk=U(np.array([0,-0.25,-1.])) if low else back; flare=0.62 if not low else 0.34; q=[s0,s0+o*L*0.34+bk*L*0.22,s0+o*L*flare+bk*L*0.62,s0+o*L*(flare-0.05)+bk*L*1.02+np.array([0,0,L*(0.30 if np.cos(a)>0.2 else 0.08 if np.cos(a)>-.25 else 0)])]
-            fr=low and abs(np.sin(a))<0.75; T(q,o,RG.uniform(34,44),'tuftc' if fr else 'tuftd' if (i+j)%3==0 else 'tuft','mane%d'%(0 if t<0.45 else 1))
+            fr=low and abs(np.sin(a))<0.75; T(q,o,RG.uniform(26,38),'tuftc' if fr else 'tuftd' if (i+j)%3==0 else 'tuft','mane%d'%(0 if t<0.45 else 1))
     # 頬
     for m in (1,-1):
         for y,z,L,mt,dx,dz in ((146,372,46,'tuft',.75,.18),(150,356,50,'tuftc',.62,-.1),(152,340,46,'tuftc',.5,-.38),(138,388,40,'tuft',.6,.5),(166,334,30,'tuftc',.32,-.55)):
@@ -68,12 +68,16 @@ def parts():
     # 尾
     tl=path3([(0,-238,318),(0,-292,346),(0,-370,366),(0,-446,344),(0,-508,290),(0,-548,232)],40); tr=interp([(0,14),(.15,24),(.4,38),(.65,38),(.85,22),(1,4)]); tan=U(np.gradient(tl,axis=0)); k=0
     b2=Body().add([(*tl[i],tr(i/39)*.8,tr(i/39)*.9) for i in range(0,34,3)],4); v,f,n=b2.mesh(6,0.5); q=Part('tailcore',v,f,'tuft',np.full((len(v),2),(.1,.1)),n,0.6); q.grp='tail'; P.append(q)
-    for i,t in enumerate(np.linspace(0.02,0.88,12)):
-        c=tl[int(t*39)]; e=tan[int(t*39)]; r=float(tr(t)); m=6
+    for i,t in enumerate(np.linspace(0.0,0.86,11)):   # 軸に沿って流れ、下側ほど先が外へはねる
+        c=tl[int(t*39)]; r=float(tr(t)); m=7 if t>.25 else 6
         for j in range(m):
-            a=2*np.pi*(j+.5*(i%2))/m; sd=np.array([1.,0,0]); up=np.cross(sd,e); up=up if up[2]>0 else -up; o=sd*np.sin(a)+up*np.cos(a); L=RG.uniform(125,185)*np.interp(t,[0,.3,1],[.6,1,.85]); s0=c+o*r*.55; i2=min(39,int(t*39)+int(L/15)); e2=tan[i2]
-            fl=o*L*np.interp(t,[0,.4,1],[.04,.16,.30]); T([s0,s0+o*r*.6+e*L*.4+fl*.3,s0+o*r*.7+e*L*.4+e2*L*.32+fl*.7,s0+o*r*.6+e*L*.4+e2*L*.62+fl+np.array([0,0,L*.10])],o,RG.uniform(62,82),'tuftd' if o@up<-0.2 or (i+j)%4==0 else 'tuft','tail')
-    T([tl[33],tl[36],tl[39]+np.array([0,-34,-12])],(0,-1,0),46,'tuft','tail')
+            a=2*np.pi*(j+.5*(i%2))/m+RG.uniform(-.15,.15); sd=np.array([1.,0,0]); L=RG.uniform(170,240)*np.interp(t,[0,.25,.7,1],[.55,1,.95,.7]); low=max(0,-np.cos(a)); q=[]
+            for s in (0,.3,.62,1.):
+                x=min(1.0,t+s*L/470); k=x*39; k0=min(38,int(k)); pc=tl[k0]+(tl[k0+1]-tl[k0])*(k-k0)+tan[39]*max(0,(t+s*L/470-1.0))*470*.8; e=tan[k0]; up=np.cross(sd,e); up=up if up[2]>0 else -up; o=sd*np.sin(a)+up*np.cos(a)
+                q.append(pc+o*(float(tr(x))*(.55+.55*np.sin(min(s,.6)/.6*np.pi/2))+L*s*s*(.10+.22*low)))
+            e=tan[int(t*39)]; up=np.cross(sd,e); up=up if up[2]>0 else -up
+            T(q,sd*np.sin(a)+up*np.cos(a),RG.uniform(50,72),'tuftd' if low>.5 or (i+j)%5==0 else 'tuft','tail',wide=.45)
+    for x,z,L in ((0,0,96),(-12,8,74),(12,-6,80)): T([tl[33]+[x*.4,0,0],tl[37]+[x,0,z],tl[39]+np.array([x*1.2,-L*.5,-L*.42+z]),tl[39]+np.array([x,-L*.6,-L])],(x*.03,-1,.4),44,'tuft','tail')
     # 耳
     for m in (1,-1):
         for off,w,mt,s in ((0,46,'tuft',1.0),(15,27,'earin',.80)):
@@ -99,11 +103,11 @@ def parts():
     return P
 def specs():
     S={'side':{'tex':'/tmp/wolf_side.png','mul':'#5c5f92','th':0.12}}
-    for n,m in (('tuft','#5c5f92'),('tuftd','#5c5f92'),('tuftw','#5c5f92'),('tuftc','#a08088')): S[n]={'tex':'/tmp/wolf_%s.png'%n,'mul':m,'th':0.14}
+    for n,m in (('tuft','#5c5f92'),('tuftd','#5c5f92'),('tuftw','#5c5f92'),('tuftc','#c8b0ae')): S[n]={'tex':'/tmp/wolf_%s.png'%n,'mul':m,'th':0.14}
     for n,b,s in (('dark','#1d2036','#14152a'),('eye','#ffc233','#e0921e'),('white','#fffaf0','#fffaf0'),('tongue','#b8505c','#7a3348'),('earin','#e6c3b4','#a8848a'),('cr_lit','#ffe49a','#e9b650'),('cr_mid','#efb142','#c97a34'),('cr_dark','#d2693f','#9c3a3c')): S[n]={'base':b,'shade':s,'th':0.02}
     return S
 # ---------- 骨と動き（export.py が使う）
-SC=1.05/340; NAME='wolf'; SZ={'side':(2000,1000)}
+SC=1.05/340; NAME='wolf'; AOK=(3.0,46.); SZ={'side':(2000,1000)}
 BONES=[('Root',None,(0,0,0)),('Hips','Root',(0,-215,295)),('Spine','Hips',(0,-140,282)),('Chest','Spine',(0,-40,275)),('Neck','Chest',(0,60,300)),('Head','Neck',(0,142,362)),('Jaw','Head',(0,170,350))]
 LEG={}
 for m,s in ((1,'L'),(-1,'R')):

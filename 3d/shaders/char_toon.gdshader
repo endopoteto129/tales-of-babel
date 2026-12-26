@@ -31,7 +31,7 @@ uniform float cloth_gain = 0.8;
 uniform float edge_light = 0.0;   // 人物だけに使う。 太陽の側の縁に入る、はっきりした光の帯の強さ（紺の服を草から切り離す）
 uniform float hair_edge = 0.42;
 uniform float glow = 1.1;
-varying flat float th;
+varying float th;
 varying flat float kind;
 varying vec3 sh;
 
@@ -60,6 +60,7 @@ vec4 eye_tex(sampler2D t, vec2 q, vec2 cell, vec2 dx, vec2 dy) {   // q=絵の�
 }
 varying float hair_ao;
 uniform float hair_deep = 1.5;
+uniform float hair_gloss = 0.35;   // 頭をぐるりと巡る照りの帯の強さ（影の側でも消えない）
 void vertex() {
 	nose_hide = 0.0;
 	under = 0.0;
@@ -148,6 +149,22 @@ void fragment() {
 	// 髪：丸みの縁へ向かう面を一段濃くして、房のかたまりが平らに見えないようにする
 	if (kind > 0.3 && kind < 0.7) ALBEDO *= mix(vec3(1.0), mix(sh, vec3(1.0), 0.35), smoothstep(hair_edge + 0.05, hair_edge - 0.05, dot(NORMAL, VIEW)));
 	if (hair_ao > 0.0) ALBEDO *= mix(vec3(1.0), sh * vec3(0.72, 0.66, 0.70), clamp((hair_ao - 0.12) * hair_deep, 0.0, 0.85));   // 奥まった所は影色へ
+	if (hair_ao > 0.0 || (kind > 0.3 && kind < 0.7 && UV2.x > 1.5)) {   // 照りの帯：横方向の丸みを無視して、上下の傾きだけで決める。毛筋ごとに長さを変える
+		vec3 up = normalize((VIEW_MATRIX * vec4(wup, 0.0)).xyz), sd = normalize(cross(up, VIEW));
+		vec3 n2 = normalize(NORMAL - sd * dot(NORMAL, sd) * 0.9);
+		float x = UV.x * 420.0, k0 = floor(x), f = smoothstep(0.0, 1.0, x - k0);
+		float st = mix(fract(sin(k0 * 12.9898) * 43758.5453), fract(sin((k0 + 1.0) * 12.9898) * 43758.5453), f);
+		st = mix(st, 0.5, smoothstep(0.25, 0.9, fwidth(x)));
+		float b = smoothstep(0.006 + 0.045 * st * st, 0.002 + 0.030 * st * st, 1.0 - dot(n2, normalize(up * 0.75 + VIEW)));
+		b *= smoothstep(0.25, 0.6, dot(NORMAL, VIEW)) * (1.0 - smoothstep(0.35, 0.75, hair_ao));
+		ALBEDO = mix(ALBEDO, c * hair_gain * kind * 2.0 * 1.9 + 0.035, b * hair_gloss);
+	}
+	if (kind > 0.22 && kind < 0.28) {   // 金属：空と地面が映り込む向きで、暗い帯と明るい筋を入れる
+		vec3 rf = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+		float g = rf.y + rf.x * 0.25;
+		ALBEDO *= mix(vec3(0.60, 0.44, 0.42), vec3(1.0), smoothstep(-0.42, -0.22, g));
+		ALBEDO = mix(ALBEDO, c * cloth_gain * 1.35 + 0.05, smoothstep(0.38, 0.50, g) * smoothstep(0.86, 0.74, g));
+	}
 	float r = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	float nv = dot(NORMAL, VIEW);
 	edge_k = kind > 0.3 ? 1.0 : smoothstep(2.5, 7.0, length(vec2(dFdx(nv), dFdy(nv))) / max(length(vec2(length(dFdx(VERTEX)), length(dFdy(VERTEX)))), 1e-6));
@@ -164,11 +181,11 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		at = smoothstep(0.05, 0.6, ATTENUATION);
 		if (kind > 0.3) at = mix(1.0, at, 0.35);
-		else if (kind > 0.1) at = 1.0;   // 薄い膜（コウモリの翼）：自分の影が縞になるので、落ち影を受けない
+		else if (kind > 0.1 && kind < 0.22) at = 1.0;   // 薄い膜（コウモリの翼）：自分の影が縞になるので、落ち影を受けない
 	}
 	// 夕方の金色の光で肌が黄ばまないよう、肌だけは光の色味を薄める
-	vec3 lc = kind > 0.7 ? mix(LIGHT_COLOR, vec3(dot(LIGHT_COLOR, vec3(0.3, 0.59, 0.11))), 0.5) : LIGHT_COLOR;
-	float soft = kind > 0.7 && kind < 2.5 ? 0.07 : 0.025;   // 肌の影の境目は少しぼかす
+	vec3 lc = kind > 0.7 ? mix(LIGHT_COLOR, vec3(dot(LIGHT_COLOR, vec3(0.3, 0.59, 0.11))), 0.72) : LIGHT_COLOR;
+	float soft = kind > 0.7 && kind < 2.5 ? 0.07 : 0.035;   // 肌の影の境目は少しぼかす
 	float lit = smoothstep(th - soft, th + soft, ndl) * at;
 	if ((layered || eyekit) && kind > 1.5 && kind < 2.5) {   // 顔の影は面の向きでなく影の地図で決める
 		vec3 l = (inverse(VIEW_MATRIX) * vec4(LIGHT, 0.0)).xyz;

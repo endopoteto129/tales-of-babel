@@ -34,7 +34,7 @@ def front():
 def longhair():   # 首の後ろから広がり、うねって先で巻く長い毛束
     def lk(a,ln,R,w,hook,mat='hair',ph=0,th=0.42,r0=1.0):
         s,c=np.sin(a),np.cos(a); o=np.array([s,c*0.80,0]); t=np.array([c,-s*0.80,0]); q=lambda r,z,tt=0:np.array([0,-24,0.])+o*r+t*tt+np.array([0,0,z]); k=ln/430
-        A(w,[q(72*r0,168),q(114*r0,100,ph*.1),q(127*r0,25,ph*.5),q(max(R*.47,134),-70*k,ph),q(R*.80,-200*k,-ph*.4),q(R*.90,-300*k,-ph),q(R*.90,-385*k,0),q(R*.95+hook*.7,-436*k,ph*.6),q(R*.97+hook*1.5,-418*k,ph*.9),q(R*.95+hook*1.55,-370*k,ph)],th,mat,'long',wide=.62)
+        A(w,[q(74*r0,168),q(120*r0,104,ph*.25),q(146*r0,30,-ph*.35),q(max(R*.56,150),-70*k,ph*.8),q(R*.80,-200*k,-ph*.4),q(R*.90,-300*k,-ph),q(R*.90,-385*k,0),q(R*.95+hook*.7,-436*k,ph*.6),q(R*.97+hook*1.5,-418*k,ph*.9),q(R*.95+hook*1.55,-370*k,ph)],th,mat,'long',wide=.62)
     for i,a in enumerate(np.linspace(112,248,8)): lk(np.radians(a),RG.uniform(390,440),205,92,14,'hairsh',14,.3,.92)
     for i,a in enumerate(np.linspace(88,250,14)): lk(np.radians(a),[470,400,440,380][i%4],[285,330,300,345][i%4],74,[84,70,96,76][i%4],'hair',[78,92,70,86][i%4])
     for i,a in enumerate(np.linspace(92,252,10)): lk(np.radians(a),[270,330][i%2],[300,270][i%2],60,[60,50,56][i%3],'hair',[64,78][i%2],.45,1.05)
@@ -74,7 +74,7 @@ HC=np.array([-8,-14,162.]); HN=U(np.array([0.21,-0.20,1.0])); HX=U(np.cross([0,1
 def hw(a,r,h=0): return HC+(HX*np.sin(a)+HY*np.cos(a))*r+HN*h
 def brim():
     def f(u,v):
-        a=2*np.pi*u; r=76+(262+8*np.sin(3*a+.6))*v-76*v; return hw(a,r,-2-20*v**2-12*v*v*max(0,np.cos(a-.35))**2+26*v*v*max(0,np.cos(a+1.1))**2+9*v*np.sin(2*a+.5)+7*v*np.sin(3*a))
+        a=2*np.pi*u; r=76+(226+8*np.sin(3*a+.6))*v-76*v; return hw(a,r,-2-20*v**2-12*v*v*max(0,np.cos(a-.35))**2+26*v*v*max(0,np.cos(a+1.1))**2+9*v*np.sin(2*a+.5)+7*v*np.sin(3*a))
     s=sheet('brim',f,81,14,'brim','brimin',3.0,closed=True,out=lambda V:V-HN*5,ol=1.2); q=Paint(s[0].grid,'#2b2850',(2048,512)); q.border(13,'b')
     from facetex import smooth
     for k in range(6):   # 縁の飾り

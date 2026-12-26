@@ -2,7 +2,7 @@
 import numpy as np, faceshade as FS, hair as HB, head as H
 from core import *; from cloth import U; from cloth import path3 as curve3; from facetex import P as PX, smooth, S, WPX, HPX
 from PIL import Image, ImageDraw
-INK='#1c1216'; SKIN='#fcc795'; LN='#8a4a34'
+INK='#1c1216'; SKIN='#fbc9a4'; LN='#8a4a34'
 def setup():
     H.SOCK=(-38,119,25,11,4.0); H.M_FACE=15.0; H.EARK=1.14
     HB.C=np.array([0,-10,160.]); HB.E=np.array([78,108,98.]); HB.WH=np.array([12,70,240.]); H.NECK=(58,54); H.NCY=-32.; H.NR=(66,120); H.SCALP=178.; H.EAR=(77,-12,102)
@@ -91,8 +91,20 @@ def build():
     def flow(a,ph,w,l,kick,out_=None,up=15,a0=74,**k):   # a=毛先が面を離れる角度, ph=頭頂から左右への角度, kick=離れてからの長さ
         r=np.radians; f=r(ph); c_=abs(np.sin(f)); out_=out_ or .26+.36*c_; up=up*c_-6*(1-c_); m=lambda g:D0*np.cos(r(g))+(D1*np.cos(f)+X_*np.sin(f))*np.sin(r(g)); g=np.linspace(a-a0,a,5); S=[HB.C+HB.E*m(x)*np.interp(x,[g[0],g[2],a],[.97,l-.02,l]) for x in g]
         tn=U(S[-1]-S[-2]); n_=U((S[-1]-HB.C)/HB.E); d=U(tn*(1-out_)+n_*out_); LK.extend(HB.blade(w,S+[S[-1]+d*kick*.55+[0,0,-up*.35],S[-1]+d*kick+[0,0,up]],mat='hair',**{**K,**dict(under='hairb',wide=.5,tp=1.05,root=.16,th=.32,ku=.12,horn=.35,n=30),**k}))
-    for a,l,kick,w,PH in ((168,1.06,62,66,(0,50,-50,100,-100)),(147,1.08,66,76,(26,-26,76,-76)),(124,1.11,76,84,(0,48,-48,86,-86)),(100,1.14,82,88,(24,-24,66,-66,89,-89)),(73,1.17,70,80,(2,44,-46,76))):
-        for ph in PH: flow(a+j(3),ph+j(4),w*rj.uniform(.92,1.1),l,kick*rj.uniform(.85,1.15))
+    # 真後ろ：設定画(heads_v5/john/d.png)の後ろ姿の房を1本ずつなぞった線。中央から左右へ流れ、先が外へ反る。下の段から順に重ねる
+    def bk(P,w,l,yt=None,ss=(1,-1),lt=None,**k):
+        q=np.array(P,float); q=np.stack([500+(q[:,0]-320)/1.6/.4,500-((865-q[:,1])/1.6-115)/.4],1); rear(q,w*1.55,l,lt or l+.26,ss,yt,**{**dict(under='hairsh',th=.26,root=.3,wide=.5,ku=.0,horn=.2,mass=.95),**k})
+    bk([(322,560),(326,660),(322,770),(319,880)],84,1.10,-142,ss=(1,)); bk([(338,600),(352,700),(350,780),(338,850)],60,1.07,-136)
+    for P,w,l,yt in (([(334,650),(350,720),(368,790),(420,800)],52,1.08,-118),([(344,600),(372,690),(392,752),(456,752)],58,1.11,-104),([(330,560),(346,640),(352,712),(372,752)],50,1.10,None),
+        ([(328,520),(348,600),(384,668),(462,656)],66,1.17,-112),
+        ([(326,490),(350,560),(394,618),(486,584)],74,1.22,-104),([(322,478),(366,506),(410,552),(494,506)],66,1.27,-92)): bk(P,w,l,yt)
+    bk([(318,482),(312,540),(306,600),(296,664)],58,1.23,ss=(1,)); bk([(326,474),(380,462),(440,496),(502,446)],50,1.27,-78,ss=(1,))
+    # 真横：設定画(heads_v5/john/c.png)の横顔の房をなぞった線。額の生え際から後ろへ流れ、先が上へ反る
+    def sk(P,w,l,xt,ss=(1,-1),**k):
+        q=np.array(P,float); y=80-(q[:,0]-175)/1.6; z=(880-q[:,1])/1.6; side(np.stack([500-(y+10)/.4,500-(z-115)/.4],1),w*1.55,xt,l,ss,**{**dict(th=.26,root=.3,wide=.5,ku=.0,horn=.2,mass=.95),**k})
+    for P,w,l,xt in (([(345,715),(400,760),(470,795),(540,772)],50,1.03,84),([(300,680),(390,715),(490,780),(583,745)],62,1.07,96),([(220,640),(290,690),(350,700),(400,690)],52,1.09,112),([(290,625),(400,655),(510,690),(597,650)],64,1.12,92),
+        ([(185,602),(260,625),(350,648),(424,626)],62,1.15,128),([(300,560),(390,595),(500,618),(580,568)],62,1.18,76),([(172,598),(235,555),(315,600),(403,562)],66,1.21,126),([(280,520),(380,555),(460,590),(535,553)],62,1.24,70),
+        ([(168,595),(225,528),(320,548),(418,503)],66,1.27,104),([(168,590),(245,500),(350,490),(493,486)],60,1.30,52)): sk(P,w,l,xt)
     side([(275,215),(420,160),(570,205),(658,172)],100,104,1.15,ss=(1,))
     for s in (1,-1): A(26,[(s*66,20,164),(s*76.5,12,136),(s*77,6,112),(s*73.5,10,90)],'hairsh')   # もみあげ
     f=lambda w,p,**k:A(w,p,**{**dict(ink=(.0,.25),mass=.45,ku=.4,horn=.4,root=.36,th=.3,tp=1.25),**k})
@@ -102,7 +114,7 @@ def build():
     f(40,[(6,82,194),(-24,100,222),(-60,100,206),(-80,82,162),(-86,66,118),(-70,68,86)]); f(28,[(6,82,192),(-20,106,212),(-42,113,190),(-42,112,160),(-28,110,136)])
     # 頭頂から前へ跳ねる束
     f(44,[(4,85,187),(14,82,212),(26,72,236),(16,62,276),(-14,46,290),(-44,24,276)],n=24); f(34,[(8,86,186),(20,84,206),(38,82,228),(58,82,258),(52,80,286)]); f(30,[(4,40,214),(-40,26,254),(-84,8,252),(-112,-4,254),(-124,-8,276)])
-    h=list(LK); rv=np.random.default_rng(2)
+    HB.puff(LK,1.08); h=list(LK); rv=np.random.default_rng(2)
     for p in h:   # 房ごとの絵（毛筋、陰の側、光の筋）。陰は下を向いた側へ
         if hasattr(p,'path') and p.mat=='hair' and not getattr(p,'under',False):
             n=len(p.wd); u=np.array([.01,.2,.5,.8,.99]); m=n//2
@@ -112,5 +124,5 @@ def build():
     FS.bake(h,path='/tmp/jo_face.png',tint=(.93,.70,.60),dz=-9.,soft=4,fade=(56,78)); hd=H.head(); hd.f=[f for f in hd.f if max(hd.v[i][1] for i in f)<-24]; P_=[hd,H.plate(60,-70,60)]+H.neck()+h   # 顔と耳は土台（nface.py）を使う
     for p in P_: p.grp='head'
     return P_
-def tex(path): HB.cleantex(path,'#eda24c','#cf7f38','#8a4a2a','#f6b763','#ffdc9c','#c2722f',tipd=.55)
-SPEC={'lash':{'base':'#1c1216','shade':'#1c1216','th':-.35},'neckd':{'base':'#d89a72','shade':'#c98a66'},'hair':{'tex':'/tmp/jo_hair.png','mul':'#c89a86','th':.10},'hairsh':{'base':'#7a4434','shade':'#54302c','th':.1},'hairb':{'base':'#d18a3a','shade':'#9c5c2c','th':.1},'hairdark':{'base':'#6a3a30','shade':'#4c2a28'},'hairline':{'base':'#9a5a30','shade':'#6e3e28'},'face':{'tex':'/tmp/jo_face.png','mul':'#e2ac8e','th':-0.35},'skin':{'base':SKIN,'shade':'#d6905e','th':.02},'black':{'base':'#2a2350','shade':'#19152f','th':.02},'gold_flat':{'base':'#eaa63e','shade':'#a9672a'}}
+def tex(path): HB.cleantex(path,'#e69c50','#c47a3c','#7c4428','#f0b066','#ffdca6','#9c5a30',tipd=.6,vary=(1.,1.09,.88,1.03))
+SPEC={'lash':{'base':'#1c1216','shade':'#1c1216','th':-.35},'neckd':{'base':'#dc9f82','shade':'#cd8f74'},'hair':{'tex':'/tmp/jo_hair.png','mul':'#c09a90','th':.10},'hairsh':{'base':'#7a4434','shade':'#54302c','th':.1},'hairb':{'base':'#d18a3a','shade':'#9c5c2c','th':.1},'hairdark':{'base':'#6a3a30','shade':'#4c2a28'},'hairline':{'base':'#9a5a30','shade':'#6e3e28'},'face':{'tex':'/tmp/jo_face.png','mul':'#e2ac8e','th':-0.35},'skin':{'base':SKIN,'shade':'#dda083','th':.02},'black':{'base':'#2a2350','shade':'#19152f','th':.02},'gold_flat':{'base':'#eaa63e','shade':'#a9672a'}}

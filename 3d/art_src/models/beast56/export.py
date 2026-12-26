@@ -17,11 +17,16 @@ for n,i in im:
     e=Image.fromarray(np.pad(np.array(i),((g,g),(g,g),(0,0)),'edge')); at.paste(e,(X,Y)); pos[n]=(X+g,Y+g,i.width,i.height); X+=e.width; h=max(h,e.height)
 assert Y+h<=A
 D=[[] for _ in range(8)]; o=0
-for p in P:
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..')); import hairao
+fur={p.mat for p in P if getattr(p,'fur',False)}; AO=hairao.bake(P,sorted(fur|set(getattr(c,'SKIN',()))),c.AOK[0],c.AOK[1]) if fur else {}   # 毛の重なりの奥を影色へ
+for i,p in enumerate(P):   # 房の背の暗さを断面全体で使う（裏の点の暗さが表へにじまないように）。縁だけ少し暗く
+    if getattr(p,'fur',False): AO[i]=(np.clip((AO[i].reshape(-1,6)[:,2:3]-.30)/.65,0,1)+np.array([.42,.08,0,.03,.12,.30])).reshape(-1)
+print('房の背の暗さ',np.percentile(np.concatenate([AO[i] for i,p in enumerate(P) if getattr(p,'fur',False)] or [np.zeros(1)]),[10,30,50,70,90]).round(2))
+for ip,p in enumerate(P):
     n=p.n if p.n is not None else normals(p.v,p.f); s=S[p.mat]; x,y,w,hh=pos[p.mat]; uv=np.clip(p.uv if p.uv is not None and 'tex' in s else np.full((len(p.v),2),.5),0,1)
     sh=lin(hx(s['mul'])) if 'tex' in s else np.clip(lin(hx(s['shade']))/np.maximum(lin(hx(s['base'])),1e-4),0,1)
     W=c.weight(p,bi); k=np.argsort(-W,1)[:,:4]; wt=np.take_along_axis(W,k,1); wt/=wt.sum(1,keepdims=True)
-    for q,v in zip(D,(C(p.v),C(n)/SC,np.stack([(x+uv[:,0]*w)/A,(y+(1-uv[:,1])*hh)/A],1),np.tile([s.get('th',.02),s.get('kind',0.)],(len(p.v),1)),np.c_[np.tile(sh,(len(p.v),1)),np.full(len(p.v),np.clip(p.ol*0.55,0,1))],k,wt,tri(p.f)[:,::-1]+o)): q.append(v)
+    for q,v in zip(D,(C(p.v),C(n)/SC,np.stack([(x+uv[:,0]*w)/A,(y+(1-uv[:,1])*hh)/A],1),(np.c_[2+AO[ip],np.full(len(p.v),.5)] if getattr(p,'fur',False) else np.tile([s.get('th',.02),s.get('kind',0.)],(len(p.v),1))),np.c_[np.tile(sh,(len(p.v),1)),(np.clip(p.ol*0.55,.03,1) if getattr(p,'fur',False) else np.full(len(p.v),np.clip(p.ol*0.55,0,1)))],k,wt,tri(p.f)[:,::-1]+o)): q.append(v)
     o+=len(p.v)
 VV,NN,T0,T1,CO,JJ,WW,FF=[np.concatenate(q) for q in D]; NN=np.nan_to_num(NN); NN/=np.maximum(np.linalg.norm(NN,axis=1,keepdims=True),1e-9); NN[np.linalg.norm(NN,axis=1)<.5]=[0,1,0]
 ar=np.linalg.norm(np.cross(VV[FF[:,1]]-VV[FF[:,0]],VV[FF[:,2]]-VV[FF[:,0]]),axis=1); FF=FF[ar>1e-12]

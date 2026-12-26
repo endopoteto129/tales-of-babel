@@ -769,18 +769,58 @@ func area_attack(att: Fighter, pos: Vector3, at: Dictionary, power: float, cls: 
 			kb.y = 0
 			resolve_hit(att, e, power, cls, kb.normalized() * 0.6, 0.0, col, true)
 
-func _spike(p: Vector3, col: Color) -> void:
-	var mi := MeshInstance3D.new()
-	mi.mesh = Toon.cyl(0.0, 0.28, 1.8, 6)
-	mi.material_override = Toon.mat(Color(0.75, 0.92, 1.0), 0.01, 0.6, 0.9)
-	add_child(mi)
-	mi.global_position = p + Vector3(0, -1.0, 0)
-	mi.rotation_degrees = Vector3(randf_range(-15, 15), randf_range(0, 360), randf_range(-15, 15))
-	var tw := mi.create_tween()
-	tw.tween_property(mi, "global_position:y", 0.8, 0.12).set_ease(Tween.EASE_OUT)
+static var _ice_mesh: ArrayMesh
+static var _ice_mat: StandardMaterial3D
+
+# 氷の結晶：面ごとに明・中・影の3色で塗り分けた、六角の柱（高さ1、半径1の比で作り、使う所で伸ばす）
+static func _ice() -> ArrayMesh:
+	if _ice_mesh == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var tone := [Color(0.93, 0.98, 1.0), Color(0.62, 0.86, 0.97), Color(0.30, 0.55, 0.82), Color(0.18, 0.33, 0.62), Color(0.40, 0.68, 0.90), Color(0.78, 0.94, 1.0)]
+		var tri := func(a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
+			for v: Vector3 in [a, b, c]:
+				st.set_color(col)
+				st.add_vertex(v)
+		for k in 6:
+			var a0 := TAU * k / 6.0
+			var a1 := TAU * (k + 1) / 6.0
+			var d0 := Vector3(cos(a0), 0, sin(a0))
+			var d1 := Vector3(cos(a1), 0, sin(a1))
+			var hi := Vector3(0, 0.44 if k % 2 == 0 else 0.30, 0)
+			tri.call(d0 * 0.45, d0 + hi, d1 + hi, tone[k])
+			tri.call(d0 * 0.45, d1 + hi, d1 * 0.45, tone[k])
+			tri.call(d0 + hi, Vector3(0.2, 1.0, 0.1), d1 + hi, tone[(k + 5) % 6])
+		_ice_mesh = st.commit()
+		_ice_mat = StandardMaterial3D.new()
+		_ice_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_ice_mat.vertex_color_use_as_albedo = true
+		_ice_mat.vertex_color_is_srgb = true
+		_ice_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return _ice_mesh
+
+func _spike(p: Vector3, _col: Color) -> void:
+	var root := Node3D.new()
+	root.add_to_group("battle_fx")
+	add_child(root)
+	root.global_position = p
+	root.rotation.y = randf() * TAU
+	for k in 4:   # 真ん中に高い1本、周りに外へ傾いた低い3本
+		var mi := MeshInstance3D.new()
+		mi.mesh = _ice()
+		mi.material_override = _ice_mat
+		root.add_child(mi)
+		var a := TAU * k / 3.0
+		var hgt := randf_range(1.6, 2.2) if k == 0 else randf_range(0.8, 1.5)
+		var w := 0.25 if k == 0 else 0.17
+		mi.position = Vector3.ZERO if k == 0 else Vector3(cos(a), 0, sin(a)) * 0.10
+		mi.basis = Basis(Vector3(sin(a), 0, -cos(a)), randf_range(-0.2, 0.2) if k == 0 else randf_range(0.45, 0.8)) * Basis.from_scale(Vector3(w, hgt, w))
+	root.scale = Vector3(1.0, 0.01, 1.0)
+	var tw := root.create_tween()
+	tw.tween_property(root, "scale", Vector3.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(0.4)
-	tw.tween_property(mi, "scale", Vector3(0.01, 0.01, 0.01), 0.2)
-	tw.tween_callback(mi.queue_free)
+	tw.tween_property(root, "scale", Vector3(0.6, 0.01, 0.6), 0.2)
+	tw.tween_callback(root.queue_free)
 
 # ---------------- ブースト攻撃（仲間を呼んで弱点を突く）
 func try_boost(f: Fighter) -> void:
@@ -1038,6 +1078,7 @@ func _victory() -> void:
 		f.body.stance = false
 		f.set_physics_process(false)
 	show_cam.win(_alive_party())
+	get_tree().call_group("battle_fx", "queue_free")   # 勝利の画に、出しかけの術が残らないように
 	hud.victory()
 	if not Game.encounter.is_empty():
 		# フィールドから来た戦闘：勝ったら少し余韻を見せて元の場所へ戻る

@@ -1,7 +1,7 @@
 # ナイン：rig.py と test.py に渡す設定
 import os,sys; _d=os.path.dirname(os.path.abspath(__file__)); sys.path+=[p for p in (_d+'/../ren56',_d+'/../sona56') if p not in sys.path]
 import numpy as np, nhead, nwear, face
-KINDS={'hair':.68,'hairlow':.68,'haircap':.68,'lash':2.7}; KH=.51; HO=np.array([0,-12,675.]); SC=0.00170; NAME='nine'; HAND=nwear.HAND; THIN=('sk_','bow','frneck','sailor')
+KINDS={'hair':.68,'hairlow':.68,'napeg':.68,'haircap':.68,'lash':2.7}; KH=.51; HO=np.array([0,-12,675.]); SC=0.00170; NAME='nine'; HAND=nwear.HAND; THIN=('sk_','bow','frneck','sailor')
 SZ={'face':(1024,1024),'hair':(1024,512),'haircap':(1024,512),'sk_over':(2400,600),'sk_under':(1000,250),'sk_frill':(1000,125),'vest':(700,525),'sailor':(800,400),'blouse':(700,700)}
 Z=dict(head=(656,676,.3),spine=(530,565,600),knee=(228,292),hip=(400,440),ankle=(38,66),toe=(18,46,30,56),collar=(648,672))
 FACE=dict(id='nine',skin='#fedccb',rest=[[(0,54),(0,66.5),(5,66.5),(5,54)],[(0,14),(0,54),(24,54),(20,16)]],
@@ -45,6 +45,6 @@ def specs(game=False):
         from PIL import Image
         k=(1.06,.985,.96); up=lambda h:'#'+''.join('%02x'%min(255,round(int(h[i:i+2],16)*1.35)) for i in (1,3,5)); im=Image.open('/tmp/ni_hair.png').split(); Image.merge('RGB',[q.point(lambda v,g=g:min(255,round(v*g))) for q,g in zip(im,k)]).save('/tmp/ni_hairg.png')
         im=Image.open('/tmp/ni_cap.png').split(); Image.merge('RGB',[q.point(lambda v,g=g:min(255,round(v*g))) for q,g in zip(im,k)]).save('/tmp/ni_capg.png'); S['haircap']=dict(S['haircap'],tex='/tmp/ni_capg.png')
-        S['hair']=dict(S['hair'],tex='/tmp/ni_hairg.png'); im=Image.open('/tmp/ni_hairg.png').split(); Image.merge('RGB',[q.point(lambda v,g=g:round(v*g)) for q,g in zip(im,(.90,.77,.66))]).save('/tmp/ni_hairlow.png'); S['hairlow']=dict(S['hairlow'],tex='/tmp/ni_hairlow.png')   # 前髪の下の段は一段暗く、重なりを見せる
+        S['hair']=dict(S['hair'],tex='/tmp/ni_hairg.png'); S['napeg']=dict(S['napeg'],tex='/tmp/ni_hairg.png'); im=Image.open('/tmp/ni_hairg.png').split(); Image.merge('RGB',[q.point(lambda v,g=g:round(v*g)) for q,g in zip(im,(.90,.77,.66))]).save('/tmp/ni_hairlow.png'); S['hairlow']=dict(S['hairlow'],tex='/tmp/ni_hairlow.png')   # 前髪の下の段は一段暗く、重なりを見せる
         S.update({k:dict(S[k],base=up(S[k]['base']),shade=up(S[k]['shade'])) for k in ('hairdark','hairline')})
     return S
