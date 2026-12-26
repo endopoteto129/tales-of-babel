@@ -405,10 +405,11 @@ func rescue() -> void:
 	Game.sfx("impact_big", -8)
 	await wait(0.45)
 	# 4. 宙づりのナイン
-	nine.act("surprise", null, 0.15)
+	nine.act("surprise", null, 0.28, -0.22, -0.15, 9.0)
 	var held: Vector3 = nine.global_position
 	nine.rotation.y = PI * 0.93
-	cut(held + Vector3(-1.15, 0.55, 1.25), held + Vector3(0.05, 1.04, 0), 38.0, 0.08, 2.0)
+	cut(held + Vector3(-1.15, 0.55, 1.25), held + Vector3(0.05, 1.04, 0), 31.0, 0.1, 2.0)
+	shake(0.5)
 	await say("nine", "きゃああっ！？", 2.0)
 	# 5. ポッツの警告。奥でレンの目が変わる
 	ren.act("angry", nine, 0.0, 0.05, 0.1)
@@ -470,7 +471,7 @@ func rescue() -> void:
 	await veil(0.0, 0.6)
 	await wait(0.5)
 	# 9. ひざをついて、目の高さで問いかける
-	on(ren, -58.0, 1.5, 0.06, 34.0, -0.3)
+	cut(P + Vector3(0.72, 1.0, 2.05), P + Vector3(0.36, 0.92, 0.0), 34.0, 0.08)   # 2人の顔が入る高さ
 	await wait(0.4)
 	await say("ren", "……怪我は。")
 	on(nine, 40.0, 1.2, -0.04, 32.0, -0.1)
