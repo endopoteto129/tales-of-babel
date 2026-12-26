@@ -15,6 +15,7 @@ uniform vec2 gaze = vec2(0.0);    // 視線のずれ（絵の単位）
 uniform sampler2D fshade : filter_linear, repeat_disable;   // 光が正面から横へ何度回ると影になるか（0〜1で0〜180度）
 uniform float iris_depth = 4.0;   // 瞳の奥行き（絵の単位。顔の幅がおよそ160）
 uniform float lash_lift = 2.2;    // まつげの浮き
+varying float edge_k;   // 縁の光を入れてよい度合い。つばのような広い平らな面では0にして、面全体が白く光るのを防ぐ
 varying flat vec3 wup;
 varying flat vec3 wfwd;
 varying vec3 vh;                  // 頭から見たカメラの向き（右・上・前）
@@ -139,6 +140,9 @@ void fragment() {
 	// 髪：丸みの縁へ向かう面を一段濃くして、房のかたまりが平らに見えないようにする
 	if (kind > 0.3 && kind < 0.7) ALBEDO *= mix(vec3(1.0), mix(sh, vec3(1.0), 0.35), smoothstep(hair_edge + 0.05, hair_edge - 0.05, dot(NORMAL, VIEW)));
 	float r = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+	float nv = dot(NORMAL, VIEW);
+	edge_k = kind > 0.3 ? 1.0 : smoothstep(2.5, 7.0, length(vec2(dFdx(nv), dFdy(nv))) / max(length(vec2(length(dFdx(VERTEX)), length(dFdy(VERTEX)))), 1e-6));
+	r *= edge_k;
 	EMISSION = (kind > 0.3 && kind < 0.7 ? hair_rim : vec3(1.0, 0.85, 0.62)) * r * rim * (kind > 0.7 ? 0.4 : 1.0);   // 髪の縁は設定画どおり金色に光らせる
 	if (kind > 2.6 && kind < 2.8) { ALBEDO = c * 0.7; EMISSION = vec3(0.0); }
 	else if (kind > 2.5) { ALBEDO = c * 0.25; EMISSION = c * glow; }
@@ -171,7 +175,7 @@ void light() {
 	}
 	if (LIGHT_IS_DIRECTIONAL && kind < 1.5) {
 		float e = smoothstep(0.60, 0.68, 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0)) * smoothstep(0.05, 0.2, ndl) * at;
-		SPECULAR_LIGHT += (kind > 0.3 && kind < 0.7 ? hair_rim : vec3(1.0, 0.84, 0.6)) * e * edge_light * (kind > 0.3 ? 0.45 : 1.0) / PI * LIGHT_COLOR;
+		SPECULAR_LIGHT += (kind > 0.3 && kind < 0.7 ? hair_rim : vec3(1.0, 0.84, 0.6)) * e * edge_light * edge_k * (kind > 0.3 ? 0.45 : 1.0) / PI * LIGHT_COLOR;
 	}
 	DIFFUSE_LIGHT += mix(sh, vec3(1.0), lit) * lc / PI * (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION);
 }

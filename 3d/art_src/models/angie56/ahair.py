@@ -11,7 +11,8 @@ KIT=None
 def setup():
     H.SOCK=(-41,94,30,21,2.0); H.M_FACE=16.; H.P_FACE=2.0; H.P_JAW=1.66; H.JAW_Z=42.; H.CHIN=6.; H.NMAT='neckd'; H.EAR=(80,-14,84)
     HB.C=np.array([0,-14,136.]); HB.E=np.array([92,108,98.]); HB.WH=np.array([0,-20,234.]); H.NECK=(30,36); H.NOSE=[(48,92),(54,94.5),(59,99.5),(63,102),(68,99),(76,92),(86,87.5),(99,86)]
-    H.W=interp([(-2,4),(0,9),(3,14),(8,23.5),(17,37.5),(28,50.5),(36,58),(45,64),(60,69.5),(80,73),(100,75.5),(125,79),(150,81),(180,78.5),(205,69.5),(225,54),(238,37),(246,20),(250,6)])
+    H.LOWM=.55
+    H.W=interp([(-2,4),(0,9),(3,14),(8,23.5),(17,35),(28,46.8),(36,54.5),(45,61.8),(60,69),(80,73),(100,75.5),(125,79),(150,81),(180,78.5),(205,69.5),(225,54),(238,37),(246,20),(250,6)])
     H.F=interp([(-2,71),(0,74),(6,79),(14,82.5),(24,85.5),(36,88),(50,90),(62,89.5),(75,87.5),(90,86.5),(105,87.5),(125,91),(140,92),(155,90),(180,81),(205,67),(225,49),(238,31),(246,13),(250,-3)])
     H.S45=[(2,53.5),(8,60),(14,64.5),(20,68.8),(28,74),(36,78.2),(44,81.5),(52,84),(60,85),(70,84.6),(80,83.6),(90,84),(100,85.6),(112,87.8),(125,90),(140,90.4),(155,89),(180,81),(205,67),(225,50),(238,33),(246,17),(250,5)]
     H.B=interp([(-2,72),(0,66),(4,56),(9,42),(20,24),(29,8),(40,-4),(50,-14),(60,-24),(68,-40),(80,-68),(100,-98),(130,-112),(155,-114),(185,-106),(210,-88),(228,-64),(240,-42),(246,-26),(250,-12)])
@@ -96,7 +97,7 @@ def crown():   # 根元の輪はつばと平行、上へ行くほど道に直角
     for p in crystal(e+np.array([4,-4,-20.]),e+np.array([4,-4,-84.]),24,('goldlit','gold','goldd'),4): s.append(p)
     return s
 def flower():
-    P=[]; a0=np.radians(112); n=U(np.array([0.90,0.10,0.42])); n=U(np.array([0.70,0.58,0.42])); c=hw(np.radians(62),112,30)+n*10; a=U(np.cross([0,0,1.],n)); b=np.cross(n,a)
+    P=[]; a0=np.radians(112); n=U(np.array([0.90,0.10,0.42])); n=U(np.array([0.70,0.58,0.42])); c=hw(np.radians(62),100,56)+n*6; a=U(np.cross([0,0,1.],n)); b=np.cross(n,a)
     for i in range(6):
         t=np.pi/2+i*np.pi/3+0.25; u=a*np.cos(t)+b*np.sin(t); P.append(tuft([c+n*(3 if i%2 else 0),c+u*36+n*17,c+u*76+n*2],n,40,'petal',th=0.10,n=11,wide=0.45,ol=1.0,name='petal'))
         u2=a*np.cos(t+.5)+b*np.sin(t+.5); P.append(tuft([c+n*6,c+u2*9+n*14,c+u2*15+n*24],n,4,'gold',th=.5,n=6,ol=0.3,name='stamen'))
@@ -110,6 +111,8 @@ def flower():
 def build():
     setup(); L.clear(); front(); back(); longhair(); h=list(L); S=[]
     HB.lockuv(h)
+    for p in h:   # 長い髪は照りの帯が縞に伸びるので、絵の照りより下だけを使う
+        if getattr(p,'grp','')=='long' and hasattr(p,'path') and p.uv is not None: v=1-p.uv[:,1]; p.uv[:,1]=1-(.25+.74*v)
     for p in h+S:   # 髪の根元はつばの下に押さえる
         d=(p.v-HC)@HN; p.v=p.v-np.outer(np.maximum(d+9,0),HN)
     import faceshade as FS
@@ -119,7 +122,7 @@ def build():
     C_=brim()+crown()+flower()
     for p in P+C_: p.grp='head'
     return P+h+S+C_+braid()
-def tex(path): HB.cleantex(path,'#cf465b','#98304c','#6a1c38','#e0606c','#f7a29c','#98304c',tipd=.6)
+def tex(path): HB.cleantex(path,'#c95e70','#8a3c5a','#5e2440','#d6737e','#e89a98','#8a3c5a',tipd=.7)
 SPEC={'lash':{'base':'#200e18','shade':'#200e18','th':-.35},'neckd':{'base':'#c98a70','shade':'#b97860'},'gold_flat':{'base':'#eaa63e','shade':'#a9672a','th':0.02},'hair':{'tex':'/tmp/ag_hair.png','mul':'#b06884','th':0.10},'hairsh':{'base':'#a8385a','shade':'#7c2850','th':0.15},'hairdark':{'base':'#6e2448','shade':'#5a1c3e'},'hairline':{'base':'#8c2a4c','shade':'#7a2246'},
  'brim':{'tex':'/tmp/ag_brim.png','mul':'#9590b4','th':0.02},'brimin':{'tex':'/tmp/ag_brimin.png','mul':'#9a88b0','th':0.02},'crown':{'tex':'/tmp/ag_crown.png','mul':'#9590b4','th':0.02},'petal':{'base':'#fff4e2','shade':'#e2c3b4','th':0.05},
  'bowr':{'base':'#b03058','shade':'#7c2148','th':0.02},'redl':{'base':'#b03058','shade':'#7c2148','th':0.02},'gold':{'base':'#eaa63e','shade':'#a9672a','th':0.02},'goldlit':{'base':'#f7c566','shade':'#c98334','th':0.02},'goldd':{'base':'#b8702c','shade':'#8a4f24','th':0.02},'black':{'base':'#2b2850','shade':'#1c1a3a','th':0.02},'skin':{'base':'#fdd6ba','shade':'#e0a084','th':0.02},'face':{'tex':'/tmp/ag_face.png','mul':'#e2a88f','th':-0.35}}
