@@ -26,6 +26,7 @@ var stats := {"calls": 0, "stops": 0, "wrong": 0, "rushes": 0, "just": 0, "pairs
 var _bot_t := 0.0
 var cam_e: Enemy           # カメラを向ける相手（呼んだ直後だけ）
 var cam_t := 0.0
+var rush_dir := Vector3.ZERO   # 総攻撃の間のカメラの向き（敵→操作キャラ側。4人の並びに合わせて固定）
 var cam_side := 1.0
 
 var sign_box: Control
@@ -283,6 +284,7 @@ func _pick(cid: String) -> void:
 func _look(e: Enemy, f: Fighter) -> void:
 	cam_e = e
 	cam_t = 1.1
+	rush_dir = Vector3.ZERO
 	var d: Vector3 = e.global_position - battle.ctrl.global_position
 	d.y = 0
 	d = d.normalized() if d.length() > 0.1 else battle.ctrl.forward()
@@ -328,7 +330,7 @@ func _gather(e: Enemy) -> void:
 	var d: Vector3 = battle.ctrl.global_position - e.global_position
 	d.y = 0
 	d = d.normalized() if d.length() > 0.1 else Vector3.BACK
-	var angs := {"john": -54.0, "sona": 42.0, "angie": -60.0, "ren": 62.0}
+	var angs := {"john": -54.0, "sona": 36.0, "angie": -60.0, "ren": 62.0}
 	for a in battle._alive_party():
 		if a == battle.ctrl:
 			continue
@@ -344,6 +346,7 @@ func _gather(e: Enemy) -> void:
 		a.ag = a.ag_max()
 		Fx.burst(a.center(), a.data.color, 1.0, 0.2)
 	cam_e = e
+	rush_dir = d
 	cam_t = 5.0   # 倒れている間は操作キャラの後ろから見る。右スティックを触ったら任せる
 
 # ギリギリで避けた：仲間の誰か1人がランダムで反撃に入る（同じ人は続けて出ない）
