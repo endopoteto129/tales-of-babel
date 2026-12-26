@@ -19,6 +19,7 @@ var vy := 0.0
 var tg: Node3D
 var hit := {}
 var done := false
+var trail_t := 0.0
 var mesh: MeshInstance3D
 
 func setup(f: Fighter, from: Vector3, d: Vector3, pj: Dictionary, pw: float, c: String, color: Color, target: Node3D) -> void:
@@ -59,8 +60,7 @@ func setup(f: Fighter, from: Vector3, d: Vector3, pj: Dictionary, pw: float, c: 
 			mesh.mesh = q
 			mesh.material_override = Toon.fx_mat(col, 7)
 		"fire":
-			mesh.mesh = Toon.sphere(0.28, 8, 12)
-			mesh.material_override = Toon.mat(Color(1.0, 0.55, 0.2), 0.0, 2.2, 1.0)
+			mesh = Fx.fireball(0.44)
 		"grenade":
 			mesh.mesh = Toon.sphere(0.16, 6, 10)
 			mesh.material_override = Toon.mat(Color(0.3, 0.35, 0.3), 0.01, 0.2)
@@ -73,6 +73,8 @@ func _orient() -> void:
 	if shape == "bullet":
 		look_at(global_position + dir, Vector3.UP if abs(dir.y) < 0.95 else Vector3.RIGHT)
 		mesh.rotation = Vector3(PI * 0.5, 0, 0)
+	elif shape == "fire":
+		look_at(global_position + dir, Vector3.UP if abs(dir.y) < 0.95 else Vector3.RIGHT)
 	elif shape == "wave":
 		look_at(global_position + dir, Vector3.UP)
 		mesh.rotation = Vector3(0, 0, 0)
@@ -95,8 +97,11 @@ func step(delta: float, b: Node) -> void:
 		return
 	position += dir * spd * delta
 	_orient()
-	if shape == "fire" and randf() < 0.6:
-		Fx.burst(global_position, Color(1.0, 0.45, 0.15), 0.5, 0.18)
+	if shape == "fire":
+		trail_t -= delta
+		if trail_t <= 0.0:   # 通った後に残る火の粉（コマ数ではなく時間で出す）
+			trail_t = 0.05
+			Fx.ember(global_position - dir * 0.5, -dir)
 	if shape == "wave":
 		position.y = 0.6
 		if randf() < 0.5:
@@ -114,12 +119,16 @@ func step(delta: float, b: Node) -> void:
 			b.resolve_hit(owner_f, e, power, cls, kb.normalized() * (1.0 if shape != "wave" else 2.0), 0.0, col, true)
 			if not pierce:
 				if shape == "fire":
-					Fx.burst(global_position, Color(1.0, 0.6, 0.2), 1.4, 0.2)
+					Fx.fire_hit(global_position, dir)
 				done = true
 				return
 
 func _explode(b: Node) -> void:
-	Fx.burst(global_position, Color(1.0, 0.6, 0.25), 3.0, 0.3)
+	Fx.burst(global_position, Color(1.0, 0.6, 0.25), 2.4, 0.3)
+	for i in 10:   # 爆炎：炎の塊が上と横へはじけ飛ぶ
+		var a := TAU * i / 10.0 + randf_range(-0.2, 0.2)
+		var up := randf_range(0.3, 1.3)
+		Fx.ember(global_position + Vector3(0, 0.3, 0), Vector3(cos(a), up, sin(a)).normalized(), 0.42, blast * randf_range(0.6, 1.0), 0.45)
 	Fx.ring(global_position, Color(1.0, 0.7, 0.4), blast * 2.2, 0.35)
 	Game.sfx("explode", -6)
 	HitFeel.add_trauma(0.3)
