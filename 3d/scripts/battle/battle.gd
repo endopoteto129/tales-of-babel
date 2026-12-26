@@ -217,6 +217,8 @@ func _start_wave(i: int) -> void:
 		e.died.connect(_on_enemy_died)
 		enemies.append(e)
 	hud.wave_banner(w.label)
+	if i + 1 < wave_list.size():
+		Creature.read_ahead(wave_list[i + 1].enemies.map(func(k): return D.ENEMIES[k].model))
 	print("WAVE %d start t=%.1f" % [i, elapsed])
 	if i == 1: chat_event("wave2")
 	if boss_wave:
