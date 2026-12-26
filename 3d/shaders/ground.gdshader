@@ -100,11 +100,11 @@ void fragment() {
 		g = gt * mix(vec3(0.84, 0.90, 0.92), vec3(1.02, 1.00, 0.88), gp);
 		vec3 dt = mix(texture(path_tex, wpos.xz / 4.0).rgb, texture(path_tex, wpos.zx / 5.2 + 0.61).rgb, sw);
 		// 絵の土は濃淡3色の斑で、広い所では迷彩柄に見える。斑だけ差を縮め、小石と草の株はそのまま残す
-		vec3 soil = vec3(0.50, 0.205, 0.052);
+		vec3 soil = OUTPUT_IS_SRGB ? vec3(0.735, 0.49, 0.25) : vec3(0.50, 0.205, 0.052);   // ブラウザ版は色の値がsRGBのまま届く
 		dt = mix(mix(soil, dt, 0.34), dt, smoothstep(0.26, 0.36, distance(dt, soil)));
 		// 風と足に掃かれた細い筋
 		float sweep = noise(vec2(wpos.x * 0.45 + wpos.z * 0.12, wpos.z * 3.4 - wpos.x * 0.9) + (pn - 0.5) * 0.5);
-		dt *= mix(1.0, 0.86, step(0.70, sweep) * step(0.45, noise(wpos.xz * 0.33 + 21.0)));
+		dt *= mix(1.0, 0.93, step(0.70, sweep) * step(0.45, noise(wpos.xz * 0.33 + 21.0)));
 		dt = mix(dt, dot(dt, vec3(0.3, 0.59, 0.11)) * vec3(1.32, 1.12, 0.86), 0.55);   // 赤土の鮮やかさを抑え、画風Cのクリーム色の道へ
 		dirt = dt * mix(0.90, 1.04, gp);
 		// 古い敷石：道の芯ほど多く残り、縁では草に埋もれる
