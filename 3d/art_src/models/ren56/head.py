@@ -55,7 +55,9 @@ def head():
     k=np.clip((v[:,1]-5)/25,0,1)
     n=n*(1-k[:,None])+e*k[:,None]; n/=np.linalg.norm(n,axis=1,keepdims=True)
     uv=np.stack([(v[:,0]+100)/200,(v[:,2]+60)/320],1); b_=v[:,1]<20; uv[b_,0]=np.where(v[b_,0]>0,.99,.01)   # 横から後ろは絵の端（肌色）を引き伸ばす
-    p=Part('head',v,f,'face',uv,n); p.olw=1-0.45*((np.abs(v[:,0])<12)&(v[:,2]>NR[0]-3)&(v[:,2]<NR[1]+3)&(v[:,1]>85)); return p
+    p=Part('head',v,f,'face',uv,n)
+    # あごの裏＝あご先から耳の下へ引いた線より後ろ
+    p.under=0. if S45 is None else (lambda t:t*t*(3-2*t))(np.clip((np.interp(v[:,1],[-20,0,20,35,50,65,72,78],[60,52,39,28,18,10,6,1])-v[:,2]+1.5)/4,0,1)); p.olw=1-0.45*((np.abs(v[:,0])<12)&(v[:,2]>NR[0]-3)&(v[:,2]<NR[1]+3)&(v[:,1]>85)); return p
 NBD=(-10,14,7); NMAT='skin'; NTOP=62.; P_JAW=2.05; JAW_Z=34.   # 首に落ちるあごの影の境目（中央の高さ、前の下がり、左右の傾き）と、その材質
 def neck():
     """首。あごの下に落ちる影は、いつも影色になる別の面として作る（斜めの境目）"""

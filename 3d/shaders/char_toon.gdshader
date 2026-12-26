@@ -63,7 +63,7 @@ void vertex() {
 	kind = UV2.y;
 	if (kind > 1.5 && kind < 2.5) {   // 顔：UV2.x には影の境目でなく奥行きの差が入っている
 		th = -0.35;
-		if (eyekit) under = smoothstep(0.002, 0.012, UV2.x) * smoothstep(0.755, 0.780, UV.y);
+		if (eyekit) under = clamp((UV2.y - 2.0) / 0.4, 0.0, 1.0);
 		vec3 cam = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 		vec3 dv = normalize(cam - VERTEX);
 		vh = vec3(dot(dv, cross(head_up, head_fwd)), dot(dv, head_up), dot(dv, head_fwd));
@@ -133,7 +133,7 @@ void fragment() {
 	else c = texture(atlas, UV).rgb;
 	ALBEDO = kind > 0.7 ? pow(c, vec3(1.35)) * skin_tint * skin_gain : c * (kind > 0.3 ? hair_gain * kind * 2.0 : cloth_gain);
 	if (kind > 0.7 && kind < 2.5) ALBEDO *= mix(vec3(1.0), vec3(0.98, 0.84, 0.82), pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.8) * 0.8);   // 肌は輪郭へ向かって、やわらかく赤みを増す
-	if (kind > 1.5 && kind < 2.5) ALBEDO *= mix(vec3(1.0), vec3(0.93, 0.74, 0.70), under);   // あごの裏は一段濃い肌色
+	if (kind > 1.5 && kind < 2.5) ALBEDO *= mix(vec3(1.0), vec3(0.90, 0.66, 0.60), under);   // あごの裏は一段濃い肌色
 	ROUGHNESS = nd < 0.99 ? 0.97 : 1.0;   // 透かしている間は仕上げの輪郭線を引かない（網目の縁が全部黒くなるため）
 	SPECULAR = 0.0;
 	// 髪：丸みの縁へ向かう面を一段濃くして、房のかたまりが平らに見えないようにする

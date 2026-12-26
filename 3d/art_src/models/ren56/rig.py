@@ -152,7 +152,7 @@ for p in P:
     if hasattr(p,'lash'): T=np.stack([p.lash[1],p.lash[2]],1)   # まつげ：目の中心からの高さと、赤茶の混ざり
     elif p.mat=='face': T=np.stack([uv[:,0],1-uv[:,1]],1)   # 顔だけは表情シート(4x2)を専用のUVで貼る
     else: T=np.stack([(x+uv[:,0]*w)/A,(y+(1-uv[:,1])*hh)/A],1)
-    VV.append(C(p.v)); NN.append(np.nan_to_num(C(n)/SC)); T0.append(T); T1.append(np.c_[lash_rec(p)*SC,np.full(len(p.v),2.7)] if hasattr(p,'lash') else np.c_[face_rec(p.v)*SC,np.full(len(p.v),2.0)] if p.mat=='face' else np.tile([p.th if p.mat=='skin' and getattr(p,'th',None) else s.get('th',0.02),0.1 if p.name.startswith(char.THIN) else KIND.get(p.mat,0.0)],(len(p.v),1)))
+    VV.append(C(p.v)); NN.append(np.nan_to_num(C(n)/SC)); T0.append(T); T1.append(np.c_[lash_rec(p)*SC,np.full(len(p.v),2.7)] if hasattr(p,'lash') else np.c_[face_rec(p.v)*SC,np.full(len(p.v),2.0)+.4*getattr(p,'under',0.)] if p.mat=='face' else np.tile([p.th if p.mat=='skin' and getattr(p,'th',None) else s.get('th',0.02),0.1 if p.name.startswith(char.THIN) else KIND.get(p.mat,0.0)],(len(p.v),1)))
     ol=p.ol*getattr(p,'olw',np.ones(len(p.v))); ol=np.maximum(ol,.05) if ol.max()>.05 else ol; CO.append(np.tile([p.lash[0]/10,0,0,0],(len(p.v),1)) if hasattr(p,'lash') else np.c_[np.tile(sh,(len(p.v),1)),np.clip(ol/2,0,1)]); JJ.append(j); WW.append(wt); FF.append(tri(p.f)[:,::-1]+o); o+=len(p.v)
 VV,NN,T0,T1,CO,JJ,WW,FF=[np.concatenate(q) for q in (VV,NN,T0,T1,CO,JJ,WW,FF)]
 NN/=np.maximum(np.linalg.norm(NN,axis=1,keepdims=True),1e-9); NN[np.linalg.norm(NN,axis=1)<.5]=[0,1,0]
