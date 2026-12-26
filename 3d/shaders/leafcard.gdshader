@@ -28,7 +28,7 @@ void fragment() {
 	// カメラのすぐ前に来た葉は、網目状に抜いて画面をふさがないようにする
 	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float near_a = smoothstep(2.3, 3.4, distance(wp, CAMERA_POSITION_WORLD));
-	if (near_a < fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) + 0.001) discard;
+	if (near_a < 1.0 && near_a < fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) + 0.001) discard;
 	vec4 c = texture(atlas, UV);
 	if (c.a < 0.45) discard;
 	ALBEDO = c.rgb * tint.rgb;

@@ -540,6 +540,8 @@ static func ruin_mat() -> ShaderMaterial:
 		_ruin_mat.set_shader_parameter("rim", 0.0)
 		_ruin_mat.set_shader_parameter("blocks", 1.0)
 		_ruin_mat.set_shader_parameter("stone_gain", Vector3(0.80, 0.76, 0.68) if Look.is_pc() else Vector3(1.28, 1.36, 1.5))
+		_ruin_mat.set_shader_parameter("near_cut", 3.4)
+		(_ruin_mat.next_pass as ShaderMaterial).set_shader_parameter("near_cut", 3.4)
 		_ruin_one = _ruin_mat.duplicate()
 		_ruin_one.set_shader_parameter("blocks", 2.0)
 	return _ruin_mat
