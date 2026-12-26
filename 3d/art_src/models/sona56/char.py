@@ -1,9 +1,13 @@
 # ソナ：rig.py と test_body.py に渡す設定（部品、関節、揺れる布、重み、材質）
+import os, sys
 import numpy as np, hairs, face, wear
 KH=1/1.80; HO=np.array([0,-13,824.]); SC=0.00172; NAME='sona'; HAND=wear.HAND; THIN=('sk_','under','frill','hribbon')
 SZ={'jk':(2048,1024),'face':(1024,1024),'hair':(1024,512),'collar':(1000,250),'collarin':(1000,250),'shirt':(1024,1024),'sleeve1':(700,700),'sleeve-1':(700,700),'sk_f':(640,640),'sk_b':(640,640)}
 Z=dict(head=(800,824,0.3),spine=(642,684,726),knee=(292,362),hip=(560,596),ankle=(62,92),toe=(30,58,40,70),collar=(796,822))
-sheet=face.sheet
+FACE=('sona','#fdd6ba',[[(8,74),(8,146),(74,146),(71,100),(67,74)],[(0,48),(0,72),(10,72),(10,48)],[(0,10),(0,48),(26,48),(20,12)],[(36,58),(36,78),(66,78),(62,58)]])   # 絵で描いた顔：肌の色と、部品がある範囲
+def sheet(path):
+    sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); import drawnface
+    drawnface.sheet(FACE[0],path,*FACE[1:]) if drawnface.has(FACE[0]) else face.sheet(path)
 def parts():
     face.draw('/tmp/face_s.png'); hairs.tex('/tmp/hair_s.png'); H=hairs.build()
     for p in H: p.v=p.v*KH+HO; p.ol*=0.8; p.grp='head'

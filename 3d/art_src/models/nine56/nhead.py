@@ -17,7 +17,7 @@ def capuv(V): d=U((np.asarray(V,float)-HB.C)/HB.E); return np.stack([np.arctan2(
 def captex(path):
     """後ろ頭の絵。真ん中の分け目から結び目へ、引きそろえた髪の流れを描く。立体の房を重ねるより、設定画の滑らかな面に近い"""
     from PIL import Image,ImageDraw
-    W_,H_=2048,1024; im=Image.new('RGB',(W_,H_),'#f8bd52'); d=ImageDraw.Draw(im); T=np.array([97,-60,192.])
+    W_,H_=2048,1024; im=Image.new('RGB',(W_,H_),'#f6b45c'); d=ImageDraw.Draw(im); T=np.array([97,-60,192.])
     def on(p): p=np.array(p,float); e=U(p-HB.C); return HB.C+e*HB.rad(e,1)
     def px(P): q=capuv(P); return [(u*W_,(1-v)*H_) for u,v in q]
     def way(a,b,sag,n=40):   # a から b へ、面に沿って sag だけ下へたるむ道
@@ -105,5 +105,5 @@ def build():
         c=np.array([m*116,-66,198.]); n=(m*.72,.66,.12); P+=flower(c+U(np.array(n))*14,n,30); M=lambda l:[(m*x,y,z) for x,y,z in l]
         P+=bow(c,n,[(M([(0,0,0),(-2,6,24),(-4,4,46)]),[12,28,8]),(M([(0,2,-6),(26,-4,-32),(46,-14,-54)]),[14,46,58]),(M([(0,2,-6),(14,2,-70),(22,-4,-140)]),[16,34,46]),(M([(0,-6,-6),(-8,-20,-60),(-6,-28,-120)]),[14,28,36])])
     return P+h+S_
-def tex(path): captex('/tmp/ni_cap.png'); HB.locktex(path,'#f8bd52','#dd9638','#a8602a','#ffdc88','#fff0b8','#c98a38',hl=(.12,.5))
+def tex(path): captex('/tmp/ni_cap.png'); HB.locktex(path,'#f6b45c','#db8f40','#a35a2c','#ffd394','#ffeac0','#c4823c',hl=(.12,.5))
 SPEC={'neckd':{'base':'#c47a62','shade':'#b86a54'},'hair':{'tex':'/tmp/ni_hair.png','mul':'#c89a74','th':.10},'haircap':{'tex':'/tmp/ni_cap.png','mul':'#c89a74','th':.10},'hairsh':{'base':'#4b3242','shade':'#38253a','th':.1},'hairdark':{'base':'#b06c2a','shade':'#80491f','th':.1},'hairline':{'base':'#6a3c22','shade':'#4e2a1c'},'face':{'tex':'/tmp/ni_face.png','mul':'#e2a88f','th':-0.35},'skin':{'base':'#fdd6ba','shade':'#cf8d76','th':.02},'petal':{'base':'#fff8ea','shade':'#e0c8bc','th':.02},'yolk':{'base':'#fdb52c','shade':'#c97e24','th':.02},'org':{'base':'#e24a18','shade':'#9a2c1e','th':.02}}

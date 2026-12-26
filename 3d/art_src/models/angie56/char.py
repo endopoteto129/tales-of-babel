@@ -4,7 +4,10 @@ import numpy as np, ahair, face, awear
 KH=1.25/2.146; HO=np.array([0,2,842.5]); SC=0.00172; NAME='angie'; HAND=awear.HAND; THIN=('coat_','ruf','redin','capelet','bowt')
 SZ={'face':(1024,1024),'hair':(1024,512),'coat_lol':(900,900),'coat_lor':(900,900),'coat_upl':(800,800),'coat_upr':(800,800),'coat_back':(700,700),'capelet':(1400,700),'brim':(1600,400),'crown':(800,800),'bodice':(800,800),'collar':(700,176)}
 Z=dict(head=(818,842,.3),spine=(655,690,732),knee=(288,358),hip=(560,596),ankle=(62,92),toe=(30,58,40,70),collar=(812,842))
-sheet=face.sheet
+FACE=('angie','#fdd6ba',[[(8,76),(8,146),(76,146),(74,104),(68,76)],[(0,50),(0,74),(10,74),(10,50)],[(0,10),(0,50),(26,50),(20,12)]])   # 絵で描いた顔：肌の色と、部品がある範囲
+def sheet(path):
+    sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); import drawnface
+    drawnface.sheet(FACE[0],path,*FACE[1:]) if drawnface.has(FACE[0]) else face.sheet(path)
 def parts():
     ahair.setup(); face.draw('/tmp/ag_face.png',btilt=6,bup=-6,mouth='flat'); ahair.tex('/tmp/ag_hair.png'); H=ahair.build()
     for p in H: p.v=p.v*KH+HO; p.ol*=.85
