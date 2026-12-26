@@ -1734,10 +1734,15 @@ func _rescue() -> void:
 	# 2人の寄り（腰から上）：表情が読める距離
 	_shot(mid + side * 2.1 + Vector3(0, 1.5, 0), mid + Vector3(0, 1.25, 0), 0.0)
 	await _say("ren", "……怪我は。")
+	# 切り返し：話している側の顔を、相手の肩の横から正面寄りに見せる
+	var dir := (nine.global_position - ren.global_position).normalized()
+	_shot(nine.global_position - dir * 0.72 + side * 0.62 + Vector3(0, 1.24, 0), nine.global_position + Vector3(0, 1.12, 0), 0.0)
 	await _say("nine", "……レン。")
 	nine.play("cheer")
 	await _say("nine", "レン、レッドマンみたい……！　ほんとに、ほんとに来てくれた！")
+	_shot(ren.global_position + dir * 0.78 + side * 0.68 + Vector3(0, 1.5, 0), ren.global_position + Vector3(0, 1.46, 0), 0.0)
 	await _say("ren", "……大げさだ。")
+	_shot(mid + side * 2.1 + Vector3(0, 1.5, 0), mid + Vector3(0, 1.25, 0), 0.0)
 	await _say("nine", "レッドマンだよ！　ナインのレッドマン！")
 	_banner("称号「ナインのレッドマン」を手に入れた")
 	await _wait(1.2)
