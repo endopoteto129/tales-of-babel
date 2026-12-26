@@ -48,7 +48,7 @@ func setup(k: String, b: Node) -> Enemy:
 	if data.get("fly", false):
 		fly_height = 1.0
 	for a in data.attacks:
-		cools[a.id] = randf_range(0.5, 2.0)
+		cools[a.id] = randf_range(0.5, 2.0) + (1.6 if battle.calls else 0.0)   # 開始の題字が消えてから合図を出す
 	return self
 
 func center() -> Vector3:
@@ -149,6 +149,19 @@ func _idle(delta: float) -> void:
 
 # 体の長い敵（狼）は、丸い当たりのほかに背骨から尻尾までの線でも押し分ける。相手をどけるための移動量を返す
 func spine_push(p: Vector3, r: float) -> Vector3:
+	if kind == "beast" and not dead:
+		# 巨獣の頭は体の前へ出ている。頭の下にもぐった相手を、顔の横へ出す
+		var hf := forward()
+		hf.y = 0
+		hf = hf.normalized()
+		var ho := p - global_position
+		ho.y = 0
+		var hs := hf.cross(Vector3.UP)
+		var lat := ho.dot(hs)
+		var ha := ho.dot(hf)
+		if ha < 1.0 or ha > 4.2 or absf(lat) > 1.5:
+			return Vector3.ZERO
+		return hs * (1.0 if lat >= 0.0 else -1.0) * minf(1.5 - absf(lat), 0.12)
 	if kind != "wolf" or dead:
 		return Vector3.ZERO
 	var f := forward()
