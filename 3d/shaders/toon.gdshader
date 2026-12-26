@@ -49,8 +49,7 @@ void fragment() {
 		c *= mix(0.90, 1.0, step(0.62, t.g));    // 平らな色むら
 		c = mix(vec3(0.13, 0.10, 0.13), c, smoothstep(0.30, 0.38, t2.r));   // 大きな割れ目だけ残す
 		float moss = up + (t.g - 0.6) * 0.5 + (t2.g - 0.6) * 0.7;
-		c = mix(c, vec3(0.26, 0.31, 0.09), smoothstep(0.64, 0.67, moss));
-		ALBEDO = c * stone_gain;
+		ALBEDO = mix(c * stone_gain, vec3(0.26, 0.31, 0.09), smoothstep(0.64, 0.67, moss));
 	}
 	if (use_uv > 0.0) {
 		vec3 ut = pow(texture(uv_tex, UV * uv_scale).rgb, vec3(uv_contrast));

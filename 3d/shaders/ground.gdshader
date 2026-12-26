@@ -91,7 +91,7 @@ void fragment() {
 		vec3 gt = mix(texture(grass_tex, wpos.xz / 5.0).rgb, texture(grass_tex, wpos.zx / 6.5 + 0.37).rgb, sw);
 		// 草地の大きな色の面：日なたの黄緑と、沈んだ緑の2段
 		float gp = smoothstep(0.49, 0.52, noise(wpos.xz * 0.11 + 4.0) + (noise(wpos.xz * 1.1) - 0.5) * 0.22);
-		g = gt * mix(vec3(0.84, 0.90, 0.92), vec3(1.10, 1.06, 0.92), gp);
+		g = gt * mix(vec3(0.84, 0.90, 0.92), vec3(1.02, 1.00, 0.88), gp);
 		vec3 dt = mix(texture(path_tex, wpos.xz / 4.0).rgb, texture(path_tex, wpos.zx / 5.2 + 0.61).rgb, sw);
 		dt = mix(dt, dot(dt, vec3(0.3, 0.59, 0.11)) * vec3(1.32, 1.12, 0.86), 0.55);   // 赤土の鮮やかさを抑え、画風Cのクリーム色の道へ
 		dirt = dt * mix(0.90, 1.04, gp);

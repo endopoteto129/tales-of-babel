@@ -158,7 +158,7 @@ static func _paint_ground(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("path_tex", load("res://assets/painted/path.png"))
 	m.set_shader_parameter("rock_tex", load("res://assets/painted/rock.png"))
 	m.set_shader_parameter("use_paint", 1.0)
-	m.set_shader_parameter("stone_gain", Vector3.ONE if Look.is_pc() else Vector3(1.44, 1.48, 1.55))
+	m.set_shader_parameter("stone_gain", Vector3.ONE if Look.is_pc() else Vector3(1.40, 1.47, 1.66))
 
 # 起伏のある地面：中央 ±54m を 0.5m 格子の高さ場で、その外は平らな帯で囲む
 static func _ground_hf(root: Node3D) -> void:
