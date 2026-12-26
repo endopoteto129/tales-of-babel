@@ -548,7 +548,7 @@ func _act_tick(delta: float, f: int) -> void:
 			var shut: int = {2: 0, 5: 0, 6: 0}.get(f, f)
 			var opens: Array = [2, 2, 3] if speaking > 1.5 else [5, 5, 6]
 			_mouth = shut if _mouth != shut and randf() < 0.45 else opens[randi() % 3]
-		m = _mouth
+		m = 6 if speaking > 2.5 else _mouth   # speaking 3=悲鳴：おびえた口のまま（大きく開けると笑顔に見える）
 	else:
 		_mouth = -1
 		if f in [2, 5, 6] and expr != "" and expr != "surprise":

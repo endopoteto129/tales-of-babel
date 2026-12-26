@@ -213,7 +213,7 @@ func say(cid: String, text: String, loud := 1.0) -> void:
 		await get_tree().process_frame
 		tt += get_process_delta_time() / maxf(Engine.time_scale, 0.001)
 		if h:
-			h.speaking = loud if tt < talk else 0.0
+			h.speaking = loud if tt < talk or loud > 2.5 else 0.0
 		if tt > 0.25 and (Input.is_action_just_pressed("confirm") or (f.auto and tt > hold)):
 			break
 	if h:
@@ -405,12 +405,13 @@ func rescue() -> void:
 	Game.sfx("impact_big", -8)
 	await wait(0.45)
 	# 4. 宙づりのナイン
-	nine.act("surprise", null, 0.28, -0.22, -0.15, 9.0)
+	nine.act("surprise", null, 0.2, 0.0, 0.1, 9.0)
+	nine.gest("cheer")   # こぶしを握ってもがく
 	var held: Vector3 = nine.global_position
 	nine.rotation.y = PI * 0.93
-	cut(held + Vector3(-1.15, 0.55, 1.25), held + Vector3(0.05, 1.04, 0), 31.0, 0.1, 2.0)
+	cut(held + Vector3(-1.75, 0.4, 1.95), held + Vector3(0.05, 1.04, 0), 21.0, 0.1, 2.0)
 	shake(0.5)
-	await say("nine", "きゃああっ！？", 2.0)
+	await say("nine", "きゃああっ！？", 3.0)
 	# 5. ポッツの警告。奥でレンの目が変わる
 	ren.act("angry", nine, 0.0, 0.05, 0.1)
 	cut(bp + Vector3(-4.9, 1.5, 5.6), bp + Vector3(-3.1, 1.35, 8.5), 38.0, 0.08)
