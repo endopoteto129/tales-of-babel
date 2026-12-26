@@ -38,8 +38,8 @@ def add(p, mats, ol, inkm):
     mk(p.name,v,p.f,mats[p.mat+'_sh'] if getattr(p,'th',None) and p.mat+'_sh' in mats else mats[p.mat],n)
     if ol>0 and p.ol>0:
         g=normals(p.v,p.f); mk(p.name+'_ol',v+g*ol*p.ol*(getattr(p,'olw',np.ones(len(v)))[:,None]),[q[::-1] for q in p.f],inkm,-g)
-def shot(path,center,height,yaw,res=(900,900),samples=6,bg='#e2e6f0'):
-    # yaw 0=正面, 90=本人の左を見る, 180=背面
+def shot(path,center,height,yaw,res=(900,900),samples=6,bg='#e2e6f0',pitch=0):
+    # yaw 0=正面, 90=本人の左を見る, 180=背面。pitch 正=見下ろし、負=見上げ（度）
     sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=samples; sc.cycles.max_bounces=0; sc.cycles.transparent_max_bounces=24; sc.cycles.use_denoising=False; sc.render.use_persistent_data=True
     sc.view_settings.view_transform='Standard'; sc.render.resolution_x,sc.render.resolution_y=res
     if not sc.world: sc.world=bpy.data.worlds.new('w')
@@ -50,5 +50,5 @@ def shot(path,center,height,yaw,res=(900,900),samples=6,bg='#e2e6f0'):
     cam.data.type='ORTHO'; cam.data.ortho_scale=height*max(1,res[0]/res[1]); cam.data.clip_end=5000
     a=math.radians(yaw); d=(math.sin(a),-math.cos(a)); c=(center[0],-center[1],center[2])
     for dn,l in LN: dn.inputs[1].default_value=(l[0]*math.cos(a)-l[1]*math.sin(a),l[0]*math.sin(a)+l[1]*math.cos(a),l[2])   # 比較用：光をカメラと一緒に回す
-    cam.location=(c[0]+d[0]*2000,c[1]+d[1]*2000,c[2]); cam.rotation_euler=(math.pi/2,0,a)
+    e=math.radians(pitch); cam.location=(c[0]+d[0]*2000*math.cos(e),c[1]+d[1]*2000*math.cos(e),c[2]+2000*math.sin(e)); cam.rotation_euler=(math.pi/2-e,0,a)
     sc.render.filepath=path; bpy.ops.render.render(write_still=True)
