@@ -179,6 +179,12 @@ func _try_action(a: String) -> bool:
 			if state == "move" and not cur_is_arte and combo_i >= 0 and combo_i + 1 < data.combo.size() and _can_cancel():
 				_start_combo(combo_i + 1)
 				return true
+			# 試作のバトンコンボ：□だけで、通常攻撃の締めから術技へつながる
+			if battle.baton_on and state == "move" and not cur_is_arte and combo_i + 1 >= data.combo.size() and _can_cancel():
+				var ar: Dictionary = data.artes[chain_idx % data.artes.size()]
+				chain_idx += 1
+				_start_arte(ar, true)
+				return true
 		"arte":
 			if state == "free" or (state == "move" and _can_cancel()):
 				return _chain_arte()
@@ -259,9 +265,11 @@ func _begin_move() -> void:
 	st_t = 0.0
 	hit_i = 0
 	var anim: String = cur.anim
-	if cur.get("alt_anim", false):
-		anim = "atk1"
-	body.play(anim, float(cur.len))
+	swing_i = -1
+	if cur.has("swings"):
+		_next_swing()
+	else:
+		body.play(anim, float(cur.len), float(cur.hit[0]) if (cur.hit as Array).size() == 1 else -1.0)
 	if cur.has("dash"):
 		vel = forward() * float(cur.dash)
 	# 吸い付き踏み込み：近接技は、届きそうで届かない敵へ最初の0.14秒で間合いを詰める（空振りに見せない）
@@ -274,6 +282,19 @@ func _begin_move() -> void:
 		if dist > reach * 0.6 and dist < reach + 3.0 and forward().dot(to.normalized()) > 0.5:
 			magnet_t = 0.14
 			magnet_v = to.normalized() * min(dist - reach * 0.55, 2.6) / magnet_t
+
+# 連続技：1ヒットごとに別の振りを出す（swings=動きの並び）。武器が届く瞬間を、それぞれの当たる時刻に合わせる
+var swing_i := -1
+func _next_swing() -> void:
+	swing_i += 1
+	var hits: Array = cur.hit
+	var to_hit: float = maxf(float(hits[swing_i]) - st_t, 0.04)
+	var end: float = _swing_from(swing_i + 1) if swing_i + 1 < hits.size() else float(cur.len)
+	body.play(cur.swings[swing_i], maxf(end - st_t, to_hit + 0.12), to_hit)
+
+# i 発目の振りかぶりを始める時刻：前の当たりのすぐ後。間が空く時は、前の振りの残心を見せてから
+func _swing_from(i: int) -> float:
+	return maxf(float(cur.hit[i - 1]) + 0.02, float(cur.hit[i]) - 0.16)
 
 func _cast(delta: float) -> void:
 	if move_in.length() > 0.1 and controlled:
@@ -289,9 +310,8 @@ func _move(delta: float) -> void:
 		magnet_t -= delta
 	if cur.has("lunge") and st_t < float(cur.len) * 0.6:
 		position += forward() * float(cur.lunge) * delta
-	if cur.get("alt_anim", false):
-		var k := int(st_t / 0.1) % 2
-		body.anim = "atk%d" % (1 + k)
+	if cur.has("swings") and swing_i + 1 < hits.size() and hit_i > swing_i and st_t >= _swing_from(swing_i + 1):
+		_next_swing()
 	while hit_i < hits.size() and st_t >= float(hits[hit_i]):
 		_do_hit(hit_i)
 		hit_i += 1
@@ -367,7 +387,7 @@ func _do_hit(i: int) -> void:
 		var snd := "shot" if pj.shape == "bullet" else ("fire" if pj.shape == "fire" else "magic")
 		Game.sfx(snd, -9 if snd != "fire" else -5, randf_range(0.95, 1.1))
 		if pj.shape == "wave":
-			Fx.slash(Transform3D(global_basis, global_position + Vector3(0, 0.7, 0)), col, 1.8, 2.2, PI * 0.5 - 0.3, 0.7, 0.2)
+			_swing_fx(col, 1.8, PI * 0.5 - 0.3)
 			Fx.dust(global_position + forward() * 1.0, 1.2)
 		return
 	if cur.has("at_target"):
@@ -394,18 +414,26 @@ func _do_hit(i: int) -> void:
 		any = true
 	_melee_fx(i, col, any)
 
+# 斬撃の光：武器の通り道に沿わせる。素手などで道が無い時は決まった弧
+func _swing_fx(col: Color, radius: float, roll: float) -> void:
+	var tr: ArrayMesh = body.trail_mesh()
+	if tr:
+		Fx.blade(body.global_transform, tr, col)
+	else:
+		Fx.slash(Transform3D(global_basis, global_position + Vector3(0, 1.1, 0)), col, radius, 2.4, roll, 0.6)
+
 func _melee_fx(i: int, col: Color, any: bool) -> void:
 	var xf := Transform3D(global_basis, global_position + Vector3(0, 1.1, 0))
 	var reach := float(cur.get("reach", 2.0))
 	match cur.get("fx", "slash"):
 		"slash":
-			Fx.slash(xf, col, reach * 0.8, 2.4, float(cur.get("roll", 0.0)), 0.6)
+			_swing_fx(col, reach * 0.8, float(cur.get("roll", 0.0)))
 		"thrust", "stab":
 			Fx.slash(xf.translated_local(Vector3(randf_range(-0.2, 0.2), randf_range(-0.2, 0.2), 0)), col, reach, 0.25, PI * 0.5, reach * 0.8, 0.14)
 			if cur_is_arte and i == (cur.hit as Array).size() - 1:
 				Fx.ring(global_position + forward() * reach * 0.8 + Vector3(0, 1.1, 0), col, 2.6, 0.25, false)
 		"rise":
-			Fx.slash(xf, col, reach * 0.8, 2.6, PI * 0.5 + 0.2, 0.7, 0.3)
+			_swing_fx(col, reach * 0.8, PI * 0.5 + 0.2)
 			# 打ち上げ：上へ噴き上がる火の粉と足元の衝撃
 			Fx.rise_sparks(global_position + forward() * 1.2, col, 10)
 			if i == 0:
@@ -498,6 +526,18 @@ func _ai(delta: float) -> void:
 		move_in = -to + to.cross(Vector3.UP) * ai_strafe * 0.5
 	elif data.role in ["caster", "gunner"]:
 		move_in = to.cross(Vector3.UP) * ai_strafe * 0.35
+	# 前衛の仲間は、操作中の1人と同じ側から殴らない。敵を回り込んで別の側に立つ
+	if data.role in ["melee", "brawler"] and state == "free" and battle.ctrl != self and not battle.ctrl.dead:
+		var mine: Vector3 = -to
+		var theirs: Vector3 = tg.global_position.direction_to(battle.ctrl.global_position)
+		theirs.y = 0
+		var lead_near: bool = battle.ctrl.global_position.distance_to(tg.global_position) < tg.radius + 3.5
+		if lead_near and d < keep + 2.5 and theirs.length() > 0.1:
+			var ang := theirs.signed_angle_to(mine, Vector3.UP)
+			if absf(ang) < deg_to_rad(65.0):
+				var tangent := Vector3.UP.cross(mine) * (1.0 if ang >= 0.0 else -1.0)
+				move_in = (tangent + mine * (0.5 if d < keep * 0.6 else 0.0)).normalized()
+				return
 	if ai_t > 0.0:
 		return
 	ai_t = randf_range(0.12, 0.3)

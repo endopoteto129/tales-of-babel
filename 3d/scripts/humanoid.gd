@@ -82,12 +82,26 @@ const CLIP_SEG := {
 	"ual2/Sword_Regular_B": [0.0, 0.53], "ual1/Spell_Simple_Shoot": [0.0, 0.5], "ual1/Pistol_Shoot": [0.0, 0.45], "toba/dual_shoot": [0.0, 0.45],
 	"ual1/Roll": [0.0, 1.2],
 }
+# 1発の攻撃の区間 [振りかぶりの始まり, 当たる瞬間, 振り終わり]（クリップの秒）。
+# ゲーム側の当たる時刻に「当たる瞬間」が来るよう、前後を別々の速さで回す
+const STRIKE := {
+	"ual2/Sword_Regular_A": [0.08, 0.255, 0.43], "ual2/Sword_Regular_B": [0.12, 0.26, 0.53],
+	"ual2/Sword_Regular_C": [0.50, 0.665, 1.0], "ual1/Sword_Attack": [0.24, 0.435, 0.78],
+	"ual1/Punch_Jab": [0.11, 0.205, 0.62], "ual1/Punch_Cross": [0.15, 0.265, 0.8], "ual2/Melee_Hook": [0.06, 0.28, 0.47],
+}
+# 刃が速く動く区間（クリップの秒）。斬撃の光は、この間の刃の通り道をそのまま面にする
+const TRAIL := {
+	"ual2/Sword_Regular_A": [0.185, 0.33], "ual2/Sword_Regular_B": [0.20, 0.335],
+	"ual2/Sword_Regular_C": [0.60, 0.74], "ual1/Sword_Attack": [0.375, 0.50],
+}
+static var _trails := {}
 static var _libs := {}
 static var WEAPON_POS := Vector3(0.07, -0.015, 0.0)   # 骨格空間：指の方向へ7cm、少し下
 static var WEAPON_ROT := Vector3.ZERO
 var vrm: Node3D
 var ap: AnimationPlayer
 var _clip := ""
+var anim_hit := -1.0      # 当たる時刻（秒）。攻撃で指定すると、武器が届く瞬間をここへ合わせる
 var rigged := false
 var expr := ""            # 会話やイベントで表情を固定する時に入れる（EXPRの名前）
 const EXPR := {"normal": 0, "blink": 1, "angry": 2, "hurt": 3, "smile": 4, "talk": 5, "surprise": 6, "smirk": 7}
@@ -586,8 +600,8 @@ func _vrm_anim() -> void:
 		c = CLIPS[anim]
 		var n := int(anim.right(1)) if anim.right(1).is_valid_int() else 1
 		if look.weapon == "gun" and (anim.begins_with("atk") or anim == "shoot"): c = "toba/dual_shoot" if ap.has_animation("toba/dual_shoot") else "ual1/Pistol_Shoot"
-		if look.weapon == "fists" and anim.begins_with("atk"): c = ["ual1/Punch_Jab", "ual1/Punch_Cross", "ual2/Melee_Hook", "ual1/Punch_Cross"][clamp(n - 1, 0, 3)]
-		if look.weapon == "rod" and anim.begins_with("atk"): c = "ual1/Spell_Simple_Shoot"
+		if look.weapon == "fists" and anim.begins_with("atk"): c = ["ual1/Punch_Jab", "ual1/Punch_Cross", "ual1/Punch_Jab", "ual2/Melee_Hook"][clamp(n - 1, 0, 3)]
+		if look.weapon == "rod" and anim.begins_with("atk"): c = "ual2/Sword_Regular_A" if n % 2 == 1 else "ual2/Sword_Regular_B"   # 杖で払う
 		if look.weapon == "fists":
 			if anim == "upper": c = "ual2/Melee_Hook"
 			elif anim == "burst": c = "ual1/Punch_Cross"
@@ -598,14 +612,20 @@ func _vrm_anim() -> void:
 	if not ap.has_animation(c):
 		return
 	# 溜め→振り抜き→残心：近接の攻撃クリップは、始めと終わりをゆっくり、真ん中を速く回す（全体の長さは同じ）
-	var swing: bool = anim_len > 0.0 and anim != "cast" and anim != "dodge" and look.weapon in ["sword", "fists"]
+	var timed: bool = anim_len > 0.0 and anim_hit > 0.0 and STRIKE.has(c)
+	var swing: bool = not timed and anim_len > 0.0 and anim != "cast" and anim != "dodge" and look.weapon in ["sword", "fists", "rod"]
 	ap.speed_scale = 1.0 - 0.45 * cos(TAU * clamp(anim_t / anim_len, 0.0, 1.0)) if swing else 1.0
 	if c != _clip or (anim != "idle" and anim_t < 0.02):
 		var was_swing := _clip != "" and CLIP_SEG.has(_clip) and anim == "idle"
 		_clip = c
-		ap.play(c, 0.06 if anim != "idle" else (0.24 if was_swing else 0.12), speed)
-		if anim != "idle" and CLIP_SEG.has(c):
+		ap.play(c, minf(0.06, anim_hit * 0.4) if timed else 0.06 if anim != "idle" else (0.24 if was_swing else 0.12), speed)
+		if timed:
+			ap.seek(STRIKE[c][0], true)
+		elif anim != "idle" and CLIP_SEG.has(c):
 			ap.seek(CLIP_SEG[c][0], true)
+	if timed:
+		var dt := maxf(get_process_delta_time(), 0.001)
+		ap.speed_scale = maxf(0.0, (_strike_pos(STRIKE[c], anim_t + 0.02) - ap.current_animation_position) / dt / maxf(speed, 0.01))
 
 func _m(c: Color, ol := 0.012) -> ShaderMaterial:
 	var m := Toon.mat(c, ol)
@@ -769,10 +789,66 @@ func _weapon() -> void:
 				else: weapon_l = g
 
 # ---------------- アニメーション
-func play(a: String, length := 0.0) -> void:
+func play(a: String, length := 0.0, hit := -1.0) -> void:
 	anim = a
 	anim_t = 0.0
 	anim_len = length
+	anim_hit = hit
+
+# 今の攻撃で刃が通る面（体の向き基準の座標）。武器を振る攻撃でなければ null
+func trail_mesh() -> ArrayMesh:
+	if vrm == null or weapon == null or not TRAIL.has(_clip) or look.weapon not in ["sword", "rod"]:
+		return null
+	var key := id + _clip
+	if not _trails.has(key):
+		var sk: Skeleton3D = vrm.find_children("*", "Skeleton3D", true, false)[0]
+		var an := ap.get_animation(_clip)
+		var tracks := {}
+		for i in an.get_track_count():
+			var bn := String(an.track_get_path(i).get_concatenated_subnames())
+			tracks[[bn, an.track_get_type(i)]] = i
+		var chain: Array[int] = []
+		var b := sk.find_bone("RightHand")
+		while b >= 0:
+			chain.push_front(b)
+			b = sk.get_bone_parent(b)
+		var to_self := vrm.transform * sk.transform if sk.get_parent() == vrm else global_transform.affine_inverse() * sk.global_transform
+		var base := weapon.transform * Vector3(0, -0.25, 0)
+		var tip := weapon.transform * Vector3(0, -1.15 if look.weapon == "sword" else -1.0, 0)
+		var rows: Array = []
+		var span: Array = TRAIL[_clip]
+		for n in 25:
+			var at := lerpf(span[0], span[1], n / 24.0)
+			var x := Transform3D.IDENTITY
+			for c in chain:
+				var r := sk.get_bone_rest(c)
+				var bn := sk.get_bone_name(c)
+				if tracks.has([bn, Animation.TYPE_ROTATION_3D]):
+					r.basis = Basis(an.rotation_track_interpolate(tracks[[bn, Animation.TYPE_ROTATION_3D]], at))
+				if tracks.has([bn, Animation.TYPE_POSITION_3D]):
+					r.origin = an.position_track_interpolate(tracks[[bn, Animation.TYPE_POSITION_3D]], at) * sk.motion_scale
+				x *= r
+			rows.append([to_self * (x * base), to_self * (x * tip)])
+		_trails[key] = Fx.ribbon(rows)
+	return _trails[key]
+
+# 体が今いる所（床の高さ）。踏み込む動きでは、腰が足元の原点より1m近く前へ出る
+var _hips := -1
+var _sk: Skeleton3D
+func body_at() -> Vector3:
+	if vrm == null:
+		return global_position
+	if _sk == null:
+		_sk = vrm.find_children("*", "Skeleton3D", true, false)[0]
+		_hips = _sk.find_bone("Hips")
+	var p := _sk.global_transform * _sk.get_bone_pose_position(_hips)
+	return Vector3(p.x, global_position.y, p.z)
+
+# 攻撃クリップの位置（秒）：振りかぶりはゆっくり入って加速し、当たった後は減速して残心へ
+func _strike_pos(seg: Array, at: float) -> float:
+	if at < anim_hit:
+		return lerpf(seg[0], seg[1], pow(clampf(at / anim_hit, 0.0, 1.0), 1.5))
+	return lerpf(seg[1], seg[2], _eo((at - anim_hit) / maxf(anim_len - anim_hit, 0.05)))
 
 func hit_flash(c := Color(1, 1, 1)) -> void:
 	flash = 1.0

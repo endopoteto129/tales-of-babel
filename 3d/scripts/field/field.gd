@@ -1062,8 +1062,8 @@ func _lbl(text: String, size: int, col := Color.WHITE, outline := 8) -> Label:
 	l.add_theme_font_override("font", font_b)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
-	l.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.1, 0.95))
-	l.add_theme_constant_override("outline_size", outline)
+	if outline > 0:
+		UiKit.ink(l, outline)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
@@ -1139,13 +1139,12 @@ func _ui() -> void:
 	skit_accent = ColorRect.new()
 	skit_accent.position = Vector2(292, 74); skit_accent.size = Vector2(4, 24)
 	skit_box.add_child(skit_accent)
-	skit_face = TextureRect.new()
-	skit_face.position = Vector2(104, 34)
-	skit_face.size = Vector2(168, 168)
-	skit_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	skit_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	skit_face = UiKit.face_tile(null, Vector2(214, 156), Color.WHITE)
+	skit_face.position = Vector2(66, 32)
+	(skit_face.material as ShaderMaterial).set_shader_parameter("zoom", 1.0)
+	(skit_face.material as ShaderMaterial).set_shader_parameter("face_y", 0.42)
 	skit_box.add_child(skit_face)
-	skit_name = _lbl("", 20, Color.WHITE, 0)
+	skit_name = UiKit.use(_lbl("", 23, Color.WHITE, 0), UiKit.title_font())
 	skit_name.position = Vector2(308, 70)
 	skit_box.add_child(skit_name)
 	skit_text = _lbl("", 26, Color(1.0, 0.97, 0.9), 0)
@@ -1154,19 +1153,33 @@ func _ui() -> void:
 	skit_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	skit_box.add_child(skit_text)
 
+# 場所の名前など：明朝の大きな題字の下を、紅の線が走る
 func _banner(text: String) -> void:
-	var l := _lbl(text, 44, Color(1, 0.95, 0.82), 10)
-	l.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	l.position = Vector2(-300, 150)
-	l.custom_minimum_size = Vector2(600, 0)
+	var box := Control.new()
+	box.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	box.modulate.a = 0.0
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(box)
+	var parts := text.split("　", false)   # 「第1層　塔の草原」は、小さな階の名と大きな場所の名に分ける
+	var big := parts[1] if parts.size() == 2 else text
+	if parts.size() == 2:
+		var s := UiKit.use(_lbl(parts[0], 28, UiKit.CREAM, 5), UiKit.title_font())
+		s.position = Vector2(-300, 112); s.custom_minimum_size = Vector2(600, 0)
+		s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(s)
+	var l := UiKit.use(_lbl(big, 68 if parts.size() == 2 else 38, UiKit.CREAM, 8), UiKit.title_font())
+	l.position = Vector2(-500, 146); l.custom_minimum_size = Vector2(1000, 0)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.modulate.a = 0.0
-	ui.add_child(l)
-	var tw := l.create_tween()
-	tw.tween_property(l, "modulate:a", 1.0, 0.5)
+	box.add_child(l)
+	var r := UiKit.rule(460.0, 4.0)
+	r.position = Vector2(-230, 252 if parts.size() == 2 else 206); r.scale.x = 0.0
+	box.add_child(r)
+	var tw := box.create_tween()
+	tw.tween_property(box, "modulate:a", 1.0, 0.4)
+	tw.parallel().tween_property(r, "scale:x", 1.0, 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_interval(2.0)
-	tw.tween_property(l, "modulate:a", 0.0, 0.8)
-	tw.tween_callback(l.queue_free)
+	tw.tween_property(box, "modulate:a", 0.0, 0.8)
+	tw.tween_callback(box.queue_free)
 
 func _toast(text: String) -> void:
 	var l := _lbl(text, 26, Color(0.9, 1.0, 0.9), 8)
@@ -1553,6 +1566,8 @@ func _skit_next() -> void:
 	skit_text.text = lines[skit_i][1]
 	skit_face.texture = Game.portrait(cid, "normal")
 	skit_accent.color = c.color
+	skit_face.visible = true
+	UiKit.set_face(skit_face, cid, skit_face.texture, c.color, 1.05)
 	var idx := roster.find(cid)
 	if idx >= 0:
 		(party[idx] as Humanoid).play("sit_talk")
@@ -1608,7 +1623,7 @@ func _say(cid: String, text: String) -> void:
 	skit_box.visible = true
 	if cid == "":
 		skit_name.text = ""
-		skit_face.texture = null
+		skit_face.visible = false
 		skit_accent.color = Color(1, 1, 1, 0.0)
 	else:
 		var c: Dictionary = D.CHARS.get(cid, {"name": {"pots": "ポッツ", "nine": "ナイン", "maria": "マリア（通信）", "towner": "街の住人"}.get(cid, cid), "color": Color(1.0, 0.62, 0.3) if cid == "nine" else (Color(0.75, 0.6, 1.0) if cid == "maria" else Color(0.45, 0.75, 0.9))})
@@ -1616,6 +1631,8 @@ func _say(cid: String, text: String) -> void:
 		skit_name.add_theme_color_override("font_color", c.color.lerp(Color.WHITE, 0.3))
 		skit_face.texture = Game.portrait(cid, "normal")
 		skit_accent.color = c.color
+		skit_face.visible = true
+		UiKit.set_face(skit_face, cid, skit_face.texture, c.color, 1.05)
 		Game.sfx("chat", -14)
 	skit_text.text = text
 	var tt := 0.0
@@ -1701,7 +1718,7 @@ func _rescue() -> void:
 	_shot(ren.global_position + Vector3(0.75, 1.35, -1.7), ren.global_position + Vector3(-0.25, 1.42, 0), 0.0)
 	await _say("ren", "――ナインを、離せ！！")
 	# 一閃：踏み込み → 赤い閃光 → 腕が落ちる
-	ren.play("atk4", 0.6)
+	ren.play("atk4", 0.6, 0.22)
 	var hit_at := beast.claw_point() + Vector3(0, 0, 0.6)
 	hit_at.y = 0.0
 	var tw2 := create_tween()

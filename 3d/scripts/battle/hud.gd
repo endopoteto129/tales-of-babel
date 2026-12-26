@@ -12,6 +12,7 @@ var target_bar: ProgressBar
 var target_armor: ProgressBar
 var combo_lbl: Label
 var combo_dmg_lbl: Label
+var combo_word: Label
 var arte_lbls: Array = []
 var ag_pips: Array = []
 var hint_lbl: Label
@@ -20,6 +21,7 @@ var chat_box: Control
 var chat_name: Label
 var chat_text: Label
 var chat_icon: ColorRect
+var chat_face: TextureRect
 var chat_t := 0.0
 var prompt_lbl: Label
 var arte_lbl: Label
@@ -46,8 +48,7 @@ func _lbl(text: String, size: int, col := Color.WHITE, outline := 8) -> Label:
 	l.add_theme_font_override("font", font_b)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
-	l.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.1, 0.95))
-	l.add_theme_constant_override("outline_size", outline)
+	UiKit.ink(l, outline)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
@@ -113,8 +114,19 @@ func _panel_style(col: Color, alpha := 0.62) -> StyleBoxFlat:
 	s.content_margin_left = 10; s.content_margin_right = 10; s.content_margin_top = 6; s.content_margin_bottom = 6
 	return s
 
-const PW := 230.0   # 仲間欄（1人ぶん）の大きさ
-const PH := 40.0
+const PW := 270.0   # 仲間欄（操作中の1人）の大きさ。ほかの仲間は SMALL 倍
+const PH := 60.0
+const SMALL := 0.62
+
+# 斜めに切った平らなゲージ
+func _slant_bar(col: Color, w: float, h: float) -> ProgressBar:
+	var b := _slim_bar(col, w, h)
+	(b.get_theme_stylebox("background") as StyleBoxFlat).bg_color = Color(UiKit.INK, 0.72)
+	for k in ["background", "fill"]:
+		var st := b.get_theme_stylebox(k) as StyleBoxFlat
+		st.skew = Vector2(0.28, 0)
+		st.anti_aliasing_size = 0.6
+	return b
 
 func _build() -> void:
 	var D := preload("res://data/battle_data.gd")
@@ -122,71 +134,39 @@ func _build() -> void:
 	for i in roster.size():
 		var cid: String = roster[i]
 		var c: Dictionary = D.CHARS[cid]
-		# すっきりした仲間欄：丸い顔・名前・細いHPとブーストだけ。枠や板は敷かない
+		# 仲間欄：斜めの顔札と体力だけ。操作中の1人だけ大きく、名前と数字も出す
 		var p := Control.new()
 		p.size = Vector2(PW, PH)
-		p.anchor_left = 1.0; p.anchor_right = 1.0; p.anchor_top = 1.0; p.anchor_bottom = 1.0
-		p.position = Vector2(-PW - 24, -PH - 22 - (roster.size() - 1 - i) * (PH + 6))
+		p.pivot_offset = Vector2(PW, PH)
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(p)
-		var shade := TextureRect.new()   # 右へ濃くなる薄い影（文字を読みやすく）
-		var gt := GradientTexture2D.new()
-		var gr := Gradient.new()
-		gr.set_color(0, Color(0.02, 0.03, 0.08, 0.0)); gr.set_color(1, Color(0.02, 0.03, 0.08, 0.3))
-		gt.gradient = gr; gt.width = 64; gt.height = 4
-		shade.texture = gt
-		shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		shade.position = Vector2(-30, 4); shade.size = Vector2(PW + 54, PH - 8)
-		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		p.add_child(shade)
-		var key := _lbl(str(i + 1), 14, Color(1, 1, 1, 0.6), 5)
-		key.position = Vector2(-16, 12)
-		key.pivot_offset = Vector2(6, 10)
-		p.add_child(key)
 		var pp := "res://assets/ui/portraits/%s.png" % cid
-		if ResourceLoader.exists(pp):
-			var ring := Panel.new()   # 顔のまわりのキャラ色の細い輪
-			var rs := StyleBoxFlat.new()
-			rs.bg_color = Color(0.04, 0.05, 0.12, 0.85)
-			rs.set_corner_radius_all(20); rs.set_border_width_all(2); rs.border_color = c.color
-			ring.add_theme_stylebox_override("panel", rs)
-			ring.position = Vector2(0, 0); ring.size = Vector2(40, 40)
-			ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			p.add_child(ring)
-			var face := TextureRect.new()
-			face.texture = load(pp)
-			face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			face.position = Vector2(2, 2)
-			face.size = Vector2(36, 36)
-			var cm := ShaderMaterial.new()
-			cm.shader = preload("res://shaders/ui_circle.gdshader")
-			face.material = cm
-			face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			ring.add_child(face)
-		var nm := _lbl(c.name, 15, Color.WHITE, 5)
-		nm.position = Vector2(48, 0)
-		p.add_child(nm)
-		var hpn := _lbl("", 14, Color(1, 1, 1, 0.9), 5)
-		hpn.position = Vector2(PW - 110, 2)
+		var edge := Polygon2D.new()   # 札の後ろの差し色（操作中は紅、交代の合図では金に光る）
+		edge.polygon = PackedVector2Array([Vector2(PW - 112, -4), Vector2(PW + 6, -4), Vector2(PW - 11, PH + 4), Vector2(PW - 129, PH + 4)])
+		edge.color = UiKit.CRIMSON
+		p.add_child(edge)
+		var face := UiKit.face_tile(load(pp) if ResourceLoader.exists(pp) else null, Vector2(124, PH), c.color)
+		face.position = Vector2(PW - 124, 0)
+		UiKit.set_face(face, cid, face.texture, c.color)
+		p.add_child(face)
+		var hpn := UiKit.use(_lbl("", 26, UiKit.CREAM, 6), UiKit.num_font())
+		hpn.position = Vector2(PW - 124 - 118, 1)
 		hpn.custom_minimum_size = Vector2(110, 0)
 		hpn.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		p.add_child(hpn)
-		var hb := _slim_bar(C_CREAM, PW - 48, 4)
-		hb.position = Vector2(48, 24)
+		var hb := _slant_bar(UiKit.CREAM, PW - 128, 11)
+		hb.position = Vector2(0, 36)
 		p.add_child(hb)
-		var bb := _slim_bar(c.color, PW - 48, 2)
-		bb.position = Vector2(48, 31)
+		var bb := _slant_bar(c.color.lerp(Color.WHITE, 0.15), PW - 134, 4)
+		bb.position = Vector2(-4, 51)
 		p.add_child(bb)
 		var agb := _slim_bar(Color(1.0, 0.86, 0.5), 0, 0)
 		agb.visible = false
 		p.add_child(agb)
-		var ready := _lbl("", 12, c.color.lerp(Color.WHITE, 0.5), 4)
-		ready.position = Vector2(-130, 12)
-		ready.custom_minimum_size = Vector2(110, 0)
-		ready.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var ready := _lbl("", 12, Color.WHITE, 4)
+		ready.visible = false
 		p.add_child(ready)
-		panels[cid] = {"panel": p, "hp": hb, "hpn": hpn, "boost": bb, "ag": agb, "ready": ready, "name": nm, "key": key, "was_ready": false}
+		panels[cid] = {"panel": p, "hp": hb, "hpn": hpn, "boost": bb, "ag": agb, "ready": ready, "edge": edge, "face": face, "was_ready": false, "k": 0.0, "y": -1.0}
 	# ため段階と操作（左下）。表示は PS4 コントローラーのボタン
 	var ab := VBoxContainer.new()
 	ab.anchor_top = 1.0; ab.anchor_bottom = 1.0
@@ -210,8 +190,8 @@ func _build() -> void:
 	agrow.position = Vector2(-128, -54)   # 画面下の中央に小さく
 	agrow.pivot_offset = Vector2(128, 4)
 	agrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var agl := _lbl("AG", 15, Color(1.0, 0.88, 0.55), 5)
-	agl.custom_minimum_size = Vector2(26, 0)
+	var agl := UiKit.use(_lbl("AG", 17, UiKit.GOLD.lightened(0.3), 5), UiKit.num_font())
+	agl.custom_minimum_size = Vector2(30, 0)
 	agrow.add_child(agl)
 	for k in 3:
 		var pip := _bar(Color(1, 1, 1), 72, 7)
@@ -240,20 +220,20 @@ func _build() -> void:
 	# ロック対象（上）
 	target_box = Control.new()
 	target_box.anchor_left = 0.5; target_box.anchor_right = 0.5
-	target_box.position = Vector2(-260, 22)
+	target_box.position = Vector2(-260, 12)
 	target_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(target_box)
 	# 敵の名前とゲージを、紺の斜め帯＋金の細枠に載せる（モックアップのボス欄）
 	# 敵：名前と細いHP・ブレイクの2本だけ（板や枠は敷かない）
-	target_name = _lbl("", 18, Color(1, 0.95, 0.88), 6)
+	target_name = UiKit.use(_lbl("", 26, UiKit.CREAM, 9), UiKit.title_font())
 	target_name.custom_minimum_size = Vector2(520, 0)
 	target_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	target_box.add_child(target_name)
-	target_bar = _slim_bar(C_CRIMSON.lightened(0.1), 520, 5)
-	target_bar.position = Vector2(0, 30)
+	target_bar = _slant_bar(UiKit.CRIMSON.lightened(0.08), 520, 8)
+	target_bar.position = Vector2(0, 40)
 	target_box.add_child(target_bar)
-	target_armor = _slim_bar(C_GOLD, 520, 3)
-	target_armor.position = Vector2(0, 38)
+	target_armor = _slant_bar(UiKit.GOLD, 520, 4)
+	target_armor.position = Vector2(-3, 51)
 	target_box.add_child(target_armor)
 	var bl := Label.new()
 	bl.name = "armor_lbl"
@@ -261,25 +241,36 @@ func _build() -> void:
 	target_box.add_child(bl)
 	# コンボ（左）
 	# コンボ数：モックアップどおり右側に、金の大きな数字を深紅の縁取りで
-	combo_lbl = _lbl("", 40, Color(1.0, 0.88, 0.5), 10)
-	combo_lbl.add_theme_color_override("font_outline_color", Color(0.4, 0.05, 0.08))
+	combo_lbl = UiKit.use(_lbl("", 68, UiKit.CREAM, 10), UiKit.num_font())
 	combo_lbl.anchor_left = 1.0; combo_lbl.anchor_right = 1.0
-	combo_lbl.position = Vector2(-290, 200)
-	combo_lbl.custom_minimum_size = Vector2(260, 0)
+	combo_lbl.position = Vector2(-302, 176)
+	combo_lbl.custom_minimum_size = Vector2(200, 0)
+	combo_lbl.pivot_offset = Vector2(200, 50)
 	combo_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	root.add_child(combo_lbl)
-	combo_dmg_lbl = _lbl("", 18, Color(1, 1, 1, 0.9), 5)
+	combo_word = UiKit.use(_lbl("HITS", 24, UiKit.GOLD, 6), UiKit.num_font())
+	combo_word.position = Vector2(206, 42)
+	combo_lbl.add_child(combo_word)
+	combo_dmg_lbl = UiKit.use(_lbl("", 20, UiKit.CREAM, 5), UiKit.num_font())
 	combo_dmg_lbl.anchor_left = 1.0; combo_dmg_lbl.anchor_right = 1.0
-	combo_dmg_lbl.position = Vector2(-290, 254)
+	combo_dmg_lbl.position = Vector2(-292, 260)
 	combo_dmg_lbl.custom_minimum_size = Vector2(260, 0)
 	combo_dmg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	root.add_child(combo_dmg_lbl)
 	# 掛け合い（左上）
 	chat_box = Panel.new()
-	var cbs := StyleBoxFlat.new()
-	cbs.bg_color = Color(0.02, 0.03, 0.08, 0.4)
-	cbs.set_corner_radius_all(4)
-	chat_box.add_theme_stylebox_override("panel", cbs)
+	chat_box.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var cg := Gradient.new()   # 右へ消えていく紺の帯
+	cg.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	cg.colors = PackedColorArray([Color(UiKit.INK, 0.82), Color(UiKit.INK, 0.6), Color(UiKit.INK, 0.0)])
+	var cgt := GradientTexture2D.new()
+	cgt.gradient = cg; cgt.width = 128; cgt.height = 4
+	var cband := TextureRect.new()
+	cband.texture = cgt
+	cband.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cband.position = Vector2(40, 6); cband.size = Vector2(500, 52)
+	cband.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chat_box.add_child(cband)
 	# ボスのHPバーと重ならないよう、その下の段に出す
 	chat_box.position = Vector2(24, 108)
 	chat_box.size = Vector2(440, 64)
@@ -287,20 +278,15 @@ func _build() -> void:
 	chat_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(chat_box)
 	chat_icon = ColorRect.new()
-	chat_icon.size = Vector2(54, 54)
-	chat_icon.position = Vector2(8, 8)
+	chat_icon.color = Color(0, 0, 0, 0)
 	chat_box.add_child(chat_icon)
-	var tex := TextureRect.new()
-	tex.name = "face"
-	tex.size = Vector2(54, 54)
-	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	chat_icon.add_child(tex)
-	chat_name = _lbl("", 16, Color.WHITE, 5)
-	chat_name.position = Vector2(72, 4)
+	chat_face = UiKit.face_tile(null, Vector2(104, 64), Color.WHITE)
+	chat_box.add_child(chat_face)
+	chat_name = _lbl("", 15, Color.WHITE, 4)
+	chat_name.position = Vector2(112, 5)
 	chat_box.add_child(chat_name)
-	chat_text = _lbl("", 18, Color.WHITE, 6)
-	chat_text.position = Vector2(72, 26)
+	chat_text = _lbl("", 18, UiKit.CREAM, 4)
+	chat_text.position = Vector2(110, 28)
 	chat_box.add_child(chat_text)
 	# 中央の案内
 	# 中央下の案内は1か所の帯にまとめる（AGゲージのすぐ上。パーティ欄に届かない幅）
@@ -315,7 +301,7 @@ func _build() -> void:
 
 	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(hint_lbl)
-	prompt_lbl = _lbl("", 24, Color(1.0, 0.85, 0.4), 9)
+	prompt_lbl = UiKit.use(_lbl("", 26, UiKit.CREAM, 11), UiKit.title_font())
 	# 画面下に固定し、黒い帯を敷いてエフェクトの上でも読めるように
 	# カメラを寄せたので画面下の中央は操作キャラの体。連携の合図は上（術技名の帯の下）に出す
 	prompt_lbl.anchor_left = 0.5; prompt_lbl.anchor_right = 0.5; prompt_lbl.anchor_top = 1.0; prompt_lbl.anchor_bottom = 1.0
@@ -326,7 +312,7 @@ func _build() -> void:
 
 	prompt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(prompt_lbl)
-	arte_lbl = _lbl("", 24, Color(1, 0.94, 0.85), 8)
+	arte_lbl = UiKit.use(_lbl("", 34, UiKit.CREAM, 8), UiKit.title_font())
 	arte_lbl.anchor_left = 0.5; arte_lbl.anchor_right = 0.5
 	arte_lbl.position = Vector2(-100, 96)   # 中央より少し右。左上の掛け合いの枠（右端 x≈500）に重ねない
 	arte_lbl.custom_minimum_size = Vector2(380, 0)
@@ -334,16 +320,19 @@ func _build() -> void:
 	# 術技名：深紅の斜めの帯に金の細線
 	var ast := StyleBoxFlat.new()   # 術技名：文字の下に紅の細線だけ
 	ast.bg_color = Color(0, 0, 0, 0)
-	ast.border_color = Color(0.85, 0.2, 0.25, 0.9); ast.border_width_bottom = 2
+	ast.border_color = Color(0.85, 0.2, 0.25, 0.9); ast.border_width_bottom = 3
 	ast.content_margin_bottom = 2
 	arte_lbl.add_theme_stylebox_override("normal", ast)
 	root.add_child(arte_lbl)
-	wave_lbl = _lbl("", 64, Color(1, 0.95, 0.85), 12)
+	wave_lbl = UiKit.use(_lbl("", 72, UiKit.CREAM, 10), UiKit.title_font())
 	wave_lbl.anchor_left = 0.5; wave_lbl.anchor_right = 0.5; wave_lbl.anchor_top = 0.5; wave_lbl.anchor_bottom = 0.5
 	wave_lbl.position = Vector2(-400, -120)
 	wave_lbl.custom_minimum_size = Vector2(800, 0)
 	wave_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	wave_lbl.modulate.a = 0.0
+	var wr := UiKit.rule(420.0, 4.0)
+	wr.position = Vector2(190, 112)
+	wave_lbl.add_child(wr)
 	root.add_child(wave_lbl)
 	# 操作説明（下中央）
 	help = _lbl("キーボード：移動 WASD　攻撃 J　術技 K　回避 Space　交代 C　連携 F　ロック Tab　カメラ マウス", 15, Color(1, 1, 1, 0.75), 5)
@@ -359,7 +348,7 @@ func _build() -> void:
 	help.add_theme_stylebox_override("normal", hb)
 	root.add_child(help)
 	# ブレイクの大きな知らせ（中央）と、ブレイク中の敵の頭上の札
-	break_lbl = _lbl("BREAK!", 72, Color(1.0, 0.88, 0.5), 14)
+	break_lbl = UiKit.use(_lbl("BREAK", 104, UiKit.GOLD.lightened(0.25), 12), UiKit.num_font())
 	break_lbl.add_theme_color_override("font_outline_color", Color(0.35, 0.03, 0.07, 1))
 	break_lbl.anchor_left = 0.5; break_lbl.anchor_right = 0.5; break_lbl.anchor_top = 0.5; break_lbl.anchor_bottom = 0.5
 	break_lbl.position = Vector2(-400, -250)
@@ -368,14 +357,14 @@ func _build() -> void:
 	break_lbl.pivot_offset = Vector2(400, 50)
 	break_lbl.modulate.a = 0.0
 	root.add_child(break_lbl)
-	break_sub = _lbl("", 22, Color.WHITE, 7)
+	break_sub = _lbl("", 20, UiKit.CREAM, 6)
 	break_sub.anchor_left = 0.5; break_sub.anchor_right = 0.5; break_sub.anchor_top = 0.5; break_sub.anchor_bottom = 0.5
-	break_sub.position = Vector2(-450, -150)
+	break_sub.position = Vector2(-450, -84)
 	break_sub.custom_minimum_size = Vector2(900, 0)
 	break_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	break_sub.modulate.a = 0.0
 	root.add_child(break_sub)
-	break_tag = _lbl("", 18, Color(1.0, 0.88, 0.35), 7)
+	break_tag = UiKit.use(_lbl("", 22, UiKit.GOLD.lightened(0.2), 7), UiKit.num_font())
 	break_tag.custom_minimum_size = Vector2(240, 0)
 	break_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	break_tag.visible = false
@@ -417,35 +406,44 @@ func refresh() -> void:
 		var p: Dictionary = panels[f.cid]
 		p.hp.max_value = f.max_hp
 		p.hp.value = f.hp
-		p.hpn.text = "%d / %d" % [f.hp, f.max_hp] if not f.dead else "戦闘不能"
+		p.hpn.text = str(f.hp) if not f.dead else ""
 		p.boost.value = f.boost
 		var ready: bool = f.boost >= 100.0 and not f.dead and f != battle.ctrl
-		var is_next: bool = f == battle._next_alive(battle.ctrl) and f != battle.ctrl
-		p.ready.visible = is_next and not prompt_lbl.visible and not link_on and not battle.finished
-		p.ready.text = ""   # 交代できる合図は、番号がキャラの色で脈打つことだけで伝える
-		p.ready.modulate.a = 0.6 + 0.4 * sin(battle.elapsed * 8.0)
-		var pulse: float = 0.5 + 0.5 * sin(battle.elapsed * 9.0)
-		p.key.scale = Vector2.ONE * (1.0 + (0.45 * pulse if ready else 0.0))
-		p.key.add_theme_color_override("font_color", f.data.color.lerp(Color.WHITE, 0.3) if ready else Color(1, 1, 1, 0.75))
-		p.name.add_theme_color_override("font_color", Color.WHITE)
+		if battle.baton_on:
+			ready = battle.baton_glow and (f == battle._next_alive(battle.ctrl) or battle.baton_n >= 4)
+			p.boost.visible = false
+			p.ag.visible = false
 		p.ag.max_value = max(f.ag_max(), 1.0)
 		p.ag.value = f.ag
 		if ready and not p.was_ready:
 			Game.sfx("charge", -8, 1.4)
 		p.was_ready = ready
 		var sel: bool = f == battle.ctrl
-		p.panel.offset_left = lerp(p.panel.offset_left, -PW - 40.0 if sel else -PW - 24.0, 0.25)
-		p.panel.offset_right = p.panel.offset_left + PW
-		p.panel.modulate = Color(1, 1, 1, 1) if not f.dead else Color(0.6, 0.5, 0.5, 0.8)
-		p.name.text = f.disp_name
+		# 操作中の1人は一番下に大きく。ほかは加入順にその上へ小さく並べる（交代すると入れ替わる）
+		p.k = lerpf(p.k, 1.0 if sel else 0.0, 1.0 - exp(-dt * 14.0))
+		var up := 0
+		if not sel:
+			up = 1
+			for g in battle.party:
+				if battle.party.find(g) > battle.party.find(f) and g != battle.ctrl: up += 1
+		var vp := root.size
+		var want: float = vp.y - 26.0 - PH - (0.0 if up == 0 else 14.0 + up * (PH * SMALL + 11.0) - PH * SMALL + PH * SMALL)
+		p.y = want if p.y < 0.0 else lerpf(p.y, want, 1.0 - exp(-dt * 14.0))
+		p.panel.position = Vector2(vp.x - 34.0 - PW - (1.0 - p.k) * 2.0, p.y)
+		p.panel.scale = Vector2.ONE * lerpf(SMALL, 1.0, p.k)
+		p.panel.modulate = Color(1, 1, 1, 1.0 if not f.dead else 0.7)
+		p.hpn.modulate.a = p.k
+		var pulse: float = 0.5 + 0.5 * sin(battle.elapsed * 9.0)
+		p.edge.color = UiKit.CRIMSON if not ready else UiKit.GOLD.lerp(Color.WHITE, pulse * 0.6)
+		p.edge.modulate.a = maxf(p.k, 1.0 if ready else 0.0)
+		(p.face.material as ShaderMaterial).set_shader_parameter("gray", 1.0 if f.dead else 0.0)
 		# 残り3割を切ったら深紅にして、色だけで危険が分かるように
-		(p.hp.get_theme_stylebox("fill") as StyleBoxFlat).bg_color = C_CRIMSON.lightened(0.15) if p.hp.value < p.hp.max_value * 0.3 else C_CREAM
-		p.panel.modulate.a = (1.0 if sel else 0.92) * (1.0 if not f.dead else 0.6)
+		(p.hp.get_theme_stylebox("fill") as StyleBoxFlat).bg_color = UiKit.CRIMSON.lightened(0.15) if p.hp.value < p.hp.max_value * 0.3 else UiKit.CREAM
 	var c: Fighter = battle.ctrl
 	var cm: int = int(c.ag_max())
 	for k in 3:
 		var pb: ProgressBar = ag_pips[k]
-		pb.visible = k < cm
+		pb.visible = k < cm and not battle.baton_on
 		pb.max_value = 1.0
 		pb.value = clamp(c.ag - k, 0.0, 1.0)
 		var full: bool = c.ag >= k + 1.0
@@ -472,6 +470,7 @@ func refresh() -> void:
 		# 操作の一覧はチュートリアルの戦闘だけ出す（ふだんは画面をすっきりさせる）
 		arte_lbls[k].visible = battle.tut != null and (k < 3 or battle.party.size() > 1)
 	ag_warn = max(0.0, ag_warn - dt)
+	ag_pips[0].get_parent().visible = not battle.baton_on
 	# ため段階の光り（上がった瞬間に大きく）
 	charge_flash = max(0.0, charge_flash - dt * 3.0)
 	ag_pips[0].get_parent().scale = Vector2.ONE * (1.0 + charge_flash * 0.25)
@@ -494,11 +493,17 @@ func refresh() -> void:
 		afg.bg_color = Color(0.95, 0.8, 0.35) if t.armor_broken <= 0.0 else Color(1.0, 0.95, 0.6).lerp(Color(1.0, 0.5, 0.2), 0.5 + 0.5 * sin(battle.elapsed * 14.0))
 	# コンボ
 	if battle.combo >= 2:
-		combo_lbl.text = "%d HITS" % battle.combo
+		if combo_lbl.text != str(battle.combo):
+			combo_lbl.text = str(battle.combo)
+			combo_lbl.scale = Vector2.ONE * 1.18   # 当たるたびに一瞬ふくらむ
+		combo_lbl.visible = true
 		combo_dmg_lbl.text = "%d DAMAGE" % battle.combo_dmg
+		if battle.baton_on:
+			combo_dmg_lbl.text = "BATON ×%d" % battle.baton_n
 		combo_lbl.scale = combo_lbl.scale.lerp(Vector2.ONE, 0.3)
 	else:
 		combo_lbl.text = ""
+		combo_lbl.visible = false
 		combo_dmg_lbl.text = ""
 	# 連携フィニッシュの案内
 	if battle.strike_ready and not battle.paused_for_cut:
@@ -536,7 +541,7 @@ func refresh() -> void:
 	for e in battle.enemies:
 		if is_instance_valid(e) and not e.dead and e.armor_broken > 0.0:
 			be = e
-	break_tag.visible = be != null and not battle.paused_for_cut and not battle.cam.is_position_behind(be.center())
+	break_tag.visible = be != null and break_t < 0.4 and not battle.paused_for_cut and not battle.cam.is_position_behind(be.center())
 	if break_tag.visible:
 		var sp: Vector2 = battle.cam.unproject_position(be.center() + Vector3(0, be.radius + 1.3, 0))
 		break_tag.text = "BREAK  %.1f" % be.armor_broken
@@ -558,6 +563,8 @@ var link_lbl: RichTextLabel
 var link_on := false
 func charge_pulse(n: int, full: bool) -> void:
 	charge_flash = 1.0
+	if battle.baton_on:
+		return
 	if full and not prompt_lbl.visible:
 		hint("AG MAX！　△ 連打で術技をつなげ", Color(1.0, 0.9, 0.5))
 
@@ -572,6 +579,8 @@ func link_prompt(f: Node) -> void:
 	link_lbl.visible = link_on
 	if f:
 		link_lbl.text = "%s [color=#ffd870]連携交代[/color] → %s" % [btn("R1"), f.disp_name]
+		if battle.baton_on:
+			link_lbl.text = "%s [color=#ffd870]全員フィニッシュ[/color]" % btn("R1") if battle.baton_n >= mini(4, battle._alive_party().size()) else "%s [color=#ffd870]バトン[/color] → %s" % [btn("R1"), f.disp_name]
 
 # PS4 のボタン表示（△緑・○赤・×青・□桃、L1/R1 などは白枠の文字）
 static func btn(b: String) -> String:
@@ -595,9 +604,8 @@ func chat(cid: String, text: String) -> void:
 	chat_name.text = c.name
 	chat_name.add_theme_color_override("font_color", c.color.lerp(Color.WHITE, 0.3))
 	chat_text.text = text
-	chat_icon.color = c.color
-	var face: TextureRect = chat_icon.get_node("face")
-	face.texture = Game.portrait(cid, "normal")
+	chat_face.texture = Game.portrait(cid, "normal")
+	UiKit.set_face(chat_face, cid, chat_face.texture, c.color)
 	chat_name.add_theme_color_override("font_color", c.color.lerp(Color.WHITE, 0.45))
 	chat_t = 1.9
 	Game.sfx("chat", -14)
@@ -644,7 +652,7 @@ func cutin(f: Node, nm: String) -> void:
 	face.size = Vector2(150, 92)
 	face.position = Vector2(20, 0)
 	band.add_child(face)
-	var l := _lbl(nm, 40, Color.WHITE, 10)
+	var l := UiKit.use(_lbl(nm, 40, UiKit.CREAM, 8), UiKit.title_font())
 	l.position = Vector2(184, 8)
 	band.add_child(l)
 	var s := _lbl(f.disp_name + "　ブースト攻撃", 16, f.data.color.lerp(Color.WHITE, 0.5), 5)
@@ -680,7 +688,7 @@ func strike_cut(a: Node, p: Node, nm: String) -> void:
 		t2.tween_interval(0.45)
 		t2.tween_property(face, "modulate:a", 0.0, 0.25)
 		t2.tween_callback(face.queue_free)
-	var l := _lbl(nm, 58, Color(1, 0.92, 0.6), 14)
+	var l := UiKit.use(_lbl(nm, 62, UiKit.CREAM, 10), UiKit.title_font())
 	l.anchor_left = 0.5; l.anchor_right = 0.5; l.anchor_top = 1.0; l.anchor_bottom = 1.0
 	l.position = Vector2(-450, -170)
 	l.custom_minimum_size = Vector2(900, 0)
@@ -713,7 +721,8 @@ func victory() -> void:
 	var tw := create_tween()
 	# 帯は細め（右下の仲間パネルを隠さない）。操作説明・AG・コンボ数は消して勝利画面だけにする
 	tw.tween_method(_set_letterbox, 0.0, 22.0, 0.4)
-	var fade: Array = arte_lbls + [combo_lbl, combo_dmg_lbl, hint_lbl, prompt_lbl]
+	var fade: Array = arte_lbls + [combo_dmg_lbl, hint_lbl, prompt_lbl]
+	create_tween().tween_property(combo_lbl, "modulate:a", 0.0, 0.25)
 	for n in fade:
 		create_tween().tween_property(n, "self_modulate:a", 0.0, 0.25)
 	create_tween().tween_property(ag_pips[0].get_parent(), "modulate:a", 0.0, 0.25)
@@ -727,28 +736,26 @@ func victory() -> void:
 	if battle.tut:
 		battle.tut.panel.visible = false
 	root.add_child(result)
-	var t := _lbl("VICTORY", 60, Color(1, 0.92, 0.72), 12)
-	t.add_theme_color_override("font_outline_color", Color(0.3, 0.03, 0.06, 1))
+	var t := UiKit.use(_lbl("VICTORY", 84, UiKit.CREAM, 8), UiKit.title_font())
 	t.custom_minimum_size = Vector2(420, 0)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	result.add_child(t)
-	var dv := TextureRect.new()
-	dv.texture = load("res://assets/ui/frame/divider_tower.png")
-	dv.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	dv.size = Vector2(312, 54) * 0.9
-	dv.position = Vector2(420 - 312 * 0.9, 80)
-	dv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	result.add_child(dv)
-	var s: Dictionary = battle.stats
-	var body := _lbl("戦闘時間　%d秒　　最大コンボ　%d HITS" % [int(battle.elapsed), battle.max_combo], 20, Color.WHITE, 6)
-	body.custom_minimum_size = Vector2(420, 0)
-	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	body.position = Vector2(0, 136)
-	result.add_child(body)
+	var vr := UiKit.rule(400.0, 4.0)   # 題字の下に紅の線。右から左へ走る
+	vr.position = Vector2(424, 112); vr.scale.x = 0.0
+	result.add_child(vr)
+	create_tween().tween_property(vr, "scale:x", -1.0, 0.35).set_delay(0.25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	var col := 0
+	for row in [["時間", "%d:%02d" % [int(battle.elapsed) / 60, int(battle.elapsed) % 60]], ["最大ヒット", str(battle.max_combo)]]:
+		var k := _lbl(row[0], 17, UiKit.CREAM, 5)
+		k.position = Vector2(110, 130 + col * 36); result.add_child(k)
+		var v := UiKit.use(_lbl(row[1], 28, UiKit.CREAM, 6), UiKit.num_font())
+		v.custom_minimum_size = Vector2(200, 0); v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		v.position = Vector2(220, 124 + col * 36); result.add_child(v)
+		col += 1
 	var r := _lbl("× / ○ / Enter：つづける", 14, Color(1, 1, 1, 0.7), 5)
 	r.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	r.custom_minimum_size = Vector2(420, 0)
-	r.position = Vector2(0, 172)
+	r.position = Vector2(0, 210)
 	result.add_child(r)
 	link_lbl.modulate.a = 0.0
 	# 右からすべり込む
