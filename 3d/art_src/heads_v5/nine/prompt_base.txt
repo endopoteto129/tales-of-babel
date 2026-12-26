@@ -1,0 +1,11 @@
+Draw a new reference image of ONE character's HEAD ONLY (head, neck and a little of the white frilly collar), for building a 3D model.
+Character: Nine, a small young girl. Image 1 is her official design sheet; image 2 is the face close-up from that sheet (top right). Match exactly her hair design (blonde wavy twin tails tied high with orange-red ribbons, a small white flower ornament with yellow centre on each tie, an ahoge on top, side locks), her face design and her colours. Do not change the design.
+Finish: the rendering quality of a modern high-end anime-style 3D character CG render (like a polished anime game character render), not a flat 2D drawing.
+Hair: thick, chunky locks with volume. The fringe covers the forehead widely; fringe tips reach between the eyebrows and slightly above the upper eyelids. A soft reddish shadow on the forehead under the fringe. Smooth gradient from bright gold at the roots to honey colour at the tips. Deep grooves between locks. A soft halo highlight ring on the top of the head. A few thin stray hairs. NO black outlines anywhere (where a line is needed, use a thin dark-brown line).
+Eyes: blue irises. The upper eyelid slightly covers the top of the iris. Dark brown eyelashes in clumps framing the eye from above and below. Soft reddish-brown blush on the upper and lower eyelids. Iris: deep navy at the top, light aqua at the bottom, with layered rings. Exactly one large white highlight and two small ones. Do NOT make the eyes larger than in image 2.
+Skin: bright, slightly peach-tinted white. Wide soft blush from the cheeks up to under the eyes. A small highlight on the nose tip. Mouth: a small gentle smile.
+Face shape: round cheeks, small chin, the cuteness of a little girl. Thin neck; a little of the white frilly collar is visible.
+Lighting: soft white studio light. Background: plain light grey. No text, no labels, no borders. One single view only in the image, not a sheet.
+Output: square, at least 1024x1024.
+VIEW: {VIEW}
+{EXTRA}
