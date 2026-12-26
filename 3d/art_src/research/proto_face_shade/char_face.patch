@@ -1,0 +1,44 @@
+--- C:/Users/endop/AppData/Local/Temp/claude/s/792642136532/scratchpad/char_face.orig	2026-12-27 03:02:47.250918000 +0900
++++ shaders/char_face.gdshader	2026-12-27 03:03:37.538730500 +0900
+@@ -9,10 +9,23 @@
+ instance uniform vec2 gaze : instance_index(0) = vec2(0.0);   // 瞳のずれ(m)
+ uniform vec4 flash_color : source_color = vec4(1.0);
+ instance uniform float flash : instance_index(1) = 0.0;   // 被弾の光
++// --- 試作（PC側）: 前髪の影・顔の陰影 ---
++uniform float hs_y = 9.0;          // この高さ(顔のローカルY)より上の額に、前髪の落ち影
++uniform float hs_soft = 0.028;
++uniform float hs_amt = 0.6;
++uniform vec3 hs_col : source_color = vec3(0.86, 0.60, 0.58);
++uniform vec3 sph_c = vec3(0.0, 0.08, -0.02);   // 球の法線の中心
++uniform float sph_k = 0.45;        // 球の法線を混ぜる量（なめらかな陰影）
++uniform float term_lo = -0.35;
++uniform float term_hi = 0.25;
++varying vec3 lp;
++varying vec3 sn;
+ 
+ void vertex() {
+ 	if (part == 3 || part == 5) VERTEX.xy += gaze;
+ 	if (part == 6) VERTEX.z += 0.004;
++	lp = VERTEX;
++	sn = normalize((MODELVIEW_MATRIX * vec4(normalize(VERTEX - sph_c), 0.0)).xyz);
+ }
+ void fragment() {
+ 	vec4 c = texture(tex, UV);
+@@ -25,6 +38,9 @@
+ 	if (part == 0) {
+ 		float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+ 		if (!FRONT_FACING) ALBEDO *= 0.7;
++		float hs = smoothstep(hs_y, hs_y + hs_soft, lp.y) * smoothstep(-0.01, 0.03, lp.z);
++		ALBEDO *= mix(vec3(1.0), hs_col, hs * hs_amt);
++		NORMAL = normalize(mix(NORMAL, sn, sph_k));
+ 		ALBEDO *= mix(vec3(1.0), vec3(1.0, 0.80, 0.77), pow(1.0 - nv, 2.2) * 0.75);   // 輪郭へ向かって血の気を差す
+ 	}
+ }
+@@ -32,6 +48,6 @@
+ 	float at = LIGHT_IS_DIRECTIONAL ? mix(1.0, smoothstep(0.05, 0.6, ATTENUATION), 0.12) : ATTENUATION;
+ 	vec3 lc = mix(LIGHT_COLOR, vec3(dot(LIGHT_COLOR, vec3(0.3, 0.59, 0.11))), 0.72);   // 夕方の光でも肌を黄ばませない
+ 	float lit = 1.0;
+-	if (part == 0) lit = smoothstep(-0.55, 0.30, dot(NORMAL, LIGHT));   // 影の境目は幅広くぼかす
++	if (part == 0) lit = smoothstep(term_lo, term_hi, dot(NORMAL, LIGHT));   // 影の境目は幅広くぼかす
+ 	DIFFUSE_LIGHT += mix(shade, vec3(1.0), lit) * lc * at / PI;
+ }
