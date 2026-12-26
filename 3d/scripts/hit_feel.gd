@@ -101,6 +101,12 @@ func slow_mo(scale: float, seconds: float) -> void:
 	Engine.time_scale = _slow_scale
 
 
+## End the current slow-mo now (the player finished choosing).
+func end_slow() -> void:
+	if _slow_end > 0.0:
+		_slow_end = _clock
+
+
 func add_trauma(amount: float) -> void:
 	_trauma = maxf(_trauma, amount)          # max, not sum: a flurry must not saturate
 

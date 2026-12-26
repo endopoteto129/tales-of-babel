@@ -85,11 +85,11 @@ const ENEMIES := {
 	"wolf": {"name": "草原ウルフ", "model": "wolf", "hp": 2200, "atk": 60, "speed": 4.6, "radius": 0.7, "type": "charger",
 		"attacks": [
 			{"id": "bite", "name": "噛みつき", "range": 2.2, "windup": 0.55, "active": 0.15, "recovery": 0.6, "power": 1.0, "shape": "circle", "size": 1.6, "offset": 1.3, "cool": 1.8},
-			{"id": "rush", "name": "牙突", "range": 9.0, "min": 3.5, "windup": 0.9, "active": 0.45, "recovery": 0.8, "power": 1.3, "shape": "line", "size": 1.4, "length": 9.0, "dash": 20.0, "cool": 4.5, "counterable": true},
+			{"id": "rush", "name": "牙突", "range": 9.0, "min": 3.5, "windup": 0.9, "active": 0.45, "recovery": 0.8, "power": 1.3, "shape": "line", "size": 1.4, "length": 9.0, "dash": 20.0, "cool": 4.5, "counterable": true, "call": "john"},
 		]},
 	"bat": {"name": "ダスクバット", "model": "bat", "hp": 1300, "atk": 52, "speed": 5.0, "radius": 0.6, "type": "flier", "fly": true,
 		"attacks": [
-			{"id": "dive", "name": "急降下", "range": 3.0, "windup": 0.7, "active": 0.2, "recovery": 0.9, "power": 1.0, "shape": "circle", "size": 2.0, "offset": 1.2, "cool": 2.2},
+			{"id": "dive", "name": "急降下", "range": 3.0, "windup": 0.7, "active": 0.2, "recovery": 0.9, "power": 1.0, "shape": "circle", "size": 2.0, "offset": 1.2, "cool": 2.2, "call": "sona"},
 		]},
 	# 第2層：人の想いが灯った光。ふわふわ漂い、光の矢を撃つ。打たれ弱い
 	"wisp": {"name": "迷い灯ウィスプ", "model": "wisp", "hp": 1700, "atk": 50, "speed": 3.6, "radius": 0.5, "type": "flier", "fly": true,
@@ -99,7 +99,7 @@ const ENEMIES := {
 		]},
 	"golem": {"name": "苔むしたゴーレム", "model": "golem", "hp": 5200, "atk": 80, "speed": 2.2, "radius": 1.5, "type": "armor", "armor": 100.0,
 		"attacks": [
-			{"id": "slam", "name": "岩拳", "range": 3.2, "windup": 1.1, "active": 0.2, "recovery": 1.2, "power": 1.6, "shape": "circle", "size": 3.6, "offset": 1.8, "cool": 2.4},
+			{"id": "slam", "name": "岩拳", "range": 3.2, "windup": 1.1, "active": 0.2, "recovery": 1.2, "power": 1.6, "shape": "circle", "size": 3.6, "offset": 1.8, "cool": 2.4, "call": "john"},
 		]},
 	"beast": {"name": "巨獣グランバウロス", "model": "beast", "hp": 40000, "atk": 95, "speed": 3.4, "radius": 2.6, "type": "boss", "armor": 160.0, "boss": true,
 		"attacks": [
@@ -107,11 +107,11 @@ const ENEMIES := {
 			{"id": "swipe", "name": "爪撃", "range": 5.5, "windup": 0.85, "active": 0.2, "recovery": 0.5, "power": 1.3, "shape": "line", "size": 6.0, "length": 5.5, "cool": 1.6, "anim": "swipe", "next": "swipe2", "next_chance": 0.45, "next_chance_rage": 1.0},
 			{"id": "swipe2", "name": "返し爪", "range": 7.0, "windup": 0.5, "active": 0.2, "recovery": 1.0, "power": 1.1, "shape": "line", "size": 5.0, "length": 6.5, "cool": 0.0, "anim": "swipe", "chain_only": true},
 			# 突進は通常1回、怒り後は3連続（毎回狙い直す）。突進中はカウンターのチャンス
-			{"id": "charge", "name": "連続突進", "range": 22.0, "min": 6.0, "windup": 1.2, "active": 0.8, "recovery": 0.6, "power": 1.5, "shape": "line", "size": 4.0, "length": 18.0, "dash": 22.0, "cool": 6.0, "counterable": true, "repeat": [1, 3]},
-			{"id": "stomp", "name": "地鳴らし", "range": 6.0, "windup": 1.3, "active": 0.2, "recovery": 1.2, "power": 1.4, "shape": "circle", "size": 9.0, "offset": 0.0, "cool": 5.0, "phase": 0},
+			{"id": "charge", "name": "連続突進", "range": 22.0, "min": 6.0, "windup": 1.2, "active": 0.8, "recovery": 0.6, "power": 1.5, "shape": "line", "size": 4.0, "length": 18.0, "dash": 22.0, "cool": 6.0, "counterable": true, "repeat": [1, 3], "call": "john"},
+			{"id": "stomp", "name": "地鳴らし", "range": 6.0, "windup": 1.3, "active": 0.2, "recovery": 1.2, "power": 1.4, "shape": "circle", "size": 9.0, "offset": 0.0, "cool": 5.0, "phase": 0, "call": "angie"},
 			# 跳躍圧殺：遠くの仲間（後衛）を狙って飛び込む。着地点の赤丸から逃げる
-			{"id": "leap", "name": "跳躍圧殺", "range": 26.0, "min": 7.0, "windup": 1.6, "active": 0.2, "recovery": 1.3, "power": 1.6, "shape": "circle", "size": 7.0, "offset": 0.0, "cool": 9.0, "leap": true, "warn": "跳んでくるぞ！", "far_target": true},
-			{"id": "roar", "name": "大咆哮", "range": 30.0, "windup": 1.8, "active": 0.25, "recovery": 1.5, "power": 1.2, "shape": "circle", "size": 26.0, "offset": 0.0, "cool": 12.0, "phase": 1, "anim": "roar", "warn": "回避で避けろ！"},
+			{"id": "leap", "name": "跳躍圧殺", "range": 26.0, "min": 7.0, "windup": 1.6, "active": 0.2, "recovery": 1.3, "power": 1.6, "shape": "circle", "size": 7.0, "offset": 0.0, "cool": 9.0, "leap": true, "warn": "跳んでくるぞ！", "far_target": true, "call": "sona"},
+			{"id": "roar", "name": "大咆哮", "range": 30.0, "windup": 1.8, "active": 0.25, "recovery": 1.5, "power": 1.2, "shape": "circle", "size": 26.0, "offset": 0.0, "cool": 12.0, "phase": 1, "anim": "roar", "warn": "回避で避けろ！", "call": "angie"},
 		]},
 }
 
@@ -129,6 +129,12 @@ const CHATS := {
 	],
 	"wave2": [[["sona", "硬いのが来たわね。ジョン、出番よ"], ["john", "おう、殻ごと割ってやる！"]]],
 	"boss": [[["angie", "で、でっかい……！"], ["ren", "正面に立つな。突進は俺が止める"]]],
+	"boss_call": [[["angie", "で、でっかい……！"], ["john", "突進は俺が受け止める。遠慮なく呼べ！"]]],
+	"call": {
+		"john": [["john", "受け止める！"]],
+		"angie": [["angie", "させないわよ！"]],
+		"sona": [["sona", "撃ち抜くよ"]],
+	},
 	# 仲間がそろうまでの掛け合い（レンとポッツ）
 	"start_few": [
 		[["pots", "敵影を確認。数は多くありません"], ["ren", "すぐ終わらせる"]],

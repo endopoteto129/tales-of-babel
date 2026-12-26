@@ -111,8 +111,10 @@ func _physics_process(delta: float) -> void:
 func _read_input() -> void:
 	var v: Vector2 = Game.move_vector()
 	move_in = battle.cam_relative(v)
-	for a in ["attack", "arte", "dodge"]:
-		if Input.is_action_just_pressed(a):
+	if battle.calls and battle.calls.open:
+		return   # 仲間を選んでいる間のボタンは、選択に使う
+	for a in ["attack", "dodge"] if battle.calls else ["attack", "arte", "dodge"]:
+		if Input.is_action_just_pressed(a) and not (a == "attack" and battle.calls and battle.calls.shut_t > 0.2):   # 仲間を選んだ□で斬りかからない
 			press(a)
 
 # ---------------- AG（術技ゲージ）
@@ -179,8 +181,8 @@ func _try_action(a: String) -> bool:
 			if state == "move" and not cur_is_arte and combo_i >= 0 and combo_i + 1 < data.combo.size() and _can_cancel():
 				_start_combo(combo_i + 1)
 				return true
-			# 試作のバトンコンボ：□だけで、通常攻撃の締めから術技へつながる
-			if battle.baton_on and state == "move" and not cur_is_arte and combo_i + 1 >= data.combo.size() and _can_cancel():
+			# 仲間コールのバトル：□だけで、通常攻撃の締めから術技へつながる
+			if battle.calls and state == "move" and not cur_is_arte and combo_i + 1 >= data.combo.size() and _can_cancel():
 				var ar: Dictionary = data.artes[chain_idx % data.artes.size()]
 				chain_idx += 1
 				_start_arte(ar, true)
