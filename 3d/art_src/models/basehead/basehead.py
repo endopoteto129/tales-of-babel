@@ -5,7 +5,7 @@ import numpy as np
 from PIL import Image
 from scipy.sparse import coo_matrix,identity
 HERE=os.path.dirname(os.path.abspath(__file__))
-MORPH=dict(blink='EYE_Close',joy='EYE_Joy',eangry='EYE_Angry',esad='EYE_Sorrow',wide='EYE_Surprised',bangry='BRW_Angry',bfun='BRW_Fun',bjoy='BRW_Joy',bsad='BRW_Sorrow',bup='BRW_Surprised',a='MTH_A',i='MTH_I',u='MTH_U',e='MTH_E',o='MTH_O',smile='MTH_Fun',grin='MTH_Joy',mangry='MTH_Angry',msad='MTH_Sorrow',mup='MTH_Up',mdown='MTH_Down')
+MORPH=dict(blink='EYE_Close',joy='EYE_Joy',eangry='EYE_Angry',esad='EYE_Sorrow',wide='EYE_Surprised',bangry='BRW_Angry',bfun='BRW_Fun',bjoy='BRW_Joy',bsad='BRW_Sorrow',bup='BRW_Surprised',a='MTH_A',i='MTH_I',o='MTH_O',smile='MTH_Fun',grin='MTH_Joy',mangry='MTH_Angry',msad='MTH_Sorrow')
 KEYS=dict(mouth='FaceMouth',white='EyeWhite',line='FaceEyeline',lash='FaceEyelash',brow='FaceBrow',iris='EyeIris',high='EyeHighlight',skin='_Face_00_SKIN')
 def read(path=HERE+'/AvatarSample_G.vrm'):
     """部品名 -> dict(v,uv,f,m={表情:動く量},tex)。x=本人の左, y=前, z=上（m）"""
