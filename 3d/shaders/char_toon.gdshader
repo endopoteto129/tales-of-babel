@@ -156,6 +156,7 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		at = smoothstep(0.05, 0.6, ATTENUATION);
 		if (kind > 0.3) at = mix(1.0, at, 0.35);
+		else if (kind > 0.1) at = 1.0;   // 薄い膜（コウモリの翼）：自分の影が縞になるので、落ち影を受けない
 	}
 	// 夕方の金色の光で肌が黄ばまないよう、肌だけは光の色味を薄める
 	vec3 lc = kind > 0.7 ? mix(LIGHT_COLOR, vec3(dot(LIGHT_COLOR, vec3(0.3, 0.59, 0.11))), 0.5) : LIGHT_COLOR;

@@ -2,7 +2,7 @@
 from shape import *
 from cloth import ribbon
 from PIL import Image,ImageDraw,ImageFilter
-PUR='#614870'; DPUR='#4a3558'; GOLD='#f7bd62'; DGOLD='#d2915a'; RG=np.random.default_rng(5)
+PUR='#4a3560'; DPUR='#33244a'; GOLD='#e3a540'; DGOLD='#b97433'; RG=np.random.default_rng(5)
 X=lambda px:px-836.; Zp=lambda py:920.-py
 def bez(pts,n=40): return path3([(X(a),0,Zp(b)) for a,b in pts],n)
 # 翼の骨組み（正面図の左側の翼をそのまま写し取り、左右に写す）
@@ -45,7 +45,7 @@ def paint():
     im=Image.new('RGB',(256,512),PUR); d=ImageDraw.Draw(im); s=lambda P:[(x*256,y*512) for x,y in P]   # 耳の内側 u=0が内側の縁, v=上
     d.polygon(s([(0,0),(.09,0),(.09,1),(0,1)]),fill='#f6b25e'); d.polygon(s([(.62,.05),(.40,.25),(.30,.5),(.32,.75),(.45,.97),(.85,.93),(.95,.7),(.96,.4),(.80,.1)]),fill='#df8f94'); d.polygon(s([(.62,.05),(.40,.25),(.30,.5),(.32,.75),(.45,.97),(.48,.7),(.50,.45),(.62,.2)]),fill='#b9637a')
     im.save('/tmp/bat_ear.png')
-    for n,b,c in (('tuft',PUR,'#4d3a5d'),('gold',GOLD,'#dd9f50'),('dgold',DGOLD,'#b3744a')):
+    for n,b,c in (('tuft',PUR,'#4d3a5d'),('gold',GOLD,'#bd7c30'),('dgold',DGOLD,'#8c4f28')):
         im=Image.new('RGB',(128,256),b); d=ImageDraw.Draw(im); d.line([(64,40),(64,190)],fill=c,width=5)
         if n=='tuft': d.polygon([(0,0),(10,0),(10,150),(0,170)],fill='#e2a25c')
         im.save('/tmp/bat_%s.png'%n)
@@ -93,7 +93,7 @@ def parts():
         for j in range(m):
             a=np.radians(a0+(a1-a0)*(j+.5)/m)+RG.uniform(-jit,jit); d=np.array([np.sin(a),np.cos(a),0]); p,_=b.hit((d[0]*230,yc+d[1]*230,z),-d); l=L*RG.uniform(.85,1.12); s0=p-d*9; T([s0,s0+d*l*out*.8-np.array([0,0,l*dn*.45]),s0+d*l*out-np.array([0,0,l*dn])],d,w*RG.uniform(.9,1.1),mat,g)
     # 胸の金の毛：下の段から重ねる
-    for z,m,s,L,mt,out in ((336,3,40,112,'dgold',.10),(388,4,58,124,'dgold',.22),(438,5,66,130,'gold',.34),(494,6,74,134,'gold',.42),(546,7,84,126,'gold',.52),(590,8,116,104,'gold',.66)): ring(z,30,-s,s,m,L,74 if z<590 else 58,mt,'Hips' if z<420 else 'Chest',out,.98)
+    for z,m,s,L,mt,out in ((336,3,40,150,'dgold',.16),(388,4,58,170,'dgold',.30),(438,5,66,178,'dgold',.42),(494,6,74,180,'gold',.52),(546,7,84,165,'gold',.62),(590,8,116,132,'gold',.76)): ring(z,30,-s,s,m,L,60 if z<590 else 50,mt,'Hips' if z<420 else 'Chest',out,.98)
     ring(566,30,130,230,6,100,44,'gold','Chest',.30,.95); ring(530,20,150,210,4,92,40,'gold','Chest',.22,.98)   # 背中の金
     ring(600,40,120,240,8,84,42,'tuft','Head',.55,.8); ring(640,60,115,245,8,84,42,'tuft','Head',.75,.55); ring(676,70,130,230,6,74,38,'tuft','Head',.85,.3)
     # 頬
@@ -123,7 +123,7 @@ def parts():
         if not hasattr(p,'grp'): p.grp='skin'
     return P
 def specs():
-    S={n:{'tex':'/tmp/bat_%s.png'%n,'mul':m,'th':t} for n,m,t in (('wing','#8a7aa8',-.35),('ear','#a87f92',.0),('tuft','#8478a4',.05),('gold','#d09a72',.05),('dgold','#b88468',.05))}
+    S={n:{'tex':'/tmp/bat_%s.png'%n,'mul':m,'th':t,'kind':0.2 if n=='wing' else 0.0} for n,m,t in (('wing','#75689c',-.35),('ear','#a87f92',.0),('tuft','#655c8e',.12),('gold','#b9785a',.12),('dgold','#b88468',.05))}
     for n,b,s in (('pur',PUR,DPUR),('goldf',GOLD,'#c98a5c'),('brow','#7a5c84','#5c4468'),('dark','#1d1628','#15101e'),('eye','#ffbf3c','#e08c28'),('white','#fffaf0','#e8d8cc'),('fluff','#d8c2b8','#a88f90'),('claw','#ecdcc4','#a8937f')): S[n]={'base':b,'shade':s,'th':.02}
     return S
 SC=2.45/1416; NAME='bat'; SZ={'wing':(1340,1154)}

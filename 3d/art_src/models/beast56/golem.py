@@ -6,10 +6,10 @@ Q=lambda px,py,y=0.:np.array([px-600.,y,1262.-py])
 def paint():
     r=np.random.default_rng(3)
     for k in range(3):   # 石：大きな割れ目と、面ごとのわずかな色の差
-        W=512; im=Image.new('RGB',(W,W),'#d6c6bb'); d=ImageDraw.Draw(im); n=20; pt=r.uniform(0,W,(n+k*2,2)); yy,xx=np.mgrid[0:W,0:W]; D=np.stack([np.hypot((np.abs(xx-a)+0)%W if 0 else np.minimum(np.abs(xx-a),W-np.abs(xx-a)),(yy-b)) for a,b in pt]); s=np.sort(D,0); O=np.argsort(D,0)[:2]; id_=O[0]; gap=np.abs(pt[O[0]]-pt[O[1]]); gap=np.minimum(gap,W-gap); gap=np.hypot(gap[...,0],gap[...,1])
-        col=np.array([[214,198,187],[221,206,195],[207,190,179],[217,201,188]])[id_%4].astype(float); w=2.2+1.3*np.sin(xx*.03+k)*np.sin(yy*.041); e=(s[1]**2-s[0]**2)/(2*np.maximum(gap,8)); col[e<w]=(140,116,102); hi=(e>=w)&(e<w+3); col[hi]=(233,219,207)
+        W=512; im=Image.new('RGB',(W,W),'#bfa27f'); d=ImageDraw.Draw(im); n=20; pt=r.uniform(0,W,(n+k*2,2)); yy,xx=np.mgrid[0:W,0:W]; D=np.stack([np.hypot((np.abs(xx-a)+0)%W if 0 else np.minimum(np.abs(xx-a),W-np.abs(xx-a)),(yy-b)) for a,b in pt]); s=np.sort(D,0); O=np.argsort(D,0)[:2]; id_=O[0]; gap=np.abs(pt[O[0]]-pt[O[1]]); gap=np.minimum(gap,W-gap); gap=np.hypot(gap[...,0],gap[...,1])
+        col=np.array([[190,163,130],[203,176,141],[176,149,118],[196,170,136]])[id_%4].astype(float); w=2.2+1.3*np.sin(xx*.03+k)*np.sin(yy*.041); e=(s[1]**2-s[0]**2)/(2*np.maximum(gap,8)); col[e<w]=(84,66,62); hi=(e>=w)&(e<w+3); col[hi]=(224,200,164)
         col=col*[1.04,.985,.90]; im=Image.fromarray(col.clip(0,255).astype(np.uint8)); d=ImageDraw.Draw(im)
-        for _ in range(16): x,y=r.uniform(0,W,2); d.line([(x,y),(x+r.uniform(-14,14),y+r.uniform(6,24))],fill='#a08a7b',width=2)
+        for _ in range(16): x,y=r.uniform(0,W,2); d.line([(x,y),(x+r.uniform(-14,14),y+r.uniform(6,24))],fill='#8a6f5c',width=2)
         im.save('/tmp/go_stone%d.png'%k)
     W,H=1024,128; im=Image.new('RGB',(W,H),'#1c6f6c'); g=Image.new('RGB',(W,H),0); d=ImageDraw.Draw(im); m=Image.new('L',(W,H),0); q=ImageDraw.Draw(m)
     for i in range(12):
@@ -162,8 +162,8 @@ def parts():
     ivy(Q(392,62,Y),(36,38,22),'Chest',3,(-.4,.1,1),((2.6,4),(.7,2)),1,24); ivy(Q(508,30,Y),(30,38,12),'Chest',2,(0,.1,1),((1.6,2),),0,24)
     return P
 def specs():
-    S={'stone%d'%k:{'tex':'/tmp/go_stone%d.png'%k,'mul':'#8a80a0','th':.05} for k in range(3)}; S['rune']={'tex':'/tmp/go_rune.png','mul':'#ffffff','th':-1.5,'kind':3.0}; S['leaf']={'tex':'/tmp/go_leaf.png','mul':'#7c96a0','th':.05}
-    for n,b,s in (('edge','#f4dcc0','#a8949a'),('under','#7b7079','#565064'),('dark','#4a4854','#33313f'),('leafd','#5f7f2c','#3c5a34'),('petal','#fff8ea','#d5c8d2'),('yolk','#f3b13a','#c07a34'),('gold','#e8bd86','#a87a68'),('goldd','#c0905f','#845e58')): S[n]={'base':b,'shade':s,'th':.04}
+    S={'stone%d'%k:{'tex':'/tmp/go_stone%d.png'%k,'mul':'#605c86','th':.12} for k in range(3)}; S['rune']={'tex':'/tmp/go_rune.png','mul':'#ffffff','th':-1.5,'kind':3.0}; S['leaf']={'tex':'/tmp/go_leaf.png','mul':'#7c96a0','th':.05}
+    for n,b,s in (('edge','#e6c896','#7c6c7a'),('under','#7b7079','#565064'),('dark','#4a4854','#33313f'),('leafd','#5f7f2c','#3c5a34'),('petal','#fff8ea','#d5c8d2'),('yolk','#f3b13a','#c07a34'),('gold','#e8bd86','#a87a68'),('goldd','#c0905f','#845e58')): S[n]={'base':b,'shade':s,'th':.04}
     S['glow']={'base':'#a6fff0','shade':'#a6fff0','th':-1.5,'kind':3.0}; S['glowd']={'base':'#22b3a4','shade':'#22b3a4','th':-1.5,'kind':3.0}; return S
 SC=3.1/1130; NAME='golem'; SZ={'rune':(1024,96)}; LEG={}
 J=lambda px,py,y=0.:tuple(Q(px,py,y))

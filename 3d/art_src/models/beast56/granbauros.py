@@ -2,15 +2,15 @@
 from shape import *
 from PIL import Image,ImageDraw
 RG=np.random.default_rng(21); P=[]
-OL='#aa8a2c'; OD='#5a4c30'; BR='#8a5038'; CR='#e6c0a2'; BN='#efd0b2'
+OL='#84742a'; OD='#453a24'; BR='#5f3b30'; CR='#d9b48a'; BN='#e2c49a'
 FX=lambda px:(px-783)*.695
 FZ=lambda py:(1055-py)*.695
 def paint():
     r=np.random.default_rng(4)
-    for n,b,hi,dk in (('olive',OL,'#d0a43c','#7f6420'),('oliveb','#927522','#b48f30','#6a5520'),('cream',CR,'#f3d6bc','#c39a84')):
+    for n,b,hi,dk in (('olive',OL,'#a8953a','#544a1c'),('oliveb','#5c5220','#7a6c2a','#3b3416'),('cream',CR,'#ead0a4','#ae8764')):
         im=Image.new('RGB',(128,256),b); d=ImageDraw.Draw(im); d.polygon([(0,0),(26,0),(20,190),(40,256),(0,256)],fill=hi); d.polygon([(76,0),(92,0),(84,170)],fill=dk); d.polygon([(48,0),(56,0),(52,120)],fill=dk); im.save('/tmp/gr_%s.png'%n)
     W=512; pt=r.uniform(0,W,(26,2)); yy,xx=np.mgrid[0:W,0:W]; f=lambda a:np.minimum(np.abs(a),W-np.abs(a)); D=np.stack([np.hypot(f(xx-a),f(yy-b)) for a,b in pt]); s=np.sort(D,0); O=np.argsort(D,0)[:2]; g=np.maximum(np.hypot(f(pt[O[0]][...,0]-pt[O[1]][...,0]),f(pt[O[0]][...,1]-pt[O[1]][...,1])),8); e=(s[1]**2-s[0]**2)/(2*g); w=1.0+1.6*np.clip(np.sin(xx*.021+1)*np.sin(yy*.017+2),-.6,1)
-    c=np.tile(np.array([239,208,178.]),(W,W,1)); c[(O[0]%3)==0]=(245,218,190); c[e<w]=(170,132,108); im=Image.fromarray(c.astype(np.uint8)); d=ImageDraw.Draw(im)
+    c=np.tile(np.array([226,196,154.]),(W,W,1)); c[(O[0]%3)==0]=(236,210,170); c[e<w]=(140,104,82); im=Image.fromarray(c.astype(np.uint8)); d=ImageDraw.Draw(im)
     for _ in range(22): x,y=r.uniform(0,W,2); d.polygon([(x+r.uniform(-15,15),y+r.uniform(-9,9)) for _ in range(6)],fill='#b39a55')
     im.save('/tmp/gr_bone.png')
 def A(q,g,root=None):
@@ -152,7 +152,7 @@ def parts():
         if p.name=='tuft' and not hasattr(p,'root'): p.root=p.v[0]
     return P
 def specs():
-    S={'olive':{'tex':'/tmp/gr_olive.png','mul':'#7c7898','th':.05},'oliveb':{'tex':'/tmp/gr_oliveb.png','mul':'#7c7898','th':.05},'cream':{'tex':'/tmp/gr_cream.png','mul':'#a88c98','th':.05},'bone':{'tex':'/tmp/gr_bone.png','mul':'#a48e9c','th':.05}}
+    S={'olive':{'tex':'/tmp/gr_olive.png','mul':'#5a5688','th':.14},'oliveb':{'tex':'/tmp/gr_oliveb.png','mul':'#5a5688','th':.14},'cream':{'tex':'/tmp/gr_cream.png','mul':'#8c7086','th':.12},'bone':{'tex':'/tmp/gr_bone.png','mul':'#806c86','th':.12}}
     for n,b,s in (('brown',BR,'#4a3340'),('under','#66531f','#3b3340'),('creamf',CR,'#a98a88'),('nose','#6b4038','#3d2832'),('mouth','#3c1d28','#28141f'),('tongue','#c0545a','#7f3547'),('tooth','#fff3dc','#cdb5a8'),('boneflat',BN,'#a98f94'),('earin','#a8665a','#6d4048'),('dark','#231820','#1a1218')): S[n]={'base':b,'shade':s,'th':.03}
     S['red']={'base':'#ff2418','shade':'#ff2418','th':-1.5,'kind':3.0}; S['redhi']={'base':'#ffd9a0','shade':'#ffd9a0','th':-1.5,'kind':3.0}; return S
 SC=.0052; NAME='granbauros'; SZ={}

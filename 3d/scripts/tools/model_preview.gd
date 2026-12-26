@@ -89,6 +89,23 @@ func _ready() -> void:
 					c.ap.pause()
 			cam.position = Vector3(0, 2.2, 7.4) * big
 			cam.look_at(Vector3(0, 0.7, -0.4) * big)
+		"beastorbit":
+			# 敵1体を4方向から並べる： --char=wolf（env CLIP=attack T=0.2 で動きの途中）
+			var bg := {"golem": 2.0, "beast": 2.9, "bat": 1.25}.get(cid, 1.0) as float
+			var clip := OS.get_environment("CLIP") if OS.has_environment("CLIP") else "idle"
+			for i in 4:
+				var c := Creature.new().setup(cid)
+				add_child(c)
+				c.position = Vector3((-2.85 + i * 1.9) * bg, 0.0, 0)
+				c.rotation_degrees.y = 180.0 + [25.0, 90.0, 180.0, -50.0][i]
+				c.set_process(false)
+				if c.ap:
+					c.ap.play(clip)
+					c.ap.seek(OS.get_environment("T").to_float(), true)
+					c.ap.pause()
+			cam.fov = 17
+			cam.position = Vector3(0, 1.1 * bg, 7.0 * bg)
+			cam.look_at(Vector3(0, (1.0 if cid == "bat" else 0.62) * bg, 0))
 		"reel":
 			# 動画用：並べて一通り動かす  --cast=ren,sona （--fixed-fps 30 --write-movie と併用）
 			var cast := "ren,sona"
