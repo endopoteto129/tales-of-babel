@@ -23,9 +23,9 @@ const MODELS := {
 	# 設定画から直接作ったモデル（art_src/models/beast56）。toon=専用シェーダーとアトラスで描く
 	"wolf": {"path": "res://assets/enemies/wolf56.glb", "scale": 1.0, "yaw": 180.0, "y": 0.0, "toon": "res://assets/enemies/wolf56_atlas.png",
 		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt"}},
-	"bat": {"path": "res://assets/enemies/bat56.glb", "scale": 1.0, "yaw": 180.0, "y": -0.81, "toon": "res://assets/enemies/bat56_atlas.png",
+	"bat": {"path": "res://assets/enemies/bat56.glb", "scale": 1.0, "yaw": 180.0, "y": -0.81, "toon": "res://assets/enemies/bat56_atlas.png", "gain": 0.68,
 		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt"}},
-	"golem": {"path": "res://assets/enemies/golem56.glb", "scale": 1.0, "yaw": 180.0, "y": 0.0, "toon": "res://assets/enemies/golem56_atlas.png", "gain": 0.5,   # 石が日なたで白く飛ばないように
+	"golem": {"path": "res://assets/enemies/golem56.glb", "scale": 1.0, "yaw": 180.0, "y": 0.0, "toon": "res://assets/enemies/golem56_atlas.png", "gain": 0.47,   # 石が日なたで白く飛ばないように
 		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt"}},
 	"beast": {"path": "res://assets/enemies/granbauros56.glb", "scale": 1.0, "yaw": 180.0, "y": 0.0, "toon": "res://assets/enemies/granbauros56_atlas.png", "gain": 0.7,
 		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt", "roar": "roar", "swipe_windup": "swipe_windup", "swipe": "swipe",

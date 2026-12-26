@@ -2,7 +2,7 @@
 from shape import *
 from cloth import ribbon
 from PIL import Image,ImageDraw,ImageFilter
-PUR='#4a3560'; DPUR='#33244a'; GOLD='#e3a540'; DGOLD='#b97433'; RG=np.random.default_rng(5)
+PUR='#453259'; DPUR='#2b1f42'; GOLD='#dd9f42'; DGOLD='#bd7a35'; RG=np.random.default_rng(5)
 X=lambda px:px-836.; Zp=lambda py:920.-py
 def bez(pts,n=40): return path3([(X(a),0,Zp(b)) for a,b in pts],n)
 # 翼の骨組み（正面図の左側の翼をそのまま写し取り、左右に写す）
@@ -41,13 +41,13 @@ def paint():
     l=c2(F1); d.line(q([(x-9,y-9) for x,y in l]),fill='#f6b25e',width=14*k)
     d.line(q(c2([(446,262),(425,370),(406,500),(400,600)])),fill='#f7bd6a',width=6*k)
     a=c2(ARM[:3]+[(620,310),(680,335),(760,345)]); d.line(q(a+[(836,345)]),fill='#5a4169',width=60*k); d.line(q([(x+15,y-9) for x,y in a]),fill='#f6b25e',width=11*k); d.ellipse([468*k,80*k,524*k,140*k],fill='#5a4169')
-    im.save('/tmp/bat_wing.png')
+    im=im.point(lambda v:int(v*.86)); im.save('/tmp/bat_wing.png')
     im=Image.new('RGB',(256,512),PUR); d=ImageDraw.Draw(im); s=lambda P:[(x*256,y*512) for x,y in P]   # 耳の内側 u=0が内側の縁, v=上
     d.polygon(s([(0,0),(.09,0),(.09,1),(0,1)]),fill='#f6b25e'); d.polygon(s([(.62,.05),(.40,.25),(.30,.5),(.32,.75),(.45,.97),(.85,.93),(.95,.7),(.96,.4),(.80,.1)]),fill='#df8f94'); d.polygon(s([(.62,.05),(.40,.25),(.30,.5),(.32,.75),(.45,.97),(.48,.7),(.50,.45),(.62,.2)]),fill='#b9637a')
     im.save('/tmp/bat_ear.png')
     for n,b,c in (('tuft',PUR,'#4d3a5d'),('gold',GOLD,'#bd7c30'),('dgold',DGOLD,'#8c4f28')):
-        im=Image.new('RGB',(128,256),b); d=ImageDraw.Draw(im); d.line([(64,40),(64,190)],fill=c,width=5)
-        if n=='tuft': d.polygon([(0,0),(10,0),(10,150),(0,170)],fill='#e2a25c')
+        im=Image.new('RGB',(128,256),b); d=ImageDraw.Draw(im)
+        for x0,x1,y1,w in ((14,40,150,14),(52,60,96,9),(92,76,186,17),(120,96,120,11)): d.polygon([(x0-w/2,0),(x0+w/2,0),(x1,y1)],fill=c)
         im.save('/tmp/bat_%s.png'%n)
 def wing(m):
     P=[]; mir=lambda V:V*np.array([-m,1,1])+np.array([0,0,0])   # 元は x<0 の側
@@ -88,7 +88,12 @@ def ear(m):
     return P
 def parts():
     paint(); b=body(); v,f,n=b.mesh(3.8,.36); P=[Part('body',v,f,'pur',None,n,1.0)]
-    def T(path,up,w,mat,g,**k): q=tuft(path,up,w,mat,**k); q.grp=g; P.append(q)
+    def T(path,up,w,mat,g,**k):
+        if mat in ('gold','dgold') and w>40:   # 細い毛束2本に割る（花びらや葉に見せない）
+            q=np.array(path,float); e=U(q[-1]-q[0]); s=U(np.cross(e,np.array(up,float))); L=np.linalg.norm(q[-1]-q[0]); z=np.linspace(0,1,len(q))[:,None]; m=1 if RG.random()<.5 else -1
+            for a in (tuft(q+s*m*w*(.20-.10*z)+e*L*.14*z**2-s*m*L*.10*z**2.5,up,w*.64,mat,n=8,wide=.30,th=.26),tuft(q-s*m*w*(.24+.12*z)-e*L*.12*z-s*m*L*.07*z**2,up,w*.54,mat,n=8,wide=.30,th=.26)): a.grp=g; P.append(a)
+            return
+        q=tuft(path,up,w,mat,**k); q.grp=g; P.append(q)
     def ring(z,yc,a0,a1,m,L,w,mat,g,out,dn,jit=.16):   # 高さzの輪に沿って房を並べる。a=0が正面
         for j in range(m):
             a=np.radians(a0+(a1-a0)*(j+.5)/m)+RG.uniform(-jit,jit); d=np.array([np.sin(a),np.cos(a),0]); p,_=b.hit((d[0]*230,yc+d[1]*230,z),-d); l=L*RG.uniform(.85,1.12); s0=p-d*9; T([s0,s0+d*l*out*.8-np.array([0,0,l*dn*.45]),s0+d*l*out-np.array([0,0,l*dn])],d,w*RG.uniform(.9,1.1),mat,g)
