@@ -110,7 +110,7 @@ def blade(w,pts,th=.34,mat='hair',under='hairsh',n=24,wide=.5,root=.5,ink=(.28,.
     for c5,mt in ((up,mat),(dn,under or mat)):
         V=np.array([p[i]+S_[i]*a*wd[i]+U_[i]*h*wd[i]*tk[i] for i in range(n) for a,h in c5]); F=[(i*m+j,i*m+j+1,(i+1)*m+j+1,(i+1)*m+j) for i in range(n-1) for j in range(m-1)]; sg=1 if c5 is up else -1
         if (normals(V,F)*np.repeat(U_,m,0)).sum()*sg<0: F=[f[::-1] for f in F]
-        gg=gf(V); o=np.repeat(own,m)[:,None]; N=unit(gg*(1-o)+(normals(V,F)*.55+np.repeat(U_,m,0)*.5*sg)*o); P=Part('lock',V,F,mt,skyuv(V),N,1.15); P.olw=np.repeat(ol,m); P.path,P.side,P.up,P.wd,P.th,P.w=p,S_,U_,wd,th,w; P.under=c5 is dn; out.append(P)
+        gg=gf(V); o=np.repeat(own,m)[:,None]; N=unit(gg*(1-o)+(normals(V,F)*.55+np.repeat(U_,m,0)*.5*sg)*o); P=Part('lock',V,F,mt,skyuv(V),N,1.15); P.olw=np.repeat(ol,m); P.path,P.side,P.up,P.wd,P.th,P.w=p,S_,U_,wd,th,w; P.under=c5 is dn; P.gf=gf; out.append(P)
     return out
 def wisps(q,w,k=3,seed=0,mat='hair',under='hairsh',gf=None,size=(.17,.27),fan=.5,ext=(-.08,.10),t0=(.12,.42),lift=1.6,ink=(.25,.6),n=20):
     """大きな房 q（blade の表）の面に沿って、細い毛束を k 本のせる。根元は房に溶け、毛先だけが少し広がって離れる"""
@@ -123,6 +123,16 @@ def wisps(q,w,k=3,seed=0,mat='hair',under='hairsh',gf=None,size=(.17,.27),fan=.5
             tk=q.th*(.25+.75*np.clip((c-.1)/.5,0,1)); P.append(f(p)+f(S_)*(a*r+o)+f(U_)*(lay(a)*r*tk+lift*(sm-.35)+g*w*.05)+end*L*max(t-1,0))
         out+=blade(w*rg.uniform(*size),P,th=.5,mat=mat,under=under,n=n,wide=.45,root=.25,ink=ink,mass=.45,k_=.75,gf=gf,tp=1.5)[:1]   # 裏面は作らない。薄い毛束に輪郭線の裏面を付けると、黒い点々がにじむ
     return out
+def finer(L,wmin=24,mats=('hair',),k=(2,3),big=40,**o):
+    """できあがった房の一覧のうち、太いものの上に細い毛束を足す（人物ごとの build の最後、lockuv の前に呼ぶ）"""
+    add=[]
+    for i,q in enumerate(L):
+        if not hasattr(q,'path') or not hasattr(q,'gf') or q.under or q.mat not in mats or q.w<wmin: continue
+        for r in wisps(q,q.w,k[1] if q.w>=big else k[0],i,q.mat,None,q.gf,**o):
+            r.name=q.name
+            if hasattr(q,'grp'): r.grp=q.grp
+            add.append(r)
+    L.extend(add)
 def gl(T,w,l=1.06,O=(0,80,204),bend=0.,hook=12,curl=(.96,.985),t3=(0,.24,.5,.74),lead=.30,**k):
     """頭の面に沿って、根元 O から毛先 T まで一続きに流れる太い房。先だけが面を離れ、鎌のように反る。[表, 裏]"""
     T=np.array(T,float); O=np.array(O,float); dn=lambda v:unit((v-C)/E); d0,d1=dn(O),dn(T); om=np.arccos(np.clip(d0@d1,-1,1)); sd=unit(np.cross(d0,d1)); P=[]
@@ -211,6 +221,7 @@ def build():
     S=[]; rg=np.random.default_rng(5)
     for i,p in enumerate(L[2:]):   # 房どうしの面が重なってちらつかないよう、高さをずらす
         k=(.045+.004*(i%3)) if p.mat=='hairgold' else .012*(i%3); p.v=C+(p.v-C)*(1+k); p.path=C+(p.path-C)*(1+k)
+    finer(L,18,('hair','hairgold'),(2,3),30,fan=.45)
     lockuv(L,('hair','hairgold'))
     import faceshade as FS
     FS.bake(L,path='/tmp/face.png',tint=(.90,.70,.62),dz=-7.)
