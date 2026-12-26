@@ -147,7 +147,8 @@ void fragment() {
 		vec3 rx = texture(rock_tex, vec2(wpos.z, wpos.y) / 4.0).rgb;
 		vec3 rz = texture(rock_tex, vec2(wpos.x, wpos.y) / 4.0).rgb;
 		float bx = smoothstep(0.3, 0.7, abs(normalize(cross(dFdx(wpos), dFdy(wpos))).x));
-		rock = mix(rz, rx, bx) * (0.9 + strata * 0.2);
+		rock = mix(rz, rx, step(0.5, bx));
+		rock = mix(vec3(0.15, 0.11, 0.13), mix(vec3(0.34, 0.26, 0.19), vec3(0.52, 0.40, 0.25), smoothstep(0.62, 0.70, rock.g)), smoothstep(0.28, 0.40, rock.r)) * stone_gain;
 	}
 	// 岩棚：高さ0.7mごとの段に、上面は明るく下端は暗い帯（地層の段差に見せる）
 	float ly = wpos.y * 1.45 + noise(wpos.xz * 0.5) * 0.6;
@@ -158,7 +159,14 @@ void fragment() {
 	rock *= 1.0 - crack * 0.35;
 	// 岩肌と草の境目は頂点の法線で決まるため、三角形の並びに沿ってギザギザ（階段状）になる。雑音で崩して広くぼかす
 	float wn = wup + (noise(wpos.xz * 0.9) - 0.5) * 0.2 + (noise(wpos.xz * 3.7) - 0.5) * 0.08;
-	col = mix(col, rock, smoothstep(rock_hi + 0.1, rock_lo - 0.06, wn));
+	if (use_paint > 0.5) {
+		// 草は岩の上へくっきり垂れ、境目の下に影を落とす
+		float mid = (rock_hi + rock_lo) * 0.5 + 0.10;
+		float lip = smoothstep(mid + 0.012, mid - 0.012, wn);
+		col = mix(col, rock * mix(0.62, 1.0, smoothstep(mid - 0.02, mid - 0.07, wn)), lip);
+	} else {
+		col = mix(col, rock, smoothstep(rock_hi + 0.1, rock_lo - 0.06, wn));
+	}
 	// 水際の湿った土：水面(-0.55)のすぐ上を暗く沈ませ、白い線だけの岸にしない
 	col *= mix(0.68, 1.0, smoothstep(-0.55, -0.05, wpos.y + (noise(wpos.xz * 1.9) - 0.5) * 0.12));
 	vec3 bed = bed_col.rgb * (0.8 + mott * 0.35);

@@ -158,7 +158,7 @@ static func _paint_ground(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("path_tex", load("res://assets/painted/path.png"))
 	m.set_shader_parameter("rock_tex", load("res://assets/painted/rock.png"))
 	m.set_shader_parameter("use_paint", 1.0)
-	m.set_shader_parameter("stone_gain", Vector3.ONE if Look.is_pc() else Vector3(1.40, 1.47, 1.66))
+	m.set_shader_parameter("stone_gain", Vector3(0.92, 0.88, 0.80) if Look.is_pc() else Vector3(1.40, 1.47, 1.66))
 
 # 起伏のある地面：中央 ±54m を 0.5m 格子の高さ場で、その外は平らな帯で囲む
 static func _ground_hf(root: Node3D) -> void:
@@ -520,14 +520,19 @@ static func _paint_canopy(n: Node, seed: int) -> void:
 
 # 石の輪（戦闘場の外周）と、まわりの岩・小石
 static var _ruin_mat: ShaderMaterial
+static var _ruin_one: ShaderMaterial   # 迫石・帯石・落ちた石：箱ひとつが石ひとつ
 static func ruin_mat() -> ShaderMaterial:
 	if _ruin_mat == null:
 		_ruin_mat = Toon.mat(Color(0.86, 0.8, 0.7), 0.014)
 		_ruin_mat.set_shader_parameter("paint_tex", load("res://assets/painted/stone.png"))
 		_ruin_mat.set_shader_parameter("paint", 1.0)
 		_ruin_mat.set_shader_parameter("paint_scale", 0.26)
-		_ruin_mat.set_shader_parameter("shade", Color(0.42, 0.42, 0.68))   # 影は紺
+		_ruin_mat.set_shader_parameter("shade", Color(0.66, 0.52, 0.56))   # 影は紫がかった茶
 		_ruin_mat.set_shader_parameter("rim", 0.0)
+		_ruin_mat.set_shader_parameter("blocks", 1.0)
+		_ruin_mat.set_shader_parameter("stone_gain", Vector3(0.80, 0.76, 0.68) if Look.is_pc() else Vector3(1.28, 1.36, 1.5))
+		_ruin_one = _ruin_mat.duplicate()
+		_ruin_one.set_shader_parameter("blocks", 2.0)
 	return _ruin_mat
 
 # 遺跡ひとつ：正面(+Z)を戦闘場へ向けたアーチの壁。片側は段々に崩れる。arch=false は低い石壁だけ
@@ -544,7 +549,8 @@ static func ruin(root: Node3D, at: Vector3, yaw: float, rng: RandomNumberGenerat
 		mi.mesh = bm
 		mi.position = pos
 		mi.rotation = rot
-		mi.material_override = ruin_mat()
+		var big := ruin_mat()
+		mi.material_override = _ruin_one if minf(size.x, size.y) < 0.75 or size.x < 1.25 else big
 		r.add_child(mi)
 	var flip := -1.0 if rng.randf() < 0.5 else 1.0
 	if arch:
@@ -582,16 +588,21 @@ static func ruin(root: Node3D, at: Vector3, yaw: float, rng: RandomNumberGenerat
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
 		var q := QuadMesh.new()
-		q.size = Vector2(0.75, 0.75)
+		q.size = Vector2(1.0, 1.0)
 		mm.mesh = q
-		mm.instance_count = 26
+		mm.instance_count = 72   # 表と裏の両面
+		# 蔦の乱数は別に持つ。共有の乱数は従来と同じ回数だけ進め、後に続く遺跡や岩の並びを変えない
+		var iv := RandomNumberGenerator.new()
+		iv.seed = rng.randi()
+		for k in 103:
+			rng.randi()
 		for k in mm.instance_count:
 			var g := k % 3
 			var gx: float = flip * [wx + 0.2, (2.6 if arch else 1.6), -2.4 if arch else 3.0][g]
 			var gy: float = [wh, 5.4 if arch else wh * 0.9, 4.2 if arch else wh * 0.6][g]
-			var drop := rng.randf()
-			mm.set_instance_transform(k, Transform3D(Basis().scaled(Vector3.ONE * lerpf(1.15, 0.6, drop)), Vector3(gx + rng.randf_range(-0.7, 0.7) * (1.0 - drop * 0.6), gy + 0.15 - drop * 1.7, 0.62 + rng.randf_range(0.0, 0.2))))
-			mm.set_instance_custom_data(k, Color(rng.randf(), 0.5, 0.75, 0.95))
+			var drop := iv.randf()
+			mm.set_instance_transform(k, Transform3D(Basis().scaled(Vector3.ONE * lerpf(1.15, 0.6, drop)), Vector3(gx + iv.randf_range(-0.7, 0.7) * (1.0 - drop * 0.6), gy + 0.15 - drop * 1.7, (0.62 + iv.randf_range(0.0, 0.2)) * (1.0 if (k / 3) % 2 == 0 else -1.0))))
+			mm.set_instance_custom_data(k, Color(iv.randf(), 0.5, 0.75, 0.95 if (k / 3) % 2 == 0 else 0.05))
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.material_override = _leaf_mat
