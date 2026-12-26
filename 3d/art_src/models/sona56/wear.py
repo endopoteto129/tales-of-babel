@@ -62,7 +62,7 @@ def collar():
     def sc(u,v): w=1-v; a=0.02; th=a+(2*np.pi-2*a)*u; x,y=sect(th,20+2*w+4*v,20+2*w+3*v,-24,2.0,-3); return (x,y,796+18*w)
     P+=sheet('stand',sc,36,8,'cream','creamsh',1.2)
     for m in (1,-1):   # 開いたシャツ襟の先
-        V=np.array([0,4,0.])+np.array([(m*3,28,811),(m*15,22,818),(m*30,14,808),(m*29,24,788),(m*17,40,777),(m*5,36,797)],float); V2=np.vstack([V,V.mean(0)+[0,2,0]]); Fc=[(i,(i+1)%6,6) for i in range(6)]
+        V=np.array([0,4,0.])+np.array([(m*3,29,803),(m*12,26,809),(m*21,20,803),(m*22,28,790),(m*15,42,778),(m*5,38,792)],float); V2=np.vstack([V,V.mean(0)+[0,2,0]]); Fc=[(i,(i+1)%6,6) for i in range(6)]
         if normals(V2,Fc)[:,1].sum()<0: Fc=[f[::-1] for f in Fc]
         P.append(Part('flap',V2,Fc,'cream',None,None,1.0))
     return P

@@ -10,7 +10,7 @@ def parts():
     P=H+wear.build()
     for p in P:
         if p.name=='shirt':   # 上着の下に隠れるシャツは消す（動いたときの突き抜け防止）
-            th=np.abs(np.arctan2(p.v[:,0],p.v[:,1])); z=p.v[:,2]; e=np.array([wear.thx(wear.jack,k,43) for k in z]); hid=(th>e+0.2)&(z>696)&(z<774); p.f=[q for q in p.f if not hid[list(q)].all()]
+            th=np.abs(np.arctan2(p.v[:,0],p.v[:,1])); z=p.v[:,2]; e=np.array([wear.thx(wear.jack,k,43) for k in z]); hid=(th>e+0.2)&(z>696)&(z<(774+22*np.clip((th-e-.35)/.3,0,1))); p.f=[q for q in p.f if not hid[list(q)].all()]
     return P
 def joints():
     J={'Root':(0,0,0),'Hips':(0,-2,595),'Spine':(0,-2,640),'Chest':(0,-2,682),'UpperChest':(0,-6,724),'Neck':(0,-9,796),'Head':(0,-12,830)}

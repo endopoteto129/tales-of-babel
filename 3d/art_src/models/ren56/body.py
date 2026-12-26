@@ -69,7 +69,7 @@ def collar():
     def c(u,v):   # 首の後ろから前へ、先が外へ開く大きな襟
         th=0.50+(2*np.pi-1.0)*u; k=np.cos(th); fr=np.clip((abs(u-0.5)*2-0.55)/0.45,0,1)
         x0,y0=sect(th,43,24,-32,2.0); zb=np.interp(abs(u-0.5)*2,[0,0.6,1],[782,778,762])
-        zt=np.interp(abs(u-0.5)*2,[0,0.5,0.8,0.93,1],[828,824,815,808,800]); w=1-v
+        zt=np.interp(abs(u-0.5)*2,[0,0.5,0.8,0.93,1],[813,814,813,808,800]); w=1-v
         fl=w**1.25*(27+17*fr); r=np.hypot(x0,y0); d=np.array([np.sin(th)*1.0,np.cos(th)*0.75]); 
         x=x0+d[0]*fl+np.sign(np.sin(th))*fr*w*17; y=y0+d[1]*fl-fr*w*4; return (x,y,zb+(zt-zb)*w)
     s=sheet('collar',c,48,12,'collar','collarin',2.0); P+=s
