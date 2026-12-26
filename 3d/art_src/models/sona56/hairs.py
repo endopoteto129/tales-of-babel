@@ -91,14 +91,17 @@ def goggles():
     P=[]
     for m in (1,-1):
         n=U(np.array([m*0.16,0.60,0.79])); c=np.array([m*47,62,227.])
-        P.append(lathe(c-n*32,n,[(37,0),(41,3),(41,12),(39,14)],'strap')); P.append(lathe(c-n*20,n,[(36,0),(38.5,2),(38.5,13),(36,15)],'gold')); P.append(lathe(c-n*7,n,[(36,0),(37.5,2),(36,10),(32,12.5),(28.5,12.5),(28,6)],'goldlit'))
-        P.append(disc(c+n*0.5,n,29,'lens',dome=2.5)); a=U(np.cross([0,0,1.],n)); b=np.cross(n,a)
-        # レンズの反射：上の白い帯と下の明るい面
-        for pts,mt in (([(-15,10),(-3,17),(10,17),(13,13),(0,12),(-12,6)],'white'),([(-20,-8),(-6,-20),(12,-18),(21,-6),(8,-3),(-6,-1)],'lenslit')):
-            V=np.array([c+n*3.6+a*x*m*-1+b*y for x,y in pts]); F=[tuple(range(len(V)))]; 
-            if normals(V,F)[0]@n<0: F=[F[0][::-1]]
-            P.append(Part('glint',V,F,mt,None,None,0.0))
-    P+=tube('bridge',[(-16,76,216,5,5),(0,82,220,5.5,5.5),(16,76,216,5,5)],'gold',10,8)
+        P.append(lathe(c-n*34,n,[(38,0),(43,3),(43.5,12),(40,15)],'strap'))
+        g=lathe(c-n*21,n,[(37,0),(39.5,2),(39.5,10),(38,11),(38,12.5),(40,14),(40,19),(38.5,22),(36,23.5),(30.5,23.5),(29.5,22),(29.5,15)],'gogold',40); k=len(g.v)//40
+        g.uv=np.array([(j/39.,1-(i+.5)/k) for i in range(k) for j in range(40)]); P.append(g)
+        # レンズ：ふくらんだガラス。深い青緑から下の明るい光へ、上に白い映り込み（絵は golens）
+        a=U(np.cross([0,0,1.],n)); b=np.cross(n,a); V=[c-n*3+n*7]; uv=[(.5,.5)]; F=[]; K=32
+        for r in (.35,.65,.88,1.0):
+            for q in np.linspace(0,2*np.pi,K+1)[:-1]:
+                x,y=r*np.cos(q),r*np.sin(q); V.append(c-n*3+(a*x+b*y)*30+n*7*np.sqrt(max(0,1-r*r))); uv.append((.5-x*.48,.5+y*.48))
+        F=[(0,1+i,1+(i+1)%K) for i in range(K)]+[(1+t*K+i,1+t*K+K+i,1+t*K+K+(i+1)%K,1+t*K+(i+1)%K) for t in range(3) for i in range(K)]; V=np.array(V)
+        nn=normals(V,F); F=[f if normals(V,[f])[f[0]]@n>0 else f[::-1] for f in F]; P.append(Part('lens',V,F,'golens',uv,None,0.0))
+    P+=tube('bridge',[(-15,80,212,8,4.5),(0,87,217,8,4.5),(15,80,212,8,4.5)],'gold',10,8)
     # バンド：額の前から左右へ、後ろ下へ回る
     d=lambda x,y,z:(lambda q:C+q*HB.rad(q,1.17))(U(np.array([x,y,z],float)-C))
     for m in (1,-1):
@@ -109,25 +112,47 @@ def flower():
     P=[]; n=U(np.array([0.62,0.76,0.16])); c=np.array([112,26,156.]); a=U(np.cross([0,0,1.],n)); b=np.cross(n,a)
     for i in range(6):
         t=np.pi/2+i*np.pi/3+0.05; u=a*np.cos(t)+b*np.sin(t); s=np.cross(n,u)
-        for k,mt,off in ((1.0,'gold',0),(0.80,'white',1.6)):
-            pr=[(0.10,0.10),(0.35,0.78),(0.6,1.0),(0.82,0.72),(0.96,0.3),(1.0,0)]; V=[];ln=len(pr)
-            for r,w in pr:
-                r2=r*45 if k==1 else 7+r*34; V+=[c+u*r2+s*w*14*k+n*(off+4*np.sin(r*2.4)),c+u*r2+n*(off+2.4+4*np.sin(r*2.4)),c+u*r2-s*w*14*k+n*(off+4*np.sin(r*2.4))]
-            F=[]
-            for j in range(ln-1):
-                for q in (0,1): F.append((3*j+q,3*j+q+1,3*j+q+4,3*j+q+3))
-            V=np.array(V)
+        from scipy.interpolate import PchipInterpolator as PI
+        wf=PI([0,.12,.35,.6,.8,.93,1.],[.12,.22,.78,1.,.74,.36,.0]); tw=n*1.6*(-1)**i   # 花びらを1枚おきに少し浮かせ、重なりを見せる
+        for k,mt,off in ((1.0,'gold',0),(0.80,'gopetal',1.5)):
+            rr=np.linspace(0,1,13) if k==1 else np.linspace(.15,.945,13); V=[];uv=[];ln=len(rr)
+            for r in rr:
+                hw=max(14.5*float(wf(r))-(0 if k==1 else 2.3),.05); q=c+u*r*46+n*(off+5*np.sin(r*2.6))+tw
+                for e,x in enumerate((-1,-.5,0,.5,1)): V.append(q-s*hw*x+n*(1-x*x)*-2.2*(r>.05)); uv.append((.5+x*.48,1-r))
+            F=[(5*j+q,5*j+q+1,5*j+q+6,5*j+q+5) for j in range(ln-1) for q in range(4)]; V=np.array(V)
             if (normals(V,F)@n).sum()<0: F=[f[::-1] for f in F]
-            P.append(Part('petal',V,F,mt,None,None,0.9 if k==1 else 0.0)); 
+            P.append(Part('petal',V,F,mt,uv,None,0.9 if k==1 else 0.0)); 
             if k==1: P.append(Part('petal_b',V-n*0.8,[f[::-1] for f in F],mt,None,None,0.0))
-    P.append(lathe(c+n*3,n,[(7,0),(6.5,3),(4,5.5),(0.5,6.5)],'gold',12,0.7))
-    for e1,e2,w in (((132,16,116),(156,10,76),15),((128,8,80),(140,2,8),18)):
-        p=path3([c-n*2+np.array([2,0,-14]),e1,e2],14); P+=ribbon('hribbon',p,np.tile(n,(14,1)),w,1.6,'ribbon',0.9)
+    P.append(lathe(c+n*1,n,[(7.5,0),(8,2.5),(6.6,5.5),(4,7.6),(0.5,8.4)],'gold',18,0.7))
+    for e1,e2,w,m in (((132,16,116),(158,10,74),15,1),((128,8,80),(141,2,2),18,-1)):   # リボン：端を斜めに切り、結び目の下とふちに影
+        N=14; p=path3([c-n*2+np.array([2,0,-14]),e1,e2],N); R=ribbon('hribbon',p,np.tile(n,(N,1)),np.interp(np.arange(N),[0,3,N-1],[w*.6,w*.95,w*1.1]),1.6,'goribbon',0.9); q=R[0].v.reshape(N,6,3); tn=U(p[-1]-p[-2]); sd=q[-1,-1]-q[-1,0]; sd=sd/np.linalg.norm(sd)
+        q[-1]+=tn*((q[-1]-p[-1])@sd)[:,None]*.75*m; R[0].v=q.reshape(-1,3); P+=R
     return P
 def build(kit=None):
     h=H.head(); h.f=[f for f in h.f if max(h.v[i][1] for i in f)<-24]; P=[h,H.plate(54,-62,58)]+H.neck()   # 顔と耳は土台（nface.py）を使う
     return P+hair()+goggles()+flower()
-def tex(path): HB.cleantex(path,'#96878b','#6c5c66','#4a3d46','#ab9b9c','#d8c9c4','#6c5c66',tipd=.55)
+def goggletex():
+    from PIL import Image, ImageDraw, ImageFilter
+    S=512; y,x=np.mgrid[:S,:S]/(S-1.)*2-1; r=np.hypot(x,y); m=lambda a,b,t:a+(b-a)*np.clip(t,0,1)[...,None]
+    dk,md,lt,hi=[np.array(q,float) for q in ((6,58,72),(16,128,132),(46,206,178),(196,255,232))]
+    g=np.exp(-((x/.62)**2+((y-.50)/.46)**2)*1.3); im=m(dk,md,(1-r)*1.5+.35*(y>0)*y); im=m(im,lt,(g-.28)*2.6); im=m(im,hi,(np.exp(-((x/.34)**2+((y-.62)/.2)**2))-.45)*2.4); im=m(im,np.array([5,38,50.]),(r-.86)*9)
+    im=Image.fromarray(np.clip(im,0,255).astype(np.uint8)); q=Image.new('L',(S,S)); d=ImageDraw.Draw(q)
+    d.ellipse((90,52,390,330),fill=245); d.ellipse((60,112,430,420),fill=0); d.ellipse((398,150,424,190),fill=220)
+    im.paste((255,255,250),mask=q.filter(ImageFilter.GaussianBlur(1.5))); im.save('/tmp/go_lens.png')
+    # 金具：帯ごとに色を変え、一周のうち3か所に強い映り込みを置く
+    W=512; bands=['#7a4a20','#a86c26','#c98a30','#5e3518','#6a3c1a','#d69838','#eab04a','#ffd982','#f3bd56','#d29436','#7a4a20','#4a2a18']; k=len(bands); t=np.linspace(0,1,W); f=.84+.34*np.exp(-((t-.30)/.05)**2)+.26*np.exp(-((t-.80)/.035)**2)+.14*np.exp(-((t-.55)/.02)**2)-.16*np.exp(-((t-.40)/.05)**2)
+    o=np.zeros((k*24,W,3))
+    for i,h in enumerate(bands): o[i*24:i*24+24]=np.array([int(h[j:j+2],16) for j in (1,3,5)])*f[:,None]
+    Image.fromarray(np.clip(o,0,255).astype(np.uint8)).save('/tmp/go_gold.png')
+def ribtex():
+    from PIL import Image
+    y,x=np.mgrid[:256,:128]; x=x/127.*2-1; y=y/255.; g=lambda q,w:np.exp(-(q/w)**2)
+    d=.0+.55*g(y-1,.35)+.35*g(x,.12)*np.clip(y*1.6-.35,0,1)+.18*np.clip(np.abs(x)-.55,0,1)*2   # 花びら：付け根と中央の筋が灰桃、先は白   （y=0が先）
+    im=np.array([255,250,242.])+(np.array([196,160,152.])-np.array([255,250,242.]))*np.clip(d,0,1)[...,None]; Image.fromarray(np.clip(im,0,255).astype(np.uint8)).save('/tmp/go_petal.png')
+    y,x=np.mgrid[:128,:512]; u=x/511.; v=y/127.; d=.75*g(u,.16)+.30*g(v-.72-.15*np.sin(u*5),.10)+.22*(np.abs(v-.5)>.44)-.45*g(v-.34-.1*np.sin(u*5+.6),.09)*np.clip(u*3-.4,0,1)
+    A,B,C2=[np.array(q,float) for q in ((22,150,154),(8,84,98),(92,214,204))]; im=A+(B-A)*np.clip(d,0,1)[...,None]+(C2-A)*np.clip(-d*1.5,0,1)[...,None]; Image.fromarray(np.clip(im,0,255).astype(np.uint8)).save('/tmp/go_ribbon.png')
+def tex(path):
+    goggletex(); ribtex(); HB.cleantex(path,'#9c8c92','#65555f','#41353d','#c6b7b4','#f0e5db','#62525e',tipd=.62,vary=(1,.92,1.06,.97))
 SPEC={'lash':{'base':'#1c1016','shade':'#1c1016','th':-.35},'neckd':{'base':'#dc9e8a','shade':'#cf907e'},'black':{'base':'#4d3e42','shade':'#33282d'},'hair':{'tex':'/tmp/hair_s.png','mul':'#b09aa8','th':0.10},'hairsh':{'base':'#5e4f59','shade':'#473a44','th':0.2},'hairdark':{'base':'#6d5f66','shade':'#5a4c54'},'hairline':{'base':'#4a3d44','shade':'#4a3d44'},
- 'lens':{'base':'#1f8a94','shade':'#17707c'},'lenslit':{'base':'#5fd8c2','shade':'#3fae9f'},'white':{'base':'#fffaf2','shade':'#dcc9c0'},'ribbon':{'base':'#138f97','shade':'#0c6570'},
+ 'golens':{'tex':'/tmp/go_lens.png','mul':'#b8c4cc','th':-.4},'gopetal':{'tex':'/tmp/go_petal.png','mul':'#d8c0c0','th':-.1},'goribbon':{'tex':'/tmp/go_ribbon.png','mul':'#8aa0ac','th':0.0},'gogold':{'tex':'/tmp/go_gold.png','mul':'#b88868','th':0.0},'lens':{'base':'#1f8a94','shade':'#17707c'},'lenslit':{'base':'#5fd8c2','shade':'#3fae9f'},'white':{'base':'#fffaf2','shade':'#dcc9c0'},'ribbon':{'base':'#138f97','shade':'#0c6570'},
  'strap':{'base':'#4d3e42','shade':'#33282d'},'gold':{'base':'#eaa63e','shade':'#a9672a'},'goldlit':{'base':'#f7c566','shade':'#c98334'},'skin':{'base':'#fdd6ba','shade':'#e0a084'},'face':{'tex':'/tmp/face_s.png','mul':'#e2a88f','th':-0.35}}
