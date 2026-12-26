@@ -19,11 +19,12 @@ def chains(P):
     CH=[]; b=lambda q:tuple(np.array(q,float)*KH+HO)
     for m,s in ((1,'L'),(-1,'R')):
         for i,th in enumerate((.3,.8,1.35,2.0,2.8)): CH.append(('Skirt%s%d'%(s,i),('Left' if m>0 else 'Right')+'UpperLeg' if i<3 else 'Hips',[(lambda x,y:(m*x,y,z))(*nwear.sk(th,z)) for z in (524,478,430,384)]))
-        for nm,l in (('A',((104,-66,200),(156,-130,232),(216,-178,140),(196,-178,30),(200,-176,-80))),('B',((104,-72,196),(146,-146,226),(196,-200,130),(170,-180,20),(182,-192,-84)))): CH.append(('CapeH%s%s'%(nm,s),'Head',[b((m*x,y,z)) for x,y,z in l]))
+        # 結び目から山なりに出る所までは頭に留め、垂れ始める所から先だけを揺らす（横へ出た骨は重さで垂れ下がり、房の形が崩れる）
+        for nm,l in (('A',((172,-118,212),(205,-138,130),(205,-140,40),(215,-140,-40))),('B',((150,-150,212),(165,-190,120),(162,-200,30),(172,-190,-80)))): CH.append(('CapeH%s%s'%(nm,s),'Head',[b((m*x,y,z)) for x,y,z in l]))
     return CH
 def weight(p,W,L,t):
     V=p.v; g=p.grp; x,y,z=V.T; ss=t.ss; S=lambda k:[c for c in t.CH if c[0].startswith(k)]
-    if g.startswith('tail'): q='R' if '-1' in g else 'L'; t.chainW(V,S('CapeHA'+q)+S('CapeHB'+q),W)
+    if g.startswith('tail'): q='R' if '-1' in g else 'L'; sel=S('CapeHA'+q)+S('CapeHB'+q); n=len(getattr(p,'path',())); t.chainW(V,sel,W,DT=t.lockDT(p.path,getattr(p,'tw',np.repeat(np.arange(n)/max(n-1,1),5)),sel) if n and len(V)==n*5 else None)
     elif g=='top':
         if p.name.removesuffix('_in') in('blouse','vest','sailor'):   # 裏地も表と同じ骨に付ける
             for m,s in ((1,'Left'),(-1,'Right')): k=(x*m>=0); T=np.zeros_like(W); t.shoulderW(V,T,s,.35*ss(38,56,x*m)*ss(605,635,z)); W[k]=T[k]

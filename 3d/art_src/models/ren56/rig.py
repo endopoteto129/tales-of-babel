@@ -68,10 +68,17 @@ def poly(V,js):   # 折れ線までの距離と、線に沿った位置（関節
     for i in range(len(js)-1):
         d=js[i+1]-js[i]; t=np.clip((V-js[i])@d/(d@d),0,1); r=np.linalg.norm(V-js[i]-t[:,None]*d,axis=1); k=r<bd; bd[k]=r[k]; bt[k]=i+t[k]
     return bd,bt
-def chainW(V,sel,W,pw=3):
+def lockDT(path,tw,sel,pw=3):
+    """髪の房ひと束ぶんの、骨の列ごとの割合と位置。割合は房の中で一定、位置は根元から毛先へなめらかに増やし、房の途中で骨が切り替わる段差を防ぐ"""
+    from scipy.ndimage import gaussian_filter1d as gs
+    n=len(path); D=[];T=[]
+    for _,_,js in sel: d,t=poly(path,js); D.append(1/(d.mean()+4)**pw); T.append(np.interp(tw*(n-1),np.arange(n),gs(np.maximum.accumulate(t),n*.07,mode='nearest')))
+    D=np.array(D)/sum(D); return D[:,None]*np.ones(len(tw)),T
+def chainW(V,sel,W,pw=3,DT=None):
     D=[];T=[]
     for n,_,js in sel: d,t=poly(V,js); D.append(d);T.append(t)
-    D=1/(np.array(D)+4)**pw; top=np.sort(D,0)[-min(2,len(D))]; D=np.where(D>=top,D-top*0.0,0); D/=D.sum(0)
+    if DT: D,T=DT
+    else: D=1/(np.array(D)+4)**pw; top=np.sort(D,0)[-min(2,len(D))]; D=np.where(D>=top,D-top*0.0,0); D/=D.sum(0)
     for (n,p,js),d,t in zip(sel,D,T):
         for k in range(len(js)-1):      # 骨kは関節k→k+1の布を動かす。関節の前後でなめらかに混ぜる
             lo=ss(k-0.35,k+0.35,t) if k else ss(0,0.3,t); hi=ss(k+0.65,k+1.35,t) if k<len(js)-2 else 0
@@ -79,7 +86,7 @@ def chainW(V,sel,W,pw=3):
         W[:,bi['Hips' if n[:5]=='Skirt' else p]]+=d*(1-ss(0,0.3,t))   # 前の裾は太ももに乗って動くが、腰の縫い目は腰に留める
 def shoulderW(V,W,s,a):   # a=腕へついていく割合
     a=np.clip(a,0,1); X=np.zeros_like(W); spineW(V[:,2],X); W+=X*(1-a)[:,None]; W[:,bi[s+'UpperArm']]+=a
-TL=types.SimpleNamespace(ss=ss,spineW=spineW,chainW=chainW,shoulderW=shoulderW,CH=CH)
+TL=types.SimpleNamespace(ss=ss,spineW=spineW,chainW=chainW,lockDT=lockDT,shoulderW=shoulderW,CH=CH)
 def weights(p):
     V=p.v; W=np.zeros((len(V),len(B))); g=p.grp; x,y,z=V.T; L=lambda n,w:W.__setitem__((slice(None),bi[n]),W[:,bi[n]]+w)
     if char.weight(p,W,L,TL): pass

@@ -115,7 +115,7 @@ void fragment() {
 			vec3 e = mix(wt.rgb, ir.rgb, ir.a);
 			float ls = eye_tex(eyel, q + vec2(0.0, 3.2), cell, gx, gy).a * step(q.y, 104.0);
 			e *= mix(vec3(1.0), vec3(0.66, 0.58, 0.74), ls * 0.8);
-			float gz = smoothstep(0.03, 0.16, dot(NORMAL, VIEW));   // 横から見て輪郭の縁に細く残る、奥の目の切れ端を消す
+			float gz = smoothstep(0.02, 0.10, abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), VIEW)));   // 横から見て輪郭の縁に細く残る、奥の目の切れ端を消す
 			c = mix(c, e, wt.a * gz);
 			c = mix(c, ln.rgb, ln.a * gz);
 		} else if (layered) {
