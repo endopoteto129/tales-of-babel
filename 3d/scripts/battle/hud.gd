@@ -534,6 +534,7 @@ func refresh() -> void:
 	arte_lbl.modulate.a = clamp(arte_t * 4.0, 0.0, 1.0)
 	# ブレイクの知らせ
 	break_t -= dt
+	Fx.hide_numbers = battle.calls != null and break_t > 0.2
 	if battle.calls and break_t > 0.3:
 		arte_t = 0.0   # 「総攻撃！」の大文字と術技名を重ねない
 	break_lbl.modulate.a = clamp(break_t * 2.5, 0.0, 1.0)
@@ -580,7 +581,7 @@ func break_banner(e: Node3D) -> void:
 	if battle.calls:
 		UiKit.use(break_lbl, UiKit.title_font(), 84)
 		break_sub.text = ""   # ダメージ数字と重なるので大文字だけ
-	break_t = 2.2
+	break_t = 2.2 if battle.calls == null else 1.5
 	hint_t = 0.0
 
 # 連携交代の受付を出す（f=入ってくる仲間。null で消す）
@@ -713,6 +714,12 @@ func _hud_visible(v: bool) -> void:
 	for l in arte_lbls: l.visible = v
 	for pp in ag_pips: pp.get_parent().visible = v
 	combo_dmg_lbl.visible = v
+
+# 技名を今すぐ消す（顔札と重ねない）
+func strike_name_off() -> void:
+	var l := root.get_node_or_null("strike_name")
+	if l:
+		l.visible = false
 
 func strike_end() -> void:
 	_hud_visible(true)

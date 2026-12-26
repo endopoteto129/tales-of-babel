@@ -1133,7 +1133,7 @@ func _camera(dt: float) -> void:
 				cam_yaw = lerp_angle(cam_yaw, want, 1.0 - exp(-dt * 0.9))
 	# 仲間コール：呼んだ仲間と敵が入るように、短い間だけ敵の方へ向き直って少し引く
 	var pull := 0.0
-	if calls and calls.cam_t > 0.0 and is_instance_valid(calls.cam_e):
+	if calls and calls.cam_t > 0.0 and cam_manual_t <= 0.0 and is_instance_valid(calls.cam_e):
 		var ce: Vector3 = calls.cam_e.global_position
 		pull = 1.6
 		focus = (f + Vector3(0, 1.3, 0)).lerp(Vector3(ce.x, 1.3, ce.z), 0.5)
