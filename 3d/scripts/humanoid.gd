@@ -308,6 +308,8 @@ func _setup_rigged(char_id: String) -> void:
 		m.shader = preload("res://shaders/char_toon.gdshader")
 		m.set_shader_parameter("atlas", load(RIGGED[char_id] + "_atlas.png"))
 		m.set_shader_parameter("edge_light", 0.55)
+		m.set_shader_parameter("hair_deep", {"ren": 0.9, "john": 2.2}.get(char_id, 1.5))   # 黒髪は暗がりを浅くして房を見せる
+		m.set_shader_parameter("hair_gloss", {"ren": 0.5}.get(char_id, 0.4))
 		m.set_shader_parameter("hair_rim", {"angie": Vector3(1.0, 0.42, 0.38), "sona": Vector3(1.0, 0.76, 0.5), "ren": Vector3(0.17, 0.12, 0.16)}.get(char_id, Vector3(1.0, 0.62, 0.2)))
 		if char_id in ["ren", "john"]:
 			m.set_shader_parameter("nose_z", Vector2(0.545, 0.655) if char_id == "ren" else Vector2(0.40, 0.60))

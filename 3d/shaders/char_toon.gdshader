@@ -60,6 +60,7 @@ vec4 eye_tex(sampler2D t, vec2 q, vec2 cell, vec2 dx, vec2 dy) {   // q=絵の�
 }
 varying float hair_ao;
 uniform float hair_deep = 1.5;
+uniform float hair_gloss = 0.35;   // 頭をぐるりと巡る照りの帯の強さ（影の側でも消えない）
 void vertex() {
 	nose_hide = 0.0;
 	under = 0.0;
@@ -148,6 +149,16 @@ void fragment() {
 	// 髪：丸みの縁へ向かう面を一段濃くして、房のかたまりが平らに見えないようにする
 	if (kind > 0.3 && kind < 0.7) ALBEDO *= mix(vec3(1.0), mix(sh, vec3(1.0), 0.35), smoothstep(hair_edge + 0.05, hair_edge - 0.05, dot(NORMAL, VIEW)));
 	if (hair_ao > 0.0) ALBEDO *= mix(vec3(1.0), sh * vec3(0.72, 0.66, 0.70), clamp((hair_ao - 0.12) * hair_deep, 0.0, 0.85));   // 奥まった所は影色へ
+	if (hair_ao > 0.0 || (kind > 0.3 && kind < 0.7 && UV2.x > 1.5)) {   // 照りの帯：横方向の丸みを無視して、上下の傾きだけで決める。毛筋ごとに長さを変える
+		vec3 up = normalize((VIEW_MATRIX * vec4(wup, 0.0)).xyz), sd = normalize(cross(up, VIEW));
+		vec3 n2 = normalize(NORMAL - sd * dot(NORMAL, sd) * 0.9);
+		float x = UV.x * 420.0, k0 = floor(x), f = smoothstep(0.0, 1.0, x - k0);
+		float st = mix(fract(sin(k0 * 12.9898) * 43758.5453), fract(sin((k0 + 1.0) * 12.9898) * 43758.5453), f);
+		st = mix(st, 0.5, smoothstep(0.25, 0.9, fwidth(x)));
+		float b = smoothstep(0.006 + 0.045 * st * st, 0.002 + 0.030 * st * st, 1.0 - dot(n2, normalize(up * 0.75 + VIEW)));
+		b *= smoothstep(0.25, 0.6, dot(NORMAL, VIEW)) * (1.0 - smoothstep(0.35, 0.75, hair_ao));
+		ALBEDO = mix(ALBEDO, c * hair_gain * kind * 2.0 * 1.9 + 0.035, b * hair_gloss);
+	}
 	float r = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	float nv = dot(NORMAL, VIEW);
 	edge_k = kind > 0.3 ? 1.0 : smoothstep(2.5, 7.0, length(vec2(dFdx(nv), dFdy(nv))) / max(length(vec2(length(dFdx(VERTEX)), length(dFdy(VERTEX)))), 1e-6));

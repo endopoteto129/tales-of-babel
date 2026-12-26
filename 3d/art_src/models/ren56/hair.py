@@ -171,7 +171,7 @@ def softtex(path,base,shade,deep,lit,top,gap,size=(2048,1024),seed=5,tipd=0.):  
         for x0,wd,a in ((.47,.010,.5),(.83,.012,.55),(.72,.006,.35)): x=x0+rg.uniform(-.03,.03)+.03*np.sin(v*4+k+x0*9); im=mix(im,c(deep)[None,None],a*ss(wd,wd*.3,np.abs(u-x))*ss(.1,.3,v)*ss(.97,.75,v))   # 毛筋
         im=mix(im,c(shade)[None,None],tipd*ss(.52,.92,v)); im=mix(im,c(gap)[None,None],ss(.10,.0,v)*.9); im=mix(im,c(deep)[None,None],np.maximum(ss(.03,.012,u),ss(.975,.99,u))); out.append(im)
     Image.fromarray(np.clip(np.concatenate(out,1),0,255).astype('uint8')).save(path)
-def cleantex(path,base,shade,line,lit,top,tip,size=(2048,1024),seed=7,tipd=.75):
+def cleantex(path,base,shade,line,lit,top,tip,size=(2048,1024),seed=7,tipd=.75,vary=(1,1,1,1)):   # vary=4種類の房の明るさの差
     """房の絵を4種類。広い平らな面に、ごく薄い濃淡、細い毛筋を数本、ぎざぎざの照りをひとつ。毛先へ向かって tip の色に深まる"""
     from PIL import Image; from scipy.ndimage import gaussian_filter1d as g1
     c=lambda h:np.array([int(h[i:i+2],16) for i in (1,3,5)],float); W_,H_=size; w=W_//4; u,v=np.meshgrid((np.arange(w)+.5)/w,(np.arange(H_)+.5)/H_); ss=lambda a,b,x:(lambda q:q*q*(3-2*q))(np.clip((x-a)/(b-a),0,1)); rg=np.random.default_rng(seed); out=[]; mix=lambda A,B,k:A+(B-A)*k[...,None]
@@ -181,7 +181,7 @@ def cleantex(path,base,shade,line,lit,top,tip,size=(2048,1024),seed=7,tipd=.75):
         for x0 in rg.uniform(.16,.94,9): q=np.maximum(q,rg.uniform(.35,1)*np.clip(1-np.abs(np.arange(w)/w-x0)/rg.uniform(.025,.06),0,1))
         q=g1(q,2.); m=.30+.03*np.sin(np.arange(w)/w*3+k); d=np.abs(v-m[None])/(.02+.13*q[None]); im=mix(im,c(top),.85*ss(1.05,.75,d)*ss(.12,.3,q)[None])
         for x0,wd,a,v0,v1 in ((.24,.007,.6,.10,.96),(.50,.006,.45,.35,.99),(.66,.005,.5,.02,.55),(.82,.006,.5,.2,.9)): x=x0+rg.uniform(-.04,.04)+.02*np.sin(v*4+k+x0*9); im=mix(im,c(line),a*ss(wd,wd*.35,np.abs(u-x))*ss(v0,v0+.15,v)*ss(v1,v1-.2,v))
-        im=mix(im,c(line),.6*np.maximum(ss(.02,.006,u),ss(.982,.994,u))); out.append(im)
+        im=mix(im,c(line),.6*np.maximum(ss(.02,.006,u),ss(.982,.994,u))); out.append(im*vary[k])
     Image.fromarray(np.clip(np.concatenate(out,1),0,255).astype('uint8')).save(path)
 def at(a,z,l=1.0):   # 頭の楕円の上の点。a=真後ろ0度・横90度・正面180度、z=高さ
     r=np.radians(a); q=np.sqrt(max(.1,1-((z-C[2])/E[2])**2)); return C+np.array([E[0]*q*np.sin(r)*l,-E[1]*q*np.cos(r)*l,z-C[2]])
@@ -205,18 +205,20 @@ def build():
     for rx,ry,z,az,w in ((54,86,6,(6,28,50,72),30),(84,102,36,(14,36,58,80),34)):
         for s_ in (1,-1):
             for a in az:
-                a+=rj.uniform(-5,5); r=np.radians(a); zz=z+rj.uniform(-7,7); o=lambda k,h:np.array([s_*np.sin(r)*rx*k,-14-np.cos(r)*(ry-14)*k,zz+h]); A(w,o(.62,74),o(.84,40),o(.92,14),o(1.0,-3 if a>45 else -8),mat='hairdark',under=None,th=.4,wide=.35,tp=1.1,ku=.2)
+                a+=rj.uniform(-5,5); r=np.radians(a); zz=z+rj.uniform(-7,7); o=lambda k,h:np.array([s_*np.sin(r)*rx*k,-14-np.cos(r)*(ry-14)*k,zz+h]); A(w,o(.62,74),o(.84,40),o(.94,14),o(1.03,-3 if a>45 else -8),under=None,mass=.95,th=.4,wide=.35,tp=1.1,ku=.2)
     def row(z,rx,ry,l,az,w,sides=(1,-1),O=None,**k):   # つむじから毛先まで一続きの房を、下の段から順に重ねる
         for s_ in sides:
             for n_,a in enumerate(az):
                 r=np.radians(a+rj.uniform(-4,4)); c=max(0,np.cos(r))**1.5; zz=z+rj.uniform(-8,8)-16*c; q=1-.15*c; T=(s_*np.sin(r)*rx*q,-14-np.cos(r)*(ry-14)*q,zz);   # 真後ろの房は跳ねず、とがった先を下へ向ける
-                g_=s_>0 and a>=54 and z>=96; T=(T[0]*(.84 if g_ else 1),T[1],T[2]); lg=l-(.05 if g_ else 0)   # 金の房の下になる側は、突き抜けないよう低く
+                g_=s_>0 and a>=54 and z>=96; T=(T[0]*(.84 if g_ else 1),T[1],T[2]); lg=l-(.10 if g_ else 0)   # 金の房の下になる側は、突き抜けないよう低く
                 o=O or (W0[0]*.5+s_*np.sin(r)*16,-6-np.cos(r)*18,242)
-                L.extend(gl(T,w*rj.uniform(.93,1.08),lg+rj.uniform(-.008,.008),O=o,bend=s_*(.2 if n_%2 else -.12),hook=13*(1-c)-3*c,**{**dict(under='hairdark',mat='hair',kd=(0,-.5,.85),ku=.5*(1-c),wide=.36,tp=1.15,t3=(.12,.32,.55,.76)),**k}))
-    row(58,108,116,1.01,(4,28,50,72),54,mat='hairdark',under=None); row(96,136,146,1.04,(16,38,58,78),58); row(140,156,164,1.07,(4,26,48,68,88),60); row(186,148,152,1.10,(14,36,58,80),60); row(228,124,134,1.13,(30,54,76),52)
+                L.extend(gl(T,w*rj.uniform(.93,1.08),lg+(.022 if n_%2 else 0),O=o,bend=s_*(.34 if n_%2 else -.16),hook=13*(1-c)-3*c,**{**dict(under='hairdark',mat='hair',kd=(0,-.5,.85),ku=.5*(1-c),wide=.36,tp=1.15,t3=(.12,.32,.55,.76)),**k}))
+    row(58,108,122,1.015,(10,34,58,78),72,mass=.9,th=.27); row(98,136,156,1.052,(2,26,50,74),76,mass=.9,th=.27); row(142,156,176,1.098,(16,42,66,88),80,mass=.9,th=.27); row(188,148,168,1.145,(4,34,62,84),84,mass=.9,th=.27); row(228,124,134,1.13,(30,54,76),52)
     A(32,W+[-4,-4,4],(-22,16,254),(-70,-30,242),(-97,-52,248),(-104,-62,266),(-90,-68,281),wide=.42)
     # ---- 本人の左の金メッシュ
-    for i_,(T,O,w,l,bd,hk) in enumerate((((126,8,84),(76,2,216),20,1.14,.1,8),((142,-10,104),(66,-10,226),25,1.15,-.10,11),((150,-20,130),(52,30,230),27,1.14,.12,13),((164,-36,152),(40,42,234),29,1.15,-.14,15),((156,-58,176),(34,34,240),29,1.17,.10,14),((162,-78,204),(26,26,245),30,1.18,-.15,16),((140,-98,226),(22,12,248),28,1.20,.10,14),((122,-104,256),(18,2,250),24,1.21,-.14,15))): L.extend(gl(T,w*(1.35 if i_ in(1,3,5,6,7) else 1.),l+(.085 if i_ in(1,3,5,6,7) else -.01),O=O,bend=bd,hook=hk,mat='hairgold' if i_ in(1,3,5,6,7) else 'hair',under='hairdark',kd=(0,-.3,.9),wide=.4,tp=1.45,t3=(.03,.28,.52,.76),n=28))
+    # 設定画の真横から読んだ道（y=前後、z=高さ、最後の数=面からの浮き）。つむじから後ろへ流れ、先が三日月に反って離れる。上の房ほど手前
+    for w,q in ((24,((-6,176,1.10),(-32,150,1.17),(-30,122,1.24),(120,2,96))),(30,((42,196,1.10),(36,164,1.17),(8,142,1.24),(144,-30,148))),(38,((38,214,1.12),(18,190,1.20),(-22,176,1.27),(150,-66,192))),(38,((24,232,1.14),(-6,216,1.23),(-46,198,1.31),(134,-84,226))),(30,((12,243,1.16),(-26,238,1.26),(-64,226,1.34),(104,-92,268)))):
+        A(w,*([W+[2,-2,-6]] if q[0][1]>190 else []),*[sd(1,*v) if v[2]<2 else v for v in q],wide=.5,th=.34,tp=1.5,ku=.3,mass=.9,ink=(.0,.2),kd=(0,-.3,.9),**{**G,'under':'hairgold'})
     A(34,W+[4,-6,4],(54,24,252),(84,6,226),(104,-20,206))
     A(20,W+[-4,-6,8],(-8,20,254),(-44,4,252),(-78,-8,238),th=.4)
     # ---- 前髪。眉間に落ちる二股の束、その両脇に額の三角、目の外側に長い束
@@ -239,4 +241,4 @@ def build():
     FS.bake(L,path='/tmp/face.png',tint=(.95,.77,.72),dz=-7.,soft=7,fade=(56,78))
     return L+S
 def tex(path):
-    cleantex(path,'#45393f','#2b2229','#161016','#574a4e','#7a6464','#2a2028',tipd=.45); locktex(path.replace('.png','g.png'),'#f3ad4c','#dc8c36','#a8622a','#ffcf80','#ffe6b0','#b8742e',hl=(.12,.55))
+    cleantex(path,'#45393f','#2b2229','#161016','#574a4e','#7a6464','#2a2028',tipd=.35,vary=(1.,1.28,.86,1.14)); locktex(path.replace('.png','g.png'),'#f3ad4c','#dc8c36','#a8622a','#ffcf80','#ffe6b0','#b8742e',hl=(.12,.55))
