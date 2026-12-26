@@ -1,0 +1,11 @@
+Use your built-in image generation tool (do NOT draw with code). Generate exactly ONE square image containing exactly ONE head. No grid, no body, no clothes, no collar, no text, no border.
+
+This is a repaint of image 1. Image 1 is a rough 3D render of a young man's HEAD ONLY; it defines the camera. Keep the same camera: same direction the head faces, same camera height (seen from above / level / seen from below), same scale and position in the frame, same position of eyes, nose, mouth, ear, chin. The camera for this image is:
+>>> {VIEW}
+
+Image 2 (row of 5 heads) is the approved design of this same character. Follow it for the face, the hair, the colours, every accessory and which side each thing is on.
+{STYLE}
+Fix the faults of image 1 instead of copying them: flat or patchy hair, stray bits, thin scratchy lines. Hair: short messy black hair in large thick tapered locks that start at the crown and flick out at the tips; a gold streak on HIS OWN LEFT side only, from the top of the forehead over the left side of the head; a thin black-and-gold antenna lock curling above the crown; pointed bangs between the eyes; short dark hair at the nape.
+Face: young man about 18, sharp red-orange eyes, straight dark angled eyebrows, slim jaw, bare neck.
+Keep the character's age and proportions exactly; do not make the head smaller or the face older.
+Orthographic (no perspective distortion). Clean cel shading with 2 tones and clear dark outlines. Light from the upper left of the picture. Plain flat light grey background.

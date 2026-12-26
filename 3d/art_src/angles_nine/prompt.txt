@@ -1,0 +1,11 @@
+Use your built-in image generation tool (do NOT draw with code). Generate exactly ONE square image containing exactly ONE head. No grid, no body, no clothes, no collar, no text, no border.
+
+This is a repaint of image 1. Image 1 is a rough 3D render of a little girl's HEAD ONLY; it defines the camera. Keep the same camera: same direction the head faces, same camera height (seen from above / level / seen from below), same scale and position in the frame, same position of eyes, nose, mouth, ear, chin. The camera for this image is:
+>>> {VIEW}
+
+Image 2 (row of 5 heads) is the approved design of this same character. Follow it for the face, the hair, the colours, every accessory and which side each thing is on.
+{STYLE}
+Fix the faults of image 1 instead of copying them: flat or patchy hair, stray bits, thin scratchy lines. Hair: golden blonde hair: soft pointed bangs, a neat centre parting from the crown to the nape, all back hair pulled smoothly to both sides into two high twin tails. Each twin tail is made of a few big ringlet-like curled locks that overlap and taper to curled tips. An orange ribbon and a white daisy at each tie; one thin antenna strand. No brown patch at the nape: the hair there is blonde in shadow and pulled up into the tails.
+Face: girl about 9, round soft cheeks, very large blue eyes, small nose dot, gentle closed-mouth smile, thin bare neck.
+Keep the character's age and proportions exactly; do not make the head smaller or the face older.
+Orthographic (no perspective distortion). Clean cel shading with 2 tones and clear dark outlines. Light from the upper left of the picture. Plain flat light grey background.

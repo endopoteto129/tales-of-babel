@@ -1,0 +1,11 @@
+Use your built-in image generation tool (do NOT draw with code). Generate exactly ONE square image containing exactly ONE head. No grid, no body, no clothes, no collar, no text, no border.
+
+This is a repaint of image 1. Image 1 is a rough 3D render of a young woman's HEAD with a witch hat ONLY; it defines the camera. Keep the same camera: same direction the head faces, same camera height (seen from above / level / seen from below), same scale and position in the frame, same position of eyes, nose, mouth, ear, chin. The camera for this image is:
+>>> {VIEW}
+
+Image 2 (row of 5 heads) is the approved design of this same character. Follow it for the face, the hair, the colours, every accessory and which side each thing is on.
+{STYLE}
+Fix the faults of image 1 instead of copying them: flat or patchy hair, stray bits, thin scratchy lines. Hair: very long wavy crimson-pink hair in thick S-curved locks with curled tips and darker shadow locks between them, falling behind and over the shoulders; one braid with a gold band in front on HER OWN LEFT side; pointed bangs. Large navy witch hat with gold rim, gold crossing bands and gold star ornaments, purple underside, bent tip with a gold gem pendant; a white lily on HER OWN LEFT side of the hat and a dark red bow at the back of the hat.
+Face: young woman, cool violet eyes, thin red eyebrows, small nose, calm closed mouth, slender bare neck.
+Keep the character's age and proportions exactly; do not make the head smaller or the face older.
+Orthographic (no perspective distortion). Clean cel shading with 2 tones and clear dark outlines. Light from the upper left of the picture. Plain flat light grey background.
