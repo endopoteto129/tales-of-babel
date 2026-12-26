@@ -131,6 +131,7 @@ func _ready() -> void:
 	Game.floor_no = FLOOR
 	_terrain_setup()
 	Arena.battle_ring = false
+	Arena.lair = false
 	Arena.build(self)
 	Arena.grass_clear = []
 	Arena.prop_clear = []
@@ -246,6 +247,8 @@ func _stage() -> void:
 	lair.position = GROUPS.g_boss.pos + Vector3(0, 0, 4.0)
 	add_child(lair)
 	_dirt(lair, 17.0)
+	# 巣の奥（北側）に獲物のあばら骨：遠くからでも「ここに何かいる」と分かる目印
+	preload("res://scripts/lair.gd").ribs(self, GROUPS.g_boss.pos, 8.5, 6, 5.5, PI * 1.12, PI * 1.88)
 
 func _after_battle() -> void:
 	pass
@@ -458,9 +461,9 @@ func _dirt(parent: Node3D, size: float, alpha := 1.0) -> void:
 	gt.fill = GradientTexture2D.FILL_RADIAL
 	gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1.0, 0.5)
 	var gg := Gradient.new()
-	gg.set_color(0, Color(0.42, 0.33, 0.24, 1.0 * alpha))
-	gg.add_point(0.6, Color(0.42, 0.33, 0.24, 0.9 * alpha))
-	gg.set_color(gg.get_point_count() - 1, Color(0.42, 0.33, 0.24, 0.0))
+	gg.set_color(0, Color(0.62, 0.52, 0.39, 1.0 * alpha))
+	gg.add_point(0.6, Color(0.62, 0.52, 0.39, 0.9 * alpha))
+	gg.set_color(gg.get_point_count() - 1, Color(0.62, 0.52, 0.39, 0.0))
 	gt.gradient = gg
 	gt.width = 128; gt.height = 128
 	dirt.texture_albedo = gt
@@ -1382,6 +1385,7 @@ func _camera(delta: float) -> void:
 		cam.global_position = Vector3(v[0], v[1], v[2])
 		cam.look_at(Vector3(v[3], v[4], v[5]), Vector3.UP)
 		return
+	RenderingServer.global_shader_parameter_set("hero_pos", ren.global_position + Vector3(0, 1.0, 0) if state == "walk" else Vector3(0, -999, 0))
 	cam_focus = cam_focus.lerp(ren.global_position + Vector3(0, 1.4, 0), 1.0 - exp(-delta * 6.0))
 	var back := Vector3(sin(cam_yaw), 0, cos(cam_yaw))
 	var ray := back * cos(cam_pitch) + Vector3(0, -sin(cam_pitch), 0)

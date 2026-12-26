@@ -60,6 +60,7 @@ func _ready() -> void:
 	Arena.trail_tex = null
 	Arena.grass_h = Callable()
 	Arena.battle_ring = true
+	Arena.lair = Game.encounter.get("id", "") == "g_boss" or _arg("lair") != ""
 	Arena.build(self)
 	cam = Camera3D.new()
 	cam.fov = 62.0
@@ -1078,6 +1079,7 @@ func _camera(dt: float) -> void:
 				var tb: Vector3 = e.global_position - ctrl.global_position
 				if Vector2(tb.x, tb.z).length() > 0.5:
 					cam_yaw = lerp_angle(cam_yaw, atan2(-tb.x, -tb.z), 1.0 - exp(-dt * 4.5))
+	RenderingServer.global_shader_parameter_set("hero_pos", ctrl.global_position + Vector3(0, 1.0, 0))
 	cam_occ = lerpf(cam_occ, 1.0 if occ else 0.0, 1.0 - exp(-dt * (4.0 if occ else 1.2)))
 	# カメラの目の前にいる仲間は消して視界をふさがない
 	for pf in party:

@@ -17,6 +17,7 @@ static var trail: Callable
 static var trail_tex: Texture2D
 static var grass_h: Callable
 const TRAIL_HALF := 56.0
+static var lair := false          # ボス戦：巨獣の住みか（広く踏み荒らされた土、あばら骨、爪あと）
 static var battle_ring := false   # 戦闘場：輪の中の草を短くして足元を見せる
 static var height: Callable = Callable()
 # 層ごとの空気（環境・太陽の色）を上書きする関数 (Environment, DirectionalLight3D)。戦闘場にも引き継ぐ
@@ -121,6 +122,8 @@ static func build(root: Node3D) -> void:
 	_grass(root)
 	_trees(root)
 	_stones(root)   # 木を先に：蔦が木の葉の素材を使う
+	if lair:
+		preload("res://scripts/lair.gd").dress(root)
 	_tower(root)
 	if Look.is_pc():
 		_mountains(root)
@@ -139,6 +142,9 @@ static func _ground(root: Node3D) -> void:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/ground.gdshader")
 	_paint_ground(m)
+	if lair:
+		m.set_shader_parameter("dirt_in", 11.5)
+		m.set_shader_parameter("dirt_out", 18.0)
 	mi.material_override = m
 	root.add_child(mi)
 
@@ -278,6 +284,7 @@ static func _grass_pc(root: Node3D) -> void:
 	fn.seed = 5
 	fn.frequency = 0.06
 	var cell := 12.0
+	var bare := 8.0 if lair else 0.0   # 土の広場が広いぶん、草を外へ
 	for gx in range(-6, 6):
 		for gz in range(-6, 6):
 			var c0 := Vector2(gx * cell, gz * cell)
@@ -293,7 +300,7 @@ static func _grass_pc(root: Node3D) -> void:
 				if r > 64.0:
 					continue
 				var skip := false
-				var edge := smoothstep(6.3, 10.0, r) if not trail.is_valid() else 1.0   # 土の広場の縁ほど低く（境目をなじませる）
+				var edge := smoothstep(6.3 + bare, 10.0 + bare, r) if not trail.is_valid() else 1.0   # 土の広場の縁ほど低く（境目をなじませる）
 				if trail.is_valid():
 					var tv: float = trail.call(p.x, p.y)
 					if tv > 0.5 or rng.randf() < tv * 1.4:
@@ -315,7 +322,7 @@ static func _grass_pc(root: Node3D) -> void:
 					if max(abs(h(p.x + 0.4, p.y) - hc), abs(h(p.x, p.y + 0.4) - hc)) > 0.4:
 						continue
 				# 土の広場(半径約7m)の縁は確率で薄くする
-				if not trail.is_valid() and r < 9.5 and rng.randf() > smoothstep(6.3, 9.5, r):
+				if not trail.is_valid() and r < 9.5 + bare and rng.randf() > smoothstep(6.3 + bare, 9.5 + bare, r):
 					continue
 				var cl := (fn.get_noise_2d(p.x, p.y) + 1.0) * 0.5
 				# フィールドでは草の密度にムラ（均一な水玉模様にしない）：大きなノイズで疎な所をつくる

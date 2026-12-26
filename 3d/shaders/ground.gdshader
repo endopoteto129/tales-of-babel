@@ -9,6 +9,8 @@ uniform vec4 rock_col : source_color = vec4(0.46, 0.43, 0.4, 1.0);
 uniform vec4 bed_col : source_color = vec4(0.36, 0.33, 0.27, 1.0);
 uniform sampler2D trail_mask : hint_default_black, filter_linear, repeat_disable;
 uniform float use_trail = 0.0;
+uniform float dirt_in = 4.0;    // 戦闘場の土の広場の半径（内側〜外側）
+uniform float dirt_out = 8.0;
 // 手描きテクスチャ（コンセプトアートの筆致）。2つの縮尺で重ねて繰り返しを目立たせない
 uniform sampler2D grass_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D path_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -52,7 +54,7 @@ void fragment() {
 	g *= 0.85 + fine * 0.3;
 	float pn = noise(wpos.xz * 1.7);
 	float en = noise(wpos.xz * 0.35) - 0.5;
-	float pathv = 1.0 - smoothstep(4.0, 8.0, length(wpos.xz) + en * 3.0);
+	float pathv = 1.0 - smoothstep(dirt_in, dirt_out, length(wpos.xz) + en * 3.0);
 	// フィールド：踏み固められた道の筋（マスクの縁を雑音で崩す）
 	float tm = texture(trail_mask, (wpos.xz + trail_half) / (2.0 * trail_half)).r;
 	pathv = mix(pathv, tm + en * 0.25 * tm, use_trail);

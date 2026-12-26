@@ -10,6 +10,7 @@ uniform float wind = 0.06;       // 揺れ幅（モデル高さ1mあたり）
 uniform float speed = 1.3;
 uniform float sphere = 0.0;      // 樹冠の球状法線の強さ（木だけ）
 uniform float canopy_y = 3.0;    // 樹冠の中心の高さ（モデル座標）
+global uniform vec3 hero_pos;    // 操作キャラの胸
 uniform vec4 shade : source_color = vec4(0.48, 0.52, 0.72, 1.0);
 
 void vertex() {
@@ -30,6 +31,12 @@ void fragment() {
 	// カメラのすぐ前に来た葉は、網目状に抜いて画面をふさがないようにする
 	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float near_a = smoothstep(2.3, 3.4, distance(wp, CAMERA_POSITION_WORLD));
+	// 操作キャラを隠している葉も、キャラの周りだけ丸く抜く（影の描画=平行投影では抜かない）
+	if (PROJECTION_MATRIX[3][3] < 0.5 && hero_pos.y > -900.0) {
+		vec3 hp = (VIEW_MATRIX * vec4(hero_pos, 1.0)).xyz;
+		float hd = length(cross(normalize(VERTEX), hp));
+		near_a = min(near_a, 1.0 - 0.94 * smoothstep(0.2, 0.9, VERTEX.z - hp.z) * (1.0 - smoothstep(1.0, 1.9, hd)));
+	}
 	if (near_a < fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) + 0.001) discard;
 	vec4 c = texture(albedo_tex, UV) * tint;
 	// 葉の塊に手描きの筆致（黄緑の明部と青緑の影のむら）を乗せる
