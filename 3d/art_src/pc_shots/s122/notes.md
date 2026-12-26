@@ -35,3 +35,24 @@
   - Around 8–10 s Ren cuts across the grass at a bend in the road.
 - **The hill route (`--fieldgo=hill`) from the start point gets stuck on a stone wall.**
 - **Camp cut 02 (the sky):** the red cloud band looks like a flat red smear.
+
+## Part 2: commit 67ee4a2 (retakes)
+- **Sync:** 9 files from c041ec90 to 67ee4a2 (enemy .glb and atlas files, arena.gd, creature.gd, scenes1.gd).
+  - The md5 of every file matched before and after writing.
+  - Backup is in `_backup_s122b`. The import had 0 errors.
+- **`battle.mp4`, 29 s:**
+  - 0–20 s: `--autoplay --weak --wave=0`, wolves, then wave 2, then the boss. Victory at 18.6 s.
+  - 20–29 s: `--wave=2`, the boss alone. Victory at 8.5 s.
+- **`rescue.mp4`, 41 s:** ends on the "floor clear" card.
+  - The run segfaults when Godot exits (as in s121); the recording itself is fine.
+- **`cutshots/rescue_00,03-15.jpg`:** cuts 01 and 02 are too short to reach the 0.7 s capture point, so they have no still.
+- **`fur/<wolf|beast>_0-3.jpg`:** angles 25°, 90°, 180° and -50°, cropped from a 6400x1600 beastorbit render. `*_all4.jpg` shows all four side by side.
+  - In the boss crops the long body overlaps the next copy.
+- **SCRIPT/SHADER ERROR:** 0 in every run (import, battle x2, rescue cutshots, rescue video, beastorbit x2).
+
+### What I noticed on 67ee4a2
+- **Fur:** the roots are darker now, so the clumps read better than in c041. The wolf's tail and the boss's back still look like stiff flat plates.
+- **Rescue:**
+  - Cut 04 (Nine held, 「きゃああっ」): the fur right behind her is only slightly blurred.
+  - The last cut (the elevator) now looks from the left; Ren and Nine are framed together with the beam of light. No breakage.
+  - The 「称号」 banner overlaps the characters, and its text is semi-transparent and hard to read (rescue_14).
