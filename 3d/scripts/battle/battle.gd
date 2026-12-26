@@ -1135,7 +1135,7 @@ func _camera(dt: float) -> void:
 		focus = (f + Vector3(0, 1.3, 0)).lerp(Vector3(ce.x, 1.3, ce.z), 0.5)
 		var cto := ce - f
 		if Vector2(cto.x, cto.z).length() > 0.8:
-			cam_yaw = lerp_angle(cam_yaw, atan2(-cto.x, -cto.z) + 0.42 * calls.cam_side, 1.0 - exp(-dt * 7.0))
+			cam_yaw = lerp_angle(cam_yaw, atan2(-cto.x, -cto.z) + 0.42 * calls.cam_side, 1.0 - exp(-dt * 4.5))
 	cam_pull = lerpf(cam_pull, pull, 1.0 - exp(-dt * 6.0))
 	if finished and not _alive_party().is_empty():
 		cam_yaw += dt * 0.25

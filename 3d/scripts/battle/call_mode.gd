@@ -288,8 +288,10 @@ func _look(e: Enemy, f: Fighter) -> void:
 	var right := d.cross(Vector3.UP)
 	cam_side = 1.0 if randf() < 0.5 else -1.0
 	if f.data.role in ["caster", "gunner"]:
-		var gap: float = maxf(battle.ctrl.global_position.distance_to(e.global_position) * 0.35, 0.6)
-		f.global_position = battle.ctrl.global_position + d * gap + right * 1.7 * cam_side
+		# 操作キャラの斜め前。大きな敵の足元には入れない
+		var dist: float = battle.ctrl.global_position.distance_to(e.global_position)
+		var gap: float = minf(maxf(dist * 0.35, 0.6), dist - e.radius - 2.4)
+		f.global_position = battle.ctrl.global_position + d * gap + right * 1.9 * cam_side
 	f.body.visible = true
 	f.face_dir(f.flat_dir_to(e.global_position), 1.0)
 
@@ -313,12 +315,32 @@ func _stopped(e: Enemy, f: Fighter) -> void:
 		stops[id] = 0
 		stats.rushes += 1
 		e.break_armor(true)
-		for a in battle._alive_party():
-			if a != battle.ctrl:
-				a.ag = a.ag_max()
+		_gather(e)
 	else:
 		e.stun = maxf(e.stun, 1.6)
 		_say("止めた！　あと1回で総攻撃")
+
+# 総攻撃：全員が敵の正面を囲むように駆けつける。操作キャラの両わきで、カメラに入る位置
+func _gather(e: Enemy) -> void:
+	var d: Vector3 = battle.ctrl.global_position - e.global_position
+	d.y = 0
+	d = d.normalized() if d.length() > 0.1 else Vector3.BACK
+	var angs := {"john": -62.0, "sona": 40.0, "angie": -30.0, "ren": 62.0}
+	for a in battle._alive_party():
+		if a == battle.ctrl:
+			continue
+		var far: bool = a.data.role in ["caster", "gunner"]
+		var p: Vector3 = e.global_position + d.rotated(Vector3.UP, deg_to_rad(angs[a.cid])) * (e.radius + (3.6 if far else 1.6))
+		Fx.streak(a.center(), a.data.color, a.flat_dir_to(p))
+		a.global_position = Vector3(p.x, 0, p.z)
+		a.face_dir(a.flat_dir_to(e.global_position), 1.0)
+		if a.state != "boost":
+			a.state = "free"
+		a.ai_t = 0.0
+		a.ag = a.ag_max()
+		Fx.burst(a.center(), a.data.color, 1.0, 0.2)
+	cam_e = e
+	cam_t = 2.6
 
 # ギリギリで避けた：仲間の誰か1人がランダムで反撃に入る（同じ人は続けて出ない）
 func on_just(e: Enemy) -> void:
@@ -391,6 +413,8 @@ func _draw_ui() -> void:
 			sign_mark.who = e.atk_cur.call
 			sign_mark.queue_redraw()
 	say_lbl.modulate.a = 0.0 if cut else clampf(say_t * 4.0, 0.0, 1.0)
+	if say_t > 0.0:
+		battle.hud.arte_t = 0.0   # 術技名と重ねない
 	say_lbl.scale = say_lbl.scale.lerp(Vector2.ONE, 0.25)
 	if cut or open or pair:
 		battle.hud.hint_t = minf(battle.hud.hint_t, 0.0)   # 案内文を重ねない
