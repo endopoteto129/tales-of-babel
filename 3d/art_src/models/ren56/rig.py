@@ -169,4 +169,6 @@ G={'asset':{'version':'2.0','generator':'ToBa ren56/rig.py'},'scene':0,'scenes':
 while len(buf)%4: buf.append(0)
 G['buffers'][0]['byteLength']=len(buf); js=json.dumps(G).encode(); js+=b' '*(-len(js)%4)
 open(out,'wb').write(struct.pack('<III',0x46546C67,2,28+len(js)+len(buf))+struct.pack('<II',len(js),0x4E4F534A)+js+struct.pack('<II',len(buf),0x004E4942)+bytes(buf))
-at.save(os.path.splitext(out)[0]+'_atlas.png'); char.sheet(os.path.splitext(out)[0]+'_faces.png'); print('ok',out,os.path.getsize(out)//1024,'KB')
+at.save(os.path.splitext(out)[0]+'_atlas.png'); char.sheet(os.path.splitext(out)[0]+'_faces.png')
+if os.path.exists(os.path.splitext(out)[0]+'_iris.png'): import drawnface; drawnface.shade_map(next(p for p in P if p.mat=='face'),os.path.splitext(out)[0]+'_fshade.png')   # 層に分けた顔だけ、影の地図も作る
+print('ok',out,os.path.getsize(out)//1024,'KB')

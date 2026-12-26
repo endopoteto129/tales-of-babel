@@ -4,8 +4,8 @@ import numpy as np, head as H, hair, facetex, renhead, body
 SC=0.00184; HAND=body.HAND; THIN=('cape_','coat_skirt','lining'); NAME='ren'; KINDS={'hairgold':.68}
 SZ={'skirt':(1536,1536),'coatup':(2048,1024),'capef':(1000,1700),'capeb':(1000,1700),'capef2':(500,1000),'capes':(1000,500),'collar':(1000,250),'collarin':(1000,250),'face':(1024,1024),'hair':(1024,512),'hairgold':(1024,512)}
 Z=dict(head=(792,812,0.3),spine=(638,678,716),knee=(290,360),hip=(575,605),ankle=(62,92),toe=(36,64,40,70),collar=(785,812))
-FACE=('ren','#fbd0ac',[[(8,84),(8,150),(74,150),(68,104),(66,84)],[(0,40),(0,104),(14,100),(14,40)],[(0,12),(0,54),(24,54),(20,14)]])   # 絵で描いた顔：肌の色と、部品がある範囲
-def sheet(path): sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); import drawnface; drawnface.sheet(FACE[0],path,*FACE[1:])
+FACE=dict(lid_k=.28,id='ren',skin='#fbd0ac',hue=178,dh=8,sat=75,at=(41,98),w=22,h=12,eyes=[[(8,84),(8,150),(74,150),(68,104),(66,84)]],rest=[[(0,40),(0,104),(14,100),(14,40)],[(0,12),(0,54),(24,54),(20,14)]],soft=[((0,52,9,4),'#eeb08c',.5),((0,22,11,4),'#e8a888',.45),((48,62,20,12),'#f5b492',.35),((70,90,16,44),'#ea9c7c',.35)])   # 絵で描いた顔：肌の色、瞳の色相、目の位置、部品がある範囲、ぼかして重ねる赤み
+def sheet(path): sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); import drawnface; drawnface.sheet(path,FACE)
 def edge(z): return np.interp(z,[600,642,700,740,765,785],[0.36,0.44,0.52,0.52,0.50,0.62])
 def parts():
     facetex.draw('/tmp/face.png'); hair.tex('/tmp/hair.png'); hp=renhead.head()+hair.build()

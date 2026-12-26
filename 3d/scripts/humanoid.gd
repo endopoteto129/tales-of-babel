@@ -285,11 +285,21 @@ func _setup_rigged(char_id: String) -> void:
 		if char_id in ["ren", "john"]:
 			m.set_shader_parameter("nose_z", Vector2(0.545, 0.655) if char_id == "ren" else Vector2(0.40, 0.60))
 		m.set_shader_parameter("faces", load(RIGGED[char_id] + "_faces.png"))
+		if ResourceLoader.exists(RIGGED[char_id] + "_iris.png"):   # 層に分けた顔
+			m.set_shader_parameter("layered", true)
+			m.set_shader_parameter("iris_tex", load(RIGGED[char_id] + "_iris.png"))
+			m.set_shader_parameter("lash_tex", load(RIGGED[char_id] + "_lash.png"))
+			m.set_shader_parameter("fshade", load(RIGGED[char_id] + "_fshade.png"))
 		var o := ShaderMaterial.new()
 		o.shader = preload("res://shaders/char_ink.gdshader")
 		o.set_shader_parameter("atlas", load(RIGGED[char_id] + "_atlas.png"))
 		o.set_shader_parameter("hair_tint", 0.2)
 		m.next_pass = o
+		if ResourceLoader.exists(RIGGED[char_id] + "_lash.png"):
+			var br := ShaderMaterial.new()
+			br.shader = preload("res://shaders/char_brow.gdshader")
+			br.set_shader_parameter("lash_tex", load(RIGGED[char_id] + "_lash.png"))
+			o.next_pass = br
 		_rig_mats[char_id] = m
 	for mi in vrm.find_children("*", "MeshInstance3D", true, false):
 		mi.material_override = _rig_mats[char_id]

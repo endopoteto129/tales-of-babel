@@ -3,6 +3,15 @@ shader_type spatial;
 render_mode cull_back;
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D faces : source_color, filter_linear_mipmap_anisotropic;   // 表情4x2
+uniform bool layered = false;   // 顔を層に分けて描く（瞳は白目の奥、まつげと眉は手前）
+uniform sampler2D iris_tex : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D lash_tex : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D fshade : filter_linear, repeat_disable;   // 光が正面から横へ何度回ると影になるか（0〜1で0〜180度）
+uniform float iris_depth = 4.0;   // 瞳の奥行き（絵の単位。顔の幅がおよそ160）
+uniform float lash_lift = 2.2;    // まつげの浮き
+varying flat vec3 wup;
+varying flat vec3 wfwd;
+varying vec3 vh;                  // 頭から見たカメラの向き（右・上・前）
 instance uniform int face_id : instance_index(0) = 0;
 uniform float rim = 0.10;
 uniform float skin_gain = 0.70;
@@ -36,10 +45,14 @@ void vertex() {
 	if (kind > 1.5 && kind < 2.5) {   // 顔：UV2.x には影の境目でなく奥行きの差が入っている
 		th = -0.35;
 		vec3 cam = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+		vec3 dv = normalize(cam - VERTEX);
+		vh = vec3(dot(dv, cross(head_up, head_fwd)), dot(dv, head_up), dot(dv, head_fwd));
 		VERTEX = level_face(VERTEX, UV2.x, cam);
 		nose_hide = smoothstep(0.42, 0.68, -dot(normalize(cam - VERTEX), cross(head_up, head_fwd)));
 	}
 	sh = COLOR.rgb;
+	wup = normalize((MODEL_MATRIX * vec4(head_up, 0.0)).xyz);
+	wfwd = normalize((MODEL_MATRIX * vec4(head_fwd, 0.0)).xyz);
 }
 
 void fragment() {
@@ -53,11 +66,23 @@ void fragment() {
 	vec3 c;
 	if (kind > 1.5 && kind < 2.5) {
 		vec2 cell = vec2(float(face_id % 4), float(face_id / 4)), fu = clamp(UV, vec2(0.01), vec2(0.99));
-		c = texture(faces, (fu + cell) / vec2(4.0, 2.0)).rgb;
+		vec4 fc = texture(faces, (fu + cell) / vec2(4.0, 2.0));
+		c = fc.rgb;
 		float m = nose_hide * smoothstep(0.44, 0.45, fu.x) * smoothstep(0.545, 0.535, fu.x) * step(nose_z.x, fu.y) * step(fu.y, nose_z.y);
 		if (m > 0.0) c = mix(c, texture(faces, (vec2(0.572, fu.y) + cell) / vec2(4.0, 2.0)).rgb, m);
+		if (layered) {
+			vec2 par = vec2(vh.x / 200.0, -vh.y * 0.35 / 320.0) / max(vh.z, 0.45);   // 1単位の奥行きで絵がずれる量。上下は弱め、上から見ても瞳がまぶたに潜らないようにする
+			vec4 ir = texture(iris_tex, (clamp(fu - par * iris_depth, vec2(0.01), vec2(0.99)) + cell) / vec2(4.0, 2.0));
+			vec4 la = texture(lash_tex, (clamp(fu + par * lash_lift, vec2(0.01), vec2(0.99)) + cell) / vec2(4.0, 2.0));
+			// まぶたの影：まつげの少し下へ、白目と瞳の両方に落ちる
+			float ls = texture(lash_tex, (clamp(fu + par * lash_lift - vec2(0.0, 0.011), vec2(0.01), vec2(0.99)) + cell) / vec2(4.0, 2.0)).a;
+			c = mix(c, ir.rgb, ir.a * fc.a);
+			c *= mix(vec3(1.0), vec3(0.70, 0.62, 0.74), ls * fc.a);
+			c = mix(c, la.rgb, la.a);
+		}
 	} else c = texture(atlas, UV).rgb;
 	ALBEDO = kind > 0.7 ? pow(c, vec3(1.35)) * skin_tint * skin_gain : c * (kind > 0.3 ? hair_gain * kind * 2.0 : cloth_gain);
+	if (kind > 0.7 && kind < 2.5) ALBEDO *= mix(vec3(1.0), vec3(0.98, 0.84, 0.82), pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.8) * 0.8);   // 肌は輪郭へ向かって、やわらかく赤みを増す
 	ROUGHNESS = nd < 0.99 ? 0.97 : 1.0;   // 透かしている間は仕上げの輪郭線を引かない（網目の縁が全部黒くなるため）
 	SPECULAR = 0.0;
 	// 髪：丸みの縁へ向かう面を一段濃くして、房のかたまりが平らに見えないようにする
@@ -79,6 +104,15 @@ void light() {
 	vec3 lc = kind > 0.7 ? mix(LIGHT_COLOR, vec3(dot(LIGHT_COLOR, vec3(0.3, 0.59, 0.11))), 0.5) : LIGHT_COLOR;
 	float soft = kind > 0.7 && kind < 2.5 ? 0.07 : 0.025;   // 肌の影の境目は少しぼかす
 	float lit = smoothstep(th - soft, th + soft, ndl) * at;
+	if (layered && kind > 1.5 && kind < 2.5) {   // 顔の影は面の向きでなく影の地図で決める
+		vec3 l = (inverse(VIEW_MATRIX) * vec4(LIGHT, 0.0)).xyz;
+		vec3 r = normalize(cross(wup, wfwd));
+		float lx = dot(l, r), a = atan(abs(lx), dot(l, wfwd)) / PI;   // 0=正面 1=真後ろ
+		float q = texture(fshade, vec2(lx > 0.0 ? UV.x : 1.0 - UV.x, UV.y)).r - a;
+		lit = smoothstep(-0.035, 0.035, q) * at;
+		// 影の境目に、血の色が透けた赤みの帯を細く入れる
+		DIFFUSE_LIGHT += vec3(0.10, -0.02, -0.03) * exp(-pow(q / 0.045, 2.0)) * at * lc / PI;
+	}
 	if (LIGHT_IS_DIRECTIONAL && kind < 1.5) {
 		float e = smoothstep(0.60, 0.68, 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0)) * smoothstep(0.05, 0.2, ndl) * at;
 		SPECULAR_LIGHT += (kind > 0.3 && kind < 0.7 ? hair_rim : vec3(1.0, 0.84, 0.6)) * e * edge_light * (kind > 0.3 ? 0.45 : 1.0) / PI * LIGHT_COLOR;
