@@ -1,6 +1,6 @@
 // まつげ・目の線・眉・瞳の光（透ける絵）
 shader_type spatial;
-render_mode cull_disabled, depth_draw_never, shadows_disabled;
+render_mode cull_back, depth_draw_never, shadows_disabled;
 uniform int part = 4;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec3 tint = vec3(1.0);

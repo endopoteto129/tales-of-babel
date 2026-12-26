@@ -17,6 +17,7 @@ void fragment() {
 	vec4 c = texture(tex, UV);
 	ALBEDO = pow(c.rgb, vec3(1.12)) * (part == 3 ? vec3(1.0) : tint) * gain;
 	if (part == 3 && c.a < 0.5) discard;
+	if (part >= 2 && !FRONT_FACING) discard;   // 首の後ろの下から、目の裏側が見えないように
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	if (part == 0) {

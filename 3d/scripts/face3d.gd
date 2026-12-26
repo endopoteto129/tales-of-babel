@@ -9,13 +9,18 @@ const M := {   # 口の番号 -> 口の形
 	0: {"smile": 0.45}, 1: {"smile": 0.45}, 2: {"a": 0.75, "mangry": 0.3}, 3: {"i": 0.8, "msad": 0.4}, 4: {"grin": 0.9},
 	5: {"a": 0.45, "smile": 0.2}, 6: {"o": 0.5}, 7: {"smile": 1.0},
 }
+const REST := {   # 人物ごとの、ふだんの顔つき（表情 0 と 5 に足す）と眉の濃さ・髪越しの見え方
+	"ren": {"face": {"eangry": 0.3, "bangry": 0.45}, "mouth": {"msad": 0.15}, "brow": 0.95, "lift": 0.012},
+}
 const PARTS := {"skin": 0, "mouth": 1, "white": 2, "iris": 3, "line": 4, "lash": 4, "high": 5, "brow": 6}
 var mi: MeshInstance3D
+var rest := {}
 var _w := {}
 var _blend := {}
 
 func setup(path: String, overlay: Material) -> Face3D:
 	bone_name = "Head"
+	rest = REST.get(path.get_file().trim_suffix("56"), {})
 	var n: Node = (load(path + "_face.glb") as PackedScene).instantiate()
 	mi = n if n is MeshInstance3D else n.find_children("*", "MeshInstance3D", true, false)[0]
 	mi.owner = null
@@ -38,8 +43,8 @@ func setup(path: String, overlay: Material) -> Face3D:
 		if k == "high":
 			m.set_shader_parameter("glow", 0.5)
 		if k == "brow":
-			m.set_shader_parameter("alpha", 0.6)
-			m.set_shader_parameter("lift", 0.05)
+			m.set_shader_parameter("alpha", rest.get("brow", 0.6))
+			m.set_shader_parameter("lift", rest.get("lift", 0.05))
 		mi.set_surface_override_material(i, m)
 	for i in mi.mesh.get_blend_shape_count():
 		_blend[String(mi.mesh.get_blend_shape_name(i))] = i
@@ -47,7 +52,10 @@ func setup(path: String, overlay: Material) -> Face3D:
 
 func tick(delta: float, f: int, mouth: int, gaze: Vector2) -> void:
 	var want := {}
-	for d: Dictionary in [E.get(f, {}), M.get(mouth if mouth >= 0 else f, {})]:
+	var m := mouth if mouth >= 0 else f
+	var eyes: Dictionary = rest.get("face", {}) if f in [0, 5] else E.get(f, {})
+	var lips: Dictionary = rest["mouth"] if m <= 1 and rest.has("mouth") else M.get(m, {})
+	for d: Dictionary in [eyes, lips]:
 		for k in d:
 			want[k] = d[k]
 	for k: String in _blend:

@@ -33,12 +33,12 @@ def captex(path):
         q=np.array(px(P)); g=U(np.gradient(q,axis=0)); k=np.stack([-g[:,1],g[:,0]],1)*(w*np.sin(np.pi*np.linspace(.04,.99,len(q)))**.7)[:,None]; d.polygon([tuple(v) for v in q+k]+[tuple(v) for v in (q-k)[::-1]],fill=c)
     for m in (1,-1):
         M=np.array([m,1,1.]); c0=lambda z:np.array([m*.6,HB.C[1]-HB.E[1]*np.sqrt(max(.0,1-((z-138)/118)**2)),z]); TT=T*M
-        low=way(c0(80),TT,30); bot=np.array([[m*x,y,6] for x,y in ((.6,-60),(30,-56),(60,-46),(90,-28),(97,-18))]); d.polygon(px(low)+[(W_/2+m*W_*.25,H_*.62),(W_/2+m*W_*.25,H_),(W_/2,H_)],fill='#402f46')
+        low=way(c0(80),TT,30); bot=np.array([[m*x,y,6] for x,y in ((.6,-60),(30,-56),(60,-46),(90,-28),(97,-18))]); d.polygon(px(low)+[(W_/2+m*W_*.25,H_*.62),(W_/2+m*W_*.25,H_),(W_/2,H_)],fill='#9a5f38')
         for z,z1,g in ((102,92,30),(122,113,28),(150,140,20)): strip(way(c0(z),TT,g),way(c0(z1),TT,g+9),'#dc9a5c')
         for o,g,w in (((3,-40,250),2,2.6),((4,-4,256),-2,3),((8,30,250),-4,2.4),((60,66,200),0,3),((84,46,160),2,2.4),((95,16,120),6,3),((97,-14,90),10,2.6)): line(way(np.array(o)*M,TT,g),w,'#c08048')
         for z,x,l,h in ((182,40,20,13),(190,55,22,11),(178,68,14,9)):   # ぎざぎざの照り
             r=lambda x,z:on((m*x,HB.C[1]-np.sqrt(max(4,1-(x/98)**2-((z-138)/118)**2))*102 if 1-(x/98)**2-((z-138)/118)**2>0 else -20,z)); d.polygon(px([r(x-7,z+4),r(x,z+h),r(x+3,z+5),r(x+9,z+h*.7),r(x+7,z-3),r(x+1,z-l*.8),r(x-2,z-4)]),fill='#ffeccb')
-    d.rectangle([W_/2-8,px([on(np.array([0,-80,76.]))])[0][1]+6,W_/2+8,H_],fill='#402f46'); line(np.array([on((0,-30-.1*0+HB.C[1]*0-abs(z-250)*1.0 if z>200 else HB.C[1]-100,z)) for z in np.linspace(252,46,50)]),2.6,'#a8662a'); im.save(path)
+    d.rectangle([W_/2-8,px([on(np.array([0,-80,76.]))])[0][1]+6,W_/2+8,H_],fill='#9a5f38'); line(np.array([on((0,-30-.1*0+HB.C[1]*0-abs(z-250)*1.0 if z>200 else HB.C[1]-100,z)) for z in np.linspace(252,46,50)]),2.6,'#a8662a'); im.save(path)
 def cap():
     # 金と濃い茶の境目に頂点の列をそろえ、境目がギザギザにならないようにする
     na,n1,n2=96,22,14; nb=n1+n2; V=[]; F=[]; dark=[]
@@ -138,7 +138,7 @@ def build():
     h=list(LK); S_=[]; HB.lockuv(h)
     for p in h:
         if p.name=='cap': p.uv=capuv(p.v)
-    FS.bake(h,path='/tmp/ni_face.png',tint=(.985,.80,.76),side=0,soft=11,fade=(56,76)); hd=H.head(); k_=[f for f in hd.f if max(hd.v[i][1] for i in f)<-24]; hd.f=k_; P=[hd]+H.neck();   # 顔と耳は土台（nface.py）を使う。ここでは後ろ頭の地肌だけ残す
+    FS.bake(h,path='/tmp/ni_face.png',tint=(.985,.80,.76),side=0,soft=11,fade=(56,76)); hd=H.head(); k_=[f for f in hd.f if max(hd.v[i][1] for i in f)<-24]; hd.f=k_; P=[hd,H.plate(60,-62,58)]+H.neck();   # 顔と耳は土台（nface.py）を使う。ここでは後ろ頭の地肌だけ残す
     import sys,os; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..')); 
     for p in P:
         p.grp='head'
@@ -148,4 +148,4 @@ def build():
         P+=bow(c,n,[(M([(0,0,0),(-2,6,24),(-4,4,46)]),[12,28,8]),(M([(0,2,-6),(26,-4,-32),(46,-14,-54)]),[14,46,58]),(M([(0,2,-6),(14,2,-70),(22,-4,-140)]),[16,34,46]),(M([(0,-6,-6),(-8,-20,-60),(-6,-28,-120)]),[14,28,36])])
     return P+h+S_
 def tex(path): captex('/tmp/ni_cap.png'); HB.cleantex(path,'#f5b476','#dc8f54','#93502c','#ffcf9a','#fff3dc','#cf8350',tipd=.7)
-SPEC={'earin':{'base':'#e9a288','shade':'#e09478','th':-.5},'lash':{'base':'#2b1218','shade':'#2b1218','th':-.35},'neckd':{'base':'#dd9c8c','shade':'#d08c7e'},'hair':{'tex':'/tmp/ni_hair.png','mul':'#c89a74','th':.10},'haircap':{'tex':'/tmp/ni_cap.png','mul':'#c89a74','th':.10},'hairlow':{'tex':'/tmp/ni_hair.png','mul':'#a8704e','th':.55},'hairsh':{'base':'#4b3242','shade':'#38253a','th':.1},'hairdark':{'base':'#c98a52','shade':'#a06438','th':.1},'hairline':{'base':'#6a3c22','shade':'#4e2a1c'},'face':{'tex':'/tmp/ni_face.png','mul':'#e2a88f','th':-0.35},'skin':{'base':'#fdd6ba','shade':'#cf8d76','th':.02},'petal':{'base':'#fff8ea','shade':'#e0c8bc','th':.02},'yolk':{'base':'#fdb52c','shade':'#c97e24','th':.02},'org':{'base':'#e24a18','shade':'#9a2c1e','th':.02}}
+SPEC={'earin':{'base':'#e9a288','shade':'#e09478','th':-.5},'lash':{'base':'#2b1218','shade':'#2b1218','th':-.35},'neckd':{'base':'#dd9c8c','shade':'#d08c7e'},'hair':{'tex':'/tmp/ni_hair.png','mul':'#c89a74','th':.10},'haircap':{'tex':'/tmp/ni_cap.png','mul':'#c89a74','th':.10},'hairlow':{'tex':'/tmp/ni_hair.png','mul':'#a8704e','th':.55},'hairsh':{'base':'#a2683e','shade':'#81502f','th':.1},'hairdark':{'base':'#c98a52','shade':'#a06438','th':.1},'hairline':{'base':'#6a3c22','shade':'#4e2a1c'},'face':{'tex':'/tmp/ni_face.png','mul':'#e2a88f','th':-0.35},'skin':{'base':'#fdd6ba','shade':'#cf8d76','th':.02},'petal':{'base':'#fff8ea','shade':'#e0c8bc','th':.02},'yolk':{'base':'#fdb52c','shade':'#c97e24','th':.02},'org':{'base':'#e24a18','shade':'#9a2c1e','th':.02}}

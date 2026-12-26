@@ -12,6 +12,9 @@ KIT=dict(cx=41,cz=99,up=[(22,97.),(26.5,101.2),(33,104.2),(41,105.8),(50,106.4),
   iris=dict(dark='#3c050c',mid='#b81822',light='#f4503e',glow='#ffb894',pup='#1c0308'),iris_at=(41,99.6,10.,11.6))   # 目：切れ長、つり目、太い直線の眉（設定画の寸法）
 FACE=dict(id='ren',skin='#fbd0ac',rest=[[(0,40),(0,92),(9,88),(14,40)],[(0,12),(0,54),(24,54),(20,14)]],soft=[((50,72,18,10),'#f0946f',.22),((0,66,8,6),'#ee9c7c',.28),((43,118,24,8),'#eea084',.18),((0,26,10,3),'#e59878',.35),((0,2,40,10),'#eba888',.3)],kit=KIT)   # 顔の絵：肌の色、鼻と口のある範囲、ぼかして重ねる赤み
 def sheet(path): sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); import eyekit; eyekit.face(path,FACE,path[:-len('_faces.png')])
+def base(out,Hinv,to):
+    """土台の顔（VRoidの見本、CC0）をレンの頭に合わせ、目・肌の絵と一緒に書き出す"""
+    import nface; nface.build(out,Hinv,lambda q:to(np.asarray(q)/2.23+[0,0,812.]))
 def edge(z): return np.interp(z,[600,642,700,740,765,785],[0.36,0.44,0.52,0.52,0.50,0.62])
 def parts():
     facetex.draw('/tmp/face.png'); hair.tex('/tmp/hair.png'); H.LASHKIT=KIT; hp=renhead.head()+hair.build()
@@ -60,5 +63,5 @@ def weight(p,W,L,t):   # 服ごとの重み。t = rig.py の道具（ss, spineW,
 class Cap:   # body.mats の定義をそのまま読み取る
     def toon(s,n,spec,l): return spec
 def specs(game=False):
-    S=body.mats(Cap(),None); S['lash']={'base':'#1c1016','shade':'#1c1016','th':-.35}; S['neckd']={'base':'#d08a6c','shade':'#c07c60'}; S['face']={'tex':'/tmp/face.png','mul':'#dea493','th':-0.05}; S['hair']={'tex':'/tmp/hair.png','mul':'#b09aa8','th':0.12}
+    S=body.mats(Cap(),None); S['lash']={'base':'#1c1016','shade':'#1c1016','th':-.35}; S['neckd']={'base':'#dc9e88','shade':'#cf907c'}; S['face']={'tex':'/tmp/face.png','mul':'#dea493','th':-0.05}; S['hair']={'tex':'/tmp/hair.png','mul':'#b09aa8','th':0.12}
     S['hairgold']={'tex':'/tmp/hairg.png','mul':'#e0a068','th':0.12}; S['hairdark']={'base':'#1f151b','shade':'#1f151b'}; S['hairline']={'base':'#180f15','shade':'#130b10'}; return S

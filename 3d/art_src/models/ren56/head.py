@@ -67,6 +67,12 @@ def neck():
         if (normals(V,F_)*((V-[0,NCY,0])*[1,1,0])).sum()<0: F_=[t[::-1] for t in F_]
         n=(V-[0,NCY,0])*[1,1,0]; p=Part(nm,V,F_,NMAT if sh else 'skin',None,n/np.linalg.norm(n,axis=1,keepdims=True)); p.th=sh; out.append(p)
     return out
+def plate(rx,y0,y1,z=((-70,26),(-20,38),(20,34),(45,20),(60,12)),m=40):
+    """土台の顔は後ろと下が開いているので、首とあごの間をふさぐ影色の板。後ろの低い所から、頭の中が見えないようにする"""
+    a=np.linspace(0,2*np.pi,m,endpoint=False); c=(y0+y1)/2; V=[[0,c,0]]+[[rx*k*np.sin(t)*(1-.35*max(np.cos(t),0)),c+(y1-y0)/2*k*np.cos(t),0] for k in (.5,1.) for t in a]; V=np.array(V); V[:,2]=np.interp(V[:,1],*zip(*z))
+    F_=[(0,1+j,1+(j+1)%m) for j in range(m)]+[(1+j,1+m+j,1+m+(j+1)%m,1+(j+1)%m) for j in range(m)]
+    if normals(V,F_)[:,2].mean()>0: F_=[t[::-1] for t in F_]
+    p=Part('plate',V,F_,NMAT,None,np.tile([0,0,-1.],(len(V),1)),0.); p.th=2.; return p
 EARL=[(3,22),(-4,28),(-12,27),(-19,18),(-20,4),(-15,-10),(-7,-24),(-1,-31),(4,-29),(5,-18),(3,-4),(4,10)]; EARK=1.0   # 耳の輪郭（横図から。y, z）
 def ears():
     from scipy.interpolate import CubicSpline
