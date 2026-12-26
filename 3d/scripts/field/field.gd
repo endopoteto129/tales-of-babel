@@ -71,6 +71,9 @@ var cam_dist := 6.2
 var cam_hidden := []   # カメラに近すぎて一時的に消している仲間
 var cam_now := 6.2   # 地形や茂みをよけて縮めた、いまの距離
 var cam_focus := Vector3.ZERO
+var habits := preload("res://scripts/field/idle_habits.gd").new()
+var gait_demo := "--gaitdemo" in OS.get_cmdline_user_args()
+var walk_v := Vector3.ZERO     # レンのいまの速度
 var cam_free_t := 0.0
 var party: Array = []          # Humanoid（先頭がレン）
 var roster: Array = []         # party と同じ順のキャラid
@@ -106,6 +109,8 @@ var font_b: Font = preload("res://assets/fonts/NotoSansJP-Bold.ttf")
 
 func _ready() -> void:
 	Fx.root = self
+	habits.f = self
+	add_child(habits)
 	auto = Game.test_mode != "" and Game.test_mode != "play"
 	var test_rescue := "--rescue" in OS.get_cmdline_user_args() and FLOOR == 1
 	for k in AUTO_PATHS:
@@ -1173,15 +1178,20 @@ func _process(delta: float) -> void:
 		print("DBG t=%.0f state=%s goal=%s ren=%s wp=%s walk=%s obs=%s" % [t, state, auto_goal, party[0].global_position, _auto_route(_goal_pos(auto_goal), party[0].global_position), _walkable(party[0].global_position.x, party[0].global_position.z + 0.3), Arena.obstacles.filter(func(o): return (o[0] as Vector2).distance_to(Vector2(party[0].global_position.x, party[0].global_position.z)) < 3.0)])
 	_fire(delta)
 	_symbols_step(delta)
+	if state != "walk":
+		walk_v = Vector3.ZERO
+		habits.stop()
 	if state != "walk" and not cam_hidden.is_empty():
 		_unhide(true)
 	match state:
 		"walk":
 			_walk(delta)
 			_followers(delta)
+			habits.tick(delta)
 			_check_camp()
 			_check_spots()
-			_check_encounter()
+			if not gait_demo:
+				_check_encounter()
 			_camera(delta)
 		"skit":
 			_skit_step(delta)
@@ -1201,6 +1211,10 @@ func _goal_pos(g: String) -> Vector3:
 	return party[0].global_position
 
 func _input_vec() -> Vector2:
+	if gait_demo:   # 動きの確認：走る→止まる→引き返す→歩く→曲がる→止まって待つ
+		var d := t - 1.0
+		return Vector2.ZERO if d < 0.0 else Vector2(1, 0) if d < 1.6 else Vector2.ZERO if d < 2.6 else Vector2(1, 0) if d < 3.4 \
+			else Vector2(-1, 0) if d < 5.2 else Vector2(-0.4, 0) if d < 7.4 else Vector2.from_angle(PI + (d - 7.4) * 2.4) if d < 10.0 else Vector2.ZERO
 	return Input.get_vector("move_left", "move_right", "move_up", "move_down")
 
 func _walk(delta: float) -> void:
@@ -1261,10 +1275,14 @@ func _walk(delta: float) -> void:
 	if Input.is_action_pressed("cam_right"): cam_yaw -= delta * 2.0
 	var speed := 6.5
 	var prev := ren.position
-	ren.position += mv * speed * delta
+	# 浅く倒すと歩き、深く倒すと走り。走り出しと止まり際に、ごく短い加速と減速をつける
+	var ml := mv.length()
+	var want := mv.normalized() * (0.0 if ml < 0.12 else 1.9 if ml < 0.55 else lerpf(4.6, speed, smoothstep(0.55, 0.9, ml)))
+	walk_v = want if auto else walk_v.move_toward(want, delta * (48.0 if want != Vector3.ZERO else 38.0))
+	ren.position += walk_v * delta
 	_push_out(ren, prev)
-	ren.run = move_toward(ren.run, mv.length() * 0.6 if mv.length() > 0.05 else 0.0, delta * 4.0)
-	if mv.length() > 0.05:
+	ren.run = 0.6 if want != Vector3.ZERO else 0.0
+	if want != Vector3.ZERO:
 		ren.rotation.y = lerp_angle(ren.rotation.y, atan2(-mv.x, -mv.z), 1.0 - exp(-delta * 12.0))
 		# カメラは勝手に回らない（右スティックだけで動かす）。自動テストだけ歩く向きへ回す
 		if auto:
@@ -1339,7 +1357,7 @@ func _symbols_step(delta: float) -> void:
 		var to_ren := ren.global_position - node.global_position
 		to_ren.y = 0
 		var mv := Vector3.ZERO
-		if state == "walk" and to_ren.length() < s.aggro and id != "g_boss":
+		if state == "walk" and to_ren.length() < s.aggro and id != "g_boss" and not gait_demo:
 			mv = to_ren.normalized() * 2.6   # 気づいて寄ってくる
 		else:
 			s.wander += delta * 0.3
@@ -1366,6 +1384,12 @@ func _camera(delta: float) -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--look="):
 			look = a.substr(7)
+	if gait_demo and t > 11.6:   # 待っている間のしぐさを正面から
+		var r: Humanoid = party[0]
+		HitFeel.base_fov = 26.0
+		var mid := (r.global_position + nine.global_position) * 0.5
+		cam.global_position = mid - r.global_transform.basis.z * 4.6 + Vector3(0, 1.5, 0)
+		cam.look_at(mid + Vector3(0, 0.95, 0), Vector3.UP)
 	if look != "":
 		# 確認用の固定カメラ：--look=x,y,z,lx,ly,lz。4つなら x,z,lx,lz で、高さは地面から目の高さに合わせる
 		var v := look.split_floats(",")

@@ -16,6 +16,9 @@ func _ready() -> void:
 	if Look.is_pc():
 		cam.attributes = Look.camera_attrs()
 		Look.attach_post(cam)
+	if view == "gait":
+		await _gait(cid, cam)
+		return
 	match view:
 		"lineup":
 			var yaws := [0.0, 35.0, 90.0, 180.0]
@@ -454,4 +457,40 @@ func _beast_reel(c: Creature, cam: Camera3D) -> void:
 		cam.look_at(Vector3(0, y, 0))
 		await get_tree().process_frame
 		t += get_process_delta_time()
+	get_tree().quit()
+
+# 動きのつなぎの確認：走り出し→止まる→引き返す→歩く を横から追い、決めた時刻だけ描いて保存する
+func _gait(cid: String, cam: Camera3D) -> void:
+	var h := Humanoid.new().setup(cid)
+	add_child(h)
+	h.position = Vector3(-3, 0, 0)
+	h.rotation.y = -PI / 2
+	cam.fov = 22
+	var out := "/tmp/gait"
+	var top := 6.5
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--out="): out = a.substr(6)
+		if a.begins_with("--top="): top = float(a.substr(6))
+	DirAccess.make_dir_recursive_absolute(out)
+	var shots := [0.98, 1.05, 1.1, 1.15, 1.2, 1.3, 1.45, 1.6, 1.98, 2.05, 2.1, 2.15, 2.2, 2.25, 2.35, 2.6, 3.05, 3.1, 3.15, 3.2, 3.25, 3.3, 3.4, 3.6, 4.4, 4.55, 4.7, 4.85, 5.0, 5.15, 5.3, 5.5]
+	var v := 0.0
+	var i := 0
+	RenderingServer.render_loop_enabled = false
+	for n in int(5.6 * 60):
+		var t := n / 60.0
+		var want := 0.0 if t < 1.0 else top if t < 2.0 else 0.0 if t < 2.7 else top if t < 3.0 else -top if t < 4.0 else -1.9
+		v = move_toward(v, want, (48.0 if want != 0.0 else 38.0) / 60.0)
+		h.position.x += v / 60.0
+		h.run = 0.6 if want != 0.0 else 0.0
+		if want != 0.0:
+			h.rotation.y = lerp_angle(h.rotation.y, atan2(-want, 0.0), 1.0 - exp(-12.0 / 60.0))
+		cam.position = h.position + Vector3(0, 0.95, 6.2)
+		cam.look_at(h.position + Vector3(0, 0.9, 0))
+		var hit: bool = i < shots.size() and t >= shots[i]
+		RenderingServer.render_loop_enabled = hit
+		await get_tree().process_frame
+		if hit:
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/g_%02d_%04d.png" % [out, i, int(shots[i] * 100)])
+			i += 1
 	get_tree().quit()

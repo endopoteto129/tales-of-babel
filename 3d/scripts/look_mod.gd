@@ -22,6 +22,7 @@ var hands := {"Left": null, "Right": null}
 var _hw := {"Left": 0.0, "Right": 0.0}
 var _hd := {"Left": null, "Right": null}
 var _legs := 0.0
+var sway := Vector2.ZERO     # 走りの体の傾き（x=前へ＋、y=右へ＋。ラジアン）。humanoid.gd が毎フレーム入れる
 
 func _pos(sk: Skeleton3D, bn: String) -> Vector3:
 	return sk.get_bone_global_pose(sk.find_bone(bn)).origin
@@ -99,6 +100,11 @@ func _process_modification() -> void:
 	_legs = lerpf(_legs, legs_in * stand_w, 1.0 - exp(-dt * 9.0))
 	if _legs > 0.01:
 		_narrow(sk, _legs)
+	if sway.length() > 0.003:
+		# 腰から傾け、頭は起こして前を見たままにする
+		_turn(sk, "Hips", Quaternion(Vector3.RIGHT, sway.x * 0.55) * Quaternion(Vector3.BACK, sway.y * 0.6))
+		_turn(sk, "Chest", Quaternion(Vector3.RIGHT, sway.x * 0.45) * Quaternion(Vector3.BACK, sway.y * 0.4))
+		_turn(sk, "Neck", Quaternion(Vector3.RIGHT, -sway.x * 0.6) * Quaternion(Vector3.BACK, -sway.y * 0.7))
 	var on := want != Vector3.INF or absf(tilt) + absf(nod) + absf(lean) > 0.001
 	act_w = lerpf(act_w, 1.0 if on else 0.0, 1.0 - exp(-dt * 6.0))
 	if act_w < 0.004:

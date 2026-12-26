@@ -65,9 +65,12 @@ var _out := "/tmp/shots"
 var _quit_at := -1.0
 var _clock := 0.0
 var _shot_i := 0
+var _lean_shots := "--leanshots" in OS.get_cmdline_user_args()
 
 func _process(delta: float) -> void:
 	_clock += delta / max(Engine.time_scale, 0.0001)
+	if _lean_shots:   # 撮る直前の数コマだけ描く（確認を速くする）
+		RenderingServer.render_loop_enabled = _shot_i < _shots.size() and _clock > _shots[_shot_i] - delta * 3.0
 	if _shot_i < _shots.size() and _clock >= _shots[_shot_i]:
 		var img := get_viewport().get_texture().get_image()
 		DirAccess.make_dir_recursive_absolute(_out)

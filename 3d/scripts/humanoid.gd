@@ -485,7 +485,9 @@ func _rigged_tick(delta: float) -> void:
 	_cloth.external_force = _cloth.external_force.lerp(wind, minf(1.0, delta * 6.0))
 
 # 演技の指示。look=見る相手、tilt/nod/lean=ラジアン
+var habit := false   # 立ち止まっている時のしぐさ（idle_habits.gd）が動かしている間だけ true
 func act(e: String, target = null, tilt := 0.0, nod := 0.0, lean := 0.0, speed := 5.0) -> void:
+	habit = false
 	expr = e
 	look_target = target
 	if _look:
@@ -664,6 +666,45 @@ func _hide_skin(char_id: String) -> void:
 		_skin_cache[char_id] = m2
 	body.set_surface_override_material(0, _skin_cache[char_id])
 
+# 走りのモーションが、足をすべらせずに進む速さ（m/s）。Walk と Sprint はこの割合で決まる
+const JOG := {"ren": 6.83, "nine": 4.43, "john": 7.37, "angie": 6.35, "sona": 6.25}
+const WALK_K := 0.18
+const SPRINT_K := 1.5
+const GAITS := ["ual1/Walk", "ual1/Jog_Fwd", "ual1/Sprint"]
+var _gait := 1               # 0 歩き、1 走り、2 全力
+var _mv := 0.0               # いまの速さ（ならした値）
+var _mv_a := 0.0             # 加速（＋）と減速（−）
+var _mv_yaw := 0.0
+var _mv_turn := 0.0
+var _mv_pos := Vector3.INF
+
+# 実際に動いた速さから、歩幅・加速の前傾・曲がる時の傾きを決める
+func _move_tick(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var step := global_position - _mv_pos if _mv_pos != Vector3.INF else Vector3.ZERO
+	_mv_pos = global_position
+	step.y = 0.0
+	var v := step.length() / delta
+	if v > 16.0:   # 場面の切り替えで飛んだ時
+		v = _mv
+	var free: bool = anim == "idle" or not CLIPS.has(anim)
+	if not free:
+		v = 0.0
+	var was := _mv
+	_mv = lerpf(_mv, v, 1.0 - exp(-delta * 18.0))
+	_mv_a = lerpf(_mv_a, clampf((_mv - was) / delta, -40.0, 40.0), 1.0 - exp(-delta * 18.0))
+	var yw := global_rotation.y
+	_mv_turn = lerpf(_mv_turn, clampf(wrapf(yw - _mv_yaw, -PI, PI) / delta, -7.0, 7.0), 1.0 - exp(-delta * 9.0))
+	_mv_yaw = yw
+	var r := _mv / float(JOG.get(id, 6.5))
+	_gait = 0 if r < (0.42 if _gait == 0 else 0.34) else 2 if r > (1.12 if _gait == 2 else 1.22) else 1
+	if _look:
+		var to := Vector2.ZERO
+		if free:
+			to = Vector2(clampf(_mv_a * 0.009, -0.2, 0.2) + 0.05 * clampf(r, 0.0, 1.0) * float(_gait > 0), -_mv_turn * 0.045 * clampf(r, 0.0, 1.1))
+		_look.sway = _look.sway.lerp(to, 1.0 - exp(-delta * 14.0))
+
 func _vrm_anim() -> void:
 	if _hair_wall:   # 走りは胸が前へ傾くので、壁を起こして髪を自然に垂らす
 		_hair_lean = lerpf(_hair_lean, 0.7 if run > 0.1 and anim == "idle" else 0.0, 1.0 - exp(-get_process_delta_time() * 8.0))
@@ -671,14 +712,14 @@ func _vrm_anim() -> void:
 	if _carry:
 		var free: bool = anim == "idle" or not CLIPS.has(anim)
 		var k := 1.0 - exp(-get_process_delta_time() * (12.0 if free else 30.0))
-		_carry.run_w = lerpf(_carry.run_w, 1.0 if free and run > 0.1 else 0.0, k)
-		_carry.idle_w = lerpf(_carry.idle_w, 1.0 if free and run <= 0.1 and not stance and look.weapon == "sword" else 0.0, k)
-		_carry.phase = t * 12.0
+		_carry.run_w = lerpf(_carry.run_w, 1.0 if free and run > 0.1 and _gait > 0 else 0.0, k)
+		_carry.idle_w = lerpf(_carry.idle_w, 1.0 if free and (run <= 0.1 or _gait == 0) and not stance and look.weapon == "sword" else 0.0, k)
+		if _clip in GAITS:   # 右腕は左足と一緒に前へ出る
+			_carry.phase = TAU * (ap.current_animation_position / maxf(ap.current_animation_length, 0.1) - 0.25)
 	var c := ""
 	var speed := 1.0
 	if anim == "idle" or not CLIPS.has(anim):
-		if run > 0.65: c = "ual1/Sprint"
-		elif run > 0.1: c = "ual1/Jog_Fwd"
+		if run > 0.1: c = GAITS[_gait] if _mv > 0.3 else "ual1/Jog_Fwd"
 		elif stance: c = "ual1/Sword_Idle" if look.weapon == "sword" else "ual1/Idle"
 		else: c = "ual1/Idle"
 	else:
@@ -702,12 +743,18 @@ func _vrm_anim() -> void:
 	ap.speed_scale = 1.0 - 0.45 * cos(TAU * clamp(anim_t / anim_len, 0.0, 1.0)) if swing else 1.0
 	if c != _clip or (anim != "idle" and anim_t < 0.02):
 		var was_swing := _clip != "" and CLIP_SEG.has(_clip) and anim == "idle"
+		var was_gait := _clip in GAITS
+		var ph := ap.current_animation_position / maxf(ap.current_animation_length, 0.1) if was_gait else 0.0
 		_clip = c
-		ap.play(c, minf(0.06, anim_hit * 0.4) if timed else 0.06 if anim != "idle" else (0.24 if was_swing else 0.12), speed)
+		ap.play(c, minf(0.06, anim_hit * 0.4) if timed else 0.06 if anim != "idle" else (0.28 if was_swing or was_gait else 0.12), speed)
+		if was_gait and c in GAITS:   # 歩きと走りの切り替えは、同じ足の運びから続ける
+			ap.seek(ph * ap.current_animation_length, true)
 		if timed:
 			ap.seek(STRIKE[c][0], true)
 		elif anim != "idle" and CLIP_SEG.has(c):
 			ap.seek(CLIP_SEG[c][0], true)
+	if c in GAITS and anim == "idle" and _mv > 0.3:   # 足が地面をすべらない速さで回す
+		ap.speed_scale = clampf(_mv / (float(JOG.get(id, 6.5)) * [WALK_K, 1.0, SPRINT_K][_gait]), 0.6, 2.1 if _gait == 0 else 1.5)
 	if anim == "kneel" and ap.current_animation_position > 1.9:   # ひざをついたまま、息だけしている
 		ap.speed_scale = 0.12 * cos(t * 1.7) if ap.current_animation_position < 2.3 else -0.2
 	if timed:
@@ -953,6 +1000,7 @@ func _process(delta: float) -> void:
 		for m in _mats:
 			m.set_shader_parameter("flash", flash * 0.4)
 	if vrm:
+		_move_tick(delta)
 		_vrm_anim()
 		if rigged:
 			_rigged_tick(delta)
