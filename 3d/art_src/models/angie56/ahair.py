@@ -64,11 +64,11 @@ def braid():
     for p in P: p.grp='braid'; p.uv=np.full((len(p.v),2),(0.5,0.3))
     return P
 # ---------- 帽子
-HC=np.array([-8,-14,162.]); HN=U(np.array([0.27,-0.13,1.0])); HX=U(np.cross([0,1.,0],HN)); HY=np.cross(HN,HX)   # つばの中心と傾き
+HC=np.array([-8,-14,162.]); HN=U(np.array([0.21,-0.20,1.0])); HX=U(np.cross([0,1.,0],HN)); HY=np.cross(HN,HX)   # つばの中心と傾き
 def hw(a,r,h=0): return HC+(HX*np.sin(a)+HY*np.cos(a))*r+HN*h
 def brim():
     def f(u,v):
-        a=2*np.pi*u; r=76+(262+8*np.sin(3*a+.6))*v-76*v; return hw(a,r,-2-20*v**2-34*v*v*max(0,np.cos(a-.35))**2+26*v*v*max(0,np.cos(a+1.1))**2+9*v*np.sin(2*a+.5)+7*v*np.sin(3*a))
+        a=2*np.pi*u; r=76+(262+8*np.sin(3*a+.6))*v-76*v; return hw(a,r,-2-20*v**2-12*v*v*max(0,np.cos(a-.35))**2+26*v*v*max(0,np.cos(a+1.1))**2+9*v*np.sin(2*a+.5)+7*v*np.sin(3*a))
     s=sheet('brim',f,81,14,'brim','brimin',3.0,closed=True,out=lambda V:V-HN*5,ol=1.2); q=Paint(s[0].grid,'#2b2850',(2048,512)); q.border(13,'b')
     from facetex import smooth
     for k in range(6):   # 縁の飾り

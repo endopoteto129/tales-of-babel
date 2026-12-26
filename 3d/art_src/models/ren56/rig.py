@@ -128,7 +128,7 @@ for n,i in im:
     e=Image.fromarray(np.pad(np.array(i),((g,g),(g,g),(0,0)),'edge')); at.paste(e,(X,Y)); pos[n]=(X+g,Y+g,i.width,i.height); X+=e.width; h=max(h,e.height)
 assert Y+h<=A,(Y,h)
 # ---------- 1つのメッシュへ
-KIND={'face':2.0,'skin':1.0,'neckd':1.0,'hair':0.5,'hairdark':0.5,'hairline':0.5}
+KIND={'face':2.0,'skin':1.0,'neckd':1.0,'hair':0.5,'hairdark':0.5,'hairline':0.5,'hairsh':0.69,'hairgold':0.69}   # 0.69=明るさは服と同じまま、線と影だけ髪の扱い
 KIND.update(getattr(char,'KINDS',{}))   # 髪の明るさをキャラごとに変えるとき（shaderのhair_gainに掛かる）
 VV=[];NN=[];T0=[];T1=[];CO=[];JJ=[];WW=[];FF=[];o=0
 for p in P:

@@ -8,6 +8,7 @@ uniform float rim = 0.10;
 uniform float skin_gain = 0.72;
 uniform float hair_gain = 0.5;
 uniform float cloth_gain = 0.7;
+uniform float hair_edge = 0.42;
 uniform float glow = 1.1;
 varying flat float th;
 varying flat float kind;
@@ -33,6 +34,8 @@ void fragment() {
 	ALBEDO = kind > 0.7 ? pow(c, vec3(1.2)) * skin_gain : c * (kind > 0.3 ? hair_gain * kind * 2.0 : cloth_gain);
 	ROUGHNESS = near_cut > 3.0 ? 0.97 : 1.0;   // 透かしている間は仕上げの輪郭線を引かない（網目の縁が全部黒くなるため）
 	SPECULAR = 0.0;
+	// 髪：丸みの縁へ向かう面を一段濃くして、房のかたまりが平らに見えないようにする
+	if (kind > 0.3 && kind < 0.7) ALBEDO *= mix(vec3(1.0), mix(sh, vec3(1.0), 0.35), smoothstep(hair_edge + 0.05, hair_edge - 0.05, dot(NORMAL, VIEW)));
 	float r = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	EMISSION = vec3(1.0, 0.85, 0.62) * r * rim * (kind > 0.7 ? 0.4 : 1.0);
 	if (kind > 2.5) { ALBEDO = c * 0.25; EMISSION = c * glow; }

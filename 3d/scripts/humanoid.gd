@@ -282,6 +282,8 @@ func _setup_rigged(char_id: String) -> void:
 		m.set_shader_parameter("faces", load(RIGGED[char_id] + "_faces.png"))
 		var o := ShaderMaterial.new()
 		o.shader = preload("res://shaders/char_ink.gdshader")
+		o.set_shader_parameter("atlas", load(RIGGED[char_id] + "_atlas.png"))
+		o.set_shader_parameter("hair_tint", 0.2)
 		m.next_pass = o
 		_rig_mats[char_id] = m
 	for mi in vrm.find_children("*", "MeshInstance3D", true, false):
