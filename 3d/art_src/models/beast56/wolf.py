@@ -41,7 +41,7 @@ def eye(b,m):   # 目：斜めのつり目を顔の面に貼る
     poly([(17,-6),(8,-7),(-4,-5),(-14,3),(-20,12),(-6,10),(6,4),(15,-2)],'dark',0.8); poly([(11,-4),(5,-5.5),(-4,-3.5),(-10,3),(-9,6.5),(-1,5.5),(6,1.5)],'eye',1.6); poly([(2.4,-3.6),(-1.2,-2.4),(-2.6,2),(-1,4.6),(1.6,2)],'dark',2.2); poly([(-3,2),(-5.5,2),(-5,4.4),(-3,4.4)],'white',2.8); return P
 def parts():
     paint(); b=body(); v,f,n=b.mesh(3.6,0.34); uv=np.stack([(330-v[:,1])/1000,1-(479-v[:,2])/500],1); p=Part('body',v,f,'side',uv,n,1.0); P=[p]
-    def T(path,up,w,mat,g,**k): q=tuft(path,up,w,mat,**k); q.grp=g; P.append(q)
+    def T(path,up,w,mat,g,**k): q=tuft(path,up,w,mat,**{**({'ol':.35} if mat=='tuftc' else {}),**k}); q.grp=g; P.append(q)
     # たてがみ：首の軸に沿った輪
     ax=lambda t:np.array([0,np.interp(t,[0,1],[140,8]),np.interp(t,[0,.5,1],[372,330,300])])
     for i,t in enumerate(np.linspace(0,1,8)):
@@ -103,7 +103,7 @@ def parts():
     return P
 def specs():
     S={'side':{'tex':'/tmp/wolf_side.png','mul':'#5c5f92','th':0.12}}
-    for n,m in (('tuft','#5c5f92'),('tuftd','#5c5f92'),('tuftw','#5c5f92'),('tuftc','#a08088')): S[n]={'tex':'/tmp/wolf_%s.png'%n,'mul':m,'th':0.14}
+    for n,m in (('tuft','#5c5f92'),('tuftd','#5c5f92'),('tuftw','#5c5f92'),('tuftc','#c8b0ae')): S[n]={'tex':'/tmp/wolf_%s.png'%n,'mul':m,'th':0.14}
     for n,b,s in (('dark','#1d2036','#14152a'),('eye','#ffc233','#e0921e'),('white','#fffaf0','#fffaf0'),('tongue','#b8505c','#7a3348'),('earin','#e6c3b4','#a8848a'),('cr_lit','#ffe49a','#e9b650'),('cr_mid','#efb142','#c97a34'),('cr_dark','#d2693f','#9c3a3c')): S[n]={'base':b,'shade':s,'th':0.02}
     return S
 # ---------- 骨と動き（export.py が使う）

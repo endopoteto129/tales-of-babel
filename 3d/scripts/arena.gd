@@ -482,6 +482,9 @@ static func _paint_canopy(n: Node, seed: int) -> void:
 		_leaf_mat = ShaderMaterial.new()
 		_leaf_mat.shader = preload("res://shaders/leafcard.gdshader")
 		_leaf_mat.set_shader_parameter("atlas", load("res://assets/painted/leaves.png"))
+		if not Look.is_pc():   # ブラウザ版は明るい面が白く飛んで水色に見えるので、黄緑へ寄せる
+			_leaf_mat.set_shader_parameter("tint", Color(0.88, 0.86, 0.62))
+			_leaf_mat.set_shader_parameter("shade", Color(0.50, 0.58, 0.62))
 		_hide_mat = ShaderMaterial.new()
 		var hs := Shader.new()
 		hs.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled;\nvoid fragment() { discard; }\n"

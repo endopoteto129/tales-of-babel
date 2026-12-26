@@ -20,7 +20,7 @@ D=[[] for _ in range(8)]; o=0
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..')); import hairao
 fur={p.mat for p in P if getattr(p,'fur',False)}; AO=hairao.bake(P,sorted(fur|set(getattr(c,'SKIN',()))),c.AOK[0],c.AOK[1]) if fur else {}   # 毛の重なりの奥を影色へ
 for i,p in enumerate(P):   # 房の背の暗さを断面全体で使う（裏の点の暗さが表へにじまないように）。縁だけ少し暗く
-    if getattr(p,'fur',False): AO[i]=(np.clip((AO[i].reshape(-1,6)[:,2:3]-.30)/.65,0,1)+np.array([.10,.03,0,.03,.10,.10])).reshape(-1)
+    if getattr(p,'fur',False): AO[i]=(np.clip((AO[i].reshape(-1,6)[:,2:3]-.30)/.65,0,1)+np.array([.42,.08,0,.03,.12,.30])).reshape(-1)
 print('房の背の暗さ',np.percentile(np.concatenate([AO[i] for i,p in enumerate(P) if getattr(p,'fur',False)] or [np.zeros(1)]),[10,30,50,70,90]).round(2))
 for ip,p in enumerate(P):
     n=p.n if p.n is not None else normals(p.v,p.f); s=S[p.mat]; x,y,w,hh=pos[p.mat]; uv=np.clip(p.uv if p.uv is not None and 'tex' in s else np.full((len(p.v),2),.5),0,1)
