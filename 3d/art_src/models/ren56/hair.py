@@ -171,6 +171,18 @@ def softtex(path,base,shade,deep,lit,top,gap,size=(2048,1024),seed=5,tipd=0.):  
         for x0,wd,a in ((.47,.010,.5),(.83,.012,.55),(.72,.006,.35)): x=x0+rg.uniform(-.03,.03)+.03*np.sin(v*4+k+x0*9); im=mix(im,c(deep)[None,None],a*ss(wd,wd*.3,np.abs(u-x))*ss(.1,.3,v)*ss(.97,.75,v))   # 毛筋
         im=mix(im,c(shade)[None,None],tipd*ss(.52,.92,v)); im=mix(im,c(gap)[None,None],ss(.10,.0,v)*.9); im=mix(im,c(deep)[None,None],np.maximum(ss(.03,.012,u),ss(.975,.99,u))); out.append(im)
     Image.fromarray(np.clip(np.concatenate(out,1),0,255).astype('uint8')).save(path)
+def cleantex(path,base,shade,line,lit,top,tip,size=(2048,1024),seed=7,tipd=.75):
+    """房の絵を4種類。広い平らな面に、ごく薄い濃淡、細い毛筋を数本、ぎざぎざの照りをひとつ。毛先へ向かって tip の色に深まる"""
+    from PIL import Image; from scipy.ndimage import gaussian_filter1d as g1
+    c=lambda h:np.array([int(h[i:i+2],16) for i in (1,3,5)],float); W_,H_=size; w=W_//4; u,v=np.meshgrid((np.arange(w)+.5)/w,(np.arange(H_)+.5)/H_); ss=lambda a,b,x:(lambda q:q*q*(3-2*q))(np.clip((x-a)/(b-a),0,1)); rg=np.random.default_rng(seed); out=[]; mix=lambda A,B,k:A+(B-A)*k[...,None]
+    for k in range(4):
+        im=np.broadcast_to(c(base),(H_,w,3)); im=mix(im,c(shade),.55*ss(.42,.0,u+.05*np.sin(v*5+k))); im=mix(im,c(lit),.40*ss(.40,.72,u)*ss(1.0,.80,u)*ss(.9,.3,v)); im=mix(im,c(tip),tipd*ss(.45,1.,v)); im=mix(im,c(shade),.55*ss(.12,.0,v))
+        q=np.zeros(w)   # 照り：毛の束ごとに長さの違う縦の光
+        for x0 in rg.uniform(.16,.94,9): q=np.maximum(q,rg.uniform(.35,1)*np.clip(1-np.abs(np.arange(w)/w-x0)/rg.uniform(.025,.06),0,1))
+        q=g1(q,2.); m=.30+.03*np.sin(np.arange(w)/w*3+k); d=np.abs(v-m[None])/(.02+.13*q[None]); im=mix(im,c(top),.85*ss(1.05,.75,d)*ss(.12,.3,q)[None])
+        for x0,wd,a,v0,v1 in ((.24,.007,.6,.10,.96),(.50,.006,.45,.35,.99),(.66,.005,.5,.02,.55),(.82,.006,.5,.2,.9)): x=x0+rg.uniform(-.04,.04)+.02*np.sin(v*4+k+x0*9); im=mix(im,c(line),a*ss(wd,wd*.35,np.abs(u-x))*ss(v0,v0+.15,v)*ss(v1,v1-.2,v))
+        im=mix(im,c(line),.6*np.maximum(ss(.02,.006,u),ss(.982,.994,u))); out.append(im)
+    Image.fromarray(np.clip(np.concatenate(out,1),0,255).astype('uint8')).save(path)
 def at(a,z,l=1.0):   # 頭の楕円の上の点。a=真後ろ0度・横90度・正面180度、z=高さ
     r=np.radians(a); q=np.sqrt(max(.1,1-((z-C[2])/E[2])**2)); return C+np.array([E[0]*q*np.sin(r)*l,-E[1]*q*np.cos(r)*l,z-C[2]])
 FRONT=([60,130,175,215],[66,84,112,165])   # 房の根元を置いてよい一番前の角度（高さごと）。耳と顔にかからないようにする

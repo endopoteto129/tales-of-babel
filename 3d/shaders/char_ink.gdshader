@@ -14,13 +14,17 @@ instance uniform vec3 head_up : instance_index(1) = vec3(0.0, 1.0, 0.0);
 instance uniform vec3 head_fwd : instance_index(2) = vec3(0.0, 0.0, 1.0);
 uniform float face_level = 0.8;   // 上や下から見たとき、顔の丸みで目がつり上がる（たれる）ぶんを戻す割合
 // 顔の頂点を頭の上下へずらす量。rec=その高さの顔の正面からどれだけ奥へ引っ込んでいるか(m)
+uniform float face_turn = 0.0;   // 斜めから見たとき、奥の目が細くつぶれるぶんを横へ戻す割合
 vec3 level_face(vec3 v, float rec, vec3 cam) {
 	vec3 d = normalize(cam - v);
 	float up = clamp(dot(d, head_up), -0.62, 0.62);
+	vec3 rt = cross(head_up, head_fwd);
+	float tn = dot(d, rt), fw = max(dot(d, head_fwd), 0.0);
+	v -= rt * (face_turn * rec * tn * smoothstep(0.1, 0.5, fw) / max(fw, 0.6));
 	return v - head_up * (face_level * rec * up * max(dot(d, head_fwd), 0.0) / (1.0 - up * up));
 }
 void vertex() {
-	if (UV2.y > 1.5 && UV2.y < 2.5) VERTEX = level_face(VERTEX, UV2.x, (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz);
+	if (UV2.y > 1.5 && UV2.y < 2.5) VERTEX = level_face(VERTEX, (face_turn > 0.0 ? UV2.x * (1.0 - smoothstep(0.57, 0.70, UV.y)) : UV2.x), (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz);
 	skin = step(0.7, UV2.y) * step(UV2.y, 2.5);
 	hair = step(0.3, UV2.y) * step(UV2.y, 0.7) * step(0.001, hair_tint);
 	float d = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
@@ -37,7 +41,7 @@ void vertex() {
 		vec3 cam = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 		VERTEX += normalize(VERTEX - cam) * 0.003;
 	}
-	if (COLOR.a < 0.02) VERTEX = vec3(0.0, 0.5, 0.0);   // 線の要らない部品は1点につぶす
+	if (COLOR.a < 0.02 || UV2.y > 2.6 && UV2.y < 2.8) VERTEX = vec3(0.0, 0.5, 0.0);   // 線の要らない部品は1点につぶす
 }
 
 void fragment() {

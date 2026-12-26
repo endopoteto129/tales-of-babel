@@ -6,6 +6,12 @@ uniform sampler2D faces : source_color, filter_linear_mipmap_anisotropic;   // �
 uniform bool layered = false;   // 顔を層に分けて描く（瞳は白目の奥、まつげと眉は手前）
 uniform sampler2D iris_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D lash_tex : source_color, filter_linear_mipmap_anisotropic;
+uniform bool eyekit = false;      // 目を別の細かい絵から描く（白目・まつげ・瞳）。範囲は x −80..80、z 60..130
+uniform sampler2D eyew : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D eyel : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D eyei : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 iris_at = vec4(42.5, 87.5, 12.5, 16.0);   // 瞳の中心と半径（絵の単位）
+uniform vec2 gaze = vec2(0.0);    // 視線のずれ（絵の単位）
 uniform sampler2D fshade : filter_linear, repeat_disable;   // 光が正面から横へ何度回ると影になるか（0〜1で0〜180度）
 uniform float iris_depth = 4.0;   // 瞳の奥行き（絵の単位。顔の幅がおよそ160）
 uniform float lash_lift = 2.2;    // まつげの浮き
@@ -14,6 +20,7 @@ varying flat vec3 wfwd;
 varying vec3 vh;                  // 頭から見たカメラの向き（右・上・前）
 instance uniform int face_id : instance_index(0) = 0;
 uniform float rim = 0.10;
+uniform float unit = 0.000867;   // 顔の絵の1単位の長さ(m)
 uniform float eye_v = 0.52;   // 顔の絵の中の、目の高さ（0=上端）
 uniform float skin_gain = 0.70;
 uniform vec3 skin_tint = vec3(1.0, 0.94, 0.88);   // 日なたの肌が白く飛ばないよう、わずかに赤みへ寄せる
@@ -32,26 +39,48 @@ instance uniform vec3 head_up : instance_index(1) = vec3(0.0, 1.0, 0.0);
 instance uniform vec3 head_fwd : instance_index(2) = vec3(0.0, 0.0, 1.0);
 uniform float face_level = 0.8;   // 上や下から見たとき、顔の丸みで目がつり上がる（たれる）ぶんを戻す割合
 // 顔の頂点を頭の上下へずらす量。rec=その高さの顔の正面からどれだけ奥へ引っ込んでいるか(m)
+uniform float face_turn = 0.0;   // 斜めから見たとき、奥の目が細くつぶれるぶんを横へ戻す割合
 vec3 level_face(vec3 v, float rec, vec3 cam) {
 	vec3 d = normalize(cam - v);
 	float up = clamp(dot(d, head_up), -0.62, 0.62);
+	vec3 rt = cross(head_up, head_fwd);
+	float tn = dot(d, rt), fw = max(dot(d, head_fwd), 0.0);
+	v -= rt * (face_turn * rec * tn * smoothstep(0.1, 0.5, fw) / max(fw, 0.6));
 	return v - head_up * (face_level * rec * up * max(dot(d, head_fwd), 0.0) / (1.0 - up * up));
 }
 uniform vec2 nose_z = vec2(0.0);   // 絵に描いた鼻筋の線の範囲（絵の縦の割合）。0なら無し
+varying float under;       // あごの下の面で1
 varying float nose_hide;   // 線のある側（本人の右）から見るほど1。横から見ると線が帯に伸びるため消す
+vec4 eye_tex(sampler2D t, vec2 q, vec2 cell, vec2 dx, vec2 dy) {   // q=絵の単位の位置
+	vec2 e = vec2((q.x + 80.0) / 160.0, (130.0 - q.y) / 70.0);
+	if (e.x <= 0.004 || e.x >= 0.996 || e.y <= 0.004 || e.y >= 0.996) return vec4(0.0);
+	return textureGrad(t, (e + cell) / vec2(4.0, 2.0), dx, dy);
+}
 void vertex() {
 	nose_hide = 0.0;
+	under = 0.0;
 	th = UV2.x;
 	kind = UV2.y;
 	if (kind > 1.5 && kind < 2.5) {   // 顔：UV2.x には影の境目でなく奥行きの差が入っている
 		th = -0.35;
+		if (eyekit) under = smoothstep(0.002, 0.012, UV2.x) * smoothstep(0.755, 0.780, UV.y);
 		vec3 cam = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 		vec3 dv = normalize(cam - VERTEX);
 		vh = vec3(dot(dv, cross(head_up, head_fwd)), dot(dv, head_up), dot(dv, head_fwd));
-		VERTEX = level_face(VERTEX, UV2.x, cam);
+		VERTEX = level_face(VERTEX, (face_turn > 0.0 ? UV2.x * (1.0 - smoothstep(0.57, 0.70, UV.y)) : UV2.x), cam);   // あごの裏は動かさない
 		nose_hide = smoothstep(0.42, 0.68, -dot(normalize(cam - VERTEX), cross(head_up, head_fwd)));
 	}
+	if (kind > 2.6 && kind < 2.8) {   // 立体のまつげ：今の表情の組だけを出し、目の絵と同じだけ動かす
+		int want = face_id == 5 || face_id == 7 ? 0 : face_id;
+		vec3 cam = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz, dv = normalize(cam - VERTEX);
+		float u = dot(dv, head_up), k = min(u * u * 1.6, 0.34), z = UV.x;
+		float k2 = k * exp(-pow(z / 24.0, 2.0));
+		VERTEX = level_face(VERTEX, UV2.x, cam) + head_up * unit * z * (1.0 / (1.0 - k2) - 1.0);
+		if (int(round(COLOR.r * 10.0)) != want) VERTEX = vec3(0.0, 0.5, 0.0);
+		th = -0.35;
+	}
 	sh = COLOR.rgb;
+	if (kind > 2.6 && kind < 2.8) sh = vec3(1.0);
 	if (kind > 0.7 && kind < 2.5) sh = mix(sh, vec3(0.97, 0.84, 0.86), 0.5);   // 肌の影は薄く桃色寄りに。濃い橙だと日焼けして見える
 	wup = normalize((MODEL_MATRIX * vec4(head_up, 0.0)).xyz);
 	wfwd = normalize((MODEL_MATRIX * vec4(head_fwd, 0.0)).xyz);
@@ -68,12 +97,28 @@ void fragment() {
 	vec3 c;
 	if (kind > 1.5 && kind < 2.5) {
 		vec2 cell = vec2(float(face_id % 4), float(face_id / 4)), fu = clamp(UV, vec2(0.01), vec2(0.99));
-		if (layered) fu.y -= (fu.y - eye_v) * exp(-pow((fu.y - eye_v) / 0.075, 2.0)) * min(vh.y * vh.y * 1.6, 0.34);   // 上や下から見ると目が縦につぶれるので、その分だけ伸ばす
+		if (layered || eyekit) fu.y -= (fu.y - eye_v) * exp(-pow((fu.y - eye_v) / 0.075, 2.0)) * min(vh.y * vh.y * 1.6, 0.34);   // 上や下から見ると目が縦につぶれるので、その分だけ伸ばす
 		vec4 fc = texture(faces, (fu + cell) / vec2(4.0, 2.0));
 		c = fc.rgb;
 		float m = nose_hide * smoothstep(0.44, 0.45, fu.x) * smoothstep(0.545, 0.535, fu.x) * step(nose_z.x, fu.y) * step(fu.y, nose_z.y);
 		if (m > 0.0) c = mix(c, texture(faces, (vec2(0.572, fu.y) + cell) / vec2(4.0, 2.0)).rgb, m);
-		if (layered) {
+		if (eyekit) {
+			vec2 q = vec2(fu.x * 200.0 - 100.0, 260.0 - fu.y * 320.0), qx = dFdx(q), qy = dFdy(q);
+			vec2 gx = vec2(qx.x / 640.0, -qx.y / 140.0), gy = vec2(qy.x / 640.0, -qy.y / 140.0);
+			vec2 par = vec2(vh.x, vh.y * 0.35) / max(vh.z, 0.45);
+			vec4 wt = eye_tex(eyew, q, cell, gx, gy);
+			vec4 ln = eye_tex(eyel, q, cell, gx, gy);
+			float sd = q.x > 0.0 ? 1.0 : -1.0;
+			vec2 ic = vec2(sd * iris_at.x, iris_at.y) + gaze + par * vec2(mix(-0.7, 1.0, smoothstep(0.2, 0.65, vh.z)), 1.0) * iris_depth;
+			vec2 rr = iris_at.zw * (face_id == 6 ? 0.86 : 1.0), iu = vec2(q.x - ic.x, ic.y - q.y) / rr * 0.5 + 0.5;
+			vec4 ir = textureGrad(eyei, clamp(iu, vec2(0.0), vec2(1.0)), vec2(qx.x, -qx.y) / rr * 0.5, vec2(qy.x, -qy.y) / rr * 0.5);
+			vec3 e = mix(wt.rgb, ir.rgb, ir.a);
+			float ls = eye_tex(eyel, q + vec2(0.0, 3.2), cell, gx, gy).a * step(q.y, 104.0);
+			e *= mix(vec3(1.0), vec3(0.66, 0.58, 0.74), ls * 0.8);
+			float gz = smoothstep(0.03, 0.16, dot(NORMAL, VIEW));   // 横から見て輪郭の縁に細く残る、奥の目の切れ端を消す
+			c = mix(c, e, wt.a * gz);
+			c = mix(c, ln.rgb, ln.a * gz);
+		} else if (layered) {
 			vec2 par = vec2(vh.x / 200.0, -vh.y * 0.35 / 320.0) / max(vh.z, 0.45);   // 1単位の奥行きで絵がずれる量。上下は弱め、上から見ても瞳がまぶたに潜らないようにする
 			// 真横に近づくほど瞳を鼻の側へ寄せる。奥行きどおりに奥へずらすと、横顔で白目ばかりになる
 			vec4 ir = texture(iris_tex, (clamp(fu - par * vec2(mix(-0.7, 1.0, smoothstep(0.2, 0.65, vh.z)), 1.0) * iris_depth, vec2(0.01), vec2(0.99)) + cell) / vec2(4.0, 2.0));
@@ -84,16 +129,19 @@ void fragment() {
 			c *= mix(vec3(1.0), vec3(0.70, 0.62, 0.74), ls * fc.a);
 			c = mix(c, la.rgb, la.a);
 		}
-	} else c = texture(atlas, UV).rgb;
+	} else if (kind > 2.6 && kind < 2.8) c = mix(vec3(0.024, 0.006, 0.009), vec3(0.26, 0.032, 0.04), UV.y);
+	else c = texture(atlas, UV).rgb;
 	ALBEDO = kind > 0.7 ? pow(c, vec3(1.35)) * skin_tint * skin_gain : c * (kind > 0.3 ? hair_gain * kind * 2.0 : cloth_gain);
 	if (kind > 0.7 && kind < 2.5) ALBEDO *= mix(vec3(1.0), vec3(0.98, 0.84, 0.82), pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.8) * 0.8);   // 肌は輪郭へ向かって、やわらかく赤みを増す
+	if (kind > 1.5 && kind < 2.5) ALBEDO *= mix(vec3(1.0), vec3(0.93, 0.74, 0.70), under);   // あごの裏は一段濃い肌色
 	ROUGHNESS = nd < 0.99 ? 0.97 : 1.0;   // 透かしている間は仕上げの輪郭線を引かない（網目の縁が全部黒くなるため）
 	SPECULAR = 0.0;
 	// 髪：丸みの縁へ向かう面を一段濃くして、房のかたまりが平らに見えないようにする
 	if (kind > 0.3 && kind < 0.7) ALBEDO *= mix(vec3(1.0), mix(sh, vec3(1.0), 0.35), smoothstep(hair_edge + 0.05, hair_edge - 0.05, dot(NORMAL, VIEW)));
 	float r = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	EMISSION = (kind > 0.3 && kind < 0.7 ? hair_rim : vec3(1.0, 0.85, 0.62)) * r * rim * (kind > 0.7 ? 0.4 : 1.0);   // 髪の縁は設定画どおり金色に光らせる
-	if (kind > 2.5) { ALBEDO = c * 0.25; EMISSION = c * glow; }
+	if (kind > 2.6 && kind < 2.8) { ALBEDO = c * 0.7; EMISSION = vec3(0.0); }
+	else if (kind > 2.5) { ALBEDO = c * 0.25; EMISSION = c * glow; }
 }
 
 void light() {
@@ -108,7 +156,7 @@ void light() {
 	vec3 lc = kind > 0.7 ? mix(LIGHT_COLOR, vec3(dot(LIGHT_COLOR, vec3(0.3, 0.59, 0.11))), 0.5) : LIGHT_COLOR;
 	float soft = kind > 0.7 && kind < 2.5 ? 0.07 : 0.025;   // 肌の影の境目は少しぼかす
 	float lit = smoothstep(th - soft, th + soft, ndl) * at;
-	if (layered && kind > 1.5 && kind < 2.5) {   // 顔の影は面の向きでなく影の地図で決める
+	if ((layered || eyekit) && kind > 1.5 && kind < 2.5) {   // 顔の影は面の向きでなく影の地図で決める
 		vec3 l = (inverse(VIEW_MATRIX) * vec4(LIGHT, 0.0)).xyz;
 		vec3 r = normalize(cross(wup, wfwd));
 		float lx = dot(l, r), a = atan(abs(lx), dot(l, wfwd)) / PI;   // 0=正面 1=真後ろ

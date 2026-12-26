@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bp8kx6nqlx5yd"
-path="res://.godot/imported/nine56_iris.png-3e326f93f1356fd3a0733020f85dd687.ctex"
+uid="uid://bo2iwnc3wdmx0"
+path="res://.godot/imported/nine56_eyew.png-e54f76561b62729fb42db9b4d74cbf71.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/models/nine56_iris.png"
-dest_files=["res://.godot/imported/nine56_iris.png-3e326f93f1356fd3a0733020f85dd687.ctex"]
+source_file="res://assets/models/nine56_eyew.png"
+dest_files=["res://.godot/imported/nine56_eyew.png-e54f76561b62729fb42db9b4d74cbf71.ctex"]
 
 [params]
 
@@ -37,4 +37,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

@@ -292,16 +292,29 @@ func _setup_rigged(char_id: String) -> void:
 			m.set_shader_parameter("iris_tex", load(RIGGED[char_id] + "_iris.png"))
 			m.set_shader_parameter("lash_tex", load(RIGGED[char_id] + "_lash.png"))
 			m.set_shader_parameter("fshade", load(RIGGED[char_id] + "_fshade.png"))
+		var kit := ResourceLoader.exists(RIGGED[char_id] + "_eyei.png")   # 目だけ別の細かい絵
+		if kit:
+			m.set_shader_parameter("eyekit", true)
+			m.set_shader_parameter("skin_tint", Vector3(1.0, 0.92, 0.885))
+			m.set_shader_parameter("eye_v", EYE_V.get(char_id, 0.52))
+			m.set_shader_parameter("fshade", load(RIGGED[char_id] + "_fshade.png"))
+			for k: String in ["eyew", "eyel", "eyei"]:
+				m.set_shader_parameter(k, load(RIGGED[char_id] + "_" + k + ".png"))
 		var o := ShaderMaterial.new()
 		o.shader = preload("res://shaders/char_ink.gdshader")
 		o.set_shader_parameter("atlas", load(RIGGED[char_id] + "_atlas.png"))
 		o.set_shader_parameter("hair_tint", 0.2)
 		m.next_pass = o
-		if ResourceLoader.exists(RIGGED[char_id] + "_lash.png"):
+		if kit:
+			m.set_shader_parameter("face_turn", 0.4)
+			o.set_shader_parameter("face_turn", 0.4)
+		if kit or ResourceLoader.exists(RIGGED[char_id] + "_lash.png"):
 			var br := ShaderMaterial.new()
 			br.shader = preload("res://shaders/char_brow.gdshader")
 			br.set_shader_parameter("eye_v", EYE_V.get(char_id, 0.52))
-			br.set_shader_parameter("lash_tex", load(RIGGED[char_id] + "_lash.png"))
+			br.set_shader_parameter("eyekit", kit)
+			br.set_shader_parameter("face_turn", 0.4 if kit else 0.0)
+			br.set_shader_parameter("lash_tex", load(RIGGED[char_id] + ("_eyel.png" if kit else "_lash.png")))
 			o.next_pass = br
 		_rig_mats[char_id] = m
 	for mi in vrm.find_children("*", "MeshInstance3D", true, false):

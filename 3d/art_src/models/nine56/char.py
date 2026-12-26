@@ -1,11 +1,12 @@
 # ナイン：rig.py と test.py に渡す設定
 import os,sys; _d=os.path.dirname(os.path.abspath(__file__)); sys.path+=[p for p in (_d+'/../ren56',_d+'/../sona56') if p not in sys.path]
 import numpy as np, nhead, nwear, face
-KINDS={'hair':.68,'haircap':.68}; KH=.51; HO=np.array([0,-12,675.]); SC=0.00170; NAME='nine'; HAND=nwear.HAND; THIN=('sk_','bow','frneck','sailor')
+KINDS={'hair':.68,'haircap':.68,'lash':2.7}; KH=.51; HO=np.array([0,-12,675.]); SC=0.00170; NAME='nine'; HAND=nwear.HAND; THIN=('sk_','bow','frneck','sailor')
 SZ={'face':(1024,1024),'hair':(1024,512),'haircap':(1024,512),'sk_over':(2400,600),'sk_under':(1000,250),'sk_frill':(1000,125),'vest':(700,525),'sailor':(800,400),'blouse':(700,700)}
 Z=dict(head=(656,676,.3),spine=(530,565,600),knee=(228,292),hip=(400,440),ankle=(38,66),toe=(18,46,30,56),collar=(648,672))
-FACE=dict(id='nine',skin='#fdd6ba',hue=105,eye=.84,at=(43,88),r=(38,50),w=30,h=26,eyes=[[(8,66),(8,162),(75,162),(74,90),(70,66)]],rest=[[(0,54),(0,78),(10,78),(10,54)],[(0,12),(0,56),(26,56),(22,14)]],soft=[((50,62,19,12),'#fba48c',.5),((0,64,8,6),'#f7ae94',.5),((1.5,69,2.6,2.2),'#fffaf2',.95),((74,96,16,40),'#f3a894',.35),((0,30,11,4),'#f0ac94',.45)])   # 絵で描いた顔：肌の色、瞳の色相、目の位置、部品がある範囲、ぼかして重ねる赤み
-def sheet(path): sys.path.append(os.path.dirname(_d)); import drawnface; drawnface.sheet(path,FACE)
+FACE=dict(id='nine',skin='#fdd6ba',rest=[[(0,54),(0,66.5),(5,66.5),(5,54)],[(0,14),(0,54),(24,54),(20,16)]],
+  soft=[((53,65,17,10),'#ff9a86',.50),((50,66,30,17),'#fcb49c',.35),((0,65,9,6),'#f7ae94',.40),((43,108,24,8),'#f3a894',.28),((43,72,24,6),'#f6a892',.22),((0,29.5,9,3),'#ee9f88',.42),((0,2,40,10),'#f3b49c',.35)])   # 顔の絵：肌の色、口と鼻のある範囲、ぼかして重ねる赤み
+def sheet(path): sys.path.append(os.path.dirname(_d)); import eyekit; eyekit.face(path,FACE,path[:-len('_faces.png')])
 def parts():
     nhead.setup(); face.draw('/tmp/ni_face.png',*face.FACES[0]); nhead.tex('/tmp/ni_hair.png'); H=nhead.build()
     for p in H: p.v=p.v*KH+HO; p.ol*=1.1

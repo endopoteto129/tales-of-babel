@@ -103,6 +103,12 @@ func _ready() -> void:
 				hs.append(h)
 			cam.fov = 32
 			_reel(hs, cam)
+		"orbit":
+			# 1人の頭を、下・水平・上から8方向ずつ撮る（--char=, 3行8列を1枚に）。DIST で距離、ROWS=-25,0,25
+			var h := Humanoid.new().setup(cid)
+			add_child(h)
+			h.rotation_degrees.y = 180.0
+			_orbit(h, cam)
 		"headreel":
 			# 動画用：1人ずつ、頭のまわりを高さを変えながら一周する（1人4秒）  --cast=ren,sona
 			var hc := "ren,nine,angie,sona,john"
@@ -248,6 +254,32 @@ func _ready() -> void:
 			cam.position = Vector3(0, 1.3, 6.8)
 			cam.look_at(Vector3(0, 0.9, 0))
 
+func _orbit(h: Humanoid, cam: Camera3D) -> void:
+	var out := OS.get_environment("ORB")
+	cam.fov = 20
+	for i in 12: await get_tree().process_frame
+	h.process_mode = Node.PROCESS_MODE_DISABLED   # 揺れとまばたきを止めて、同じ瞬間を撮る
+	var sk: Skeleton3D = h.find_children("*", "Skeleton3D", true, false)[0]
+	var y := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head"))).origin + Vector3(0, 0.1, 0)
+	var yaws := [0.0, 25.0, 45.0, 65.0, 90.0, 135.0, 180.0, -45.0]
+	if OS.has_environment("YAWS"):
+		yaws = Array(OS.get_environment("YAWS").split_floats(","))
+	var rows := [25.0, 0.0, -25.0]
+	if OS.has_environment("ROWS"):
+		rows = Array(OS.get_environment("ROWS").split_floats(","))
+	var dist := float(OS.get_environment("DIST")) if OS.has_environment("DIST") else 1.5
+	var fid := OS.get_environment("FID").split(",", false)   # 列ごとの表情の番号
+	for r in rows.size():
+		for c in yaws.size():
+			if fid.size() > c: h._face_mi.set_instance_shader_parameter("face_id", int(fid[c]))
+			var a := deg_to_rad(yaws[c]); var p := deg_to_rad(rows[r])
+			cam.position = y + Vector3(sin(a) * cos(p), sin(p), cos(a) * cos(p)) * dist
+			cam.look_at(y)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_jpg("%s/o_%d_%d.jpg" % [out, r, c], 0.95)
+	get_tree().quit()
 func _head_reel(ids: PackedStringArray, cam: Camera3D) -> void:
 	var hs := {}
 	for id in ids:   # 先に全員を立たせ、構えと揺れものが落ち着いてから1人ずつ映す
