@@ -73,6 +73,10 @@ def pouch():
     for p in P: p.ctr=c
     return P
 def SH_ball(c,r): from hairs import lathe; return lathe(np.array(c,float),(0,1,0),[(.1,-r),(r*.7,-r*.7),(r,0),(r*.7,r*.7),(.1,r)],'gold',10,.6)
+def shorts(m):   # スカートの下の短いズボン。座ったり走ったりして裾が上がっても脚の付け根を見せない
+    return tube('shorts%d'%m,[(m*33,1,436,35,38),(m*36,2,414,36,40),(m*41,1.5,392,36,39),(m*42.5,1,378,35,38),(m*43,1,374,37,40),(m*43.5,1,370,36,39)],'creamsh',24,16)
+def pelvis():
+    return tube('pelvis',[(0,0,516,44,37),(0,0,480,54,40),(0,0,445,62,42),(0,0,415,60,40),(0,0,398,40,34),(0,0,388,12,20)],'creamsh',30,18)
 def leg(m):
     return tube('leg%d'%m,[(m*36,2,410,30,34),(m*42,1,370,30,33),(m*50,0,330,28.5,29),(m*56,-1,300,24.5,26),(m*60,-6,275,23.5,25),(m*66,-14,250,23.5,25),(m*71,-19,215,25,25.5),(m*73,-21,190,21.5,22),(m*74,-21,165,19,20)],'skin',24,34)
 def boots(m):
@@ -113,8 +117,8 @@ def arm(m):
         if p.name.startswith(('hand','glove')): p.v=f(p.v-(p.n*.9 if p.name.startswith('glove') else 0)); p.mat='skin'; P.append(p)
     return P
 def build():
-    G=[('top',top()),('skirt',skirt()),('belts',belts()),('pouch',pouch())]
-    for m in (1,-1): G+=[('leg%d'%m,leg(m)),('boot%d'%m,boots(m)),('arm%d'%m,arm(m))]
+    G=[('top',top()),('skirt',skirt()),('belts',belts()+pelvis()),('pouch',pouch())]
+    for m in (1,-1): G+=[('leg%d'%m,leg(m)+shorts(m)),('boot%d'%m,boots(m)),('arm%d'%m,arm(m))]
     return [p for g,ps in G for p in SW.grp(ps,g)]
 def specs():
     t=lambda n,mul:{'tex':T+n+'.png','mul':mul,'th':.02}; M={n:t(n,'#cfaaa4') for n in ('blouse','sk_under','sk_frill','slv','slvl')}; M.update({n:t(n,'#b8705c') for n in ('vest','sailor','sk_over')}); M.update({n:t(n,'#a07a80') for n in ('boot','cuffb','foot')})

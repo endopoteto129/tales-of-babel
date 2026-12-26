@@ -429,7 +429,7 @@ func _lap_skirt(hs: Skeleton3D) -> void:
 			var out := (rest.basis * hs.get_bone_rest(b + 1).origin).normalized()   # 太ももから見た裾の向き
 			var side := (out - Vector3.UP * out.y).normalized()
 			var front := 1.0 if i < 2 else 0.65   # 上に来る房ほど、太ももの厚みぶん持ち上げる
-			hs.set_bone_pose_rotation(b, Quaternion.IDENTITY.slerp(Quaternion(out, (Vector3.UP + side * 0.2 * front).normalized()), k) * rest.basis.get_rotation_quaternion())
+			hs.set_bone_pose_rotation(b, Quaternion.IDENTITY.slerp(Quaternion(out, (Vector3.UP + side * (-0.02 if i < 2 else 0.1)).normalized()), k) * rest.basis.get_rotation_quaternion())
 			hs.set_bone_pose_position(b, rest.origin + side * 0.085 * front * k)
 
 # 二丁拳銃の射撃：元のクリップは両手で1丁を持つ構えで腕が交差するので、足腰だけ借りて両腕を前へ伸ばした動きを作る
