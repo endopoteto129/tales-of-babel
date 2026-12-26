@@ -282,9 +282,12 @@ func _pick(cid: String) -> void:
 
 # 呼んだ仲間と敵を画面に入れる。遠距離の仲間は、操作キャラの斜め前に立たせる
 func _look(e: Enemy, f: Fighter) -> void:
-	cam_e = e
-	cam_t = 1.1
-	rush_dir = Vector3.ZERO
+	# 総攻撃の途中で別の敵に仲間を呼んでも、総攻撃の画を保つ
+	var rushing: bool = cam_t > 0.0 and rush_dir != Vector3.ZERO and is_instance_valid(cam_e) and not cam_e.dead
+	if not rushing:
+		cam_e = e
+		cam_t = 1.1
+		rush_dir = Vector3.ZERO
 	var d: Vector3 = e.global_position - battle.ctrl.global_position
 	d.y = 0
 	d = d.normalized() if d.length() > 0.1 else battle.ctrl.forward()
