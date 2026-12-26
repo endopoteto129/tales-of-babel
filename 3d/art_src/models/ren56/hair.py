@@ -112,6 +112,33 @@ def blade(w,pts,th=.34,mat='hair',under='hairsh',n=24,wide=.5,root=.5,ink=(.28,.
         if (normals(V,F)*np.repeat(U_,m,0)).sum()*sg<0: F=[f[::-1] for f in F]
         gg=gf(V); o=np.repeat(own,m)[:,None]; N=unit(gg*(1-o)+(normals(V,F)*.55+np.repeat(U_,m,0)*.5*sg)*o); P=Part('lock',V,F,mt,skyuv(V),N,1.15); P.olw=np.repeat(ol,m); P.path,P.side,P.up,P.wd,P.th,P.w=p,S_,U_,wd,th,w; P.under=c5 is dn; out.append(P)
     return out
+def gl(T,w,l=1.06,O=(0,80,204),bend=0.,hook=12,curl=(.96,.985),t3=(0,.24,.5,.74),lead=.30,**k):
+    """頭の面に沿って、根元 O から毛先 T まで一続きに流れる太い房。先だけが面を離れ、鎌のように反る。[表, 裏]"""
+    T=np.array(T,float); O=np.array(O,float); dn=lambda v:unit((v-C)/E); d0,d1=dn(O),dn(T); om=np.arccos(np.clip(d0@d1,-1,1)); sd=unit(np.cross(d0,d1)); P=[]
+    for t in t3: d=(np.sin((1-t)*om)*d0+np.sin(t*om)*d1)/np.sin(om)+sd*bend*np.sin(np.pi*t); P.append(C+E*unit(d)*np.interp(t,[0,lead,1],[.95,l,l+.03]))
+    a=P[-1]*.46+T*.54; a[2]-=hook*1.25; a[0]*=curl[0]; b=P[-1]*.14+T*.86; b[2]-=hook*.95; b[0]*=curl[1]
+    return blade(w,P+[a,b,T],**{**dict(ink=(.0,.14),mass=.6,wide=.5,root=.5,tp=1.4,th=.4,n=22,ku=.5,horn=.6),**k})
+def lockuv(h,mats=('hair',),seed=2,cap=('cap',)):
+    """房ごとに locktex の絵を割り当てる。陰の側は下を向いた側。下地(cap)は溝の色になる"""
+    rv=np.random.default_rng(seed)
+    for p in h:
+        if hasattr(p,'path') and p.mat in mats and not getattr(p,'under',False):
+            n=len(p.wd); u=np.array([.01,.2,.5,.8,.99]); m=n//2
+            if p.side[m][2]>0: u=1-u
+            p.uv=np.stack([np.tile((u+rv.integers(4))/4,n),1-np.repeat(np.linspace(.035,.99,n),5)],1)
+        elif p.name in cap: p.uv=np.full((len(p.v),2),(.125,.985))
+def locktex(path,base,shade,deep,lit,top,gap,size=(2048,1024),hl=(.16,.66)):
+    """房の絵を4種類。横=房の幅（左が陰の側）、縦=根元（上）から毛先。base 地, shade 陰, deep 陰の縁と毛筋, lit 光の筋, top 光の芯, gap 根元と境目の溝"""
+    from PIL import Image,ImageDraw
+    W_,H_=size; im=Image.new('RGB',size,base); d=ImageDraw.Draw(im); w=W_//4; t=np.linspace(0,1,60)
+    for k in range(4):
+        X=lambda u,v:[(k*w+np.clip(a,0,1)*w,b*H_) for a,b in zip(u,v)]
+        def band(c,a,b,v0,v1,ph,fill): q=np.sin(np.pi*t)**.8; m=c+.03*np.sin(t*5+ph); v=v0+(v1-v0)*t; d.polygon(X(m-b*q,v)+X((m+a*q)[::-1],v[::-1]),fill=fill)
+        e=.23+.07*np.sin(t*4.5+k*1.7); d.polygon([(k*w,0)]+X(e,t)+[(k*w,H_)],fill=shade); d.polygon([(k*w,H_*.2)]+X(e*.42*np.sin(np.pi*np.clip(t*1.1,0,1))**.6,.2+.8*t)+[(k*w,H_)],fill=deep)
+        band(.62,.055,.055,*hl,k,lit); band(.64,.026,.03,hl[0]+.08,hl[1]-.22,k,top); band(.80,.008,.008,.2,.9,k+.9,deep)
+        d.rectangle([k*w,0,(k+1)*w,H_*.028],fill=gap)
+        for u0,u1 in ((0,.045),(.955,1)): d.rectangle([(k+u0)*w,0,(k+u1)*w,H_],fill=deep)
+    im.save(path)
 def at(a,z,l=1.0):   # 頭の楕円の上の点。a=真後ろ0度・横90度・正面180度、z=高さ
     r=np.radians(a); q=np.sqrt(max(.1,1-((z-C[2])/E[2])**2)); return C+np.array([E[0]*q*np.sin(r)*l,-E[1]*q*np.cos(r)*l,z-C[2]])
 FRONT=([60,130,175,215],[66,84,112,165])   # 房の根元を置いてよい一番前の角度（高さごと）。耳と顔にかからないようにする
@@ -132,11 +159,15 @@ def build():
     rj=np.random.default_rng(3); fl=lambda *a,**k: L.extend(flow(rj,*a,**{**dict(under='hairdark'),**k})); low=dict(dz=(96,62,30),da=(8,5,2),ku=.0,horn=.4,wide=.6,under=None,fall=0)
     # ---- 襟足（暗い下段）→ 後ろと横の、段ごとに跳ねる房（毛先の位置は設定画02の正面・横面のシルエット）
     fl(12,64,94,(8,32,56),38,'hairdark',hook=-14,**low); fl(34,90,112,(20,44,66),40,'hairdark',hook=-12,**low)
-    fl(66,114,122,(4,26,56),50,dz=(84,52,22),da=(40,26,12),hook=9); fl(100,138,148,(20,44,66),50,dz=(74,46,18),da=(60,38,18),hook=14)
-    fl(140,157,168,(6,32,60,86),56); fl(182,151,156,(20,48,74),56); fl(228,124,136,(46,72),50,jz=6,hook=20,fall=.3)
+    def row(z,rx,ry,l,az,w,sides=(1,-1),O=None,**k):   # つむじから毛先まで一続きの房を、下の段から順に重ねる
+        for s_ in sides:
+            for n_,a in enumerate(az):
+                r=np.radians(a+rj.uniform(-4,4)); zz=z+rj.uniform(-7,7); T=(s_*np.sin(r)*rx,-14-np.cos(r)*(ry-14),zz); o=O or (W0[0]*.5+s_*np.sin(r)*16,-6-np.cos(r)*18,242)
+                L.extend(gl(T,w*rj.uniform(.93,1.08),l+rj.uniform(-.008,.008),O=o,bend=s_*(.16 if n_%2 else -.12),hook=12,**{**dict(under='hairdark',mat='hair',kd=(0,-.5,.85),t3=(.12,.32,.55,.76)),**k}))
+    row(60,112,120,1.01,(6,32,58),60); row(100,138,148,1.04,(18,44,68),66); row(144,158,166,1.07,(4,32,60,84),70); row(188,150,154,1.10,(20,48,74),68); row(230,124,134,1.13,(42,72),58)
     A(32,W+[-4,-4,4],(-22,16,254),(-70,-30,242),(-97,-52,248),(-104,-62,266),(-90,-68,281),wide=.42)
     # ---- 本人の左の金メッシュ
-    g=dict(mat='hairgold',under=None,lift=1.13,sides=(1,),ja=3,jz=3,out=22,fall=0); fl(236,132,140,(84,58),42,**g); fl(196,152,158,(94,70),40,**g); fl(146,160,166,(92,),32,**g); fl(110,144,150,(88,),24,**{**g,'lift':1.16})
+    g=dict(sides=(1,),mat='hairgold',O=(30,30,240)); row(236,134,142,1.17,(88,62),46,**g); row(198,154,158,1.155,(98,74),46,**g); row(150,160,166,1.14,(96,),38,**g); row(112,144,150,1.13,(90,),28,**g)
     A(34,W+[4,-6,4],(54,24,252),(84,6,226),(104,-20,206),**G)
     A(20,W+[-4,-6,8],(-8,20,254),(-44,4,252),(-78,-8,238),th=.4,**G)
     # ---- 前髪。眉間に落ちる二股の束、その両脇に額の三角、目の外側に長い束
@@ -154,24 +185,9 @@ def build():
     S=[]; rg=np.random.default_rng(5)
     for i,p in enumerate(L[2:]):   # 房どうしの面が重なってちらつかないよう、高さをずらす
         k=.035 if p.mat=='hairgold' else .012*(i%3); p.v=C+(p.v-C)*(1+k); p.path=C+(p.path-C)*(1+k)
-    for p in L[2:]:   # 毛筋：太い房の上に、先細りの線
-        if p.w<36 or p.mat!='hair' or getattr(p,'under',False): continue
-        for off in (-.32,.3):
-            a=rg.integers(3,7); b=rg.integers(13,18); V=[];F=[]
-            for k,i in enumerate(range(a,b)):
-                h=.8*np.sin(np.pi*(k+.4)/(b-a)); o=off+.08*np.sin(k*.5); c=p.path[i]+p.side[i]*o*p.wd[i]+p.up[i]*(p.wd[i]*p.th*(.92-.52*abs(o))+.8); V+=[c-p.side[i]*h,c+p.side[i]*h]
-                if k: j=2*k; F.append((j-2,j-1,j+1,j))
-            V=np.array(V)
-            if (normals(V,F)*np.repeat(p.up[a:b],2,0)).sum()<0: F=[q[::-1] for q in F]
-            S.append(Part('strand',V,F,'hairline',None,None,0.0))
+    lockuv(L,('hair','hairgold'))
     import faceshade as FS
     FS.bake(L,path='/tmp/face.png',tint=(.90,.70,.62),dz=-7.)
     return L+S
 def tex(path):
-    from PIL import Image,ImageDraw
-    W_,H_=2048,1024; im=Image.new('RGB',(W_,H_),'#3a3441'); d=ImageDraw.Draw(im); rg=np.random.default_rng(3)
-    x=0; up=[];lo=[]
-    while x<W_+40:
-        w=rg.uniform(34,96); y=H_*(1-0.735); up+= [(x,y-rg.uniform(4,14)),(x+w*0.5,y-rg.uniform(20,60))]; lo+=[(x,y+rg.uniform(0,8)),(x+w*0.5,y+rg.uniform(10,70))]; x+=w
-    d.polygon(up+lo[::-1],fill='#5b474d')
-    im.save(path)
+    locktex(path,'#3a3340','#2c2534','#1c1722','#5b4a55','#7d6a74','#16121b',hl=(.18,.5)); locktex(path.replace('.png','g.png'),'#f6b94c','#dc9838','#b0702c','#ffd778','#ffeaa8','#b87a30',hl=(.12,.55))

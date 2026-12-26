@@ -4,7 +4,7 @@ import render as R, head as H, math, bpy
 from PIL import Image
 R.reset(); T=f'/tmp/cu_{ID}_{os.getpid()}_'
 if ID=='ren':
-    import hair,facetex,renhead; facetex.draw('/tmp/face.png'); hair.tex('/tmp/hair.png'); ps=renhead.head()+hair.build(); SP={'neckd':{'base':'#d08a6c','shade':'#c07c60'},'face':{'tex':'/tmp/face.png','mul':'#dea493','th':-.35},'skin':{'base':'#fbd0ac','shade':'#dc9c80'},'hair':{'tex':'/tmp/hair.png','mul':'#a9a0c0','th':.12},'hairdark':{'base':'#1d1926','shade':'#1d1926'},'hairline':{'base':'#17121f','shade':'#130e1a'},'hairgold':{'base':'#f0b24c','shade':'#b8752c','th':.12}}
+    import hair,facetex,renhead; facetex.draw('/tmp/face.png'); hair.tex('/tmp/hair.png'); ps=renhead.head()+hair.build(); SP={'neckd':{'base':'#d08a6c','shade':'#c07c60'},'face':{'tex':'/tmp/face.png','mul':'#dea493','th':-.35},'skin':{'base':'#fbd0ac','shade':'#dc9c80'},'hair':{'tex':'/tmp/hair.png','mul':'#a9a0c0','th':.12},'hairdark':{'base':'#1d1926','shade':'#1d1926'},'hairline':{'base':'#17121f','shade':'#130e1a'},'hairgold':{'tex':'/tmp/hairg.png','mul':'#c89470','th':.12}}
 elif ID=='sona':
     import hairs,face; face.draw('/tmp/face_s.png'); hairs.tex('/tmp/hair_s.png'); ps=hairs.build(); SP=hairs.SPEC
 elif ID=='angie':

@@ -2,7 +2,7 @@
 import os,sys; _d=os.path.dirname(os.path.abspath(__file__)); sys.path+=[p for p in (_d+'/../ren56',_d+'/../sona56',_d+'/../beast56') if p not in sys.path]
 import numpy as np, ahair, face, awear
 KH=1.25/2.146; HO=np.array([0,2,842.5]); SC=0.00172; NAME='angie'; HAND=awear.HAND; THIN=('coat_','ruf','redin','capelet','bowt')
-SZ={'face':(1024,1024),'hair':(512,256),'coat_lol':(900,900),'coat_lor':(900,900),'coat_upl':(800,800),'coat_upr':(800,800),'coat_back':(700,700),'capelet':(1400,700),'brim':(1600,400),'crown':(800,800),'bodice':(800,800),'collar':(700,176)}
+SZ={'face':(1024,1024),'hair':(1024,512),'coat_lol':(900,900),'coat_lor':(900,900),'coat_upl':(800,800),'coat_upr':(800,800),'coat_back':(700,700),'capelet':(1400,700),'brim':(1600,400),'crown':(800,800),'bodice':(800,800),'collar':(700,176)}
 Z=dict(head=(818,842,.3),spine=(655,690,732),knee=(288,358),hip=(560,596),ankle=(62,92),toe=(30,58,40,70),collar=(812,842))
 sheet=face.sheet
 def parts():

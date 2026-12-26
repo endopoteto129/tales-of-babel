@@ -58,11 +58,10 @@ def tail(m):
         for t in np.linspace(t0,t1,6): i=min(int(t*59),59); a=np.radians(ph+22*np.sin(t*7+ph)); P.append(ax[i]+(a1[i]*np.cos(a)+a2[i]*np.sin(a))*R(t)*r0*(1 if t<t1-.01 else .95))
         i=min(int(t1*59),59); a=np.radians(ph); o=U((a1[i]*np.cos(a)+a2[i]*np.sin(a))*[1,1,.15]); e=P[-1]; P+=[e+o*fl*.62+[0,0,-18-fl*.15],e+o*fl*1.02+[0,0,-10],e+o*fl*1.0+[0,0,up*.6]]
         A(w,[p*M for p in P],mat,g=g,gf=gf,**{**dict(th=.42,n=34,wide=.55,ku=.25,horn=.6,under='hairsh' if mat=='hair' else None),**k})
-    for ph,t1,w,fl in ((0,.60,62,34),(48,.52,60,30),(95,.66,64,34),(140,.55,58,28),(185,.62,58,24),(232,.50,56,24),(278,.64,60,30),(322,.48,58,34)): lk(ph,t1,w,fl)
-    for ph,t1,w,fl in ((20,.84,58,38),(110,.80,56,36),(200,.86,54,26),(290,.82,56,34)): lk(ph,t1,w,fl,t0=.25,r0=.86,up=26)
-    for ph,w in ((60,52),(180,48),(300,50)): lk(ph,.99,w,34,t0=.45,r0=.7,up=34)
-    for ph,t1,fl in ((10,.62,20),(130,.74,26),(250,.70,22),(70,.90,24),(320,.94,26)): lk(ph,t1,48,fl,'hairsh',r0=.55,t0=.1)
-    lk(180,.56,34,30,'hairsh',r0=1.05,t0=.12,up=22)   # 顔側にのぞく短い巻き毛
+    # 大きな巻き毛を少ない数で。芯になる長い房→外へ巻く中段→表の太い房の順に重ねる
+    for ph,t1,w,fl in ((180,.99,74,30),(60,.97,78,36),(300,.93,74,34)): lk(ph,t1,w,fl,r0=.62,up=34,wide=.62)
+    for ph,t1,w,fl in ((120,.78,66,40),(0,.80,68,42),(240,.74,64,34)): lk(ph,t1,w,fl,r0=.84,up=30,wide=.6)
+    for ph,t1,w,fl in ((30,.55,78,40),(100,.60,76,42),(168,.52,70,36),(238,.58,74,34),(310,.50,76,40)): lk(ph,t1,w,fl,r0=.98,up=28,wide=.58)
     for l in ([(104,-78,200),(116,-92,240),(150,-112,262),(188,-126,244),(204,-132,200)],[(110,-86,200),(124,-116,246),(150,-160,252),(174,-196,216),(180,-206,176)]): A(18,[np.array(p)*M for p in l],g=g,th=.7)
 def build():
     setup(); LK.clear(); cap(); f=A
@@ -77,24 +76,12 @@ def build():
         f(40,[(m*70,40,214),(m*96,12,176),(m*103,-8,146),(m*100,-30,128)],th=.2); f(34,[(m*80,44,196),(m*101,18,152),(m*104,0,128),(m*100,-16,112)],th=.2)
         tail(m)
     f(17,[(4,2,252),(18,6,286),(4,26,312),(-32,54,312),(-64,76,292),(-76,86,262)],th=.7,wide=.45)
-    h=list(LK); S_=[]; rg=np.random.default_rng(6)
-    for p in h:
-        if hasattr(p,'path') and p.mat=='hair' and not p.under and p.w>=34 and p.th>.3:
-            for off in ((rg.uniform(-.4,-.1),rg.uniform(.1,.4)) if p.w>50 else (rg.uniform(-.3,.3),)):
-                n=len(p.wd); n0=int(n*rg.uniform(.25,.4)); n1=int(n*rg.uniform(.7,.85)); V=[];Fc=[]
-                for k,i in enumerate(range(n0,n1)):
-                    hh=1.2*np.sin(np.pi*(k+.4)/(n1-n0)); c=p.path[i]+p.side[i]*off*p.wd[i]+p.up[i]*(p.wd[i]*p.th*(.95-.5*abs(off))+.9); V+=[c-p.side[i]*hh,c+p.side[i]*hh]
-                    if k: j=2*k; Fc.append((j-2,j-1,j+1,j))
-                V=np.array(V); Fc=Fc if (normals(V,Fc)*p.up[n0]).sum()>0 else [q[::-1] for q in Fc]; q=Part('strand',V,Fc,'hairline',None,None,0.); q.grp=p.grp; S_.append(q)
+    h=list(LK); S_=[]; HB.lockuv(h)
     FS.bake(h,path='/tmp/ni_face.png'); P=[H.head()]+H.ears()
     for p in P: p.grp='head'
     for m in (1,-1):
         c=np.array([m*116,-66,198.]); n=(m*.72,.66,.12); P+=flower(c+U(np.array(n))*14,n,30); M=lambda l:[(m*x,y,z) for x,y,z in l]
         P+=bow(c,n,[(M([(0,0,0),(-2,6,24),(-4,4,46)]),[12,28,8]),(M([(0,2,-6),(26,-4,-32),(46,-14,-54)]),[14,46,58]),(M([(0,2,-6),(14,2,-70),(22,-4,-140)]),[16,34,46]),(M([(0,-6,-6),(-8,-20,-60),(-6,-28,-120)]),[14,28,36])])
     return P+h+S_
-def tex(path):
-    from PIL import Image,ImageDraw
-    W_,H_=2048,1024; im=Image.new('RGB',(W_,H_),'#fdbf52'); d=ImageDraw.Draw(im); rg=np.random.default_rng(8); x=0
-    while x<W_: w=rg.uniform(10,26); y=H_*.345+rg.uniform(-10,10); h=rg.uniform(16,42); d.polygon([(x,y),(x+w*.5,y-h),(x+w,y),(x+w*.5,y+h)],fill='#ffe3a0'); x+=w+rg.uniform(4,30)
-    im.save(path)
-SPEC={'neckd':{'base':'#c47a62','shade':'#b86a54'},'hair':{'tex':'/tmp/ni_hair.png','mul':'#a87a58','th':.10},'hairsh':{'base':'#6b3f38','shade':'#4a2a2c','th':.1},'hairdark':{'base':'#5c3632','shade':'#43272a','th':.1},'hairline':{'base':'#b87c34','shade':'#855428'},'face':{'tex':'/tmp/ni_face.png','mul':'#e2a88f','th':-0.35},'skin':{'base':'#fdd6ba','shade':'#cf8d76','th':.02},'petal':{'base':'#fff8ea','shade':'#e0c8bc','th':.02},'yolk':{'base':'#fdb52c','shade':'#c97e24','th':.02},'org':{'base':'#f05a1c','shade':'#a83420','th':.02}}
+def tex(path): HB.locktex(path,'#f9c556','#e2a03c','#bb7430','#ffe08c','#fff0b8','#c98a38',hl=(.12,.5))
+SPEC={'neckd':{'base':'#c47a62','shade':'#b86a54'},'hair':{'tex':'/tmp/ni_hair.png','mul':'#c89a74','th':.10},'hairsh':{'base':'#c27c30','shade':'#8c5428','th':.1},'hairdark':{'base':'#d6963a','shade':'#a86a30','th':.1},'hairline':{'base':'#b87c34','shade':'#855428'},'face':{'tex':'/tmp/ni_face.png','mul':'#e2a88f','th':-0.35},'skin':{'base':'#fdd6ba','shade':'#cf8d76','th':.02},'petal':{'base':'#fff8ea','shade':'#e0c8bc','th':.02},'yolk':{'base':'#fdb52c','shade':'#c97e24','th':.02},'org':{'base':'#f05a1c','shade':'#a83420','th':.02}}

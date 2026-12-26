@@ -2,7 +2,7 @@
 import os,sys; _d=os.path.dirname(os.path.abspath(__file__)); sys.path+=[p for p in (_d+'/../ren56',_d+'/../sona56') if p not in sys.path]
 import numpy as np, jhead, jwear
 KINDS={'hair':.62}; KH=1/2.85; HO=np.array([0,6,767.]); SC=0.00216; NAME='john'; HAND=jwear.HAND; THIN=('red_',)
-SZ={'face':(1024,1024),'hair':(512,256),'vest':(1600,800),'shirt':(700,700),'collar':(900,225),'collarin':(900,225),'pants1':(800,800),'pants-1':(800,800),'plate1':(700,525),'plate-1':(700,525),'red_a':(800,800),'red_b':(700,700),'boot':(500,500),'foot':(400,800)}
+SZ={'face':(1024,1024),'hair':(1024,512),'vest':(1600,800),'shirt':(700,700),'collar':(900,225),'collarin':(900,225),'pants1':(800,800),'pants-1':(800,800),'plate1':(700,525),'plate-1':(700,525),'red_a':(800,800),'red_b':(700,700),'boot':(500,500),'foot':(400,800)}
 Z=dict(head=(752,772,.3),spine=(540,598,655),knee=(212,280),hip=(455,498),ankle=(48,80),toe=(22,52,40,70),collar=(740,768))
 sheet=jhead.sheet
 def parts():

@@ -1,7 +1,7 @@
 # レン：rig.py に渡す人物ごとの設定（部品、関節、揺れる布、重み、材質）
 import numpy as np, head as H, hair, facetex, renhead, body
 SC=0.00184; HAND=body.HAND; THIN=('cape_','coat_skirt','lining'); NAME='ren'
-SZ={'skirt':(1536,1536),'coatup':(2048,1024),'capef':(1000,1700),'capeb':(1000,1700),'capef2':(500,1000),'capes':(1000,500),'collar':(1000,250),'collarin':(1000,250),'face':(1024,1024),'hair':(1024,512)}
+SZ={'skirt':(1536,1536),'coatup':(2048,1024),'capef':(1000,1700),'capeb':(1000,1700),'capef2':(500,1000),'capes':(1000,500),'collar':(1000,250),'collarin':(1000,250),'face':(1024,1024),'hair':(1024,512),'hairgold':(1024,512)}
 Z=dict(head=(792,812,0.3),spine=(638,678,716),knee=(290,360),hip=(575,605),ankle=(62,92),toe=(36,64,40,70),collar=(785,812))
 sheet=facetex.sheet
 def edge(z): return np.interp(z,[600,642,700,740,765,785],[0.36,0.44,0.52,0.52,0.50,0.62])
@@ -52,4 +52,4 @@ class Cap:   # body.mats の定義をそのまま読み取る
     def toon(s,n,spec,l): return spec
 def specs(game=False):
     S=body.mats(Cap(),None); S['neckd']={'base':'#d08a6c','shade':'#c07c60'}; S['face']={'tex':'/tmp/face.png','mul':'#dea493','th':-0.05}; S['hair']={'tex':'/tmp/hair.png','mul':'#a9a0c0','th':0.12}
-    S['hairgold']={'base':'#f0b24c','shade':'#b8752c','th':0.12}; S['hairdark']={'base':'#1d1926','shade':'#1d1926'}; S['hairline']={'base':'#17121f','shade':'#130e1a'}; return S
+    S['hairgold']={'tex':'/tmp/hairg.png','mul':'#c89470','th':0.12}; S['hairdark']={'base':'#1d1926','shade':'#1d1926'}; S['hairline']={'base':'#17121f','shade':'#130e1a'}; return S
