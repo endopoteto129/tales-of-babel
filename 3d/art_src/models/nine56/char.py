@@ -40,7 +40,7 @@ def specs(game=False):
     S={**nwear.specs(),**nhead.SPEC}
     if game:
         from PIL import Image
-        k=(1.06,1.05,1.0); up=lambda h:'#'+''.join('%02x'%min(255,round(int(h[i:i+2],16)*1.35)) for i in (1,3,5)); im=Image.open('/tmp/ni_hair.png').split(); Image.merge('RGB',[q.point(lambda v,g=g:min(255,round(v*g))) for q,g in zip(im,k)]).save('/tmp/ni_hairg.png')
+        k=(1.06,.985,.96); up=lambda h:'#'+''.join('%02x'%min(255,round(int(h[i:i+2],16)*1.35)) for i in (1,3,5)); im=Image.open('/tmp/ni_hair.png').split(); Image.merge('RGB',[q.point(lambda v,g=g:min(255,round(v*g))) for q,g in zip(im,k)]).save('/tmp/ni_hairg.png')
         im=Image.open('/tmp/ni_cap.png').split(); Image.merge('RGB',[q.point(lambda v,g=g:min(255,round(v*g))) for q,g in zip(im,k)]).save('/tmp/ni_capg.png'); S['haircap']=dict(S['haircap'],tex='/tmp/ni_capg.png')
         S['hair']=dict(S['hair'],tex='/tmp/ni_hairg.png'); S.update({k:dict(S[k],base=up(S[k]['base']),shade=up(S[k]['shade'])) for k in ('hairdark','hairline')})
     return S
