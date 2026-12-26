@@ -17,6 +17,7 @@ uniform sampler2D uv_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform float use_uv = 0.0;
 uniform vec2 uv_scale = vec2(1.0);
 uniform float uv_contrast = 1.0;   // 遠くの壁が霞で平たく見えないよう、絵の明暗を強める
+uniform vec3 stone_gain = vec3(1.0);
 uniform float facet = 0.0;         // 1=岩：面ごとに平らな色（上面は明るいクリーム、側面は砂色、下は暗い紫）と苔
 varying vec3 tp_pos;
 varying vec3 tp_nrm;
@@ -49,7 +50,7 @@ void fragment() {
 		c = mix(vec3(0.13, 0.10, 0.13), c, smoothstep(0.30, 0.38, t2.r));   // 大きな割れ目だけ残す
 		float moss = up + (t.g - 0.6) * 0.5 + (t2.g - 0.6) * 0.7;
 		c = mix(c, vec3(0.26, 0.31, 0.09), smoothstep(0.64, 0.67, moss));
-		ALBEDO = c;
+		ALBEDO = c * stone_gain;
 	}
 	if (use_uv > 0.0) {
 		vec3 ut = pow(texture(uv_tex, UV * uv_scale).rgb, vec3(uv_contrast));

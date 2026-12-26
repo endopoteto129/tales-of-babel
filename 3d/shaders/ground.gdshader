@@ -17,6 +17,7 @@ uniform sampler2D grass_tex : source_color, filter_linear_mipmap_anisotropic, re
 uniform sampler2D path_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float use_paint = 0.0;
+uniform vec3 stone_gain = vec3(1.0); // ブラウザ版は露出が違うので、石の色だけ明るくして合わせる
 uniform float flags = 1.0;      // 道に残る敷石の多さ（0で土だけ）
 uniform float trail_half = 56.0;
 // 岩肌になる斜面の向き（上向き成分）。フィールドの谷は草の斜面にしたいので低めにする
@@ -110,7 +111,7 @@ void fragment() {
 		vec3 side = vec3(0.27, 0.19, 0.15);
 		// 目地：ところどころ草が生え、残りは土
 		vec3 joint = mix(vec3(0.17, 0.12, 0.11), g * 0.6, step(0.52, noise(wpos.xz * 0.9 + 13.0)));
-		vec3 st = mix(mix(joint, side, gap2), sc, top);
+		vec3 st = mix(mix(joint, side, gap2), sc, top) * stone_gain;
 		dirt = mix(dirt, st, stone);
 		// 縁の草：土の上に草の面がくっきり食い込む
 		float over = pathv + (noise(wpos.xz * 1.1) - 0.5) * 0.35 + (noise(wpos.xz * 5.0) - 0.5) * 0.18;
@@ -125,11 +126,12 @@ void fragment() {
 		vec2 e = vec2(0.75, 0.5) - abs(f) + (noise(wpos.xz * 4.0) - 0.5) * 0.08;
 		float gap = min(e.x, e.y);
 		float have = step(0.14, hash(id + 31.0)) * smoothstep(0.02, 0.05, gap);
-		vec3 slab = vec3(0.43, 0.35, 0.25) * (0.78 + 0.34 * hash(id)) * (0.86 + 0.28 * mott);
+		vec3 slab = mix(vec3(0.40, 0.31, 0.22), vec3(0.56, 0.43, 0.27), hash(id)) * stone_gain;
+		slab *= mix(0.86, 1.0, step(0.42, noise(wpos.xz * vec2(1.3, 2.6) + id * 3.0)));   // 平らな影の面
 		// ひび：石ごとに向きの違う細い線
 		float ck = abs(dot(f, vec2(cos(hash(id + 3.0) * 6.28), sin(hash(id + 3.0) * 6.28))) + (noise(wpos.xz * 3.0) - 0.5) * 0.5);
 		slab *= 1.0 - 0.35 * step(hash(id + 17.0), 0.4) * (1.0 - smoothstep(0.012, 0.03, ck));
-		slab = mix(slab, slab * vec3(0.72, 0.84, 0.6), smoothstep(0.6, 0.85, noise(wpos.xz * 0.5 + 9.0)) * 0.7);   // 苔
+		slab = mix(slab, slab * vec3(0.72, 0.84, 0.6), step(0.66, noise(wpos.xz * 0.5 + 9.0) + (noise(wpos.xz * 3.0) - 0.5) * 0.25) * 0.7);   // 苔
 		slab *= mix(1.16, 1.0, smoothstep(0.05, 0.11, gap));    // 角の明るい縁
 		dirt = mix(dirt * 0.62, slab, have);
 	}
