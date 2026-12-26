@@ -122,6 +122,7 @@ func begin() -> void:
 		f.ui.get_child(0).get_node(nm).visible = false
 	RenderingServer.global_shader_parameter_set("hero_pos", Vector3(0, -999, 0))
 	_on = true
+	get_tree().call_group("banner", "queue_free")
 	for g in f.symbols:   # 遠くの敵の群れは、場面の間だけ隠す
 		var gn: Node3D = f.symbols[g].node
 		if is_instance_valid(gn) and gn.visible:
@@ -404,10 +405,10 @@ func rescue() -> void:
 	Game.sfx("impact_big", -8)
 	await wait(0.45)
 	# 4. 宙づりのナイン
-	nine.act("hurt", null, 0.15)
+	nine.act("surprise", null, 0.15)
 	var held: Vector3 = nine.global_position
 	nine.rotation.y = PI * 0.93
-	cut(held + Vector3(-0.7, 0.5, 1.75), held + Vector3(0.08, 1.02, 0), 38.0, 0.1, 2.0)
+	cut(held + Vector3(-1.15, 0.55, 1.25), held + Vector3(0.05, 1.04, 0), 38.0, 0.08, 2.0)
 	await say("nine", "きゃああっ！？", 2.0)
 	# 5. ポッツの警告。奥でレンの目が変わる
 	ren.act("angry", nine, 0.0, 0.05, 0.1)
@@ -469,7 +470,7 @@ func rescue() -> void:
 	await veil(0.0, 0.6)
 	await wait(0.5)
 	# 9. ひざをついて、目の高さで問いかける
-	on(ren, -58.0, 1.35, 0.06, 32.0, 0.12)
+	on(ren, -58.0, 1.5, 0.06, 34.0, -0.3)
 	await wait(0.4)
 	await say("ren", "……怪我は。")
 	on(nine, 40.0, 1.2, -0.04, 32.0, -0.1)
@@ -500,13 +501,14 @@ func rescue() -> void:
 	hop(nine)
 	await say("nine", "レッドマンだよ！　ナインのレッドマン！", 2.0)
 	nine.gest("front")
-	nine.global_position = P + Vector3(0.42, 0, 0.08)
-	ren.act("smirk", nine)
+	nine.global_position = P + Vector3(0.24, 0, 0.0)
+	ren.rotation.y += 0.7   # 右肩を前へ出して、手を届かせる
+	ren.act("smirk", nine, 0.0, 0.0, 0.34)
 	nine.act("smile", ren, 0.06, 0.05)
-	ren.gest("point", nine.head_at() + Vector3(0.0, 0.13, 0.02), "Right")
-	on(nine, 48.0, 1.7, 0.12, 36.0, -0.16, 0.05, -0.12)
+	ren.gest("pat", nine.head_at() + Vector3(0.03, 0.135, 0.0), "Right")
+	on(nine, -62.0, 1.75, 0.05, 36.0, 0.2, 0.05, -0.12)
 	await wait(1.0)
-	f._banner("称号「ナインのレッドマン」を手に入れた")
+	f._banner("称号「ナインのレッドマン」を手に入れた", 400.0)
 	await wait(2.2)
 	await _lift(bp)
 
@@ -515,7 +517,7 @@ func _lift(bp: Vector3) -> void:
 	var lift := MeshInstance3D.new()
 	var cm := CylinderMesh.new(); cm.top_radius = 2.6; cm.bottom_radius = 2.6; cm.height = 60.0; cm.cap_top = false; cm.cap_bottom = false
 	lift.mesh = cm
-	lift.material_override = Toon.add_mat(Color(0.55, 0.8, 1.15), 6, 0.45)
+	lift.material_override = Toon.add_mat(Color(0.4, 0.68, 1.1), 6, 0.3)
 	lift.position = bp + Vector3(0, 90, 0)
 	f.add_child(lift)
 	ren.gest("")

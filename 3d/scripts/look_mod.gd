@@ -77,6 +77,10 @@ func _hand(sk: Skeleton3D, s: String, h: Dictionary, w: float) -> void:
 	_aim(sk, s + "UpperArm", e - a, elbow - a)
 	e = _pos(sk, s + "LowerArm")
 	_aim(sk, s + "LowerArm", _pos(sk, s + "Hand") - e, a + dir * d - e)
+	if h.has("palm"):   # 頭に置く手：手のひらを寝かせ、指を先へ伸ばす
+		var pd := Vector3(dir.x, 0.0, dir.z).normalized() + Vector3(0, float(h.palm), 0)
+		var fd := _pos(sk, s + "MiddleProximal") - _pos(sk, s + "Hand")
+		_aim(sk, s + "Hand", fd, fd.lerp(pd.normalized() * fd.length(), w))
 	if h.has("at"):   # 差し出す手は、握りこぶしを開く
 		for fg: String in ["Thumb", "Index", "Middle", "Ring", "Little"]:
 			for j: String in ["Metacarpal", "Proximal", "Intermediate", "Distal"]:
@@ -95,6 +99,8 @@ func _turn(sk: Skeleton3D, bn: String, q: Quaternion) -> void:
 
 func _process_modification() -> void:
 	var sk := get_skeleton()
+	if sk == null or not sk.is_inside_tree():   # 場面の切り替え中
+		return
 	var dt := get_process_delta_time()
 	var k := 1.0 - exp(-dt * speed)
 	_legs = lerpf(_legs, legs_in * stand_w, 1.0 - exp(-dt * 9.0))

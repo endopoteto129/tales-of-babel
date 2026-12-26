@@ -1131,8 +1131,9 @@ func _ui() -> void:
 	skit_box.add_child(skit_text)
 
 # 場所の名前など：明朝の大きな題字の下を、紅の線が走る
-func _banner(text: String) -> void:
+func _banner(text: String, low := 0.0) -> void:
 	var box := Control.new()
+	box.add_to_group("banner")
 	box.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	box.modulate.a = 0.0
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1145,11 +1146,11 @@ func _banner(text: String) -> void:
 		s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(s)
 	var l := UiKit.use(_lbl(big, 68 if parts.size() == 2 else 38, UiKit.CREAM, 8), UiKit.title_font())
-	l.position = Vector2(-500, 146); l.custom_minimum_size = Vector2(1000, 0)
+	l.position = Vector2(-500, 146 + low); l.custom_minimum_size = Vector2(1000, 0)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(l)
 	var r := UiKit.rule(460.0, 4.0)
-	r.position = Vector2(-230, 252 if parts.size() == 2 else 206); r.scale.x = 0.0
+	r.position = Vector2(-230, 252 if parts.size() == 2 else 206 + low); r.scale.x = 0.0
 	box.add_child(r)
 	var tw := box.create_tween()
 	tw.tween_property(box, "modulate:a", 1.0, 0.4)

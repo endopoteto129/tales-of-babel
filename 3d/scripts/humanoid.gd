@@ -506,9 +506,12 @@ func gest(g: String, at := Vector3.INF, side := "") -> void:
 		return
 	if g == "":
 		_look.hands = {"Left": null, "Right": null}
-	elif g in ["point", "reach"]:
+	elif g in ["point", "reach", "pat"]:
 		_look.hands = {"Left": null, "Right": null}
 		_look.hands[side if side != "" else "Right"] = {"at": at, "reach": 0.97 if g == "point" else 0.86, "el": Vector3(0.4, -1.0, -0.2)}
+		if g == "pat":
+			_look.hands[side if side != "" else "Right"].palm = -0.25
+			_look.hands[side if side != "" else "Right"].el = Vector3(1.0, -0.35, 0.1)
 	elif side != "":
 		_look.hands = {"Left": null, "Right": null}
 		_look.hands[side] = GEST[g]
