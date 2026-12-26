@@ -423,13 +423,12 @@ func refresh() -> void:
 		var ready: bool = f.boost >= 100.0 and not f.dead and f != battle.ctrl
 		var is_next: bool = f == battle._next_alive(battle.ctrl) and f != battle.ctrl
 		p.ready.visible = is_next and not prompt_lbl.visible and not link_on and not battle.finished
-		p.ready.text = "交代OK" if ready else ""
+		p.ready.text = ""   # 交代できる合図は、番号がキャラの色で脈打つことだけで伝える
 		p.ready.modulate.a = 0.6 + 0.4 * sin(battle.elapsed * 8.0)
 		var pulse: float = 0.5 + 0.5 * sin(battle.elapsed * 9.0)
 		p.key.scale = Vector2.ONE * (1.0 + (0.45 * pulse if ready else 0.0))
-		p.key.add_theme_color_override("font_color", f.data.color.lerp(Color.WHITE, 0.3) if ready else Color(1, 1, 1, 0.55))
-		# 交代攻撃OKのときは枠全体がキャラ色に脈打つ
-		p.name.add_theme_color_override("font_color", f.data.color.lerp(Color.WHITE, 0.5 - 0.3 * pulse) if ready else Color.WHITE)
+		p.key.add_theme_color_override("font_color", f.data.color.lerp(Color.WHITE, 0.3) if ready else Color(1, 1, 1, 0.75))
+		p.name.add_theme_color_override("font_color", Color.WHITE)
 		p.ag.max_value = max(f.ag_max(), 1.0)
 		p.ag.value = f.ag
 		if ready and not p.was_ready:
@@ -442,7 +441,7 @@ func refresh() -> void:
 		p.name.text = f.disp_name
 		# 残り3割を切ったら深紅にして、色だけで危険が分かるように
 		(p.hp.get_theme_stylebox("fill") as StyleBoxFlat).bg_color = C_CRIMSON.lightened(0.15) if p.hp.value < p.hp.max_value * 0.3 else C_CREAM
-		p.panel.modulate.a = (1.0 if sel else 0.78) * (1.0 if not f.dead else 0.6)
+		p.panel.modulate.a = (1.0 if sel else 0.92) * (1.0 if not f.dead else 0.6)
 	var c: Fighter = battle.ctrl
 	var cm: int = int(c.ag_max())
 	for k in 3:
