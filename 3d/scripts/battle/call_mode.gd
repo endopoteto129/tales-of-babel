@@ -229,6 +229,7 @@ func _open() -> void:
 		return
 	open = true
 	open_t = OPEN_T
+	battle.hud.strike_name_off()
 	battle.ctrl.buffer = ""
 	# 合図が出ている時は、選ぶ間だけ時間をほとんど止める
 	HitFeel.slow_mo(0.12 if signal_enemy() else 0.45, OPEN_T)
@@ -343,7 +344,7 @@ func _gather(e: Enemy) -> void:
 		a.ag = a.ag_max()
 		Fx.burst(a.center(), a.data.color, 1.0, 0.2)
 	cam_e = e
-	cam_t = 2.6
+	cam_t = 5.0   # 倒れている間は操作キャラの後ろから見る。右スティックを触ったら任せる
 
 # ギリギリで避けた：仲間の誰か1人がランダムで反撃に入る（同じ人は続けて出ない）
 func on_just(e: Enemy) -> void:
