@@ -169,6 +169,10 @@ func spine_push(p: Vector3, r: float) -> Vector3:
 
 func _start_attack(a: Dictionary, chained := false) -> void:
 	atk_cur = a
+	# 仲間コール：合図の出る大技は、読んで呼べるだけの間をとる
+	if battle.calls and a.has("call"):
+		atk_cur = a.duplicate()
+		atk_cur.windup = float(a.windup) * 1.35 + 0.2
 	state = "windup"
 	st_t = 0.0
 	cools[a.id] = float(a.cool)
@@ -405,8 +409,10 @@ func on_hit(dmg: int, kb: Vector3, launch: float, cls: String, brk := 0.0) -> vo
 	else:
 		var weight := 1.0 if kind != "beast" else 0.15
 		vel = kb * 3.0 * weight
-		# 試作のバトンコンボ：攻撃の予兆に入った敵は、殴っても止まらない（避けるか、交代攻撃で返す）
-		if battle.baton_on and state in ["windup", "active"]:
+		# 仲間コール：予兆に入った敵は、殴っても止まらない（避けるか、仲間に止めてもらう）
+		# 大きな敵は倒れるまでひるまない。小さな敵も、殴られ続けると踏みとどまって反撃に出る（一方的に殴れない）
+		var firm: bool = kind in ["golem", "beast"] or combo_taken >= 14
+		if battle.calls and down <= 0.0 and armor_broken <= 0.0 and (firm or state in ["windup", "active"]):
 			vel *= 0.2
 			if hp <= 0:
 				die()

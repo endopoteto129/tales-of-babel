@@ -4,7 +4,7 @@ extends Control
 
 const ITEMS := [
 	["物語を始める", "第1層「塔の草原」を探索。レン1人で、ガイドつきの戦闘から", "res://scenes/field.tscn"],
-	["バトル体験版", "仲間4人を R1 でどんどん交代しながら戦う（AG 3段・3連戦）", "res://scenes/battle.tscn"],
+	["バトル体験版", "敵の合図を見て、L1 で仲間を呼ぶ。避けて二人技（3連戦）", "res://scenes/battle.tscn"],
 ]
 var sel := 0
 var cards: Array = []
