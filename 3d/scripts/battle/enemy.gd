@@ -165,7 +165,7 @@ func spine_push(p: Vector3, r: float) -> Vector3:
 	var side := f.cross(Vector3.UP)
 	side *= 1.0 if off.dot(side) >= 0.0 else -1.0
 	# 尻尾の先では横へ回り込ませる（後ろから攻める人が届かなくならないように）
-	return (gap.normalized() + side).normalized() * (md - gap.length()) * 0.3
+	return (gap.normalized() + side).normalized() * (md - gap.length()) * 0.5
 
 func _start_attack(a: Dictionary, chained := false) -> void:
 	atk_cur = a
@@ -306,6 +306,13 @@ func _active(delta: float) -> void:
 		dash_left -= step
 		body.moving = 1.0
 		_strike_area(true)
+		# 狼は当てた相手の手前で止まる（頭と胴が相手の中へ入り込まないように）
+		if kind == "wolf":
+			for f in hit_done:
+				if is_instance_valid(f):
+					var rel: Vector3 = f.global_position - global_position
+					if rel.dot(atk_dir) > 0.0 and rel.dot(atk_dir) < 1.6 and absf(rel.dot(atk_dir.cross(Vector3.UP))) < 0.7:
+						dash_left = 0.0
 	if st_t >= float(atk_cur.active):
 		state = "recover"
 		st_t = 0.0
