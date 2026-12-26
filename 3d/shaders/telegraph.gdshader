@@ -16,6 +16,12 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform sampler2D nr_tex : hint_normal_roughness_texture, filter_nearest;
 #endif
 
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+const float FLOOR_A = 0.16;
+#else
+const float FLOOR_A = 0.34;   // PC版は床の敷石が明るいので、中の赤を濃くする
+#endif
+
 void fragment() {
 	vec2 uv = UV;
 	float a = 0.0;
@@ -28,7 +34,7 @@ void fragment() {
 		// 溜まっていく先端の線：ここが縁に届いた瞬間に当たる
 		float front = smoothstep(0.018, 0.012, abs(d - fill)) * 0.95;
 		float scan = 0.0; // 同心円が多すぎると読みにくいので、円は縁と前縁だけ
-		a = max(max(edge, 0.16 + inner + scan), front);
+		a = max(max(edge, FLOOR_A + inner + scan), front);
 		glow_e = max(edge, front);
 	} else {
 		// 帯：角丸の矩形。芯の細い線＋外側の柔らかいハロー、中身はごく薄く、走る前縁で溜まりを見せる
@@ -46,7 +52,7 @@ void fragment() {
 		// 中は薄く塗り、進む向きへ流れる山形の矢印で「ここを突っ込んでくる」と分かるように
 		float v = uv.y * band_size.y * 0.55 - abs(p.x) * 0.55 - TIME * 2.2;
 		float chev = smoothstep(0.60, 0.62, fract(v)) * (1.0 - smoothstep(0.92, 0.94, fract(v))) * 0.45 * ins * step(abs(p.x), hs.x - 0.25);
-		a = max(max(core, halo + 0.16 * ins + inner * 2.0 + scan_l + chev), front);
+		a = max(max(core, halo + FLOOR_A * ins + inner * 2.0 + scan_l + chev), front);
 		glow_e = max(core, front);
 	}
 	// 当たる直前は縁が白く点滅する
@@ -57,6 +63,7 @@ void fragment() {
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	ALPHA = a * alpha;
 #else
+	ALBEDO *= mix(vec3(0.80, 0.45, 0.55), vec3(1.0), blink * step(0.5, a));   // 明るい石の上でも沈まない深い赤
 	// 草（目印の粗さ0.97）の上には描くが、キャラや岩など手前の物には重ねない
 	float d = texture(depth_tex, SCREEN_UV).r;
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0);
@@ -65,7 +72,7 @@ void fragment() {
 	float plant = step(abs(texture(nr_tex, SCREEN_UV).w - 0.97), 0.008);
 	float occl = step(scene_z, my_z - 0.15) * (1.0 - plant);
 	// カメラ直前は大きく映るので薄める（帯がレンを埋めないように）
-	float near_fade = mix(0.12, 1.0, smoothstep(1.5, 7.0, my_z));
+	float near_fade = mix(0.35, 1.0, smoothstep(1.5, 5.0, my_z));
 	float k = a * alpha * (1.0 - occl * 0.85) * near_fade;
 	ALPHA = k;
 #endif
