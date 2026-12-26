@@ -66,7 +66,7 @@ const HIDE_SKIN := {
 	"sona": [Rect2(0.0, 0.51, 0.24, 0.49), Rect2(0.76, 0.51, 0.24, 0.49), Rect2(0.3, 0.55, 0.4, 0.24)],
 }
 const EYE_V := {"ren": 0.506, "nine": 0.5375, "sona": 0.525, "angie": 0.519, "john": 0.45}   # 顔の絵の中の、目の高さ
-const IRIS_AT := {"ren": Vector4(41.0, 99.6, 10.0, 11.6), "sona": Vector4(40.5, 90.0, 11.6, 14.4), "angie": Vector4(40.0, 93.8, 11.0, 12.8)}   # 瞳の中心と半径（頭の絵の単位。art_src の KIT と同じ値）
+const IRIS_AT := {"ren": Vector4(41.0, 99.6, 10.0, 11.6), "sona": Vector4(40.5, 90.0, 11.6, 14.4), "angie": Vector4(40.0, 93.8, 11.0, 12.8), "john": Vector4(36.5, 119.4, 8.6, 9.6)}   # 瞳の中心と半径（頭の絵の単位。art_src の KIT と同じ値）
 static var _skin_cache := {}
 # 武器の3Dモデル(CC0)。axis=モデル内で柄→切っ先(銃口)の向き、side=モデル内で刃の背→刃(銃の上→グリップ)の向き
 # 武器ノードの座標系は 切っ先=-Y・柄=原点 なので、そこへ合わせて縮尺と向きを決める
@@ -304,6 +304,7 @@ func _setup_rigged(char_id: String) -> void:
 				m.set_shader_parameter(k, load(RIGGED[char_id] + "_" + k + ".png"))
 			if IRIS_AT.has(char_id):
 				m.set_shader_parameter("iris_at", IRIS_AT[char_id])
+			if char_id == "john": m.set_shader_parameter("eye_top", 155.0)
 		var o := ShaderMaterial.new()
 		o.shader = preload("res://shaders/char_ink.gdshader")
 		o.set_shader_parameter("atlas", load(RIGGED[char_id] + "_atlas.png"))
@@ -317,6 +318,7 @@ func _setup_rigged(char_id: String) -> void:
 			br.shader = preload("res://shaders/char_brow.gdshader")
 			br.set_shader_parameter("eye_v", EYE_V.get(char_id, 0.52))
 			br.set_shader_parameter("eyekit", kit)
+			if char_id == "john": br.set_shader_parameter("eye_top", 155.0)
 			br.set_shader_parameter("face_turn", 0.4 if kit else 0.0)
 			br.set_shader_parameter("lash_tex", load(RIGGED[char_id] + ("_eyel.png" if kit else "_lash.png")))
 			o.next_pass = br

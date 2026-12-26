@@ -57,8 +57,13 @@ def eye(mode,browd,F):
         put(poly(stroke(c+[0,(9 if mode=='shut' else 5.5)],.9*np.sin(np.pi*np.linspace(.1,.94,80))),blur=2.)*.6,F['crease'])
     return (white,op),(col,lw)
 MODE=[('open',(0,0)),('shut',(-1,-.5)),('angry',(-7.5,7.0)),('hurt',(-3,-3.2)),('happy',(2.5,-.8)),('open',(.8,-.5)),('wide',(5,-.6)),('open',(-1.,1.6))]
+def low(F):
+    """目が高い所にある人物は、絵の上端 top を 130 に合わせて下げてから描く（シェーダーの eye_top と組）"""
+    d=F.get('top',130)-130; F=dict(F)
+    if d: F.update({k:[(x,z-d) for x,z in F[k]] for k in ('up','lo','shut','happy','hurt','hurt2','brow','tip')}); F['cz']-=d; F['red']=tuple((x,z-d,*r) for x,z,*r in F['red'])
+    return F
 def sheets(base,F=None):
-    F={**E,**(F or {})}; w,h=(X1-X0)*PX,(Z1-Z0)*PX; A,B=[np.zeros((h*2,w*4,4),'uint8') for _ in '12']
+    F=low({**E,**(F or {})}); w,h=(X1-X0)*PX,(Z1-Z0)*PX; A,B=[np.zeros((h*2,w*4,4),'uint8') for _ in '12']
     for i,(m,b) in enumerate(MODE):
         for out,(c,a) in zip((A,B),eye(m,b,F)):
             q=np.dstack([c,a*255]); q=np.concatenate([q[:,::-1],q],1); q=q.reshape(h,SS,w,SS,4).mean((1,3)); y,x=(i//4)*h,(i%4)*w; out[y:y+h,x:x+w]=np.clip(q,0,255)
@@ -80,7 +85,7 @@ def lash(head,F=None):
     """立体のまつげ。正面からは絵の線にぴったり重なり、横から見ると顔の面より前へ出る。表情ごとの組を全部作り、シェーダーが今の表情の組だけを描く"""
     from core import Part
     from scipy.interpolate import LinearNDInterpolator as LI
-    F={**E,**(F or {})}; k=(head.v[:,1]>5)&(np.abs(head.v[:,0])<79)&(head.v[:,2]>50)&(head.v[:,2]<135); Y=LI(head.v[k][:,[0,2]],head.v[k,1]); out=[]
+    F={**E,**(F or {})}; k=(head.v[:,1]>5)&(np.abs(head.v[:,0])<79)&(head.v[:,2]>50)&(head.v[:,2]<F.get('top',130)+5); Y=LI(head.v[k][:,[0,2]],head.v[k,1]); out=[]
     for sid,mode in ((0,'open'),(1,'shut'),(2,'angry'),(3,'hurt'),(4,'happy'),(6,'wide')):
         V=[];Fc=[];wine=[]
         def strip(a,b,ha,hb,w):   # a,b=帯の両縁（x,z）、ha,hb=顔の面から前へ出る量

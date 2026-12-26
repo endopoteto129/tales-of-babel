@@ -10,6 +10,7 @@ uniform bool eyekit = false;      // 目を別の細かい絵から描く（白�
 uniform sampler2D eyew : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D eyel : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D eyei : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float eye_top = 130.0;   // 目の絵の上端の高さ。目が高い所にある人物（ジョン）だけ変える
 uniform vec4 iris_at = vec4(42.5, 87.5, 12.5, 16.0);   // 瞳の中心と半径（絵の単位）
 uniform vec2 gaze = vec2(0.0);    // 視線のずれ（絵の単位）
 uniform sampler2D fshade : filter_linear, repeat_disable;   // 光が正面から横へ何度回ると影になるか（0〜1で0〜180度）
@@ -53,7 +54,7 @@ uniform vec2 nose_z = vec2(0.0);   // 絵に描いた鼻筋の線の範囲（絵
 varying float under;       // あごの下の面で1
 varying float nose_hide;   // 線のある側（本人の右）から見るほど1。横から見ると線が帯に伸びるため消す
 vec4 eye_tex(sampler2D t, vec2 q, vec2 cell, vec2 dx, vec2 dy) {   // q=絵の単位の位置
-	vec2 e = vec2((q.x + 80.0) / 160.0, (130.0 - q.y) / 70.0);
+	vec2 e = vec2((q.x + 80.0) / 160.0, (eye_top - q.y) / 70.0);
 	if (e.x <= 0.004 || e.x >= 0.996 || e.y <= 0.004 || e.y >= 0.996) return vec4(0.0);
 	return textureGrad(t, (e + cell) / vec2(4.0, 2.0), dx, dy);
 }

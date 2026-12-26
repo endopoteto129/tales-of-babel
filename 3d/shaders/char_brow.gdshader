@@ -2,6 +2,7 @@
 shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled, depth_draw_never, blend_mix;
 uniform sampler2D lash_tex : source_color, filter_linear_mipmap_anisotropic;
+uniform float eye_top = 130.0;
 uniform bool eyekit = false;   // まつげと眉の絵が、目のまわりだけの細かい絵（x −80..80、z 60..130）
 uniform float eye_v = 0.52;
 uniform float strength = 0.42;
@@ -34,7 +35,7 @@ void fragment() {
 	fu.y -= (fu.y - eye_v) * exp(-pow((fu.y - eye_v) / 0.075, 2.0)) * min(vh.y * vh.y * 1.6, 0.34);
 	vec4 la;
 	if (eyekit) {
-		vec2 e = vec2((fu.x * 200.0 - 20.0) / 160.0, (fu.y * 320.0 - 130.0) / 70.0);
+		vec2 e = vec2((fu.x * 200.0 - 20.0) / 160.0, (fu.y * 320.0 - 260.0 + eye_top) / 70.0);
 		la = texture(lash_tex, (clamp(e, vec2(0.004), vec2(0.996)) + vec2(float(face_id % 4), float(face_id / 4))) / vec2(4.0, 2.0));
 		if (e.x < 0.004 || e.x > 0.996 || e.y < 0.004 || e.y > 0.996) la.a = 0.0;
 	} else la = texture(lash_tex, (fu + vec2(float(face_id % 4), float(face_id / 4))) / vec2(4.0, 2.0));
