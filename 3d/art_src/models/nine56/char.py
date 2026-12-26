@@ -16,7 +16,7 @@ def joints():
 def chains(P):
     CH=[]; b=lambda q:tuple(np.array(q,float)*KH+HO)
     for m,s in ((1,'L'),(-1,'R')):
-        for i,th in enumerate((.42,1.2,2.0,2.8)): CH.append(('Skirt%s%d'%(s,i),('Left' if m>0 else 'Right')+'UpperLeg' if i<2 else 'Hips',[(lambda x,y:(m*x,y,z))(*nwear.sk(th,z)) for z in (524,478,430,384)]))
+        for i,th in enumerate((.3,.8,1.35,2.0,2.8)): CH.append(('Skirt%s%d'%(s,i),('Left' if m>0 else 'Right')+'UpperLeg' if i<3 else 'Hips',[(lambda x,y:(m*x,y,z))(*nwear.sk(th,z)) for z in (524,478,430,384)]))
         for nm,l in (('A',((104,-66,200),(156,-130,232),(216,-178,140),(196,-178,30),(200,-176,-80))),('B',((104,-72,196),(146,-146,226),(196,-200,130),(170,-180,20),(182,-192,-84)))): CH.append(('CapeH%s%s'%(nm,s),'Head',[b((m*x,y,z)) for x,y,z in l]))
     return CH
 def weight(p,W,L,t):
@@ -29,7 +29,7 @@ def weight(p,W,L,t):
     elif g=='skirt': t.chainW(V,S('Skirt'),W)
     elif g=='pouch': t.chainW(np.tile(p.ctr,(len(V),1)),S('SkirtL'),W)
     elif g=='belts':
-        if p.name.startswith('bow'): t.chainW(V,S('SkirtL3')+S('SkirtR3'),W)
+        if p.name.startswith('bow'): t.chainW(V,S('SkirtL4')+S('SkirtR4'),W)
         else: L('Hips',.4); L('Spine',.6)
     else: return False
     return True

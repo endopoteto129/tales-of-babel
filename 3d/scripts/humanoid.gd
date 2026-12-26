@@ -92,6 +92,7 @@ const EXPR := {"normal": 0, "blink": 1, "angry": 2, "hurt": 3, "smile": 4, "talk
 var _face_mi: MeshInstance3D
 var _cloth: SpringBoneSimulator3D
 var _carry: SkeletonModifier3D
+var _short_skirt := false
 var _hair_wall: SpringBoneCollisionPlane3D
 var _hair_lean := 0.0
 var _blink := 2.0
@@ -321,8 +322,12 @@ func _setup_rigged(char_id: String) -> void:
 		sim.set_stiffness(i, (1.2 if hr else 2.4) if cape else 1.8)   # 裾は板のように張らず、腿を上げても膝から先が垂れる
 		sim.set_drag(i, 0.8)   # 速い振り向きで布が折れて裏返らないよう、勢いを強めに殺す
 		sim.set_gravity(i, (0.9 if hr else 0.55) if cape else 1.1)
+		if char_id == "nine" and chains[i].begins_with("Skirt") and chains[i].right(1).to_int() < 3:
+			sim.set_stiffness(i, 6.0)   # 前と横のスカートは太ももに乗せる。座っても走っても脚の上からずり落ちない
+			sim.set_gravity(i, 0.35)
 		sim.set_radius(i, 0.03)
-		sim.set_enable_all_child_collisions(i, true)
+		sim.set_enable_all_child_collisions(i, not (char_id == "nine" and chains[i].begins_with("Skirt") and chains[i].right(1).to_int() < 3))
+	_short_skirt = char_id == "nine"
 	_blink = randf_range(0.8, 4.0)
 	var cols := [["LeftUpperLeg", "LeftLowerLeg", 0.105], ["RightUpperLeg", "RightLowerLeg", 0.105], ["LeftLowerLeg", "LeftFoot", 0.065], ["RightLowerLeg", "RightFoot", 0.065]]
 	if char_id == "john":   # ズボンが太いぶん、前垂れを外へ逃がす
@@ -402,6 +407,8 @@ func _rigged_tick(delta: float) -> void:
 		var hd := hs.get_bone_global_pose(hb).basis * hs.get_bone_global_rest(hb).basis.inverse()
 		_face_mi.set_instance_shader_parameter("head_up", hd * Vector3.UP)
 		_face_mi.set_instance_shader_parameter("head_fwd", hd * Vector3.BACK)
+		if _short_skirt:
+			_lap_skirt(hs)
 	if delta <= 0.0:
 		return
 	var v := Vector3.ZERO if _last_pos == Vector3.INF else (global_position - _last_pos) / delta
@@ -409,6 +416,21 @@ func _rigged_tick(delta: float) -> void:
 	var wind := (-v * 0.09).limit_length(0.8)
 	wind.y = clampf(wind.y, -0.3, 0.3)
 	_cloth.external_force = _cloth.external_force.lerp(wind, minf(1.0, delta * 6.0))
+
+# 短いスカートの前と横を、上がった太ももに沿わせる（立ち姿のまま広がった形で持ち上がると、座ったときに裾がめくれる）
+func _lap_skirt(hs: Skeleton3D) -> void:
+	for sd in ["Left", "Right"]:
+		var leg := hs.find_bone(sd + "UpperLeg")
+		var dir := hs.get_bone_global_pose(leg).basis.y.normalized()
+		var k := smoothstep(0.05, 0.9, acos(clampf(-dir.y, -1.0, 1.0))) if dir.z > 0.0 else 0.0
+		for i in 3:
+			var b := hs.find_bone("Skirt%s%d_0" % [sd[0], i])
+			var rest := hs.get_bone_rest(b)
+			var out := (rest.basis * hs.get_bone_rest(b + 1).origin).normalized()   # 太ももから見た裾の向き
+			var side := (out - Vector3.UP * out.y).normalized()
+			var front := 1.0 if i < 2 else 0.65   # 上に来る房ほど、太ももの厚みぶん持ち上げる
+			hs.set_bone_pose_rotation(b, Quaternion.IDENTITY.slerp(Quaternion(out, (Vector3.UP + side * 0.2 * front).normalized()), k) * rest.basis.get_rotation_quaternion())
+			hs.set_bone_pose_position(b, rest.origin + side * 0.085 * front * k)
 
 # 二丁拳銃の射撃：元のクリップは両手で1丁を持つ構えで腕が交差するので、足腰だけ借りて両腕を前へ伸ばした動きを作る
 func _dual_shoot(sk: Skeleton3D) -> Animation:
