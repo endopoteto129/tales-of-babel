@@ -76,7 +76,7 @@ var party: Array = []          # Humanoid（先頭がレン）
 var roster: Array = []         # party と同じ順のキャラid
 var pots: Creature
 var nine: Humanoid
-const HELD := Vector3(0, -1.0, 0.34)   # 背中から掴まれ、頭と体が爪の前に見える位置
+const HELD := Vector3(0, -1.24, 0.62)   # 背中から掴まれ、頭と体が爪の前に見える位置
 var beast: Creature            # ナイン救出の場面だけに出る、弱った巨獣
 var nine_held := false
 var trail: Array = []          # レンの足跡（ついてくる仲間用）
@@ -148,6 +148,11 @@ func _ready() -> void:
 	HitFeel.base_fov = 62.0
 	# 仲間
 	var start := START
+	# 確認用：場面だけをすぐ始める
+	if "--campscene" in OS.get_cmdline_user_args():
+		_start_skit.call_deferred()
+	if "--viewscene" in OS.get_cmdline_user_args():
+		_view_cut.call_deferred()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--at="):   # テスト用：歩き出す場所 --at=x,z
 			var xz := a.substr(5).split(",")
@@ -1005,40 +1010,7 @@ func _view_cut() -> void:
 	viewed = true
 	print("VIEW cut t=%.1f" % t)
 	state = "cut"
-	prompt.visible = false
-	for nm in ["help", "area", "goal"]:
-		ui.get_child(0).get_node(nm).visible = false
-	var ren: Humanoid = party[0]
-	ren.run = 0.0
-	for f in party + [nine]:
-		(f as Humanoid).run = 0.0
-	# 一行を崖の縁に横一列で並べ、真後ろの少し上から背中ごしに見下ろす
-	var row := [[nine, -1.1], [pots, 1.2]]
-	var offs := [0.0, -2.2, 1.1, 2.2]
-	for i in party.size():
-		row.append([party[i], offs[i]])
-	for r in row:
-		var n: Node3D = r[0]
-		var px: float = VIEW.x + float(r[1])
-		var pz: float = VIEW.z + abs(float(r[1])) * 0.15
-		n.position = Vector3(px, Terrain.walk_y(px, pz), pz)
-		n.rotation.y = 0.0   # 北(-Z)を向く
-		if n is Humanoid:
-			(n as Humanoid).play("idle")
-	var top := Terrain.ground(VIEW.x, VIEW.z)
-	# 一行が画面の中ほど（下の会話枠より上）に収まるよう、少し高く引いて見下ろす
-	var eye := Vector3(VIEW.x - 0.8, top + 3.8, VIEW.z + 7.2)
-	_shot(eye, Vector3(VIEW.x - 1.0, top - 2.2, VIEW.z - 12.0))
-	# 川の橋と、その先の巨獣の寝床（北西）へ視線を流す
-	await _shot(eye + Vector3(3.0, 1.1, -1.0), Vector3(-6.0, top - 14.0, -34.0), 2.6)   # 一行の背中が会話枠より上に残るよう、低めを狙う
-	await _say("nine", "わあ……ここからだと、草原がぜんぶ見える！")
-	await _say("pots", "北の川の向こうに、巨獣の反応。渡れるのは、あの橋だけです")
-	# 一行の背中ごしに光の柱を見上げる（肩から上が会話枠より上に来る高さ）
-	await _shot(eye + Vector3(0.0, -0.9, 0.6), Vector3(66.0, 80.0, -330.0), 2.2)
-	await _say("nine", "光の柱……近くで見るほど、遠く感じるね")
-	await _say("ren", "……行くぞ")
-	for nm in ["help", "area", "goal"]:
-		ui.get_child(0).get_node(nm).visible = true
+	await preload("res://scripts/field/scenes1.gd").new().setup(self).view()
 	state = "walk"
 	if auto and auto_goal == "hill":
 		auto_goal = _auto_next()
@@ -1506,7 +1478,13 @@ func _start_skit() -> void:
 	tw.tween_callback(_seat_party)
 	tw.tween_property(fade, "color:a", 0.0, 0.45)
 	tw.tween_callback(fade.queue_free)
-	tw.tween_callback(func(): skit_i = -1; _skit_next())
+	tw.tween_callback(func():
+		skit_i = -1
+		if FLOOR == 1 and roster.size() == 1:
+			skit_i = -2   # 第1層は、台詞ごとに芝居とカメラをつけた場面で見せる
+			preload("res://scripts/field/scenes1.gd").new().setup(self).camp()
+		else:
+			_skit_next())
 
 func _seat_party() -> void:
 	for nm in ["help", "area", "goal"]:
@@ -1671,131 +1649,12 @@ func _rescue() -> void:
 		var far := gi is MeshInstance3D and gi.global_position.distance_to(bp) > 40.0
 		if not far and gi.is_visible_in_tree() and (gi is MultiMeshInstance3D or gi.global_transform.basis.get_scale().y * gi.get_aabb().size.y > 2.6):
 			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# 立ち位置：南から巨獣を囲む。ナインは少し前に出てしまっている
-	var face := func(n: Node3D, at: Vector3):
-		var d := at - n.global_position
-		n.rotation.y = atan2(-d.x, -d.z)
 	beast = Creature.new().setup("beast")
 	add_child(beast)
 	beast.position = bp
 	_layer2(beast)
 	beast.rotation.y = PI   # 巨獣のモデルは -Z が正面。南にいる一行の方を向かせる
-	ren.position = bp + Vector3(-2.5, 0, 8.0)   # 岩山の茂みから離れた西寄りに立たせる
-	for i in range(1, party.size()):
-		party[i].position = bp + Vector3(-3.0 + i * 1.6, 0, 10.0)
-	nine.position = bp + Vector3(-0.8, 0, 4.6)
-	pots.position = bp + Vector3(-4.6, 0, 9.2)
-	for n in party + [nine, pots]:
-		face.call(n, bp)
-		if n is Humanoid:
-			(n as Humanoid).run = 0.0
-			(n as Humanoid).play("idle")
-	beast.anim = "idle"
-	Game.bgm("boss", -14)
-	# 巨獣とレンを結ぶ線の真横（西）から：巨獣・ナイン・レンが横一列に読める
-	_shot(bp + Vector3(-9.5, 2.2, 5.5), bp + Vector3(-1.2, 1.6, 4.8))
-	await _say("", "弱りきった巨獣が、最後の力で腕を振るった。")
-	beast.anim = "swipe_windup"
-	Game.sfx("roar", -6)
-	HitFeel.add_trauma(0.4)
-	await _wait(0.5)
-	beast.anim = "grab"
-	var claw := beast.claw_point() + HELD
-	var tw := create_tween()
-	tw.tween_property(nine, "global_position", claw, 0.25).set_ease(Tween.EASE_OUT)
-	nine.play("hurt", 0.5)
-	await tw.finished
-	nine_held = true
-	beast.anim = "hold"
-	HitFeel.add_trauma(0.7)
-	Game.sfx("impact_big", -8)
-	await _say("nine", "きゃああっ！？")
-	# 掴み腕は巨獣の右前（南を向いているので世界の -X 側）。そちらの斜め前から、宙づりのナインを見上げる
-	# 低い位置から煽り、手前にレンの肩を入れる
-	_shot(ren.global_position + Vector3(-1.0, 1.0, 1.6), beast.claw_point() + Vector3(0, -1.0, 0.8), 0.0)
-	await _say("pots", "警告。ナインが捕獲されました。")
-	# レンの寄り
-	_shot(ren.global_position + Vector3(0.75, 1.35, -1.7), ren.global_position + Vector3(-0.25, 1.42, 0), 0.0)
-	await _say("ren", "――ナインを、離せ！！")
-	# 一閃：踏み込み → 赤い閃光 → 腕が落ちる
-	ren.play("atk4", 0.6, 0.22)
-	var hit_at := beast.claw_point() + Vector3(0, 0, 0.6)
-	hit_at.y = 0.0
-	var tw2 := create_tween()
-	tw2.tween_property(ren, "global_position", hit_at, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_shot(bp + Vector3(-6.5, 2.0, 6.5), bp + Vector3(0, 2.0, 2.0), 0.0)
-	await tw2.finished
-	Fx.flash_in(0.5, Color(1.0, 0.3, 0.25))
-	Fx.slash(Transform3D(Basis.looking_at(Vector3(0, 0, -1)), beast.claw_point()), Color(1.0, 0.5, 0.4), 2.4, 2.6, 0.9)
-	Fx.sparks(beast.claw_point(), Color(1.0, 0.7, 0.5), 14, 8.0)
-	Game.sfx("hit_slash_heavy", -2)
-	Game.sfx("impact_big", -4)
-	HitFeel.add_trauma(1.0)
-	Engine.time_scale = 0.25
-	await _wait(0.12)
-	Engine.time_scale = 1.0
-	nine_held = false
-	beast.anim = "die"
-	Game.sfx("roar", -10, 0.7)
-	# ナインを抱きとめる
-	var catch_at := ren.global_position + Vector3(0.9, 0, 0.3)
-	var tw3 := create_tween()
-	tw3.tween_property(nine, "global_position", catch_at, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await tw3.finished
-	Fx.dust(beast.global_position, 2.5)
-	nine.play("idle")
-	_weapons(ren, false)   # 救い出したあとは剣をしまって向き合う
-	face.call(ren, nine.global_position)
-	face.call(nine, ren.global_position)
-	await _wait(0.6)
-	beast.visible = false
-	Game.bgm("field1", -12)
-	var mid := (ren.global_position + nine.global_position) * 0.5
-	var side := (nine.global_position - ren.global_position).cross(Vector3.UP).normalized()
-	# 2人の寄り（腰から上）：表情が読める距離
-	_shot(mid + side * 2.1 + Vector3(0, 1.5, 0), mid + Vector3(0, 1.25, 0), 0.0)
-	await _say("ren", "……怪我は。")
-	# 切り返し：話している側の顔を、相手の肩の横から正面寄りに見せる
-	var dir := (nine.global_position - ren.global_position).normalized()
-	_shot(nine.global_position - dir * 0.72 + side * 0.62 + Vector3(0, 1.24, 0), nine.global_position + Vector3(0, 1.12, 0), 0.0)
-	await _say("nine", "……レン。")
-	nine.play("cheer")
-	await _say("nine", "レン、レッドマンみたい……！　ほんとに、ほんとに来てくれた！")
-	_shot(ren.global_position + dir * 0.78 + side * 0.68 + Vector3(0, 1.5, 0), ren.global_position + Vector3(0, 1.46, 0), 0.0)
-	await _say("ren", "……大げさだ。")
-	_shot(mid + side * 2.1 + Vector3(0, 1.5, 0), mid + Vector3(0, 1.25, 0), 0.0)
-	await _say("nine", "レッドマンだよ！　ナインのレッドマン！")
-	_banner("称号「ナインのレッドマン」を手に入れた")
-	await _wait(1.2)
-	# 光の柱が降りてきて、上層へのエレベーターになる
-	var lift := MeshInstance3D.new()
-	var cm := CylinderMesh.new(); cm.top_radius = 2.6; cm.bottom_radius = 2.6; cm.height = 60.0; cm.cap_top = false; cm.cap_bottom = false
-	lift.mesh = cm
-	lift.material_override = Toon.add_mat(Color(1.0, 1.4, 2.0), 6, 0.8)
-	lift.position = bp + Vector3(0, 90, 0)
-	add_child(lift)
-	_shot(bp + Vector3(-6.0, 3.0, 9.5), bp + Vector3(0, 6.0, 0), 1.5)
-	var tw4 := create_tween()
-	tw4.tween_property(lift, "position:y", 30.0, 1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	Game.sfx("charge", -6, 0.7)
-	await tw4.finished
-	Fx.ring(bp, Color(0.8, 0.9, 1.0), 6.0, 0.8)
-	await _say("", "一行を乗せて、エレベーターが光の中を昇っていく。")
-	# 皆が光へ歩き、白く溶ける
-	for n in party + [nine, pots]:
-		var spot: Vector3 = bp + Vector3(randf_range(-1.2, 1.2), 0, randf_range(-1.2, 1.2))
-		face.call(n, spot)
-		if n is Humanoid:
-			(n as Humanoid).run = 0.25
-		create_tween().tween_property(n, "global_position", spot, 2.2)
-	var fade := ColorRect.new()
-	fade.color = Color(0.965, 0.915, 0.8, 0)   # 画風の基準のクリーム色
-	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ui.add_child(fade)
-	var tw5 := create_tween()
-	tw5.tween_interval(1.4)
-	tw5.tween_property(fade, "color:a", 1.0, 1.4)
-	await tw5.finished
+	await preload("res://scripts/field/scenes1.gd").new().setup(self).rescue()
 	Game.flags["f1_clear"] = true
 	# 締めの札：クリーム地に紺の大きな題字、深紅の線1本
 	var navy := Color(0.09, 0.11, 0.25)

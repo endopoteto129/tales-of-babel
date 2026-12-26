@@ -261,6 +261,35 @@ func _ready() -> void:
 			cam.fov = 26
 			cam.position = Vector3(0, 1.95, 2.2)
 			cam.look_at(Vector3(0, 1.82, 0))
+		"gest":
+			var gs := ["idle", "clasp", "cheer", "back", "front", "chest", "point", "reach"]
+			for i in 8:
+				var h := Humanoid.new().setup(cid)
+				add_child(h)
+				h.rotation_degrees.y = 180.0 + 25.0
+				h.position = Vector3((i - 3.5) * 1.15, 10.0, 0)
+				if h.weapon: h.weapon.visible = false
+				if i > 0:
+					h.gest(gs[i], h.position + Vector3(-1.0, 1.6, 3.0) if i == 6 else h.position + Vector3(0.0, 1.0, 1.0))
+			cam.fov = 26
+			cam.position = Vector3(0, 11.2, 11.5)
+			cam.look_at(Vector3(0, 11.0, 0))
+		"act":
+			# 演技の確認：同じ人を、見る先・表情・口を変えて並べる
+			var tests := [["", Vector3(0, 0, 9), 0.0, 0.0, 0.0], ["", Vector3(3, 0.6, 1.5), 0.0, 0.0, 0.0], ["smile", Vector3(-3, 0, 1.5), 0.15, 0.0, 0.0],
+				["surprise", Vector3(0.5, 3, 2), 0.0, 0.0, 0.0], ["angry", Vector3(0, -0.4, 3), 0.0, 0.1, 0.35], ["", Vector3(5, 0, -0.5), 0.0, 0.0, 0.0]]
+			var hh: float = {"nine": 1.18, "ren": 1.62}.get(cid, 1.55)
+			for i in 6:
+				var h := Humanoid.new().setup(cid)
+				add_child(h)
+				h.rotation_degrees.y = 180.0
+				h.position = Vector3(((i % 6) - 2.5) * 0.52, 11.28 - hh, 0)
+				var c: Array = tests[i % 6]
+				h.act(c[0], h.position + Vector3(0, hh, 0) + c[1], c[2], c[3], c[4])
+				h.speaking = 2.0 if i % 6 == 4 else (1.0 if i % 6 == 1 else 0.0)
+			cam.fov = 9
+			cam.position = Vector3(0, 11.28, 11.0)
+			cam.look_at(Vector3(0, 11.28, 0))
 		"face":
 			var h := Humanoid.new().setup(cid)
 			add_child(h)
