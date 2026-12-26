@@ -115,10 +115,9 @@ def flower():
         p=path3([c-n*2+np.array([2,0,-14]),e1,e2],14); P+=ribbon('hribbon',p,np.tile(n,(14,1)),w,1.6,'ribbon',0.9)
     return P
 def build(kit=None):
-    h=H.head(); P=[h]+H.ears()
-    if kit: import eyekit; P+=eyekit.lash(h,kit)
+    h=H.head(); h.f=[f for f in h.f if max(h.v[i][1] for i in f)<-24]; P=[h,H.plate(54,-62,58)]+H.neck()   # 顔と耳は土台（nface.py）を使う
     return P+hair()+goggles()+flower()
 def tex(path): HB.cleantex(path,'#96878b','#6c5c66','#4a3d46','#ab9b9c','#d8c9c4','#6c5c66',tipd=.55)
-SPEC={'lash':{'base':'#1c1016','shade':'#1c1016','th':-.35},'neckd':{'base':'#c98a70','shade':'#b97860'},'black':{'base':'#4d3e42','shade':'#33282d'},'hair':{'tex':'/tmp/hair_s.png','mul':'#b09aa8','th':0.10},'hairsh':{'base':'#84727b','shade':'#5f4e58','th':0.2},'hairdark':{'base':'#6d5f66','shade':'#5a4c54'},'hairline':{'base':'#4a3d44','shade':'#4a3d44'},
+SPEC={'lash':{'base':'#1c1016','shade':'#1c1016','th':-.35},'neckd':{'base':'#dc9e8a','shade':'#cf907e'},'black':{'base':'#4d3e42','shade':'#33282d'},'hair':{'tex':'/tmp/hair_s.png','mul':'#b09aa8','th':0.10},'hairsh':{'base':'#84727b','shade':'#5f4e58','th':0.2},'hairdark':{'base':'#6d5f66','shade':'#5a4c54'},'hairline':{'base':'#4a3d44','shade':'#4a3d44'},
  'lens':{'base':'#1f8a94','shade':'#17707c'},'lenslit':{'base':'#5fd8c2','shade':'#3fae9f'},'white':{'base':'#fffaf2','shade':'#dcc9c0'},'ribbon':{'base':'#138f97','shade':'#0c6570'},
  'strap':{'base':'#4d3e42','shade':'#33282d'},'gold':{'base':'#eaa63e','shade':'#a9672a'},'goldlit':{'base':'#f7c566','shade':'#c98334'},'skin':{'base':'#fdd6ba','shade':'#e0a084'},'face':{'tex':'/tmp/face_s.png','mul':'#e2a88f','th':-0.35}}

@@ -1,5 +1,5 @@
 # ナインの顔：土台（AvatarSample_G）の合わせ方と色
-import os,sys; _h=os.path.dirname(os.path.abspath(__file__)); sys.path+=[_h+'/../'+k for k in ('basehead','ren56','sona56')]+[_h]
+import os,sys; _h=os.path.dirname(os.path.abspath(__file__)); sys.path+=[_h+'/../'+k for k in ('basehead','ren56','sona56')]; sys.path.insert(0,_h)
 import numpy as np, facekit
 def ratio(v):   # お手本（heads_v5）の比率へ：目からあごまでを短く、頬をふっくら
     v=v.copy(); v[:,2]=np.where(v[:,2]<88,88-(88-v[:,2])*.915,v[:,2]); v[:,0]*=1+.045*np.exp(-((v[:,2]-46)/20)**2)*(v[:,1]>-10); return v

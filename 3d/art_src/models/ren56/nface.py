@@ -1,5 +1,5 @@
 # レンの顔：土台（Base_Male）の合わせ方と色
-import os,sys; _h=os.path.dirname(os.path.abspath(__file__)); sys.path+=[_h+'/../basehead',_h]
+import os,sys; _h=os.path.dirname(os.path.abspath(__file__)); sys.path+=[_h+'/../basehead']; sys.path.insert(0,_h)
 import numpy as np, facekit
 def ratio(v):   # 頬から耳にかけて細く。髪の土台より外へ出さない
     v=v.copy(); a=np.abs(v[:,0]); v[:,0]*=1-.07*facekit.ss(30,75,a)

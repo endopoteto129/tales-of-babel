@@ -11,6 +11,9 @@ const M := {   # 口の番号 -> 口の形
 }
 const REST := {   # 人物ごとの、ふだんの顔つき（表情 0 と 5 に足す）と眉の濃さ・髪越しの見え方
 	"ren": {"face": {"eangry": 0.3, "bangry": 0.45}, "mouth": {"msad": 0.15}, "brow": 0.95, "lift": 0.012},
+	"john": {"face": {"eangry": 0.15, "bangry": 0.3}, "mouth": {"smile": 0.7}, "brow": 0.95, "lift": 0.006},
+	"angie": {"face": {"eangry": 0.2, "bangry": 0.25}, "mouth": {}, "brow": 0.85, "lift": 0.03},
+	"sona": {"face": {}, "mouth": {"smile": 0.4}, "brow": 0.8, "lift": 0.04},
 }
 const PARTS := {"skin": 0, "mouth": 1, "white": 2, "iris": 3, "line": 4, "lash": 4, "high": 5, "brow": 6}
 var mi: MeshInstance3D

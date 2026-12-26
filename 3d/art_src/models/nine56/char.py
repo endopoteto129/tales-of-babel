@@ -13,7 +13,7 @@ def parts():
     return H+nwear.build()
 def base(out,Hinv,to):
     """土台の顔（VRoidの見本、CC0）をナインの頭に合わせ、目・肌の絵と一緒に書き出す"""
-    import nface; nface.build(out,Hinv,lambda q:to(np.asarray(q)*KH+HO))
+    sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import nface; nface.build(out,Hinv,lambda q:to(np.asarray(q)*KH+HO))
 def joints():
     J={'Root':(0,0,0),'Hips':(0,0,470),'Spine':(0,0,525),'Chest':(0,0,565),'UpperChest':(0,-2,600),'Neck':(0,-4,650),'Head':(0,-6,676)}
     for m,s in ((1,'Left'),(-1,'Right')): J.update({s+'Shoulder':(m*14,-4,638),s+'UpperArm':(m*56,-3,636),s+'LowerArm':(m*106,-6,562),s+'UpperLeg':(m*36,2,425),s+'LowerLeg':(m*61,-8,262),s+'Foot':(m*74,-20,50),s+'Toes':(m*78,32,14)})

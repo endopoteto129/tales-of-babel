@@ -14,7 +14,7 @@ FACE=dict(id='ren',skin='#fbd0ac',rest=[[(0,40),(0,92),(9,88),(14,40)],[(0,12),(
 def sheet(path): sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); import eyekit; eyekit.face(path,FACE,path[:-len('_faces.png')])
 def base(out,Hinv,to):
     """土台の顔（VRoidの見本、CC0）をレンの頭に合わせ、目・肌の絵と一緒に書き出す"""
-    import nface; nface.build(out,Hinv,lambda q:to(np.asarray(q)/2.23+[0,0,812.]))
+    sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import nface; nface.build(out,Hinv,lambda q:to(np.asarray(q)/2.23+[0,0,812.]))
 def edge(z): return np.interp(z,[600,642,700,740,765,785],[0.36,0.44,0.52,0.52,0.50,0.62])
 def parts():
     facetex.draw('/tmp/face.png'); hair.tex('/tmp/hair.png'); H.LASHKIT=KIT; hp=renhead.head()+hair.build()

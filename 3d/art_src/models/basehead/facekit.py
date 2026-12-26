@@ -14,6 +14,8 @@ def shape(c):
     P['skin']=B.sub(P['skin'])
     for a in c['local']: B.local(P,*a)
     for f in c['warp']: warp(P,f)
+    if 'scalp' in c:   # 生え際から上は、髪の土台より内側へ収める
+        C,E,k,z0=c['scalp']; v=P['skin']['v']; d=v-C; r=np.sqrt(((d/np.array(E))**2).sum(1)); t=ss(z0-10,z0+10,v[:,2]); v[:]=C+d*(1+(np.minimum(1,k/np.maximum(r,1e-6))-1)*t)[:,None]
     m=P['mouth']; u=m['uv'][m['f']].mean(1); m['f']=m['f'][~((u[:,0]<.5)&(u[:,1]<.5))]   # 歯は使わない。小さい口では端に白い切れ端が見える
     s=P['skin']; n=B.nrm(s['v'],s['f']); a,b,h=c['ball']; e=np.stack([s['v'][:,0]/a**2,(s['v'][:,1]+10)/b**2,(s['v'][:,2]-95)/h**2],1); e/=np.linalg.norm(e,axis=1,keepdims=True); k=c['round']; s['n']=n*(1-k)+e*k   # 鼻と口もとの細かい凹凸で影が汚れないよう、大きな丸みの向きと混ぜる
     return P
@@ -21,7 +23,7 @@ def skin(P,c,path):
     """肌の絵。頭の上の位置を使って描くので、赤みや影がどの角度でも顔に沿う"""
     pos,ok=B.posmap(P['skin']); o=np.asarray(P['skin']['tex'].resize((1024,1024)).convert('RGB'),float); x,y,z=np.moveaxis(pos,-1,0); fr=ss(-10,25,y); base=rgb(c['skin'])
     d=(o-gf(o,(14,14,0)))*c.get('line_gain',1.5); keep=np.max([G(x,z,*q) for q in c['keep']],0); a=base+d*keep[...,None]   # 土台の絵からは、口の線と鼻の点だけをもらう
-    er=ss(22,14,y)*ss(74,80,np.abs(x)); q=np.clip(o/np.percentile(o[er>.5],85,axis=0),0,1)**1.6*[.95,.84,.80]; a*=1-er[...,None]*(1-q)   # 耳の内側の影は土台の絵のまま
+    er=ss(22,14,y)*ss(74,80,np.abs(x)); q=np.clip(o/np.percentile(o[er>.5],85,axis=0),0,1)**1.2*[.96,.87,.83]; a*=1-er[...,None]*(1-q)   # 耳の内側の影は土台の絵のまま
     def add(h,m): nonlocal a; m=np.clip(m*fr,0,1)[...,None]; a=a*(1-m)+rgb(h)*m
     for h,w,*q in c['paint']: add(h,w*G(x,z,*q))
     h,w,cx,cz,hw,bow,t=c['crease']; add(h,w*np.exp(-((z-(cz-((np.abs(x)-cx)/hw)**2*bow))/t)**2)*ss(hw*1.08,hw*.87,np.abs(np.abs(x)-cx-1)))   # 二重の線
@@ -42,7 +44,7 @@ def brow(P,c,path):
 def iris(P,c,path):
     """瞳の絵を描き、土台の瞳の場所へ左右とも置く"""
     import eyekit as K; t='/tmp/%s_iris.png'%c['id']; K.iris(t,c['iris']); I=Image.open(t)
-    t=P['iris']['tex']; al=np.asarray(t)[...,3]>60; W,H=t.size; o=Image.new('RGBA',(W*2,H*2),(*[int(v) for v in rgb(c['iris']['dark'])],0))
+    t=P['iris']['tex']; al=np.asarray(t)[...,3]>60; W,H=t.size; al[int(H*.85):]=False; o=Image.new('RGBA',(W*2,H*2),(*[int(v) for v in rgb(c['iris']['dark'])],0))
     for h in (0,1): m=al.copy(); m[:,(W//2 if h==0 else 0):(W if h==0 else W//2)]=False; yy,xx=np.where(m); a,b,r,d=xx.min(),yy.min(),xx.max()+1,yy.max()+1; o.paste(I.resize(((r-a)*2,(d-b)*2),Image.LANCZOS),(a*2,b*2))
     o.save(path)
 def build(c,out,Hinv,to):
