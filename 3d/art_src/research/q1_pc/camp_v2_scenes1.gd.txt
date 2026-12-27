@@ -628,7 +628,21 @@ func _lift(bp: Vector3) -> void:
 		nine.run = 0.0
 		turn(nine, ren.global_position, 0.3)
 		nine.act("smile", ren, 0.1)).set_delay(2.0)
-	await say("", "一行を乗せて、エレベーターが光の中を昇っていく。")
-	await veil(1.0, 1.4)
+	if OS.has_environment("RESCUE_V2"):   # 試作：3人が実際に光の中を浮き上がり、カメラが見上げて追う
+		var campos := P + Vector3(-0.7, 0.7, 3.5)
+		create_tween().tween_callback(func():
+			ren.play("idle")
+			nine.act("surprise", ren, 0.1)
+			Fx.ring(bp + Vector3(0, 0.1, 0), Color(0.8, 0.9, 1.0), 4.0, 0.6)
+			Game.sfx("charge", -8, 1.2)
+			for n: Node3D in [ren, nine, pots]:
+				create_tween().tween_property(n, "global_position:y", n.global_position.y + 9.0, 3.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+			glide(campos + Vector3(0, -0.3, 0.6), bp + Vector3(0.1, 11.5, 0), 3.4, 60.0)).set_delay(3.7)
+		say("", "一行を乗せて、エレベーターが光の中を昇っていく。")
+		await wait(6.6)
+		await veil(1.0, 0.9)
+	else:
+		await say("", "一行を乗せて、エレベーターが光の中を昇っていく。")
+		await veil(1.0, 1.4)
 	_on = false
 	_subtitle(false)

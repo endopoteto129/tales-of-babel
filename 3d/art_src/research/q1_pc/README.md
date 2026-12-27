@@ -87,3 +87,12 @@ These changes also run only when the environment variable `RESCUE_V2` is set. Th
   - The beam now reads as one line rising from the tower top, through the cloud, to the top of the frame.
   - Changes (all `VIEW_V2` branches): `view_v2_arena.gd.txt` (the pillar) and `view_v2_field.gd.txt` (`cam.far` 600 → 1400; needed now that the pillar is longer).
   - If adopted, the pillar in the same place in battle and in the field should be switched as well.
+
+## 10. Riding the light elevator (end of the rescue scene; lift_rise_v2.jpg, timeline from the prototype)
+- **Current:** the narration says "エレベーターが光の中を昇っていく", but the three only walk into the light. Nobody rises, and the scene goes straight to the cream wash.
+- **Prototype (`RESCUE_V2`):** once all three are inside the light:
+  - A ring of light and a sound play.
+  - All three rise 9 m over 3.4 s.
+  - The camera tilts up to follow them, ending on the tower and the pillar.
+  - Then the cream wash fades in, then the clear card.
+- **Result:** the move up to the next level now reads as a rise.
