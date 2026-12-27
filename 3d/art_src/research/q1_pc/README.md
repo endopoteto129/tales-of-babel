@@ -47,3 +47,12 @@ All of this was tried in a sandbox copy (`scratchpad/sb2`). The game project was
 - **Fix, model side:**
   - Make the back-of-head skin and `neckd` the same colour.
   - Drop 2–3 tufts from the bottom edge of the nape to break up the straight edge.
+
+## 7. Cut changes for the camp scene (camp_cuts_cmp.jpg: top = current, bottom = prototype)
+Changed only in the sandbox (`camp_v2_scenes1.gd.txt`). Every change runs only when the environment variable `CAMP_V2` is set.
+- **Sky cut:** the speaker, Pots, is put in the foreground of the shot looking up, so the viewer can tell who is talking. Nine and the tower fit in the same frame.
+- **Ren's first close-up:** Ren is moved to the right third, leaving room on the fire side so it is clear he is staring into the fire. Before, he was centred.
+- **"……そうか":** a slightly tighter close-up than the previous one, with Ren placed off centre. Before, it was nearly the same framing twice in a row.
+- **"片付けるまでだ":** shot from slightly below, with Ren on the left and space on the north side he is looking towards.
+- **Fire light:** a flickering warm light from the campfire, kept weak. It is faint in daytime, so it may need to be stronger.
+- To adopt this, copy the `CAMP_V2` branches into the game's scenes1.gd as the default.
