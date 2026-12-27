@@ -1,0 +1,48 @@
+s136 (PC, Forward+, game build 177d918d)
+
+Sync:
+- Files: granbauros56.glb, call_mode.gd, hud.gd. Backed up to _backup_s136; before the sync, all three matched 8236983f.
+- Errors after --import: 0.
+
+Field recording:
+- Command: --field --autoplay --storycall, 1920x1080, 30fps.
+- First run: 3 min, 0 errors. Second run: 6 min, 0 errors.
+
+1) enc_00-09.jpg: the 2 seconds from the start of the first wolf battle (g_tut1), every 0.2 s (3.4-5.2 s in the recording).
+   - 00: field, then the transition wipe begins.
+   - 01-02: transition wipe (navy and red).
+   - 03-09: 「ENCOUNTER」 can be read in full in every frame; it no longer overlaps the guide frame at top right.
+   - 08-09: the 虎牙破 skill name and the 120!! number come up next to 「ENCOUNTER」, but they do not overlap it.
+   - enc_sheet.jpg: all 10 frames in one sheet.
+
+2) field_00-15.jpg (times are seconds into the second recording):
+   00 (1s)    Start of the field: the arch gate, the place name 「塔の草原」, Nine walking in front
+   01 (39s)   Camp event: Nine points at the sky, 「ねえレン、ここって塔の中なんだよね？」
+   02 (42s)   Camp event: looking up at the sky and the tower, Pots explains (「天井までおよそ四百メートル」)
+   03 (45s)   Camp event: Nine's close-up, 「作り物の空なんだ……。でも、きれい！」
+   04 (51s)   Camp event: Ren's back and Nine sitting by the fire
+   05 (63s)   Camp event: Ren's close-up, 「なら、そいつを片付けるまでだ」
+   06 (66s)   After the camp: walking the path past the fire
+   07 (162.5s) Hilltop view opens up: the tower and the sky, the party small in the foreground
+   08 (150s)  Conversation with Pots: 「北の川の向こうに、巨獣の反応。渡れるのは、あの橋だけです」
+   09 (153s)  Hilltop event: Ren and Nine stand side by side
+   10 (156s)  Hilltop event: 「光の柱……近くで見るほど、遠く感じるね」
+   11 (157s)  Hilltop event: the same two, a moment later
+   12 (202s)  Walking: crossing the wooden bridge over the river
+   13 (204s)  Walking: the forest path after the bridge
+   14 (205s)  Walking: a bush blocks the camera
+   15 (206.5s) Beast appears: the arena with 「BOSS」 and 「ナイン、下がってろ」, the beast at the back
+   field_sheet.jpg: all 16 images in one sheet.
+
+3) boss.mp4: 1280x720, 60fps, 25 s.
+   - --wave=3 crashed at start with SCRIPT ERROR: Out of bounds get index '3' (battle.gd:180). The waves run 0-2, so 3 does not exist.
+   - So I recorded --wave=2, the trial's last wave: Granbauros against the 4-person party.
+   - Content: BOSS intro, then the stomp warning panel, Pots stopping it, the down, and the 「総攻撃」 all-out attack.
+   - 0 errors. boss_tl.jpg: one frame per second.
+
+Things I noticed:
+- field_14: on the forest path after the bridge, a bush and a tree trunk come in front of the camera and hide the party for about a second.
+- field_15: the beast's entrance is at the back of the arena and looks small, and the 「BOSS」 text covers it.
+  In the first run, the beast was cut off by a tree trunk just before it appeared.
+- In the field (storycall) run, the beast down came twice (log BREAK beast 18.4 s / 58.3 s). Win at 85 s, then F1 CLEAR, then on to the Angie scene in floor 2.
+- --wave=3 does not exist, so if the brief means a separate boss, the wave number needs checking.
