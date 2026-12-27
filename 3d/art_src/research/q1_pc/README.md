@@ -32,3 +32,18 @@ All of this was tried in a sandbox copy (`scratchpad/sb2`). The game project was
   - Bottom **B**: multiply by (0.82, 0.56, 0.60).
 - **Hair region of the atlas:** (0,400)–(1040,940) and (1040,720)–(2080,1240), at 4096 px.
 - **A** loses the pink and reads close to crimson. **B** is deeper and a little heavy. **A is my recommendation.** On the model side, the same change could be made by lowering green and blue in the hair base colour in ahair.py.
+
+## 5. The brown pieces by John's ear (john_side_cmp.jpg)
+- **Rows:** the top row is the current build. The bottom row recolours four dark brown swatches in the colour-swatch block of the atlas (x700–830, y1600–1840, 4096 px) towards gold-brown:
+  - (143,78,65) → (206,132,60)
+  - (122,68,52) → (170,98,44)
+  - (102,57,47) → (150,84,40)
+  - (71,40,38) → (118,64,34)
+- **Result:** the strips under the hair blend into the orange and no longer read as separate brown paper. The vest and belt use their own textures, so their colour does not change; full-body front and back confirmed.
+- **Model-side fix:** set the `hairsh`/`hairdark` base and shade colours in john56 to the values above.
+
+## 6. Sona's nape (sona_z.jpg, from directly behind and ±30°, at 25° and 40° below)
+- **What shows:** in the gap under the hair, the neck is horizontal bands of two colours, cream and salmon, with straight edges, so it reads as a square block. The cream is the back-of-head skin; the salmon is `neckd`.
+- **Fix, model side:**
+  - Make the back-of-head skin and `neckd` the same colour.
+  - Drop 2–3 tufts from the bottom edge of the nape to break up the straight edge.
