@@ -1,0 +1,25 @@
+s139 (PC, Forward+, game build 209a77b4)
+
+Sync:
+- scenes1.gd only. Backed up to _backup_s139; before the sync it matched df9f4b75.
+- Errors after --import: 0. No errors in any of the three runs.
+
+meet.mp4:
+- 1280x720, 60fps, 20.2 s.
+- **With sound** (AAC; Movie Maker's audio, peak -4 dB).
+- --field --autoplay --meetscene. MEET at 0 s, ENCOUNTER g_boss at 16.1 s, then about 3 s of the battle.
+
+Cut starts: 0.0 / 3.07 / 5.52 / 6.70 / 9.85 / 13.15 / 15.15 s. meet_0-6.jpg are about 0.8 s after each start.
+- meet_0: the two from behind, the beast between the bone pillars.
+- meet_1: Nine's close-up 「おっきい……！」
+- meet_2: the beast roars, close up from slightly above.
+- meet_3 (new cut): the beast from the front, slightly wider, with Pots' 「警告。…グランバウロス。」. Its face stays in view and the tusk no longer hides it, which fixes the s138 problem.
+- meet_4: Ren steps in front of Nine with his sword out to the left (away from Nine). It now reads as protecting her (fixed). Pots is on the right.
+- meet_5: Nine's close-up from the side, half profile. It no longer has the same framing as meet_1 (fixed). The shoulder armour no longer intrudes.
+- meet_6: over Ren's shoulder, the face-off with the beast.
+
+ren_boss.mp4 (--solo --wave=2 --autoplay):
+- 1280x720, 60fps, 40 s, with sound.
+- Ren alone against Granbauros: warning panels, dodges and skills.
+
+FPS (real speed, 1920x1080, --print-fps, 39 seconds): average 60.0, lowest 59. See fps_rb.log.
