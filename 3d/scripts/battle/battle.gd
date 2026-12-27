@@ -82,13 +82,14 @@ func _ready() -> void:
 	# 単体のバトルサンプルは4人。フィールドから来た戦闘は、加入している仲間だけ
 	var roster: Array = D.PARTY if Game.encounter.is_empty() else Game.party()
 	var story_call := _arg("storycall") != ""   # 試作：レン1人の物語のバトルで、ポッツを呼べる
-	if story_call:
+	var solo_test := _arg("solo") != ""   # テスト用：第1層と同じ、レン1人の戦闘（AGと術技）
+	if story_call or solo_test:
 		roster = ["ren"]
 	hud = preload("res://scripts/battle/hud.gd").new()
 	hud.roster = roster
 	add_child(hud)
 	hud.battle = self
-	if (Game.encounter.is_empty() and _arg("oldbattle") == "") or story_call:
+	if (Game.encounter.is_empty() and _arg("oldbattle") == "" and not solo_test) or story_call:
 		calls = CallMode.new().setup(self)
 		add_child(calls)
 	# 仲間
@@ -124,7 +125,7 @@ func _ready() -> void:
 		# 操作ガイドつきの戦闘：開始のかけ合いの代わりにガイドの台詞を出す
 		tut = preload("res://scripts/battle/tutorial.gd").new().setup(self, int(Game.encounter.tutorial) + (10 if calls else 0))
 		add_child(tut)
-	else:
+	elif not boss_wave:   # 巨獣戦は _start_wave で専用の掛け合いを出している
 		chat_event("start")
 
 func _arg(key: String, def := "") -> String:

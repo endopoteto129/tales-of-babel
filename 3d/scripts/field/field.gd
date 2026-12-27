@@ -157,6 +157,8 @@ func _ready() -> void:
 	# 確認用：場面だけをすぐ始める
 	if "--campscene" in OS.get_cmdline_user_args():
 		_start_skit.call_deferred()
+	if "--meetscene" in OS.get_cmdline_user_args():
+		_meet.call_deferred()
 	if "--viewscene" in OS.get_cmdline_user_args():
 		_view_cut.call_deferred()
 	for a in OS.get_cmdline_user_args():
@@ -1498,9 +1500,33 @@ func _check_encounter() -> void:
 	for id in symbols:
 		var s: Dictionary = symbols[id]
 		var r := 3.2 if id == "g_boss" else 2.0
+		if id == "g_boss" and FLOOR == 1 and not Game.flags.get("f1_met", false):
+			if ren.global_position.distance_to(s.node.global_position) < 9.5:
+				_meet()
+				return
+			continue
 		if ren.global_position.distance_to(s.node.global_position) < r:
 			_encounter(id)
 			return
+
+# 巨獣との出会いの場面。1度見たら、負けて挑み直す時は出さない
+func _meet() -> void:
+	state = "cut"
+	Game.flags["f1_met"] = true
+	print("MEET t=%.1f" % t)
+	_lair_light()
+	var s: Dictionary = symbols.g_boss
+	await preload("res://scripts/field/scenes1.gd").new().setup(self).meet(s.node, s.members[0])
+	_encounter("g_boss")
+
+# 岩山の木の影が寝床の立ち位置をすっぽり覆って暗いので、場面の間だけ大きな木と岩の影を切る（人物の影は残る）
+func _lair_light() -> void:
+	var bp: Vector3 = GROUPS.g_boss.pos
+	for g in find_children("*", "GeometryInstance3D", true, false):
+		var gi := g as GeometryInstance3D
+		var far := gi is MeshInstance3D and gi.global_position.distance_to(bp) > 40.0
+		if not far and gi.is_visible_in_tree() and (gi is MultiMeshInstance3D or gi.global_transform.basis.get_scale().y * gi.get_aabb().size.y > 2.6):
+			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _encounter(id: String) -> void:
 	state = "leaving"
@@ -1709,12 +1735,7 @@ func _rescue() -> void:
 		ui.get_child(0).get_node(nm).visible = false
 	var bp: Vector3 = GROUPS.g_boss.pos
 	var ren: Humanoid = party[0]
-	# 岩山の木の影が2人の立ち位置をすっぽり覆って暗いので、この場面だけ大きな木と岩の影を切る（人物の影は残る）
-	for g in find_children("*", "GeometryInstance3D", true, false):
-		var gi := g as GeometryInstance3D
-		var far := gi is MeshInstance3D and gi.global_position.distance_to(bp) > 40.0
-		if not far and gi.is_visible_in_tree() and (gi is MultiMeshInstance3D or gi.global_transform.basis.get_scale().y * gi.get_aabb().size.y > 2.6):
-			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_lair_light()
 	beast = Creature.new().setup("beast")
 	add_child(beast)
 	beast.position = bp
@@ -1745,6 +1766,7 @@ func _rescue() -> void:
 	Game.defeated.clear()
 	Game.has_field_pos = false
 	Game.flags.erase("f1_clear")
+	Game.flags.erase("f1_met")
 	Game.camped = false
 	# 物語はそのまま第2層へ
 	get_tree().change_scene_to_file("res://scenes/field2.tscn")
