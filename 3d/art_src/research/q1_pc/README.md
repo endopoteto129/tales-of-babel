@@ -83,3 +83,7 @@ These changes also run only when the environment variable `RESCUE_V2` is set. Th
 - **Fix proposal:**
   - Draw the pillar's core with `blend_mix` and opaque white-blue, and keep only the outer halo additive.
   - Or, in the scenes that show the pillar, turn the sky's `pano_turn` so the big cloud moves out from behind the pillar.
+- **Result (view_pillar_cmp.jpg, right):** I switched the pillar core to a normally blended (`blend_mix`) unshaded material, light blue at alpha 0.82, radius 9 m, and extended it 1000 m into the sky.
+  - The beam now reads as one line rising from the tower top, through the cloud, to the top of the frame.
+  - Changes (all `VIEW_V2` branches): `view_v2_arena.gd.txt` (the pillar) and `view_v2_field.gd.txt` (`cam.far` 600 → 1400; needed now that the pillar is longer).
+  - If adopted, the pillar in the same place in battle and in the field should be switched as well.
