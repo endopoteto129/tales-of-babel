@@ -56,3 +56,13 @@ Changed only in the sandbox (`camp_v2_scenes1.gd.txt`). Every change runs only w
 - **"片付けるまでだ":** shot from slightly below, with Ren on the left and space on the north side he is looking towards.
 - **Fire light:** a flickering warm light from the campfire, kept weak. It is faint in daytime, so it may need to be stronger.
 - To adopt this, copy the `CAMP_V2` branches into the game's scenes1.gd as the default.
+
+## 8. Nine rescue scene (rescue_cmp.jpg: top = current, bottom = prototype)
+These changes also run only when the environment variable `RESCUE_V2` is set. The scenes1.gd above already includes them.
+- **The big strike:** `Fx.flash_in(0.5, red)` fires during the 0.2× slow motion, so it lasts about 2.5 s in real time. The screen stays filled with red, and the key moment, the slash, cannot be seen.
+  - Prototype: `flash_in(0.09, Color(1.0, 0.93, 0.86))`, a white flash of about 0.45 s in real time.
+  - Result: Ren, the slash trail and the beast all show.
+  - In the long run, `flash_in` should use a tween that ignores time_scale.
+- **Head pat:** the current cut (`on(nine, -62, …)`) is shot through bushes from behind Ren, so his face cannot be seen.
+  - Prototype: `on(nine, 100, 2.0, 0.08, 36, -0.1, …)` shoots both of them side-on.
+  - Result: Ren's hand, Nine's smile and Ren's profile fit in one frame, with the tower behind.

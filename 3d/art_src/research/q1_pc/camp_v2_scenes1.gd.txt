@@ -497,7 +497,8 @@ func rescue() -> void:
 	var tw2 := create_tween()
 	tw2.tween_property(ren, "global_position", hit_at, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await tw2.finished
-	Fx.flash_in(0.5, Color(1.0, 0.3, 0.25))
+	if OS.has_environment("RESCUE_V2"): Fx.flash_in(0.09, Color(1.0, 0.93, 0.86))   # 試作：スロー中も一瞬で消える白い打撃光
+	else: Fx.flash_in(0.5, Color(1.0, 0.3, 0.25))
 	Fx.slash(Transform3D(Basis.looking_at(Vector3(0, 0, -1)), beast.claw_point()), Color(1.0, 0.5, 0.4), 2.4, 2.6, 0.9)
 	Fx.sparks(beast.claw_point(), Color(1.0, 0.7, 0.5), 14, 8.0)
 	Game.sfx("hit_slash_heavy", -2)
@@ -574,7 +575,8 @@ func rescue() -> void:
 	ren.act("smirk", nine, 0.0, 0.0, 0.34)
 	nine.act("smile", ren, 0.06, 0.05)
 	ren.gest("pat", nine.head_at() + Vector3(0.03, 0.135, 0.0), "Right")
-	on(nine, -62.0, 1.75, 0.05, 36.0, 0.2, 0.05, -0.12)
+	if OS.has_environment("RESCUE_V2"): on(nine, 100.0, 2.0, 0.08, 36.0, -0.1, 0.05, -0.12)   # 試作：手前側から、2人の顔と手が入る
+	else: on(nine, -62.0, 1.75, 0.05, 36.0, 0.2, 0.05, -0.12)
 	await wait(1.0)
 	f._banner("称号「ナインのレッドマン」を手に入れた", 400.0)
 	await wait(2.2)
