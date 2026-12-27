@@ -1,0 +1,34 @@
+# PC quality check (2026-12-27 morning, game build 3ba96657)
+
+All of this was tried in a sandbox copy (`scratchpad/sb2`). The game project was not changed.
+
+## 1. Pale screen at the wave change, and the fps dip
+- **Cause:** `battle.gd` `_next_wave()`. When the next wave is in a different place, a cream `ColorRect` covers the screen (0.3 s in, 0.5 s out), and `Arena.build()` rebuilds the scenery underneath it.
+- **The fps dip** is the frame where the scenery is rebuilt. The cover hides it, so the player does not see a stutter.
+- **So the pale screen is intended.** Suggestion: if it reads too much like a plain cream wash, change it to a stylised scene change such as a brush stroke or an iris close. That is a direction decision for ユキ.
+
+## 2. All-angle face close-ups for the five (faces/sheet_<id>.jpg)
+- Columns: yaw 0, 30, 60, 90, 135, 180, -135, -90, -60, -30.
+- Rows: 25° above, level, 25° below. DIST 0.62.
+- **Nine:** the face holds up from every direction. From behind (180 and ±135) the lower half of the back of the head is a dark orange band, and its bottom edge is straight.
+- **Ren:** the face is good. From 25° below at -60 and -90, a line shows where the jaw meets the neck.
+- **John:** at 90 to 135 and -90 to -135, thin dark brown strips stick out under the orange hair near the ear, like separate pieces of paper. From 25° below and behind, the tips stand out as spiky.
+- **Angie:** the front and 45° are good. From 25° above the brim hides the whole face, which is expected. From behind the hair is red tubes, and the colour leans pink.
+- **Sona:** the face is good. From behind and 25° below, a pale skin-coloured square shows in the gap under the hair. From behind the hair is one flat grey colour.
+
+## 3. Nine's dark nape: is it the texture? (nine_nape_cmp.jpg, nine_deep.jpg)
+- **Rows tested:**
+  - Top row: the current build.
+  - Middle row: the brown trapezoid in the back-of-head texture (atlas 1040–2080 × 620–1140) changed to the hair colour.
+  - Bottom row: the middle row plus the dark strip textures lightened 45%.
+  - Also: the shader's `hair_deep` changed between 1.5, 0.7 and 0.3.
+- **Result: almost no change.** The dark band is the **cel shadow on the underside of the back of the head**. Because the hair ends in a **straight hem with no tufts below it**, the shadow reads as a flat plate.
+- **Fix:** this needs a model change: hang a few rounded tufts from the hem in nhead.py so the silhouette breaks up. Changing the texture does not fix it.
+
+## 4. Angie's hair colour (angie_hue_cmp.jpg)
+- **Rows:**
+  - Top: the current build.
+  - Middle **A**: multiply the hair region of the atlas by RGB (0.93, 0.72, 0.74).
+  - Bottom **B**: multiply by (0.82, 0.56, 0.60).
+- **Hair region of the atlas:** (0,400)–(1040,940) and (1040,720)–(2080,1240), at 4096 px.
+- **A** loses the pink and reads close to crimson. **B** is deeper and a little heavy. **A is my recommendation.** On the model side, the same change could be made by lowering green and blue in the hair base colour in ahair.py.
