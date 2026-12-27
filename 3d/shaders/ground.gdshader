@@ -107,6 +107,7 @@ void fragment() {
 		dt *= mix(1.0, 0.93, step(0.70, sweep) * step(0.45, noise(wpos.xz * 0.33 + 21.0)));
 		dt = mix(dt, dot(dt, vec3(0.3, 0.59, 0.11)) * vec3(1.32, 1.12, 0.86), 0.55);   // 赤土の鮮やかさを抑え、画風Cのクリーム色の道へ
 		dirt = dt * mix(0.90, 1.04, gp);
+		if (OUTPUT_IS_SRGB) { dirt *= vec3(0.93, 1.02, 1.24); }   // ブラウザ版は土の橙が強く出て敷石と見分けにくいので、PC版の色へ寄せる
 		// 古い敷石：道の芯ほど多く残り、縁では草に埋もれる
 		vec2 fq = wpos.xz * vec2(0.98, 1.22) + (vec2(noise(wpos.xz * 1.6), noise(wpos.zx * 1.6 + 5.0)) - 0.5) * 0.20;
 		vec4 fc = flag_cell(fq);

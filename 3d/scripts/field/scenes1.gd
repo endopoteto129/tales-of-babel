@@ -308,9 +308,10 @@ func view() -> void:
 	await wait(0.9)
 	await say("nine", "わあ……ここからだと、草原がぜんぶ見える！")
 	# 2. 背中ごしの大きな景色
-	var eye := Vector3(V.x + 3.6, top + 2.7, V.z + 3.7)
-	cut(eye, V + Vector3(-12.0, -V.y + top - 1.0, -12.0), 56.0, 0.0, 0.6)
-	glide(eye + Vector3(-0.7, 0.35, 0.7), Vector3(-8.0, top - 7.0, -34.0), 4.6)
+	var eye := Vector3(V.x + 2.6, top + 3.3, V.z + 5.6)
+	cut(eye, Vector3(0.0, top - 8.5, -34.0), 60.0, 0.0, 0.6)
+	glide(eye + Vector3(-0.7, 0.6, 0.9), Vector3(5.0, top - 5.5, -34.0), 4.6)
+	if f.post: (cam.attributes as CameraAttributesPractical).dof_blur_amount = 0.0   # 広い眺めは奥の塔までくっきり見せる
 	nine.act("", lair)
 	nine.gest("point", lair + Vector3(0, 2, 0))
 	await wait(0.8)

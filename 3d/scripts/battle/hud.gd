@@ -626,12 +626,14 @@ func arte_name(f: Node, nm: String, col: Color) -> void:
 	if f != battle.ctrl:
 		return
 	arte_lbl.text = nm
+	if battle.tut != null:   # 操作ガイドが出ている間は左へ。ガイドにもダメージの数字にも重ねない
+		arte_lbl.position = Vector2(root.size.x * 0.5 - 530.0, 176.0)
 	arte_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.7))
 	arte_t = 0.9
 
 func wave_banner(text: String) -> void:
 	wave_lbl.text = text
-	wave_lbl.position.x = -620.0 if int(Game.encounter.get("tutorial", 0)) > 0 else -400.0   # 右上の操作ガイドと重ねない
+	wave_lbl.position.x = root.size.x * 0.5 - (620.0 if int(Game.encounter.get("tutorial", 0)) > 0 else 400.0)   # 右上の操作ガイドと重ねない
 	var tw := create_tween()
 	wave_lbl.scale = Vector2(1.4, 1.4)
 	wave_lbl.pivot_offset = Vector2(400, 40)
