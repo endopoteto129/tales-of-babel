@@ -329,6 +329,7 @@ func view() -> void:
 	await wait(1.3)
 	# 塔の頂から天へ昇る光の柱
 	cut(Vector3(V.x - 0.9, top + 1.4, V.z - 1.6), Vector3(66.0, 235.0, -330.0), 62.0, 0.0, 0.3)
+	if f.post: (cam.attributes as CameraAttributesPractical).dof_blur_amount = 0.0   # 遠くの塔をくっきり見せる
 	await wait(2.0)
 	# 4. レンの寄り。ナインを見てから、前へ向き直る
 	nine.act("", ren)
@@ -567,7 +568,7 @@ func rescue() -> void:
 	ren.act("smirk", nine, 0.0, 0.0, 0.34)
 	nine.act("smile", ren, 0.06, 0.05)
 	ren.gest("pat", nine.head_at() + Vector3(0.03, 0.135, 0.0), "Right")
-	on(nine, 100.0, 2.0, 0.08, 36.0, -0.1, 0.05, -0.12)   # 2人の横顔と手、奥の塔が入る側から
+	on(nine, 100.0, 2.35, -0.10, 36.0, -0.1, 0.05, -0.12)   # 2人の横顔と手、奥の塔が入る側から
 	await wait(1.0)
 	f._banner("称号「ナインのレッドマン」を手に入れた", 400.0)
 	await wait(2.2)
