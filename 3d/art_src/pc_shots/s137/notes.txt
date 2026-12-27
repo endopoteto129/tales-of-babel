@@ -1,0 +1,40 @@
+s137 (PC, Forward+, game build 898d297e)
+
+Sync:
+- 11 files: arena.gd, battle.gd, call_mode.gd, hud.gd, field.gd, scenes1.gd, fx.gd, and the flame, ground, leafcard and outline shaders.
+- Backed up to _backup_s137. Before the sync, all 11 matched 177d918d.
+- Errors after --import: 0. No errors in any of the four runs (recordings and fps measurements).
+
+1) walk.mp4: 1280x720, 60fps, 16 s.
+   - Command: --field --autoplay --storycall, recorded at 1920x1080 60fps and scaled down.
+   - 0-1 s: wipe out of the previous battle.
+   - 1-7 s: arch, before the bridge, bridge, forest bend.
+   - 8 s: BOSS.
+   - 9-16 s: beast battle, about 7 s in.
+   bridge_0-7.jpg: 1920x1080, one per second.
+   - 0-1: the arch area before the bridge. Nine is partly behind the stone arch's legs and blocks, but the party can be seen.
+   - 2-3: on the bridge. A stone pillar covers the left edge of the screen, but the party is clearly visible.
+   - 4: past the bridge.
+   - 5: forest bend. A big leafy plant covers the bottom-left corner, but the party stays visible; the s136 problem where the camera was blocked for about a second is fixed.
+   - 6: the beast stands on the path ahead. Its entrance reads clearly before the battle.
+   - 7: transition to the battle.
+   After the BOSS title, the beast is close and large; the s136 problem of it appearing small at the back is fixed.
+
+2) camp_fire_1.jpg: the first wide shot of the campfire talk (Ren on the log, Nine on the stump, Pots above the fire).
+   camp_fire_2.jpg: over Ren's shoulder, Nine centre, the flame on the right (「レンって、いつもそういう言い方するよね」).
+   view_wide.jpg: the hilltop shot, 「北の川の向こうに、巨獣の反応。渡れるのは、あの橋だけです」. The river, the bridge and the bone arena are visible far off.
+
+3) golem.mp4: --wave=1 --autoplay, 1280x720, 60fps, 20 s.
+   - WAVE 2 (the golem, wolves and bat) against the party of four.
+   - Includes the all-out attack (総攻撃) twice and the call cut-in.
+
+FPS (real speed, not Movie Maker; --print-fps, 1920x1080, Forward+, RTX 4060; first 3 seconds excluded):
+- Field to beast battle, 227 seconds:
+  - Average 57.5 fps.
+  - Lowest 2 fps: single one-second stalls (2, 2, 6 and 7 fps) at the start of the beast battle, before and after events, and at scene changes.
+  - Apart from these, 53-60 fps during battles and 56-60 fps while walking.
+  - There are also one-second dips to the 20s and 30s: 37/44 in the first battle, 20, 18 and 31.
+- Golem (wave=1), 17 seconds:
+  - Average 57.8 fps.
+  - Lowest 22 fps, one second only (about 18 s in, around the all-out attack). Every other second is 60.
+- The raw logs are fps_field.log and fps_golem.log.
