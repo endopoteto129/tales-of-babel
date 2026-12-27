@@ -89,12 +89,12 @@ static func claw(root: Node3D, at: Vector3, yaw: float, length: float) -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for k in 3:
 		var l: float = length * [0.8, 1.0, 0.72][k]
-		var x0: float = (k - 1) * 0.62
+		var x0: float = (k - 1) * 0.34
 		for i in 12:
 			var pts := []
 			for q in [i, i + 1]:
 				var t: float = q / 12.0
-				var w := 0.17 * sin(PI * pow(t, 0.7)) + 0.004
+				var w := 0.062 * sin(PI * pow(t, 0.6)) + 0.003
 				var cx := x0 + 0.5 * t * t
 				pts.append(Vector3(cx - w, 0, (t - 0.5) * l)); pts.append(Vector3(cx + w, 0, (t - 0.5) * l))
 			for v in [pts[0], pts[1], pts[2], pts[1], pts[3], pts[2]]:
@@ -105,7 +105,7 @@ static func claw(root: Node3D, at: Vector3, yaw: float, length: float) -> void:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.albedo_color = Color(0.5, 0.38, 0.29)
+	m.albedo_color = Color(0.43, 0.32, 0.25)
 	m.roughness = 0.97
 	mi.material_override = m
 	mi.position = at + Vector3(0, 0.02, 0)

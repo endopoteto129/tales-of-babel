@@ -78,7 +78,7 @@ func _physics_process(delta: float) -> void:
 		cools[k] -= delta
 	if data.get("boss", false) and phase == 0 and hp < max_hp * 0.5:
 		phase = 1
-		battle.banner("グランバウロスが怒り狂っている！", Color(1, 0.5, 0.3))
+		battle.banner("グランバウロスが怒り狂っている！", Color(1.0, 0.93, 0.80))
 	if down > 0.0 or stun > 0.0:
 		_cancel_attack()
 		body.moving = 0.0
@@ -231,7 +231,7 @@ func _start_attack(a: Dictionary, chained := false) -> void:
 	counter_ok = a.get("counterable", false)
 	_make_telegraph(a)
 	if a.has("warn"):
-		battle.banner(a.warn, Color(1, 0.4, 0.35))
+		battle.banner(a.warn, Color(1.0, 0.93, 0.80))
 	battle.on_enemy_windup(self, a)
 	Game.sfx("warn", -14 if kind != "beast" else -8, 1.0)
 
@@ -259,16 +259,7 @@ func _make_telegraph(a: Dictionary) -> void:
 	tele.global_position = Vector3(c.x, 0.04, c.z)
 	tele.rotation = Vector3(-PI * 0.5, atan2(-atk_dir.x, -atk_dir.z), 0)
 	if a.get("leap", false):
-		# 跳びかかりの着地点：光の柱と、縮んでいく照準の輪
-		var beam := MeshInstance3D.new()
-		var cy := CylinderMesh.new(); cy.top_radius = 0.22; cy.bottom_radius = 0.4; cy.height = 9.0; cy.cap_top = false; cy.cap_bottom = false
-		beam.mesh = cy
-		var bm := Toon.fx_mat(Color(1.0, 0.25, 0.22), 11)
-		beam.material_override = bm
-		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		tele.add_child(beam)
-		beam.global_position = tele.global_position + Vector3(0, 4.5, 0)
-		beam.global_rotation = Vector3.ZERO
+		# 跳びかかりの着地点：縮んでいく照準の輪
 		var ring := MeshInstance3D.new()
 		var rq := QuadMesh.new(); rq.size = Vector2.ONE * float(a.size) * 2.2
 		ring.mesh = rq
