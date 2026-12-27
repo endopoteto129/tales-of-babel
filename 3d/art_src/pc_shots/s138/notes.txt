@@ -1,0 +1,40 @@
+s138 (PC, Forward+, game build df9f4b75)
+
+Sync:
+- Files: battle.gd, field.gd, scenes1.gd. Backed up to _backup_s138; before the sync, all three matched 898d297e.
+- Errors after --import: 0.
+- Recording: --field --autoplay --meetscene, 1920x1080, 60fps. 0 errors.
+- Log: MEET t=0.0, then ENCOUNTER g_boss at 16.2 s.
+
+meet.mp4: 1280x720, 60fps, 20.5 s, no sound. From the start of the scene to about 3 s after the beast battle starts (BOSS title at about 17 s).
+
+Cut start times, found by detecting scene changes in the recording:
+- cut 0: 0.0 s
+- cut 1: 3.07 s
+- cut 2: 5.52 s
+- cut 3: 9.90 s
+- cut 4: 13.20 s
+- cut 5: 15.20 s
+- then a wipe at about 16.3 s into the battle.
+
+Stills (about 0.8 s after each cut starts):
+- meet_0: Ren and Nine from behind, the beast between the bone pillars. 「地面が、大きく揺れた。」 appears right after.
+- meet_1: Nine's close-up, 「な、なにあれ……おっきい……！」
+- meet_2: the beast from close up and slightly above (the cut where it roars).
+- meet_3: Ren steps in front of Nine and draws his sword, Pots on the right; 「ナイン、俺の後ろに。……離れるなよ。」
+- meet_4: Nine's close-up, 「う、うん！ がんばれ、レン！」
+- meet_5: over Ren's shoulder, the beast between the bone pillars.
+
+The roar cut:
+- meet_2_roar_0.5.jpg (0.5 s), meet_2_roar_0.9.jpg (0.9 s), meet_2_roar_1.4.jpg (1.4 s after the cut starts).
+- 0.5 and 0.9 s: the head is up and the mouth wide open, so the roar reads well.
+- 1.4 s: the head comes down, Pots' 「警告。…グランバウロス。」 starts, and the coiled horn and front leg fill the top half of the frame.
+
+Things I noticed:
+1. In the second half of the roar cut (about 7.5-9.9 s):
+   - The beast turns, and its big straight tusk stands in the middle of the frame for about 2 seconds, hiding its face.
+   - The face is gone while Pots says the name, so a wider shot, or a camera that keeps the face in view, would read better.
+2. meet_3: Ren's drawn sword crosses in front of Nine at an angle. It's a little hard to tell he is protecting her, so having him hold the sword on the side away from Nine might help.
+3. meet_4: at the right edge, the shoulder armour of Ren in the foreground (dark blue with gold) cuts into the frame.
+4. The two Nine close-ups (meet_1 and meet_4) have the same framing, so they look alike.
+5. Lines are the same as the 2D version (as the commit message says).
