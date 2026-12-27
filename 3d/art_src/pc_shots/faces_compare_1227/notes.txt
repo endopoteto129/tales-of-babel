@@ -1,0 +1,23 @@
+Face comparison of all five, 2026-12-27 (PC, Forward+, game build 25364eb2).
+- Shot with model_preview orbit at DIST 0.9, camera height level, from the front, 35 degrees and 90 degrees.
+- faces5_level.jpg rows, top to bottom: Nine, Ren, John, Angie, Sona.
+
+Gaps relative to Nine, judged by eye:
+- Eyes:
+  - Nine's are large, with a layered iris and several highlights.
+  - Ren's and John's are small and narrow, with little detail inside the iris, so they read as flat.
+- Skin shading:
+  - Nine has blush, soft shading across the cheeks, and a round volume.
+  - Ren and John have flat single-colour skin, with only the hard shadow under the hair. Nose and mouth lines are faint, so the faces look plain.
+- Angie:
+  - The eyes are drawn well, but her brows and the top of her eyes are hidden by her hair and the hat's shadow.
+  - The cheeks are a little flat.
+- Sona: closest to Nine (blush and eyes).
+
+From the commit history:
+- All five use the official VRoid sample (CC0) as the base (cc3de15b4 / 906b3d38b / db3a12e01).
+- But Nine alone also got these individual adjustments:
+  - eyes drawn from curves, and 3D eyelashes (a4ffa0bed)
+  - cheeks and jaw volume rebuilt from oblique angles (dee840430)
+  - chin and jaw underside (a4088a5c9, d3113442c)
+- I can't confirm these were applied equally to the other four.
