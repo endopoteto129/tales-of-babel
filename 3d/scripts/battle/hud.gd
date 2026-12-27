@@ -228,6 +228,7 @@ func _build() -> void:
 	target_name = UiKit.use(_lbl("", 26, UiKit.CREAM, 9), UiKit.title_font())
 	target_name.custom_minimum_size = Vector2(520, 0)
 	target_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.shade(target_name, 0.5)
 	target_box.add_child(target_name)
 	target_bar = _slant_bar(UiKit.CRIMSON.lightened(0.08), 520, 8)
 	target_bar.position = Vector2(0, 40)
@@ -300,6 +301,7 @@ func _build() -> void:
 	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY   # 長い案内は折り返して、右のパーティ欄へはみ出さない
 
 	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.shade(hint_lbl, 0.5)
 	root.add_child(hint_lbl)
 	prompt_lbl = UiKit.use(_lbl("", 26, UiKit.CREAM, 11), UiKit.title_font())
 	# 画面下に固定し、黒い帯を敷いてエフェクトの上でも読めるように
@@ -317,12 +319,15 @@ func _build() -> void:
 	arte_lbl.position = Vector2(-100, 96)   # 中央より少し右。左上の掛け合いの枠（右端 x≈500）に重ねない
 	arte_lbl.custom_minimum_size = Vector2(380, 0)
 	arte_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# 術技名：深紅の斜めの帯に金の細線
-	var ast := StyleBoxFlat.new()   # 術技名：文字の下に紅の細線だけ
-	ast.bg_color = Color(0, 0, 0, 0)
-	ast.border_color = Color(0.85, 0.2, 0.25, 0.9); ast.border_width_bottom = 3
-	ast.content_margin_bottom = 2
-	arte_lbl.add_theme_stylebox_override("normal", ast)
+	# 術技名：紺の薄い帯と、両端へ消える紅の細線
+	UiKit.shade(arte_lbl, 0.55)
+	var aline := TextureRect.new()
+	aline.texture = UiKit.fade_band(Color(0.88, 0.2, 0.26))
+	aline.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	aline.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	aline.offset_top = 0; aline.offset_bottom = 3
+	aline.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	arte_lbl.add_child(aline)
 	root.add_child(arte_lbl)
 	wave_lbl = UiKit.use(_lbl("", 72, UiKit.CREAM, 10), UiKit.title_font())
 	wave_lbl.anchor_left = 0.5; wave_lbl.anchor_right = 0.5; wave_lbl.anchor_top = 0.5; wave_lbl.anchor_bottom = 0.5

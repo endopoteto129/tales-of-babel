@@ -15,6 +15,7 @@ var cam_yaw := 0.0
 const OPEN_YAW := 0.24   # 始まりは少し斜めから。正面の敵が操作キャラの背中に隠れない
 var cam_pitch := -0.22
 var cam_occ := 0.0   # 大きな敵が操作キャラを隠している度合い（0〜1）。隠れている間は引いて上から見る
+var cam_far := 2.0   # ボス戦で足す距離
 var cam_dist := 4.4   # 12-25 キャラを大きく見せるため 4.8→4.4
 var cam_focus := Vector3.ZERO
 var cam_manual_t := 0.0
@@ -1203,7 +1204,13 @@ func _camera(dt: float) -> void:
 		cam_yaw += dt * 0.25
 	cam_focus = cam_focus.lerp(focus, 1.0 - exp(-dt * 7.0))
 	var back := Vector3(sin(cam_yaw), 0, cos(cam_yaw))
-	var dist := cam_dist + (3.0 if boss_wave else 0.0) + (0.4 if party.size() >= 3 else 0.0) + 1.4 * cam_occ + cam_pull
+	# 巨体の相手は少し引く。レン1人の時は近めにして、離れたぶんだけ引く
+	var far := 3.0
+	if party.size() == 1 and tg:
+		var td: float = f.distance_to(tg.global_position)
+		far = clampf(1.1 + (td - 4.5) * 0.3, 1.1, 2.6) + clampf((3.4 - td) * 0.7, 0.0, 1.4) + 1.2 * cam_occ   # のしかかられた時は引く
+	cam_far = lerpf(cam_far, far if boss_wave else 0.0, 1.0 - exp(-dt * 2.5))
+	var dist := cam_dist + cam_far + (0.4 if party.size() >= 3 else 0.0) + 1.4 * cam_occ + cam_pull
 	var pos := cam_focus + back * dist * cos(cam_pitch) + Vector3(0, -sin(cam_pitch) * dist + 1.6 * cam_occ, 0)
 	cam.global_position = pos
 	cam.look_at(cam_focus, Vector3.UP)

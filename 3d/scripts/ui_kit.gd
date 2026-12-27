@@ -38,6 +38,20 @@ static func ink(l: Label, outline: int) -> void:
 	l.add_theme_constant_override("shadow_offset_x", 0)
 	l.add_theme_constant_override("shadow_offset_y", 2)
 
+# 両端へ消えていく横帯。明るい背景の上でも文字が読めるよう、文字の下に敷く
+static func fade_band(col: Color) -> GradientTexture2D:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.3, 0.7, 1.0])
+	g.colors = PackedColorArray([Color(col, 0.0), col, col, Color(col, 0.0)])
+	var t := GradientTexture2D.new()
+	t.gradient = g; t.width = 128; t.height = 4
+	return t
+
+static func shade(l: Label, alpha: float) -> void:
+	var sb := StyleBoxTexture.new()
+	sb.texture = fade_band(Color(INK, alpha))
+	l.add_theme_stylebox_override("normal", sb)
+
 # 顔の絵の中の、目の高さ（札の中心に来る）
 const FACE_Y := {"ren": 0.49, "john": 0.37, "sona": 0.44, "angie": 0.45, "nine": 0.42, "pots": 0.45}
 
