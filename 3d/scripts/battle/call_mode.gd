@@ -528,6 +528,7 @@ func _draw_ui() -> void:
 	# 呼び方の案内：レン1人のときはいつも、仲間がいるときは最初の3回だけ
 	var guide: bool = sign_box.visible and (solo != null or hinted <= 3)
 	pair_lbl.visible = (pair != null or guide) and not cut and not open
+	pair_lbl.position.y = pair_lbl.get_parent_control().size.y - (190.0 if pair else 104.0)   # 案内は足元より下へ
 	if pair_lbl.visible and pair == null:
 		pair_lbl.text = "[center][img width=54 height=54]res://assets/ui/btn_l1.png[/img] [color=#ffd870]合図だ！[/color]　%s[/center]" % ("ポッツを呼ぶ" if solo else "同じ印の仲間を呼ぶ")
 		pair_lbl.modulate.a = 1.0
