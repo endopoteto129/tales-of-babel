@@ -15,7 +15,7 @@ var GOAL_TEXT := "目的：草原の北にいる巨獣を倒す"
 # tutorial: 最初の2戦は操作ガイドつき（1=攻撃・術技・ロック、2=回避・ブースト・交代・連携）
 var GROUPS := {
 	# 本道（南の入口 → 北の寝床）。配置は Level1 の道と広場に合わせる
-	"g_tut1": {"pos": Vector3(-5, 0, 27), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "wolf"]}], "aggro": 6.0, "tutorial": 1},
+	"g_tut1": {"pos": Vector3(-1.4, 0, 25.2), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "wolf"]}], "aggro": 5.5, "tutorial": 1},
 	"g_wolves": {"pos": Vector3(-8, 0, 0), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "bat", "wolf"]}], "aggro": 8.0, "tutorial": 2},
 	"g_path": {"pos": Vector3(-7.5, 0, -11), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "bat"]}], "aggro": 7.0},
 	# 脇道の宝箱を守る見張り（宝箱の手前に陣取る）
