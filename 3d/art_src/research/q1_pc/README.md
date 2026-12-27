@@ -76,3 +76,10 @@ These changes also run only when the environment variable `RESCUE_V2` is set. Th
 - **The bigger problem:** the large cloud in the sky hides the top of the pillar.
   - Fix: in this scene, move the big cloud away from the pillar's direction.
   - Or: give the pillar a material that draws over the cloud (sky-side render priority).
+- **Investigation, continued:** the pillar is not actually hidden by the cloud.
+  - The cloud is the panorama drawn by `sky.gdshader`, behind everything else.
+  - The pillar is `additive.gdshader` shape 6, which uses `blend_add`. Added on top of the near-white cloud, it saturates and the beam vanishes.
+  - Moving the cloud cards and raising the camera far from 600 to 1400 changed nothing.
+- **Fix proposal:**
+  - Draw the pillar's core with `blend_mix` and opaque white-blue, and keep only the outer halo additive.
+  - Or, in the scenes that show the pillar, turn the sky's `pano_turn` so the big cloud moves out from behind the pillar.
