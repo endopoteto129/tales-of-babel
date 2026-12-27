@@ -840,10 +840,17 @@ static func _tower(root: Node3D) -> void:
 	# 光の柱（上層へのエレベーター）：塔の頂から天へ昇る
 	var pillar := MeshInstance3D.new()
 	var pc := CylinderMesh.new()
-	pc.top_radius = 7.0; pc.bottom_radius = 7.0; pc.height = 260.0; pc.cap_top = false; pc.cap_bottom = false
+	pc.top_radius = 9.0; pc.bottom_radius = 9.0; pc.height = 1000.0; pc.cap_top = false; pc.cap_bottom = false
 	pillar.mesh = pc
-	pillar.material_override = Toon.add_mat(Color(1.0, 1.4, 2.0), 6, 0.4)
-	pillar.position = SPIRE_AT + Vector3(0, 370, 0)
+	# 加算で描くと白い雲の上で消えるので、ふつうに重ねる
+	var core := StandardMaterial3D.new()
+	core.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	core.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	core.albedo_color = Color(0.78, 0.9, 1.0, 0.82)
+	core.disable_fog = true
+	core.cull_mode = BaseMaterial3D.CULL_DISABLED
+	pillar.material_override = core
+	pillar.position = SPIRE_AT + Vector3(0, 740, 0)
 	root.add_child(pillar)
 
 # 空中を漂う光の粒（塔の上から落ちる光の名残）。CPUParticlesなのでブラウザ版でも動く

@@ -70,7 +70,7 @@ func _ready() -> void:
 	cam = Camera3D.new()
 	cam.fov = 62.0
 	cam.near = 0.1
-	cam.far = 600.0
+	cam.far = 1400.0   # 光の柱の上まで
 	add_child(cam)
 	cam.current = true
 	if Look.is_pc():
@@ -114,7 +114,7 @@ func _ready() -> void:
 	Game.bgm("battle", -10)
 	_start_wave(int(_arg("wave", "0")) if Game.encounter.is_empty() else 0)
 	if not Game.encounter.is_empty():
-		Fx.flash_in()
+		Fx.wipe_open(self)
 	if not Game.encounter.is_empty() and int(Game.encounter.get("tutorial", 0)) > 0:
 		# 操作ガイドつきの戦闘：開始のかけ合いの代わりにガイドの台詞を出す
 		tut = preload("res://scripts/battle/tutorial.gd").new().setup(self, int(Game.encounter.tutorial))
@@ -154,18 +154,10 @@ func _next_wave() -> void:
 	if th == Arena.theme:
 		_start_wave(wave + 1)
 		return
-	# 場所が変わるときは、画面をクリーム色で覆っている間に建て替える
-	var cl := CanvasLayer.new()
-	cl.layer = 40
-	var r := ColorRect.new()
-	r.color = Color(0.965, 0.915, 0.8, 0.0)
-	r.set_anchors_preset(Control.PRESET_FULL_RECT)
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cl.add_child(r)
-	add_child(cl)
-	var tw := create_tween()
-	tw.tween_property(r, "color:a", 1.0, 0.3)
-	await tw.finished
+	# 場所が変わるときは、紺の幕が斜めに走って画面を覆っている間に建て替える
+	var veil := Fx.wipe_in(self, 0.32, 40)
+	await get_tree().create_timer(0.34).timeout
+	await get_tree().process_frame   # 覆いきった絵が出てから、重い建て替えに入る
 	_build_arena(th)
 	# 全員を中央の手前へ並べ直す
 	var k := 0
@@ -176,9 +168,7 @@ func _next_wave() -> void:
 	_start_wave(wave + 1)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var tw2 := create_tween()
-	tw2.tween_property(r, "color:a", 0.0, 0.5)
-	tw2.tween_callback(cl.queue_free)
+	Fx.wipe_out(veil)
 
 func _start_wave(i: int) -> void:
 	wave = i
@@ -205,7 +195,7 @@ func _start_wave(i: int) -> void:
 		e.atk = int(e.atk * atk_k)
 		e.armor_max *= hp_k
 		if calls:
-			e.max_hp = int(e.max_hp * 1.4); e.hp = e.max_hp   # 術技を出し放題にしたぶん
+			e.max_hp = int(e.max_hp * 1.7); e.hp = e.max_hp   # 術技を出し放題にしたぶんと、技を止めた後の稼ぎのぶん
 			e.armor_max = 0.0   # 仲間コールではブレイクゲージを使わない（技を止めた回数で倒れる）
 		e.armor = e.armor_max
 		if "--weak" in OS.get_cmdline_user_args():
@@ -573,9 +563,11 @@ func resolve_hit(att: Fighter, e: Enemy, power: float, cls: String, kb: Vector3,
 	if normal:
 		mult *= 0.34 if calls == null else 0.5
 		att.gain_ag(0.25 if att == ctrl else 0.12)
-	# ブレイク中はチャンス：ダメージ 1.5 倍
+	# ブレイク中はチャンス：ダメージ 1.5 倍。仲間コールでは、技を止めた直後と総攻撃を大きな稼ぎどころにする
 	if e.armor_broken > 0.0:
-		mult *= 1.5
+		mult *= 1.5 if calls == null else 2.4
+	elif calls and calls.is_open(e):
+		mult *= 1.7
 	var dmg := int(att.atk * power * 1.5 * mult * randf_range(0.92, 1.08))
 	if cls == "heavy": dmg = int(dmg * 1.15)
 	var brk := 0.0 if normal else ((4.0 if cls in ["heavy", "crit"] else 1.2) / 3.0)
@@ -1097,6 +1089,8 @@ func _back_to_field() -> void:
 		return
 	set_meta("leaving", true)
 	Engine.time_scale = 1.0
+	Fx.wipe_in(self, 0.32)
+	await get_tree().create_timer(0.36).timeout
 	Game.encounter = {}
 	get_tree().change_scene_to_file(Game.field_scene())
 

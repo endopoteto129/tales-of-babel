@@ -301,6 +301,11 @@ func _look(e: Enemy, f: Fighter) -> void:
 	f.body.visible = true
 	f.face_dir(f.flat_dir_to(e.global_position), 1.0)
 
+# 技を止めた直後のすき。この間は与えるダメージが増える
+var gap := {}   # 敵ごとの終わりの時刻（battle.elapsed）
+func is_open(e: Enemy) -> bool:
+	return battle.elapsed < float(gap.get(e.get_instance_id(), -1.0))
+
 # 技を止めた
 func _stopped(e: Enemy, f: Fighter) -> void:
 	stats.stops += 1
@@ -311,9 +316,10 @@ func _stopped(e: Enemy, f: Fighter) -> void:
 	Fx.ring(e.global_position, f.data.color, 6.0, 0.4)
 	Game.sfx("shatter", -6, 1.2)
 	var big: bool = e.kind in ["golem", "beast"]
+	gap[e.get_instance_id()] = battle.elapsed + (3.0 if big else 2.8)
 	if not big:
 		e.down = maxf(e.down, 2.8)
-		_say("止めた！")
+		_say("止めた！　いまがチャンス")
 		return
 	var id := e.get_instance_id()
 	stops[id] = int(stops.get(id, 0)) + 1
@@ -323,7 +329,7 @@ func _stopped(e: Enemy, f: Fighter) -> void:
 		e.break_armor(true)
 		_gather(e)
 	else:
-		e.stun = maxf(e.stun, 1.6)
+		e.stun = maxf(e.stun, 2.4)
 		_say("止めた！　あと1回で総攻撃")
 
 # 総攻撃：全員が敵の正面を囲むように駆けつける。操作キャラの両わきで、カメラに入る位置

@@ -120,7 +120,9 @@ func _idle(delta: float) -> void:
 			for f in battle._alive_party():
 				da = max(da, global_position.distance_to(f.global_position) - radius)
 		if da > float(a.range): continue
-		if da < float(a.get("min", 0.0)): continue
+		# 仲間コール：同じ印が続かないようにし、突進と跳躍は近い間合いからも出す（呼ぶ相手を毎回選んでもらう）
+		if battle.calls and kind == "beast" and a.get("call", "-") == last_call and battle.elapsed < last_call_t + 14.0: continue
+		if da < float(a.get("min", 0.0)) * (0.35 if battle.calls and kind == "beast" else 1.0): continue
 		if battle.force_attack != "" and a.id == battle.force_attack:
 			choice = a
 			break
@@ -180,12 +182,18 @@ func spine_push(p: Vector3, r: float) -> Vector3:
 	# 尻尾の先では横へ回り込ませる（後ろから攻める人が届かなくならないように）
 	return (gap.normalized() + side).normalized() * (md - gap.length()) * 0.5
 
+var last_call := ""       # 直前に出した合図（続けて同じ印を出さない）
+var last_call_t := -99.0
+
 func _start_attack(a: Dictionary, chained := false) -> void:
 	atk_cur = a
 	# 仲間コール：合図の出る大技は、読んで呼べるだけの間をとる
 	if battle.calls and a.has("call"):
 		atk_cur = a.duplicate()
 		atk_cur.windup = float(a.windup) * 1.35 + 0.2
+		atk_cur.power = float(a.power) * 1.4   # 放っておくと痛い
+		last_call = a.call
+		last_call_t = battle.elapsed
 	state = "windup"
 	st_t = 0.0
 	cools[a.id] = float(a.cool)
