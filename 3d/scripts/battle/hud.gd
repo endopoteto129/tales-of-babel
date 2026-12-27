@@ -631,7 +631,7 @@ func arte_name(f: Node, nm: String, col: Color) -> void:
 
 func wave_banner(text: String) -> void:
 	wave_lbl.text = text
-	wave_lbl.position.x = -620.0 if int(Game.encounter.get("tutorial", 0)) > 0 else -400.0   # 右上の操作ガイドと重ねない
+	wave_lbl.position.x = root.size.x * 0.5 - (620.0 if int(Game.encounter.get("tutorial", 0)) > 0 else 400.0)   # 右上の操作ガイドと重ねない
 	var tw := create_tween()
 	wave_lbl.scale = Vector2(1.4, 1.4)
 	wave_lbl.pivot_offset = Vector2(400, 40)
