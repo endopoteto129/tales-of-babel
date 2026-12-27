@@ -96,3 +96,14 @@ These changes also run only when the environment variable `RESCUE_V2` is set. Th
   - The camera tilts up to follow them, ending on the tower and the pillar.
   - Then the cream wash fades in, then the clear card.
 - **Result:** the move up to the next level now reads as a rise.
+
+## 11. Fix proposals from s132/s133 (details in pc_shots/s132/notes.md and s133/notes.md)
+- **Rescue:** show the title banner after the pat, or at the top of the screen. It currently covers Nine's face.
+- **First field battle:** make sure the wolves are in frame for ENCOUNTER. Also get the stone pillar of the arch on the path out of the field camera's way just before battle.
+- **WAVE title:** move it up, out of the way of Ren's head.
+- **Storycall:**
+  - Turn Pots toward the enemy, standing between the enemy and Ren.
+  - Put the camera beside Ren for the signal and the call.
+  - Give BREAK a knock-down animation plus DOWN.
+  - Hide or move aside the damage numbers and skill names while a call is on.
+  - Make the call prompt bigger.
