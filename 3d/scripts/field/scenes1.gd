@@ -416,6 +416,87 @@ func camp() -> void:
 	await wait(0.36)
 	finish()
 
+# ---------------- 巨獣との出会い（台詞は2D版 f1_boss_pre のまま）。終わるとそのまま戦闘へ入る
+func meet(node: Node3D, beast: Creature) -> void:
+	begin()
+	_hid.erase(node)
+	node.visible = true
+	var bp: Vector3 = beast.global_position
+	var south := Vector3(0.12, 0, 1).normalized()   # 一行の来た側
+	var east := south.cross(Vector3.UP) * -1.0
+	var at := func(e: float, s_: float) -> Vector3:
+		var q := bp + east * e + south * s_
+		return Vector3(q.x, f._walk_y(q.x, q.z), q.z)
+	face(beast, bp + south * 8.0)
+	ren.global_position = at.call(-1.75, 8.0)
+	nine.global_position = at.call(-0.75, 8.7)
+	pots.global_position = at.call(-2.9, 9.0)
+	var head := bp + Vector3(0, 2.3, 0) + south * 1.6
+	for n: Node3D in [ren, nine, pots]:
+		face(n, bp)
+		if n is Humanoid:
+			(n as Humanoid).run = 0.0
+			(n as Humanoid).play("idle")
+	ren.act("", head)
+	nine.act("", head)
+	f._weapons(ren, false)
+	# 1. 骨の並ぶ寝床で、巨獣が眠っている。2人の背中ごしに、地面すれすれから
+	beast.play("down")
+	await wait(0.05)
+	if beast.ap: beast.ap.seek(0.75, true)
+	cut(at.call(0.75, 12.0) + Vector3(0, 0.85, 0), bp + Vector3(0, 1.5, 0), 44.0, 0.22, 0.7)
+	Game.bgm("boss", -22)
+	await wait(1.0)
+	shake(0.55)
+	Game.sfx("impact_big", -10, 0.6)
+	Fx.dust(bp + south * 2.0, 1.6)
+	await say("", "地面が、大きく揺れた。")
+	# 2. ナインの寄り。見上げていく
+	nine.act("surprise", head, 0.0, 0.0, -0.1)
+	nine.gest("chest")
+	on(nine, 16.0, 1.15, -0.06, 32.0, 0.12, 0.12)
+	await wait(0.45)
+	await say("nine", "な、なにあれ……おっきい……！", 1.6)
+	# 3. 天へ吠える巨獣。のけぞった顔と口が見えるよう、正面の高い所から
+	Game.bgm("boss", -12)
+	beast.play("roar")
+	cut(at.call(1.1, 6.6) + Vector3(0, 4.7, 0), bp + Vector3(0, 2.6, 0) + south * 1.2, 46.0, 0.45, 1.6)
+	await wait(0.34)
+	Game.sfx("roar", -3)
+	shake(0.95)
+	create_tween().tween_callback(func(): shake(0.6)).set_delay(0.5)
+	await wait(0.9)
+	await say("pots", "警告。大型の塔内生物。個体名、グランバウロス。")
+	# 4. レンがナインの前へ出て、剣を抜く
+	var guard: Vector3 = at.call(-0.55, 7.5)
+	face(ren, guard)
+	f._weapons(ren, true)
+	ren.run = 0.5
+	nine.act("surprise", ren, 0.0, 0.0, -0.05)
+	cut(at.call(1.3, 5.0) + Vector3(0, 1.2, 0), at.call(-0.6, 8.0) + Vector3(0, 1.12, 0), 38.0, 0.08)
+	var tw := create_tween()
+	tw.tween_property(ren, "global_position", guard, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await tw.finished
+	ren.run = 0.0
+	ren.stance = true
+	turn(ren, bp, 0.2)
+	ren.act("angry", head)
+	await wait(0.3)
+	await say("ren", "ナイン、俺の後ろに。……離れるなよ。")
+	# 5. 怖さをこらえて、こぶしを握る
+	nine.act("", ren, 0.06, 0.0, 0.05)
+	nine.gest("cheer")
+	on(nine, -20.0, 1.2, -0.02, 34.0, -0.1, 0.10)
+	await say("nine", "う、うん！　がんばれ、レン！", 1.6)
+	# 6. にらみ合い。レンの肩ごしに巨獣
+	beast.play("windup")
+	cut(at.call(0.0, 10.3) + Vector3(0, 1.45, 0), bp + Vector3(0, 1.65, 0), 42.0, 0.9, 1.0)
+	await wait(1.0)
+	for h: Humanoid in [ren, nine]:
+		h.act_off()
+		h.gest("")
+	_on = false
+
 # ---------------- ナイン救出（台詞は2D版 f1_boss_post のまま）
 func rescue() -> void:
 	begin()
