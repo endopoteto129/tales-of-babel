@@ -66,3 +66,13 @@ These changes also run only when the environment variable `RESCUE_V2` is set. Th
 - **Head pat:** the current cut (`on(nine, -62, …)`) is shot through bushes from behind Ren, so his face cannot be seen.
   - Prototype: `on(nine, 100, 2.0, 0.08, 36, -0.1, …)` shoots both of them side-on.
   - Result: Ren's hand, Nine's smile and Ren's profile fit in one frame, with the tower behind.
+
+## 9. The light-pillar cut in the hilltop scene (view_pillar_cmp.jpg: left = current, right = prototype)
+- **Current:** Nine says "光の柱……", but the next cut stops at the middle of the tower. The pillar, which starts about 240 m up, is out of frame.
+- **Prototype (`VIEW_V2`):** the camera looks up from low down (look y = 215, fov 66), so the tower top and the pillar rising from it fit in one frame.
+  - I also tried a tilt that panned the camera upward. It looked worse: the focus dropped out at the end of the tilt and the tower turned into a blurry close-up, so I went with a fixed cut.
+- **Arena change (sandbox only, `arena.gd`):** I made the pillar thicker (radius 7 → 13) and added a faint halo around it.
+  - The thickness only helped a little. The halo could not be seen.
+- **The bigger problem:** the large cloud in the sky hides the top of the pillar.
+  - Fix: in this scene, move the big cloud away from the pillar's direction.
+  - Or: give the pillar a material that draws over the cloud (sky-side render priority).

@@ -325,8 +325,13 @@ func view() -> void:
 	on(nine, -12.0, 2.1, -0.35, 46.0, 0.62, 0.05, -0.08)
 	await wait(0.5)
 	await say("nine", "光の柱……近くで見るほど、遠く感じるね")
-	cut(Vector3(V.x - 0.9, top + 1.6, V.z + 5.2), Vector3(66.0, 88.0, -330.0), 60.0, 0.0, 0.6)
-	await wait(1.4)
+	if OS.has_environment("VIEW_V2"):   # 試作：塔の中ほどから見上げるようにティルトして、頂から天へ昇る光の柱を見せる
+		var cp := Vector3(V.x - 0.9, top + 1.6, V.z + 5.2)
+		cut(cp + Vector3(0, -0.5, 0), Vector3(66.0, 215.0, -330.0), 66.0, 0.02, 0.5)
+		await wait(2.2)
+	else:
+		cut(Vector3(V.x - 0.9, top + 1.6, V.z + 5.2), Vector3(66.0, 88.0, -330.0), 60.0, 0.0, 0.6)
+		await wait(1.4)
 	# 4. レンの寄り。ナインを見てから、前へ向き直る
 	nine.act("", ren)
 	ren.act("", nine, 0.0, 0.0, 0.0, 4.0)
