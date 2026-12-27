@@ -5,7 +5,7 @@ import numpy as np; from PIL import Image
 import render as R; from core import *; from cloth import tube,ribbon,boxframe,U; from cloth import path3; from shape import crystal; from hairs import lathe; from wear import gemq
 Y=(0,1,0); G3=('goldlit','gold','goldd'); V3=('gemlit','gem','gemd')
 C_={'black':('#2a2028','#1a141c'),'gold':('#eaa63e','#a9672a'),'goldlit':('#f9cd72','#cf8a38'),'goldd':('#b8702c','#7e4a22'),'gem':('#a63be0','#6a1fa8'),'gemlit':('#e39bff','#b45ae6'),'gemd':('#7426b0','#4e1580'),'purple':('#4a3370','#2c1f4c'),
- 'steel':('#dfe4ee','#9298b4'),'steelb':('#a9b2c8','#666c8c'),'navy':('#2b2850','#1a1736'),'red':('#c4243c','#7a1530'),'redlit':('#f0566a','#b02a44'),'wrap':('#5a2a30','#3a1a24'),'dark':('#3b3040','#251d2c'),'wood':('#6b3b34','#472626'),'teal':('#27c9c4','#13888f'),'teallit':('#a5fbf0','#4fd6d0')}
+ 'steel':('#dfe4ee','#9298b4'),'steelb':('#a9b2c8','#666c8c'),'navy':('#2b2850','#1a1736'),'red':('#c4243c','#7a1530'),'redlit':('#f0566a','#b02a44'),'wrap':('#5a2a30','#3a1a24'),'dark':('#3b3040','#251d2c'),'wood':('#6b3b34','#472626'),'teal':('#27c9c4','#13888f'),'teallit':('#a5fbf0','#4fd6d0'),'crys':('#e0243c','#a01030'),'crysd':('#a80f2c','#6e0a24'),'cryshi':('#ffd9d2','#f58a8c'),'crysline':('#f7596a','#c42240')}   # crys=レンの剣の赤い結晶の刃
 def horn(p,w,t,mat='gold',n=26,ol=.9):   # 先細りの弓なりの飾り。w=面内の太さ、t=奥行き
     p=np.array([(x,y,0) for x,y in p],float); c=path3(p,n); s=np.linspace(0,1,n); k=np.interp(s,[0,.35,.8,1],[.7,1,.55,.06]); return tube('horn',[(*q,w*a,t*a) for q,a in zip(c,k)],mat,10,n,ref=(0,0,1),cap=False,ol=ol)
 def rings(y0,pr,mat='gold',ol=.8): return lathe(np.array([0,y0,0.]),Y,pr,mat,18,ol)
@@ -20,19 +20,37 @@ def rod():
     e=np.array([-(52-33)*s,(150-124)*s+58,0.]); P.append(lathe(e,(0,0,1),[(.6,-.3),(1.2,-.3),(1.2,.3),(.6,.3)],'gold',12,.5)); P+=crystal(e-np.array([0,1.4,0]),e-np.array([0,8,0]),3.4,V3,4)
     P.append(rings(-41,[(1.1,5.5),(2.4,4.8),(1.7,3.4),(1.7,1.5),(3.1,-.4),(1.8,-2.4),(2.5,-6),(2.9,-7.5),(1.0,-9)])); P+=crystal(np.array([0,-49,0.]),np.array([0,-66,0.]),5.2,V3,4); return P
 def sword():
-    P=[]; ys=np.r_[np.linspace(9,84,16),np.linspace(86,99,8)]; wd=np.interp(ys,[9,12,18,60,84,99],[3.0,4.6,3.9,4.3,4.0,0.05]); mx=np.interp(ys,[9,84,99],[0,0,.9]); th=np.interp(ys,[9,70,99],[1.15,.95,.1])
+    P=[]; ys=np.r_[np.linspace(9,84,16),np.linspace(86,99,8)]; wd=np.interp(ys,[9,12,18,60,84,99],[3.4,4.7,4.0,3.7,2.9,0.05]); mx=np.interp(ys,[9,84,99],[0,0,.9]); th=np.interp(ys,[9,70,99],[1.15,.95,.1])
     def loft(nm,sec,mat,ol):
         m=len(sec[0]); V=np.array(sec).reshape(-1,3); F=[(i*m+k,i*m+k+1,(i+1)*m+k+1,(i+1)*m+k) for i in range(len(sec)-1) for k in range(m-1)]; W_=np.repeat([[x,y,0] for x,y in zip(mx,ys)][:len(sec)],m,0)
         if (normals(V,F)*(V-W_)).sum()<0: F=[f[::-1] for f in F]
         P.append(Part(nm,V,F,mat,None,None,ol))
-    for m,mat in ((1,'steel'),(-1,'steelb')):
+    for m,mat in ((1,'crys'),(-1,'crysd')):
         for z in (1,-1): loft('blade',[[(x+m*w*.36,y,z*t),(x+m*w,y,0)] for x,y,w,t in zip(mx,ys,wd,th)],mat,1.0)
     for z in (1,-1):
-        loft('core',[[(x-w*.36,y,z*t),(x,y,z*t*1.12),(x+w*.36,y,z*t)] for x,y,w,t in zip(mx,ys,wd,th)],'steel' ,.0)
-        k=ys<62; loft('inlay',[[(-q,y,z*(t*1.12+.06)),(q,y,z*(t*1.12+.06))] for y,t,q in zip(ys[k],th[k],np.interp(ys[k],[9,20,50,62],[1.5,1.25,1.0,.05]))],'red',0); loft('inlayg',[[(-q,y,z*(t*1.12+.03)),(q,y,z*(t*1.12+.03))] for y,t,q in zip(ys[k],th[k],np.interp(ys[k],[9,20,50,62],[2.0,1.7,1.45,.4]))],'gold',0)
-    for m in (1,-1): P.extend(horn([(0,6.4),(m*5,6.6),(m*10,8.4),(m*13.5,12.5),(m*13,17)],1.7,1.35)); P.extend(horn([(m*2,7),(m*6.0,10.5),(m*6.4,15),(m*4.8,19)],1.05,1.2)); P.extend(horn([(m*1,6),(m*6,3.6),(m*9.4,4.4),(m*9.6,7)],.95,1.1))
-    P.append(lathe(np.array([0,7.2,0.]),Y,[(1.2,-3.4),(2.4,-2.6),(3.0,0),(2.4,2.8),(1.5,4)],'gold',4,1.0))
-    for z in (1,-1): P.append(gemq(np.array([0,7.4,z*3.3]),(0,0,z),2.2,3.2,'redlit' if z>0 else 'red',1.2))
+        for g,q0,q1,mat in ((1,0,.36,'crys'),(-1,-.36,0,'crysd')): loft('core',[[(x+w*q0,y,z*t*(1.12 if q0==0 else 1)),(x+w*q1,y,z*t*(1.12 if q1==0 else 1))] for x,y,w,t in zip(mx,ys,wd,th)],mat,.0)
+        # 稜線の明るい筋と、片刃に走る白い照り
+        loft('ridge',[[(x-.16*min(1,w),y,z*(t*1.12+.05)),(x+.16*min(1,w),y,z*(t*1.12+.05))] for x,y,w,t in zip(mx,ys,wd,th)],'crysline',0)
+        hi=np.clip(np.interp(ys,[14,26,80,96],[0,1,1,0]),.02,1); loft('shine',[[(x+w*(.62-.13*h),y,z*(t*.6+.08)),(x+w*(.62+.13*h),y,z*(t*.36+.08))] for x,y,w,t,h in zip(mx,ys,wd,th,hi)],'cryshi',0)
+    # 鍔：四方へ尖った、内側へえぐれた星形の板。中央が高い
+    def plate(nm,pts,c,h,rim,mat,ol):
+        p=np.array(pts,float); n=len(p); c=np.array(c,float); a=c+(p-c)*.62
+        for z in (1,-1):
+            for k in range(n):
+                q=(k+1)%n; mid=(p[k]+p[q])/2-c; up=mid[1]+mid[0]*.6>0; mt=mat[0] if (up==(z>0)) else mat[1]
+                for V in ([(*p[k],0),(*p[q],0),(*p[q],z*rim),(*p[k],z*rim)],[(*p[k],z*rim),(*p[q],z*rim),(*a[q],z*h),(*a[k],z*h)],[(*a[k],z*h),(*a[q],z*h),(*c,z*h*1.02)]):
+                    V=np.array(V); F=[list(range(len(V)))] if len(V)==4 else [[0,1,2,2]]; W_=np.array([*c,0.])
+                    if np.dot(np.cross(V[1]-V[0],V[2]-V[0]),V.mean(0)-W_)<0: F=[f[::-1] for f in F]
+                    P.append(Part(nm,V,F,mt,None,None,ol))
+    def arc(a,b,k,c,n=5): a,b,c=map(np.array,(a,b,c)); m=(a+b)/2; m=m+(c-m)*k; t=np.linspace(0,1,n,endpoint=False)[:,None]; return [tuple(v) for v in (1-t)**2*a+2*t*(1-t)*m+t*t*b]
+    C0=(0.,7.6); R_=[(-1.6,.6),(1.6,.6)]
+    pts=[R_[0]]+arc(R_[1],(7.6,7.0),.85,C0)+[(7.6,7.0),(9.6,6.2),(11.8,9.6),(9.4,11.6)]+arc((7.4,9.9),(5.0,21.5),1.0,C0)+[(5.0,21.5)]+arc((3.7,18.5),(0.,28.),1.35,C0,7)
+    pts=pts+[(-x,y) for x,y in pts[1:][::-1]]; pts=[p for k,p in enumerate(pts) if np.hypot(*(np.array(p)-pts[k-1]))>.05]
+    plate('guard',pts,C0,2.3,1.5,('goldlit','gold'),.9)
+    dia=lambda a,b,o=0.:[(0,o-b),(a*.32,o-b*.4),(a,o),(a*.32,o+b*.4),(0,o+b),(-a*.32,o+b*.4),(-a,o),(-a*.32,o-b*.4)]
+    plate('gem0',dia(4.6,6.0,7.9),(0,7.9),2.9,2.3,('goldd','goldd'),.4)
+    plate('gem1',[(0,3.3),(3.1,7.9),(0,12.5),(-3.1,7.9)],(0,7.9),3.7,2.9,('crys','crysd'),.4)
+    plate('gem2',dia(1.5,2.6,8.2),(0,8.2),3.85,3.75,('cryshi','cryshi'),0)
     P+=tube('grip',[(0,-11,0,1.35,1.35),(0,-4,0,1.6,1.6),(0,4,0,1.35,1.35)],'wrap',12,10,ref=(0,0,1),ol=.8)
     for y in (-8.5,-6,-3.5,-1,1.5): P.append(rings(y,[(1.35,-.35),(1.75,-.25),(1.75,.25),(1.35,.35)],'goldd',.3))
     P.append(rings(-11.5,[(1.3,1.2),(2.1,.8),(2.1,-.4),(1.2,-1)])); P+=crystal(np.array([0,-12,0.]),np.array([0,-18.5,0.]),4.4,G3,4); return P
