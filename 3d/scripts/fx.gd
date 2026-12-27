@@ -405,6 +405,39 @@ static func bolt(pos: Vector3, color: Color, height := 12.0) -> void:
 		tw.tween_method(func(v): m.set_shader_parameter("alpha", v), 1.0, 0.0, 0.25)
 		tw.tween_callback(mi.queue_free)
 
+# 場所や場面の切り替えの幕（紺の幕が赤と金の縁をつけて斜めに走る）。wipe_in で覆い、wipe_out で同じ向きへ抜ける
+static func wipe_in(host: Node, dur := 0.32, layer := 50) -> ColorRect:
+	var r := _wipe_rect(host, layer, 0.0)
+	r.create_tween().tween_property(r.material, "shader_parameter/t", 1.0, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	return r
+
+static func wipe_out(r: ColorRect, dur := 0.42) -> void:
+	var tw := r.create_tween()
+	tw.tween_property(r.material, "shader_parameter/t", 2.0, dur).from(1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(r.get_parent().queue_free)
+
+# 前の場面が wipe_in で終わったとき、次の場面の始まりに使う（覆った状態から抜ける）
+static func wipe_open(host: Node, dur := 0.45) -> void:
+	var r := _wipe_rect(host, 50, 1.0)
+	for i in 3:   # 読み込み直後の重いコマで、幕の動きが飛ばないように待つ
+		await host.get_tree().process_frame
+	if is_instance_valid(r):
+		wipe_out(r, dur)
+
+static func _wipe_rect(host: Node, layer: int, t: float) -> ColorRect:
+	var cl := CanvasLayer.new()
+	cl.layer = layer
+	var r := ColorRect.new()
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/wipe.gdshader")
+	m.set_shader_parameter("t", t)
+	r.material = m
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cl.add_child(r)
+	host.add_child(cl)
+	return r
+
 # 画面全体の白い閃光（フィールド→戦闘の切り替わりで、戦闘側の始まりに使う）
 static func flash_in(dur := 0.6, col := Color(1, 0.98, 0.92)) -> void:
 	if root == null:

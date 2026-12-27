@@ -143,7 +143,7 @@ func _ready() -> void:
 	cam = Camera3D.new()
 	cam.fov = 62.0
 	cam.near = 0.1
-	cam.far = 600.0
+	cam.far = 1400.0   # 光の柱の上まで
 	add_child(cam)
 	cam.current = true
 	if Look.is_pc():
@@ -194,7 +194,7 @@ func _ready() -> void:
 	_camera(0.0)   # 最初の1枚で、カメラが地面の中にあるのを防ぐ
 	Game.bgm("field1", -10)
 	if Game.has_field_pos:
-		Fx.flash_in(0.5)
+		Fx.wipe_open(self)
 		_toast("戦闘に勝利した")
 		if FLOOR == 1 and Game.defeated.get("g_boss", false) and not Game.flags.get("f1_clear", false):
 			_rescue.call_deferred()
@@ -1518,17 +1518,11 @@ func _encounter(id: String) -> void:
 	Game.has_field_pos = true
 	Game.sfx("warn", -6, 0.8)
 	HitFeel.add_trauma(0.5)
-	# 画面が白く弾けて戦闘へ（アライズ風の割れる演出の代わりに、寄りと閃光）
-	var cl := CanvasLayer.new()
-	cl.layer = 50
-	var r := ColorRect.new()
-	r.color = Color(1, 0.98, 0.92, 0.0)
-	r.set_anchors_preset(Control.PRESET_FULL_RECT)
-	cl.add_child(r)
-	add_child(cl)
+	# 敵へ一気に寄り、紺の幕が斜めに走って戦闘へ
 	var tw := create_tween()
 	tw.tween_property(cam, "fov", 38.0, 0.45).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	tw.parallel().tween_property(r, "color:a", 1.0, 0.45).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_callback(func(): Fx.wipe_in(self, 0.30)).set_delay(0.18)
+	tw.tween_interval(0.05)
 	tw.tween_callback(func(): get_tree().change_scene_to_file("res://scenes/battle.tscn"))
 	print("ENCOUNTER ", id, " t=%.1f" % t)
 

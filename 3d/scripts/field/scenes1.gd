@@ -326,7 +326,11 @@ func view() -> void:
 	await wait(0.5)
 	await say("nine", "光の柱……近くで見るほど、遠く感じるね")
 	cut(Vector3(V.x - 0.9, top + 1.6, V.z + 5.2), Vector3(66.0, 88.0, -330.0), 60.0, 0.0, 0.6)
-	await wait(1.4)
+	await wait(1.3)
+	# 塔の頂から天へ昇る光の柱
+	cut(Vector3(V.x - 0.9, top + 1.4, V.z - 1.6), Vector3(66.0, 235.0, -330.0), 62.0, 0.0, 0.3)
+	if f.post: (cam.attributes as CameraAttributesPractical).dof_blur_amount = 0.0   # 遠くの塔をくっきり見せる
+	await wait(2.0)
 	# 4. レンの寄り。ナインを見てから、前へ向き直る
 	nine.act("", ren)
 	ren.act("", nine, 0.0, 0.0, 0.0, 4.0)
@@ -357,8 +361,10 @@ func camp() -> void:
 	await say("nine", "ねえレン、ここって塔の中なんだよね？　なんで空があるの？")
 	nine.gest("")
 	# 3. 塔の中の空
-	cut(C + Vector3(1.6, 1.2, 2.6), C + Vector3(-9.0, 9.0, -16.0), 58.0, 0.0, 0.6)
-	glide(C + Vector3(1.6, 1.2, 2.6), C + Vector3(-6.0, 12.5, -16.0), 4.5)
+	# 話しているポッツを手前に入れて、塔と空を見上げる
+	var pp: Vector3 = pots.global_position
+	cut(pp + Vector3(0.1, 0.45, 2.1), pp + Vector3(-6.5, 6.0, -14.0), 54.0, 0.0, 0.6)
+	glide(pp + Vector3(0.1, 0.45, 2.1), pp + Vector3(-6.0, 7.0, -14.0), 4.5)
 	await say("pots", "当機の観測では、天井までおよそ四百メートル。あの青は光の層です")
 	# 4. 見とれて、笑う
 	nine.act("surprise", sky)
@@ -371,7 +377,7 @@ func camp() -> void:
 	# 5. 火を見つめるレン
 	nine.act("", ren)
 	ren.act("", fire, 0.0, 0.08)
-	on(ren, 30.0, 1.05, -0.03, 30.0, 0.14)
+	on(ren, 34.0, 1.15, -0.04, 32.0, -0.36)   # 火を見ている側に空きを取る
 	await wait(0.6)
 	await say("ren", "……空が本物かどうかは、どうでもいい。上に行けば分かる")
 	# 6. 首をかしげるナイン。レンはちらりと見る
@@ -383,7 +389,7 @@ func camp() -> void:
 	await say("nine", "レンって、いつもそういう言い方するよね")
 	ren.act("", nine, 0.0, 0.0, 0.0, 7.0)
 	pots.visible = true
-	on(ren, 8.0, 1.0, 0.0, 28.0, 0.0)
+	on(ren, 10.0, 0.90, -0.02, 27.0, 0.16)   # 前の寄りより一段近く
 	await wait(0.8)
 	ren.act("blink", fire, 0.0, 0.12, 0.0, 4.0)
 	await wait(0.25)
@@ -396,7 +402,7 @@ func camp() -> void:
 	await say("pots", "補足。上層へ続く光の柱は、北にいる巨獣の縄張りの先です")
 	nine.act("", ren)
 	ren.act("", north, 0.0, -0.02, -0.04, 5.0)
-	on(ren, 22.0, 1.0, -0.12, 30.0, 0.1, 0.1)
+	on(ren, -32.0, 1.3, -0.2, 34.0, -0.34, 0.12)   # あおりで、見ている北側に空きを取る
 	await wait(0.5)
 	ren.act("angry", north)
 	await say("ren", "なら、そいつを片付けるまでだ")
@@ -485,7 +491,7 @@ func rescue() -> void:
 	var tw2 := create_tween()
 	tw2.tween_property(ren, "global_position", hit_at, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await tw2.finished
-	Fx.flash_in(0.5, Color(1.0, 0.3, 0.25))
+	Fx.flash_in(0.09, Color(1.0, 0.93, 0.86))   # スロー中（0.2倍）なので、一瞬で消える白い打撃光にする
 	Fx.slash(Transform3D(Basis.looking_at(Vector3(0, 0, -1)), beast.claw_point()), Color(1.0, 0.5, 0.4), 2.4, 2.6, 0.9)
 	Fx.sparks(beast.claw_point(), Color(1.0, 0.7, 0.5), 14, 8.0)
 	Game.sfx("hit_slash_heavy", -2)
@@ -562,7 +568,7 @@ func rescue() -> void:
 	ren.act("smirk", nine, 0.0, 0.0, 0.34)
 	nine.act("smile", ren, 0.06, 0.05)
 	ren.gest("pat", nine.head_at() + Vector3(0.03, 0.135, 0.0), "Right")
-	on(nine, -62.0, 1.75, 0.05, 36.0, 0.2, 0.05, -0.12)
+	on(nine, 100.0, 2.35, -0.10, 36.0, -0.1, 0.05, -0.12)   # 2人の横顔と手、奥の塔が入る側から
 	await wait(1.0)
 	f._banner("称号「ナインのレッドマン」を手に入れた", 400.0)
 	await wait(2.2)
