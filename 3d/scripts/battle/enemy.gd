@@ -83,8 +83,14 @@ func _physics_process(delta: float) -> void:
 		_cancel_attack()
 		body.moving = 0.0
 		if down > 0.0 and kind != "bat":
-			body.rotation_degrees.z = lerp(body.rotation_degrees.z, 20.0 if kind != "beast" else 8.0, 0.2)
+			if kind in ["beast", "golem"]:
+				if body.anim != "down":
+					body.play("down")   # 大きな敵は、前脚や膝が折れて倒れこむ動きで見せる
+			else:
+				body.rotation_degrees.z = lerp(body.rotation_degrees.z, 20.0, 0.2)
 		return
+	if body.anim == "down":
+		body.play("idle")
 	body.rotation_degrees.z = lerp(body.rotation_degrees.z, 0.0, 0.2)
 	match state:
 		"idle": _idle(delta)
@@ -413,6 +419,7 @@ func _cancel_attack() -> void:
 		atk_cur = {"recovery": 0.5}
 		counter_ok = false
 		_clear_tele()
+		body.play("hurt")   # 振り上げた腕のまま固まらない
 
 # 被弾
 func on_hit(dmg: int, kb: Vector3, launch: float, cls: String, brk := 0.0) -> void:
@@ -445,7 +452,8 @@ func on_hit(dmg: int, kb: Vector3, launch: float, cls: String, brk := 0.0) -> vo
 			stun = max(stun, 0.5)
 		else:
 			stun = max(stun, 0.3)
-		body.play("hurt")
+		if body.anim != "down":
+			body.play("hurt")
 	if hp <= 0:
 		die()
 
@@ -453,6 +461,8 @@ func break_armor(by_boost: bool) -> void:
 	armor = 0.0
 	armor_broken = 10.0 if not data.get("boss", false) else 7.0
 	down = 2.5 if not data.get("boss", false) else 3.5
+	if battle.calls:
+		armor_broken = down   # 仲間コールでは、倒れている間だけが大きな稼ぎどころ
 	_cancel_attack()
 	battle.on_break(self)
 

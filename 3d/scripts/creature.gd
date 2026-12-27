@@ -26,10 +26,10 @@ const MODELS := {
 	"bat": {"path": "res://assets/enemies/bat56.glb", "scale": 1.0, "yaw": 180.0, "y": -0.81, "toon": "res://assets/enemies/bat56_atlas.png", "gain": 0.68,
 		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt"}},
 	"golem": {"path": "res://assets/enemies/golem56.glb", "scale": 1.0, "yaw": 180.0, "y": 0.0, "toon": "res://assets/enemies/golem56_atlas.png", "gain": 0.47,   # 石が日なたで白く飛ばないように
-		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt"}},
+		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt", "down": "down"}},
 	"beast": {"path": "res://assets/enemies/granbauros56.glb", "scale": 1.0, "yaw": 180.0, "y": 0.0, "toon": "res://assets/enemies/granbauros56_atlas.png", "gain": 0.7,
 		"clips": {"idle": "idle", "walk": "walk", "windup": "windup", "attack": "attack", "hurt": "hurt", "roar": "roar", "swipe_windup": "swipe_windup", "swipe": "swipe",
-			"grab": "grab", "hold": "hold", "die": "die"}},
+			"grab": "grab", "hold": "hold", "down": "down", "die": "die"}},
 }
 static var model_scale_override := {}
 
@@ -180,7 +180,7 @@ func _model_anim() -> void:
 	if key == "windup": spd = 0.5
 	if not ap.has_animation(c):
 		return
-	if c != _clip or (key in ["windup", "attack", "hurt", "swipe_windup", "swipe", "roar"] and anim_t < 0.02):
+	if c != _clip or (key in ["windup", "attack", "hurt", "swipe_windup", "swipe", "roar", "down"] and anim_t < 0.02):
 		_clip = c
 		var loop := key in ["idle", "walk", "hold"]
 		ap.get_animation(c).loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE

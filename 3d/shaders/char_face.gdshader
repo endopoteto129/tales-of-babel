@@ -24,8 +24,11 @@ void fragment() {
 	SPECULAR = 0.0;
 	if (part == 0) {
 		float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-		if (!FRONT_FACING) ALBEDO *= 0.7;
 		ALBEDO *= mix(vec3(1.0), vec3(1.0, 0.80, 0.77), pow(1.0 - nv, 2.2) * 0.75);   // 輪郭へ向かって血の気を差す
+		if (!FRONT_FACING) {   // うなじの下からのぞく顔の裏側は、首の影と同じ一色にして、継ぎ目を見せない
+			ALBEDO = pow(textureLod(tex, UV, 7.0).rgb, vec3(1.12)) * tint * gain * vec3(0.90, 0.86, 0.84);
+			NORMAL = normalize((VIEW_MATRIX * vec4(0.0, -1.0, 0.0, 0.0)).xyz);
+		}
 	}
 }
 void light() {

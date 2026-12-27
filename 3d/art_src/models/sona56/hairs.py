@@ -131,7 +131,7 @@ def flower():
         q[-1]+=tn*((q[-1]-p[-1])@sd)[:,None]*.75*m; R[0].v=q.reshape(-1,3); P+=R
     return P
 def build(kit=None):
-    h=H.head(); h.f=[f for f in h.f if max(h.v[i][1] for i in f)<-24]; P=[h,H.plate(54,-62,58)]+H.neck()   # 顔と耳は土台（nface.py）を使う
+    h=H.head(); h.f=[f for f in h.f if max(h.v[i][1] for i in f)<-24]; h.ol=0.; h.mat='neckd'; h.th=2.; h.n=np.tile([0,0,-1.],(len(h.v),1)); P=[h,H.plate(54,-62,58)]+H.neck()   # 顔と耳は土台（nface.py）を使う
     return P+hair()+goggles()+flower()
 def goggletex():
     from PIL import Image, ImageDraw, ImageFilter

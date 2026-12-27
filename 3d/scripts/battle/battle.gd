@@ -12,6 +12,7 @@ var target: Node3D          # 操作キャラのロック対象
 var hud: Node
 var cam: Camera3D
 var cam_yaw := 0.0
+const OPEN_YAW := 0.24   # 始まりは少し斜めから。正面の敵が操作キャラの背中に隠れない
 var cam_pitch := -0.22
 var cam_occ := 0.0   # 大きな敵が操作キャラを隠している度合い（0〜1）。隠れている間は引いて上から見る
 var cam_dist := 4.4   # 12-25 キャラを大きく見せるため 4.8→4.4
@@ -113,13 +114,12 @@ func _ready() -> void:
 	if calls and roster.size() == 1:
 		calls.set_solo(pots)
 	cam_focus = ctrl.global_position
-	cam_yaw = 0.0
+	cam_yaw = OPEN_YAW
 	if _arg("camdist") != "":
 		cam_dist = float(_arg("camdist"))
 	Game.bgm("battle", -10)
 	_start_wave(int(_arg("wave", "0")) if Game.encounter.is_empty() else 0)
-	if not Game.encounter.is_empty():
-		Fx.wipe_open(self)
+	Fx.wipe_open(self)   # 体験版でも幕から始める。カメラが決まる前の1コマ目を見せない
 	if not Game.encounter.is_empty() and int(Game.encounter.get("tutorial", 0)) > 0:
 		# 操作ガイドつきの戦闘：開始のかけ合いの代わりにガイドの台詞を出す
 		tut = preload("res://scripts/battle/tutorial.gd").new().setup(self, int(Game.encounter.tutorial) + (10 if calls else 0))
@@ -169,7 +169,7 @@ func _next_wave() -> void:
 	for f in party:
 		f.global_position = Vector3((k - (party.size() - 1) * 0.5) * 2.0, 0, 5.0 + (0.0 if f == ctrl else 1.0))
 		k += 1
-	cam_yaw = 0.0
+	cam_yaw = OPEN_YAW
 	_start_wave(wave + 1)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -183,8 +183,8 @@ func _start_wave(i: int) -> void:
 	for j in n:
 		var e := Enemy.new().setup(w.enemies[j], self)
 		add_child(e)
-		var ang := -PI * 0.5 + (float(j) - (n - 1) * 0.5) * 0.55
-		var r := 9.0 if w.enemies[j] != "beast" else 11.0
+		var ang := -PI * 0.5 + (float(j) - (n - 1) * 0.5) * (0.55 if boss_wave else 0.75)
+		var r := 7.0 if w.enemies[j] != "beast" else 11.0   # 始まった瞬間に、何と戦うのかが見える近さ
 		e.position = Vector3(cos(ang) * r * 0.9, 0, sin(ang) * r - 1.0)
 		e.rotation.y = 0.0
 		if _arg("weak") != "":

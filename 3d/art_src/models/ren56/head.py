@@ -62,11 +62,18 @@ NBD=(-10,14,7); NMAT='skin'; NTOP=62.; P_JAW=2.05; JAW_Z=34.   # 首に落ちる
 def neck():
     """首。あごの下に落ちる影は、いつも影色になる別の面として作る（斜めの境目）"""
     a=np.linspace(0,2*np.pi,32,endpoint=False); bd=NBD[0]-NBD[1]*np.cos(a)-NBD[2]*np.sin(a); out=[]
-    for nm,zz,sh in (('neck',[np.full(32,-60.),np.full(32,-45.),bd],None),('neck_sh',[bd,bd*.4+10,np.full(32,40.),np.full(32,NTOP)],2.0)):
+    for nm,zz,sh in (('neck',[np.full(32,-60.),np.full(32,-45.),bd],None),('neck_sh',[bd,bd*.4+10],2.0),('neck_in',[bd*.4+10,np.full(32,40.),np.full(32,NTOP)],2.0)):
         V=np.array([(NECK[0]*np.sin(t),NCY+4-8*np.clip((z[i]+60)/100,0,1)+NECK[1]*np.cos(t),z[i]) for z in zz for i,t in enumerate(a)]); F_=[(i*32+j,i*32+(j+1)%32,(i+1)*32+(j+1)%32,(i+1)*32+j) for i in range(len(zz)-1) for j in range(32)]
         if (normals(V,F_)*((V-[0,NCY,0])*[1,1,0])).sum()<0: F_=[t[::-1] for t in F_]
-        n=(V-[0,NCY,0])*[1,1,0]; p=Part(nm,V,F_,NMAT if sh else 'skin',None,n/np.linalg.norm(n,axis=1,keepdims=True)); p.th=sh; out.append(p)
-    return out
+        n=(V-[0,NCY,0])*[1,1,0]; n/=np.linalg.norm(n,axis=1,keepdims=True)
+        if sh: t=np.clip((V[:,2]-np.tile(bd,len(zz)))/26,0,1)[:,None]; n=n*(1-t)+np.array([0,0,-1.])*t   # 上へ行くほど、ふさぐ板と同じ真下向きに。面の向きの差から画面処理の線が出ないように
+        p=Part(nm,V,F_,NMAT if sh else 'skin',None,n/np.linalg.norm(n,axis=1,keepdims=True)); p.th=sh
+        if nm=='neck_in': p.ol=0.   # 頭の中へ入る部分の輪郭線が、あごの横やうなじへ細い線になって抜けないように
+        out.append(p)
+    # 顔の内側に立てる板。うなじの下からのぞいた時に、目の穴の向こうの空や白目が見えないように
+    t=np.linspace(0,2*np.pi,24,endpoint=False); V=np.r_[[[0,10.,70]],np.c_[54*np.sin(t),np.full(24,10.),70+46*np.cos(t)]]; F_=[(0,1+j,1+(j+1)%24) for j in range(24)]
+    if normals(V,F_)[:,1].mean()>0: F_=[q[::-1] for q in F_]
+    p=Part('shield',V,F_,NMAT,None,np.tile([0,0,-1.],(25,1)),0.); p.th=2.; out.append(p); return out
 def plate(rx,y0,y1,z=((-70,26),(-20,38),(20,34),(45,20),(60,12)),m=40):
     """土台の顔は後ろと下が開いているので、首とあごの間をふさぐ影色の板。後ろの低い所から、頭の中が見えないようにする"""
     a=np.linspace(0,2*np.pi,m,endpoint=False); c=(y0+y1)/2; V=[[0,c,0]]+[[rx*k*np.sin(t)*(1-.35*max(np.cos(t),0)),c+(y1-y0)/2*k*np.cos(t),0] for k in (.5,1.) for t in a]; V=np.array(V); V[:,2]=np.interp(V[:,1],*zip(*z))

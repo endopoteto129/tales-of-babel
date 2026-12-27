@@ -326,7 +326,7 @@ func _build() -> void:
 	root.add_child(arte_lbl)
 	wave_lbl = UiKit.use(_lbl("", 72, UiKit.CREAM, 10), UiKit.title_font())
 	wave_lbl.anchor_left = 0.5; wave_lbl.anchor_right = 0.5; wave_lbl.anchor_top = 0.5; wave_lbl.anchor_bottom = 0.5
-	wave_lbl.position = Vector2(-400, -120)
+	wave_lbl.position = Vector2(-400, -222)   # 人物の頭より上。体に重ねない
 	wave_lbl.custom_minimum_size = Vector2(800, 0)
 	wave_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	wave_lbl.modulate.a = 0.0
@@ -534,7 +534,9 @@ func refresh() -> void:
 	arte_lbl.modulate.a = clamp(arte_t * 4.0, 0.0, 1.0)
 	# ブレイクの知らせ
 	break_t -= dt
-	Fx.hide_numbers = battle.calls != null and break_t > 0.2
+	# 大きな文字や合図の印が出ている間は、ダメージ数字を重ねない
+	Fx.hide_numbers = battle.calls != null and (break_t > 0.2 or battle.calls.say_t > 0.3 or battle.calls.sign_box.visible)
+	Fx.num_gap = 0.3 if battle.calls and be_down() else 0.12   # 倒れた敵の上に数字を積み上げない
 	if battle.calls and break_t > 0.3:
 		arte_t = 0.0   # 「総攻撃！」の大文字と術技名を重ねない
 	break_lbl.modulate.a = clamp(break_t * 2.5, 0.0, 1.0)
@@ -556,8 +558,9 @@ func refresh() -> void:
 		break_tag.position.y = max(break_tag.position.y, 190.0 if break_tag.position.x < 480.0 else 100.0)
 		break_tag.scale = Vector2.ONE * (1.0 + 0.08 * sin(battle.elapsed * 12.0))
 	# 連携交代の受付
-	if battle.calls:
-		target_name.text = target_name.text.replace("ブレイク中", "総攻撃！")
+	if battle.calls:   # 倒れている間だけ「ダウン中」と出す（大きな文字が出ている間は重ねない）
+		var lying: bool = be != null and be.down > 0.0 and break_t <= 0.3
+		target_name.text = target_name.text.replace("　［ブレイク中］", "　［ダウン中］" if lying else "")
 	if link_lbl.visible:
 		link_lbl.modulate.a = 0.75 + 0.25 * sin(battle.elapsed * 14.0)
 
@@ -577,7 +580,7 @@ func charge_pulse(n: int, full: bool) -> void:
 
 func break_banner(e: Node3D) -> void:
 	break_sub.text = "チャンス！　術技%sで畳みかけろ" % ("と連携" if battle.party.size() > 1 else "")
-	break_lbl.text = "BREAK" if battle.calls == null else "総攻撃！"
+	break_lbl.text = "BREAK" if battle.calls == null else "ダウン！" if battle.calls.solo else "総攻撃！"
 	if battle.calls:
 		UiKit.use(break_lbl, UiKit.title_font(), 84)
 		break_sub.text = ""   # ダメージ数字と重なるので大文字だけ
@@ -628,6 +631,7 @@ func arte_name(f: Node, nm: String, col: Color) -> void:
 
 func wave_banner(text: String) -> void:
 	wave_lbl.text = text
+	wave_lbl.position.x = -620.0 if int(Game.encounter.get("tutorial", 0)) > 0 else -400.0   # 右上の操作ガイドと重ねない
 	var tw := create_tween()
 	wave_lbl.scale = Vector2(1.4, 1.4)
 	wave_lbl.pivot_offset = Vector2(400, 40)
@@ -801,3 +805,6 @@ func victory() -> void:
 func game_over() -> void:
 	hint("全滅……　R / Enter でやり直す", Color(1, 0.5, 0.5))
 	hint_t = 9999.0
+
+func be_down() -> bool:
+	return battle.enemies.any(func(e): return is_instance_valid(e) and not e.dead and e.down > 0.0)

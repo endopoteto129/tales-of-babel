@@ -10,4 +10,5 @@ def setup():
     H.NOSE=[(50,98.5),(54,102),(60,109),(66,113.5),(71,111.5),(82,104.5),(94,98),(102,95)]; H.NR=(50,102); H.EAR=(82,-14,96); H.EARK=1.05; H.NBD=(-14,20,4); H.NMAT='neckd'
 def head():   # 顔と耳は土台（nface.py）を使う。ここでは後ろ頭の地肌と首だけを残す
     setup(); h=H.head(); h.f=[f for f in h.f if max(h.v[i][1] for i in f)<-24]
+    h.ol=0.; h.mat=H.NMAT; h.th=2.; h.n=np.tile([0,0,-1.],(len(h.v),1))   # 髪の下の地肌は影色。輪郭線は描かない
     return [h,H.plate(56,-66,62)]+H.neck()

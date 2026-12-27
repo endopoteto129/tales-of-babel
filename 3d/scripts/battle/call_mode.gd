@@ -147,7 +147,7 @@ func _ready() -> void:
 	# 「止めた！」の知らせ（画面の上のほう、中央）
 	say_lbl = UiKit.use(battle.hud._lbl("", 40, UiKit.GOLD.lightened(0.2), 10), UiKit.title_font())
 	say_lbl.anchor_left = 0.5; say_lbl.anchor_right = 0.5
-	say_lbl.position = Vector2(-450, 128)
+	say_lbl.position = Vector2(-450, 176)   # 左上の掛け合いの枠より下
 	say_lbl.custom_minimum_size = Vector2(900, 0)
 	say_lbl.pivot_offset = Vector2(450, 28)
 	say_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -199,6 +199,16 @@ func _pots_go() -> void:
 	d = d.normalized() if d.length() > 0.1 else Vector3.BACK
 	var from: Vector3 = battle.ctrl.global_position - d.cross(Vector3.UP) * 1.4
 	var at: Vector3 = e.global_position + d * (e.radius + 1.0)
+	# 止めた瞬間に、操作キャラの後ろからポッツと敵の顔が見えるように向き直る
+	cam_e = e
+	cam_t = 1.3
+	rush_dir = Vector3.ZERO
+	cam_side = 1.0
+	# 近すぎる時は、操作キャラが一歩さがって、ポッツが間に入る場所をあける
+	var gap_len: float = e.radius + 3.0
+	if Vector2(e.global_position.x, e.global_position.z).distance_to(Vector2(battle.ctrl.global_position.x, battle.ctrl.global_position.z)) < gap_len:
+		var back_to: Vector3 = e.global_position + d * gap_len
+		battle.ctrl.global_position = Vector3(back_to.x, battle.ctrl.global_position.y, back_to.z)
 	solo.global_position = Vector3(from.x, 0.3, from.z)
 	solo.look_at(Vector3(e.global_position.x, 0.3, e.global_position.z), Vector3.UP)
 	solo.mood = 1.0
@@ -261,7 +271,6 @@ func on_windup(e: Enemy, a: Dictionary) -> void:
 		return
 	if a.has("call") and hinted < 3 and _can_come(caller(a)):
 		hinted += 1
-		battle.hud.hint("合図だ！　L1 でポッツを呼ぼう" if solo else "合図だ！　L1 を押して、同じ印の仲間を呼ぼう", UiKit.CREAM)
 
 # 毎フレーム。real は、ゆっくりにしていても変わらない実時間
 func step(real: float) -> void:
@@ -503,7 +512,7 @@ func _draw_ui() -> void:
 			sign_mark.who = caller(e.atk_cur)
 			sign_mark.queue_redraw()
 	say_lbl.modulate.a = 0.0 if cut else clampf(say_t * 4.0, 0.0, 1.0)
-	if say_t > 0.0:
+	if say_t > 0.0 or sign_box.visible:
 		battle.hud.arte_t = 0.0   # 術技名と重ねない
 	say_lbl.scale = say_lbl.scale.lerp(Vector2.ONE, 0.25)
 	if cut or open or pair:
@@ -516,7 +525,13 @@ func _draw_ui() -> void:
 			t.root.modulate = Color.WHITE if ready(cid) else Color(0.42, 0.42, 0.5)
 			t.edge.color = UiKit.GOLD.lerp(Color.WHITE, 0.4 + 0.4 * sin(battle.elapsed * 14.0)) if match_on else UiKit.INK
 			t.root.scale = t.root.scale.lerp(Vector2.ONE * (1.12 if match_on else 1.0), 0.3)
-	pair_lbl.visible = pair != null and not cut and not open
-	if pair_lbl.visible:
+	# 呼び方の案内：レン1人のときはいつも、仲間がいるときは最初の3回だけ
+	var guide: bool = sign_box.visible and (solo != null or hinted <= 3)
+	pair_lbl.visible = (pair != null or guide) and not cut and not open
+	pair_lbl.position.y = pair_lbl.get_parent_control().size.y - (190.0 if pair else 104.0)   # 案内は足元より下へ
+	if pair_lbl.visible and pair == null:
+		pair_lbl.text = "[center][img width=54 height=54]res://assets/ui/btn_l1.png[/img] [color=#ffd870]合図だ！[/color]　%s[/center]" % ("ポッツを呼ぶ" if solo else "同じ印の仲間を呼ぶ")
+		pair_lbl.modulate.a = 1.0
+	elif pair_lbl.visible:
 		pair_lbl.text = "[center][img width=46 height=46]res://assets/ui/btn_triangle.png[/img] [color=#ffd870]二人技[/color]　%s[/center]" % battle.strike_name(battle.ctrl.cid, pair.cid)
 		pair_lbl.modulate.a = 0.85 + 0.15 * sin(battle.elapsed * 14.0)

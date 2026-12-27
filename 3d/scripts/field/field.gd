@@ -15,7 +15,7 @@ var GOAL_TEXT := "目的：草原の北にいる巨獣を倒す"
 # tutorial: 最初の2戦は操作ガイドつき（1=攻撃・術技・ロック、2=回避・ブースト・交代・連携）
 var GROUPS := {
 	# 本道（南の入口 → 北の寝床）。配置は Level1 の道と広場に合わせる
-	"g_tut1": {"pos": Vector3(-5, 0, 27), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "wolf"]}], "aggro": 6.0, "tutorial": 1},
+	"g_tut1": {"pos": Vector3(0.6, 0, 22.2), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "wolf"]}], "aggro": 4.5, "tutorial": 1},
 	"g_wolves": {"pos": Vector3(-8, 0, 0), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "bat", "wolf"]}], "aggro": 8.0, "tutorial": 2},
 	"g_path": {"pos": Vector3(-7.5, 0, -11), "waves": [{"label": "ENCOUNTER", "enemies": ["wolf", "bat"]}], "aggro": 7.0},
 	# 脇道の宝箱を守る見張り（宝箱の手前に陣取る）
@@ -1463,7 +1463,7 @@ func _camera(delta: float) -> void:
 	for n in party.slice(1) + [nine, pots]:
 		if not is_instance_valid(n) or n in cam_hidden or not n.visible:
 			continue
-		if n.global_position.distance_to(cam.global_position - Vector3(0, 0.8, 0)) < 2.2:
+		if n.global_position.distance_to(cam.global_position - Vector3(0, 0.8, 0)) < (2.2 if n != pots else 3.0):
 			n.visible = false
 			cam_hidden.append(n)
 	_unhide(false)
@@ -1475,7 +1475,7 @@ func _unhide(all: bool) -> void:
 	for n in cam_hidden.duplicate():
 		if not is_instance_valid(n):
 			cam_hidden.erase(n)
-		elif all or n.global_position.distance_to(cam.global_position - Vector3(0, 0.8, 0)) > 2.6:
+		elif all or n.global_position.distance_to(cam.global_position - Vector3(0, 0.8, 0)) > (2.6 if n != pots else 3.4):
 			n.visible = true
 			cam_hidden.erase(n)
 
