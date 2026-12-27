@@ -626,6 +626,8 @@ func arte_name(f: Node, nm: String, col: Color) -> void:
 	if f != battle.ctrl:
 		return
 	arte_lbl.text = nm
+	if battle.tut != null:   # 操作ガイドが出ている間は左へ。ガイドにもダメージの数字にも重ねない
+		arte_lbl.position = Vector2(root.size.x * 0.5 - 530.0, 176.0)
 	arte_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.7))
 	arte_t = 0.9
 

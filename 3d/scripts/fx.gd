@@ -171,7 +171,6 @@ static func fire_pillar(pos: Vector3, radius := 2.0, height := 6.0, dur := 0.8) 
 		var m := ShaderMaterial.new()
 		m.shader = _FLAME
 		m.set_shader_parameter("seed", randf() * 10.0)
-		m.set_shader_parameter("strength", 0.75 if inner else 0.55)
 		f.material_override = m
 		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		f.layers = 2

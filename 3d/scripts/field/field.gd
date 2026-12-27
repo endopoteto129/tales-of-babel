@@ -376,28 +376,20 @@ func _camp() -> void:
 			_blob(dc_parent, 0.42, Vector3.ZERO, 1.0 + 0.7 * st.who.size())
 	_dirt(root, 6.0, 0.6)
 	_blob(root, 0.85)
-	# 炎：揺らめく炎のシェーダーを大小重ね、少しずつずらして立体に見せる（外側→内側の順に）
-	var flames := [[Vector2(0.70, 1.02), Vector3(0, 0.10, 0), 0.75], [Vector2(0.44, 0.74), Vector3(0.17, 0.12, 0.08), 0.9],
-		[Vector2(0.42, 0.66), Vector3(-0.18, 0.11, -0.05), 0.85], [Vector2(0.34, 0.50), Vector3(0.06, 0.12, -0.16), 0.9],
-		[Vector2(0.36, 0.56), Vector3(0, 0.13, 0.02), 1.0]]
-	for k in flames.size():
-		var f := MeshInstance3D.new()
-		var q := QuadMesh.new()
-		q.size = flames[k][0]
-		q.center_offset = Vector3(0, q.size.y * 0.5, 0)
-		f.mesh = q
-		var m := ShaderMaterial.new()
-		m.shader = preload("res://shaders/flame.gdshader")
-		m.set_shader_parameter("seed", k * 1.7)
-		m.set_shader_parameter("strength", flames[k][2])
-		if k == flames.size() - 1:
-			m.set_shader_parameter("outer", Color(1.0, 0.55, 0.15))
-		f.material_override = m
-		f.position = flames[k][1]
-		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		f.extra_cull_margin = 1.0
-		f.layers = 2   # 土のデカールが板に映り込むと四角く光るので外す
-		root.add_child(f)
+	# 炎：1枚の板に、炎の舌を何本もまとめて描く
+	var f := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(1.35, 1.4)
+	q.center_offset = Vector3(0, q.size.y * 0.5, 0)
+	f.mesh = q
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/flame.gdshader")
+	f.material_override = m
+	f.position = Vector3(0, 0.10, 0)
+	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	f.extra_cull_margin = 1.0
+	f.layers = 2   # 土のデカールが板に映り込むと四角く光るので外す
+	root.add_child(f)
 	var em := CPUParticles3D.new()
 	em.amount = 24
 	em.lifetime = 1.6
