@@ -189,6 +189,7 @@ func _pots_go() -> void:
 	stats.calls += 1
 	if battle.auto: print("CALL pots -> %s %s t=%.1f" % [e.kind, e.atk_cur.get("id", ""), battle.elapsed])
 	cool["pots"] = COOL_OK
+	battle.tut_note("call")
 	shut_t = 0.35
 	battle.hud.strike_name_off()
 	e._cancel_attack()
@@ -238,6 +239,8 @@ func ready(cid: String) -> bool:
 
 # いま合図を出している敵。操作キャラを狙っている敵、次に当たるのが早い敵の順
 func signal_enemy() -> Enemy:
+	if _hush():
+		return null
 	var best: Enemy = null
 	var score := 99.0
 	for e in battle._alive_enemies():
@@ -249,7 +252,13 @@ func signal_enemy() -> Enemy:
 			best = e
 	return best
 
+# 最初の練習では、攻撃と回避だけに集中させる（合図は2戦目から）
+func _hush() -> bool:
+	return solo != null and int(Game.encounter.get("tutorial", 0)) == 1
+
 func on_windup(e: Enemy, a: Dictionary) -> void:
+	if _hush():
+		return
 	if a.has("call") and hinted < 3 and _can_come(caller(a)):
 		hinted += 1
 		battle.hud.hint("合図だ！　L1 でポッツを呼ぼう" if solo else "合図だ！　L1 を押して、同じ印の仲間を呼ぼう", UiKit.CREAM)

@@ -41,20 +41,22 @@ def hair():
     def bob(a,zt,w,k=1.0,sw=.1,z1=104,z2=62,inw=22,**o):
         d=lambda t:C+(lambda q:q*HB.rad(q,1.03*k))(HB.slerp(U(W-C),U(np.array([np.sin(a)*E[0],np.cos(a)*E[1],0])),np.array([t]))[0]); R=rout(a)*k; s_=np.sign(np.sin(a)+1e-6)*sw
         A(w,d(.04),d(.45),d(.82),pol(a+s_*.3,R*.96,z1),pol(a+s_*.6,R,z2),pol(a+s_,R-inw*.4,zt+18),pol(a+s_*1.4,R-inw,zt),**{**dict(wide=.55,tp=1.15,root=.4,n=30,dn_=.85),**o})
-    for i,a in enumerate(np.linspace(108,252,10)): bob(r(a),3+6*(i%2),64,.93,.08,mat='hairsh',th=.4,tp=1.9)          # 内側の暗い毛先
-    for i,a in enumerate((113,129,145,161,177,193,209,225,241,250)): bob(r(a),(8,32,12,36,14,34,10,36,8,28)[i],62,1.0+.03*(i%2),.2,z2=66+8*(i%2),th=.55,inw=26)
+    for i,a in enumerate(np.linspace(108,252,10)): bob(r(a),3+6*(i%2),64,.94 if i in (0,1,8,9) else .87,.08,mat='hairsh',th=.4,tp=1.9)          # 内側の暗い毛先
+    for i,a in enumerate((113,129,145,161,177,193,209,225,241,250)): bob(r(a),(8,32,12,36,14,34,10,36,8,28)[i],62,(1.0+.03*(i%2))*(1 if i in (0,9) else .90),.2,z2=66+8*(i%2),th=.55,inw=26)
     # 後ろ：設定画(heads_v5/sona/d.png を480画素に縮めた図)の房をなぞる。左右から中央へ流れ込む山形を、下の段から重ねる
     def rs(px,py,l):
         x,z=px*.724,248-(py-55)*.724; zz=max(z,92.); lo,hi=0.,230.
         for _ in range(30):
             y=(lo+hi)/2; q=np.array([x,-y,zz],float)-C; lo,hi=(y,hi) if np.linalg.norm(q)<HB.rad(U(q),l) else (lo,y)
-        return np.array([x,-lo+max(0,92-z)*.22,z])
+        yb=lo   # 下半分はボブのふくらみ（rout）の面に乗せる。頭の球の面だと内側の暗い房に埋もれる
+        for _ in range(12): a=np.arctan2(x,-yb); R=rout(a)*(1.02+(l-1.05)*.5)*np.interp(z,[0,58],[.86,1]); yb=np.sqrt(max(R*R-x*x,900.))
+        g=np.clip((150-z)/50,0,1); g=g*g*(3-2*g); return np.array([x,-max(lo*(1-g)+yb*g,lo*(z>92)),z])
     def tr(P_,w,l,ss=(1,-1),**k):
-        for s in ss: g=[rs(s*a,b,(l-.10,l-.01,l,l)[min(c,3)]) for c,(a,b) in enumerate(P_)]; A(w*(1 if s>0 else .94),*g,**{**dict(th=.34,wide=.48,tp=1.45,root=.35,n=26,dn_=.85,ku=.0,horn=.2,mass=.9),**k})
-    for d in (118,92,66,40,14): tr([(d*.92,235),(d*1.13,295),(d*1.05,345),(d*.90-6,376+(d//13)%3*5)],40,1.05)
-    for P_,w,l in (([(122,185),(150,262),(143,330),(108,366)],46,1.09),([(100,180),(120,250),(96,312),(52,352)],48,1.11),([(64,195),(78,255),(48,308),(5,346)],46,1.13),
+        for s in ss: g=[rs(s*a,b,(l-.10,l-.01,l,l)[min(c,3)]) for c,(a,b) in enumerate(P_)]; A(w*(1 if s>0 else .94),*g,**{**dict(th=.36,wide=.42,tp=.98,root=.35,n=28,dn_=.85,ku=.0,horn=.35,mass=.95,under='hairsh'),**k})   # 毛先は細くとがらせる
+    for d in (118,92,66,40,14): tr([(d*.92,235),(d*1.13,295),(d*1.05,345),(d*.90-6,376+(d//13)%3*5)],44,1.05,mat='hairl2')
+    for n_,(P_,w,l) in enumerate((([(40,240),(44,300),(26,350),(4,394)],46,1.08),([(122,185),(150,262),(143,330),(108,366)],46,1.09),([(100,180),(120,250),(96,312),(52,352)],48,1.11),([(64,195),(78,255),(48,308),(5,346)],46,1.13),
         ([(108,140),(136,205),(126,275),(86,322)],48,1.14),([(76,128),(104,195),(90,255),(48,304)],50,1.16),([(42,135),(62,200),(42,250),(3,296)],46,1.18),
-        ([(44,72),(92,120),(104,185),(76,246)],50,1.19),([(26,62),(66,115),(76,175),(46,232)],48,1.21),([(8,60),(34,112),(36,172),(3,228)],46,1.22)): tr(P_,w,l)
+        ([(44,72),(92,120),(104,185),(76,246)],50,1.19),([(26,62),(66,115),(76,175),(46,232)],48,1.21),([(8,60),(34,112),(36,172),(3,236)],50,1.22))): P_=[(P_[0][0]*.80,P_[0][1]-(46 if n_<7 else 0))]+P_[1:]; tr(P_,w*1.08,l,mat='hairl2' if n_<2 else 'hairl1' if n_<5 else 'hair')   # 下の段ほど暗く
     for s in (1,-1):
         A(24,sd(s,50,192),sd(s,42,142,1.05),(s*87,37,88),(s*(82 if s>0 else 79),38,48),(s*70,42,36 if s>0 else 16),wide=.62)     # 耳の前へ下りる房
         A(34,sd(s,24,204),sd(s,-22,146,1.06),(s*106,-60,104),(s*110,-76,62),(s*92,-70,22),wide=.6,root=.5); A(30,sd(s,34,178),sd(s,4,134,1.06),(s*98,-34,116),(s*108,-62,92),(s*104,-74,70),wide=.55,root=.5)           # 耳の後ろへかける房
@@ -69,7 +71,7 @@ def hair():
     A(34,W+[6,-4,-2],sd(1,-20,190,1.05),(116,-34,124),(134,-34,72),(116,-28,20),wide=.62,root=.5)
     A(8,(6,8,244),(-4,10,266),(-30,14,274),(-88,18,247),(-122,22,205),(-131,24,180),(-121,25,166),th=.9,wide=.3,root=.8,n=34)
     for i,p in enumerate(L[3:]): k=.009*(i%3); p.v=C+(p.v-C)*(1+k); p.path=C+(p.path-C)*(1+k)
-    S=[]; HB.lockuv(L,cap=('cap','lock0'))
+    S=[]; HB.lockuv(L,('hair','hairl1','hairl2'),cap=('cap','lock0'))
     import faceshade as FS
     FS.bake(L,path='/tmp/face_s.png',tint=(.96,.78,.74),dz=-7.,soft=8,fade=(56,78))
     return list(L)+S
@@ -105,7 +107,7 @@ def goggles():
     # バンド：額の前から左右へ、後ろ下へ回る
     d=lambda x,y,z:(lambda q:C+q*HB.rad(q,1.17))(U(np.array([x,y,z],float)-C))
     for m in (1,-1):
-        p=path3([d(m*58,62,204),d(m*70,48,201),d(m*82,30,196),d(m*92,0,184),d(m*92,-50,160),d(m*74,-92,132)],36); nr=U((p-C)/E**2); P+=ribbon('gband',p,nr,17,4,'strap',0.9)
+        p=path3([d(m*58,62,204),d(m*70,48,201),d(m*82,30,196),d(m*92,0,184),d(m*93,-34,168)],36); nr=U((p-C)/E**2); P+=ribbon('gband',p,nr,17,4,'strap',0.9)
         q=d(m*93,-8,181); nz=U((q-C)/E**2); ax=U(np.array([0,-50,-24.])); ax=U(ax-nz*(ax@nz)); P+=boxframe(q+nz*2,ax,np.cross(nz,ax),nz,27,25,4.5,4)
     return P
 def flower():
@@ -153,6 +155,6 @@ def ribtex():
     A,B,C2=[np.array(q,float) for q in ((22,150,154),(8,84,98),(92,214,204))]; im=A+(B-A)*np.clip(d,0,1)[...,None]+(C2-A)*np.clip(-d*1.5,0,1)[...,None]; Image.fromarray(np.clip(im,0,255).astype(np.uint8)).save('/tmp/go_ribbon.png')
 def tex(path):
     goggletex(); ribtex(); HB.cleantex(path,'#9c8c92','#65555f','#41353d','#c6b7b4','#f0e5db','#62525e',tipd=.62,vary=(1,.92,1.06,.97))
-SPEC={'lash':{'base':'#1c1016','shade':'#1c1016','th':-.35},'neckd':{'base':'#dc9e8a','shade':'#cf907e'},'black':{'base':'#4d3e42','shade':'#33282d'},'hair':{'tex':'/tmp/hair_s.png','mul':'#b09aa8','th':0.10},'hairsh':{'base':'#5e4f59','shade':'#473a44','th':0.2},'hairdark':{'base':'#6d5f66','shade':'#5a4c54'},'hairline':{'base':'#4a3d44','shade':'#4a3d44'},
+SPEC={'lash':{'base':'#1c1016','shade':'#1c1016','th':-.35},'neckd':{'base':'#dc9e8a','shade':'#cf907e'},'black':{'base':'#4d3e42','shade':'#33282d'},'hair':{'tex':'/tmp/hair_s.png','mul':'#b09aa8','th':0.10},'hairl1':{'tex':'/tmp/hair_s.png','mul':'#b09aa8','th':0.10},'hairl2':{'tex':'/tmp/hair_s.png','mul':'#b09aa8','th':0.10},'hairsh':{'base':'#5e4f59','shade':'#473a44','th':0.2},'hairdark':{'base':'#6d5f66','shade':'#5a4c54'},'hairline':{'base':'#4a3d44','shade':'#4a3d44'},
  'golens':{'tex':'/tmp/go_lens.png','mul':'#b8c4cc','th':-.4},'gopetal':{'tex':'/tmp/go_petal.png','mul':'#d8c0c0','th':-.1},'goribbon':{'tex':'/tmp/go_ribbon.png','mul':'#8aa0ac','th':0.0},'gogold':{'tex':'/tmp/go_gold.png','mul':'#b88868','th':0.0},'lens':{'base':'#1f8a94','shade':'#17707c'},'lenslit':{'base':'#5fd8c2','shade':'#3fae9f'},'white':{'base':'#fffaf2','shade':'#dcc9c0'},'ribbon':{'base':'#138f97','shade':'#0c6570'},
  'strap':{'base':'#4d3e42','shade':'#33282d'},'gold':{'base':'#eaa63e','shade':'#a9672a'},'goldlit':{'base':'#f7c566','shade':'#c98334'},'skin':{'base':'#fdd6ba','shade':'#e0a084'},'face':{'tex':'/tmp/face_s.png','mul':'#e2a88f','th':-0.35}}

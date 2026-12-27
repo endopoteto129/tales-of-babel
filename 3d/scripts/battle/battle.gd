@@ -87,7 +87,7 @@ func _ready() -> void:
 	hud.roster = roster
 	add_child(hud)
 	hud.battle = self
-	if (Game.encounter.is_empty() and _arg("oldbattle") == "") or (story_call and int(Game.encounter.get("tutorial", 0)) == 0):
+	if (Game.encounter.is_empty() and _arg("oldbattle") == "") or story_call:
 		calls = CallMode.new().setup(self)
 		add_child(calls)
 	# 仲間
@@ -122,7 +122,7 @@ func _ready() -> void:
 		Fx.wipe_open(self)
 	if not Game.encounter.is_empty() and int(Game.encounter.get("tutorial", 0)) > 0:
 		# 操作ガイドつきの戦闘：開始のかけ合いの代わりにガイドの台詞を出す
-		tut = preload("res://scripts/battle/tutorial.gd").new().setup(self, int(Game.encounter.tutorial))
+		tut = preload("res://scripts/battle/tutorial.gd").new().setup(self, int(Game.encounter.tutorial) + (10 if calls else 0))
 		add_child(tut)
 	else:
 		chat_event("start")
