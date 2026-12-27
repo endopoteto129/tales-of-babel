@@ -1,0 +1,32 @@
+s141 (PC, Forward+, game build e8a2989e: closer camera for Ren's solo beast battle, thin band under enemy and arte names)
+
+Sync:
+- 5 files: battle.gd, enemy.gd, hud.gd, lair.gd, ui_kit.gd.
+- Backed up to _backup_s141; before the sync, all 5 matched 25364eb2.
+- Errors after --import: 0. No errors in any of the four runs.
+
+Videos (1280x720, 60fps, with sound; recorded at 1920x1080 and scaled down):
+- solo_boss.mp4: --autoplay --solo --wave=2, 40 s from the start.
+- solo_small.mp4: --autoplay --solo --wave=0, 40 s. **It did not end within 40 s (no VICTORY).**
+  - The wolves and bats come in a second group partway through, so the battle is still going at 40 s.
+
+FPS (real speed, 1920x1080, --print-fps; raw logs fps_boss.log and fps_small.log):
+- solo_boss: average 60.0, lowest 59.
+- solo_small: average 59.1, lowest 23. The 23 is a single one-second dip at about 31 s; every other second is 60.
+
+Stills (1920x1080):
+- boss_0_start (1.0 s): BOSS title, Pots' warning.
+- boss_1_arte (5.5 s): 虎牙破斬.
+- boss_2_arte (21.6 s): 秋沙雨.
+- small_0_start (0.5 s): WAVE 1, wolves and bats far away.
+- small_1_arte (8.5 s): 魔神剣.
+- small_2_arte (36.3 s): 秋沙雨.
+
+Things I noticed:
+1. Thanks to the closer camera, the beast is large, and its face and horns are easy to read. The thin band under the enemy name and arte names works well, and the text reads clearly.
+2. boss_1 (虎牙破斬): Ren is small at the beast's feet, and the dust and red warning panel hide him. The move's shape is hard to read.
+3. boss_2 (秋沙雨): Ren stabs from about 4 m in front of the beast, yet the damage appears on the beast. The slashes look like they hit empty air.
+4. small_1 (魔神剣): the big damage number 「156!!」 lands on top of the 「12 HITS / 589 DAMAGE」 combo counter at the right.
+   - In small_2 too, the small numbers 14, 15, 21 and 22 cluster above Ren's head.
+5. Small battle camera: the near wolf is very big and fills the lower left of the frame. The battle is lively, though.
+6. --wave=0 did not reach VICTORY in 40 s. If the solo small battle is meant to be short, there may be too many enemies.
