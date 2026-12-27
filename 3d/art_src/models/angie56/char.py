@@ -21,8 +21,9 @@ def specs(game=False):
     S={**awear.specs(),**ahair.SPEC}
     if game:   # char_toon は髪を暗めに出すので、その分だけ明るくしておく
         from PIL import Image
-        up=lambda h:'#'+''.join('%02x'%min(255,round(int(h[i:i+2],16)*1.14)) for i in (1,3,5)); Image.open('/tmp/ag_hair.png').point(lambda v:min(255,round(v*1.14))).save('/tmp/ag_hairg.png')
-        Image.open('/tmp/ag_hairl.png').point(lambda v:min(255,round(v*1.14))).save('/tmp/ag_hairlg.png'); S['hairl']=dict(S['hairl'],tex='/tmp/ag_hairlg.png')
+        CR=[min(255,round(v*1.14*k)) for k in (.93,.72,.74) for v in range(256)]   # 桃色に寄らない紅色にする（RGBごとの掛け率）
+        up=lambda h:'#'+''.join('%02x'%min(255,round(int(h[i:i+2],16)*1.14)) for i in (1,3,5)); Image.open('/tmp/ag_hair.png').point(CR).save('/tmp/ag_hairg.png')
+        Image.open('/tmp/ag_hairl.png').point(CR).save('/tmp/ag_hairlg.png'); S['hairl']=dict(S['hairl'],tex='/tmp/ag_hairlg.png')
         S['hair']=dict(S['hair'],tex='/tmp/ag_hairg.png'); S.update({k:dict(S[k],base=up(S[k]['base']),shade=up(S[k]['shade'])) for k in ('hairdark','hairline')})
     return S
 def base(out,Hinv,to):
