@@ -13,8 +13,9 @@ void vertex() {
 
 uniform float near_cut = 0.0;
 void fragment() {
-	if (near_cut > 0.0) {   // カメラのすぐ前に来た石は網目に抜き、柱の横を走り抜けても画面をふさがない
-		float na = smoothstep(near_cut * 0.55, near_cut, length(VERTEX));
+	if (near_cut > 0.0) {   // カメラのすぐ前に来た石の線を消し、柱の横を走り抜けても画面をふさがない
+		// 線は石の面より先（2倍の距離）で消す。面だけ抜けると、石の裏側の線の色が大きな暗い板になって見える
+		float na = smoothstep(near_cut * 1.7, near_cut * 2.2, length(VERTEX));
 		if (na < 1.0 && na < fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) + 0.001) discard;
 	}
 	ALBEDO = color.rgb;

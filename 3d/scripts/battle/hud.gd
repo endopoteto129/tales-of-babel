@@ -462,11 +462,11 @@ func refresh() -> void:
 	var full_help: bool = battle.elapsed < 12.0 or battle.tut != null
 	var lines := [
 		"%s [color=#ffe6a0]術技[/color]　%s" % [btn("△"), "→".join(names)],
-		"%s 攻撃%s" % [btn("□"), "（AGをためる）" if full_help else ""],
-		"%s 回避%s" % [btn("×"), "（ジャストでAG最大）" if full_help else ""],
+		"%s 攻撃%s" % [btn("□"), "（AGをためる）" if full_help and battle.calls == null else ""],
+		"%s 回避%s" % [btn("×"), ("（ジャストでAG最大）" if battle.calls == null else "（引きつけて避けると、敵がよろめく）") if full_help else ""],
 		"%s 交代%s　%s 連携" % [btn("R1"), ("（%s）" % nx.disp_name) if nx and nx != c else "", btn("L1")],
 	]
-	var widths := [420, 300 if full_help else 150, 300 if full_help else 150, 300]
+	var widths := [420, 300 if full_help else 150, 460 if full_help else 150, 300]
 	for k in 4:
 		arte_lbls[k].text = lines[k]
 		arte_lbls[k].custom_minimum_size.x = widths[k]
@@ -633,7 +633,8 @@ func arte_name(f: Node, nm: String, col: Color) -> void:
 
 func wave_banner(text: String) -> void:
 	wave_lbl.text = text
-	wave_lbl.position.x = root.size.x * 0.5 - (620.0 if int(Game.encounter.get("tutorial", 0)) > 0 else 400.0)   # 右上の操作ガイドと重ねない
+	wave_lbl.position.x = root.size.x * 0.5 - (620.0 if battle.boss_wave or int(Game.encounter.get("tutorial", 0)) > 0 else 400.0)   # 右上の操作ガイドや、奥の巨獣と重ねない
+	wave_lbl.position.y = root.size.y * 0.5 - (198.0 if battle.boss_wave else 222.0)   # 巨獣戦は左上の掛け合いの枠のすぐ下に来るので、少し離す
 	var tw := create_tween()
 	wave_lbl.scale = Vector2(1.4, 1.4)
 	wave_lbl.pivot_offset = Vector2(400, 40)
