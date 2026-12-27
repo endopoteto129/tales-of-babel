@@ -1,0 +1,23 @@
+s140 (PC, Forward+, game build 25364eb2: Ren's sword remade)
+
+Sync:
+- Files: assets/weapons/sword56.glb and weapons56_atlas.png. Backed up to _backup_s140; before the sync, both matched 209a77b4.
+- Errors after --import: 0. No errors in any of the three runs.
+
+meet.mp4:
+- 1280x720, 60fps, 20.2 s, with sound (AAC). Recorded at 1920x1080 and scaled down.
+- Same 7 cuts as s139. meet_0-6.jpg are about 0.8 s after the cuts at 0 / 3.07 / 5.52 / 6.70 / 9.85 / 13.15 / 15.15 s.
+- The new sword shows in two cuts:
+  - meet_4: the red crystal blade, held out to the left, can be clearly read.
+  - meet_6: the blade's tip is visible at the bottom of the frame.
+
+ren_boss.mp4:
+- --solo --wave=2 --autoplay, 1280x720, 60fps, 40 s, with sound. Recorded at 1920x1080 and scaled down.
+
+Sword stills (1920x1080, beast battle):
+- sword_ready.jpg (6.0 s): Ren holds the sword low, blade pointing down-left. The red crystal blade and gold guard are visible.
+- sword_swing.jpg (9.17 s): Ren swings the sword sideways at the beast's front leg.
+- *_zoom.jpg: each frame's area around Ren, enlarged 3x. With the battle camera Ren is small, so the blade reads only as a thin red line at full size.
+- Note: in the 魔神剣 frame (6.25 s), the blade hid behind the slash trail and the dust cloud, so I didn't use it.
+
+FPS (real speed, 1920x1080, --print-fps, 39 seconds): average 60.0, lowest 60. See fps_rb.log.
