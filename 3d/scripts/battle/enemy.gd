@@ -461,6 +461,8 @@ func break_armor(by_boost: bool) -> void:
 	armor = 0.0
 	armor_broken = 10.0 if not data.get("boss", false) else 7.0
 	down = 2.5 if not data.get("boss", false) else 3.5
+	if battle.calls:
+		armor_broken = down   # 仲間コールでは、倒れている間だけが大きな稼ぎどころ
 	_cancel_attack()
 	battle.on_break(self)
 
