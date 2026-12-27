@@ -22,6 +22,11 @@ var pair_e: Enemy
 var pair_t := 0.0
 var last_pair := ""
 var hinted := 0
+# レン1人の物語のバトル：呼べるのはポッツだけ。合図はすべてポッツの印になり、L1 を押すとすぐ来る
+var solo: Creature
+var solo_home := Vector3.ZERO
+var solo_tw: Tween
+const POTS_COL := Color(0.25, 0.85, 0.9)
 var stats := {"calls": 0, "stops": 0, "wrong": 0, "rushes": 0, "just": 0, "pairs": 0}
 var _bot_t := 0.0
 var cam_e: Enemy           # カメラを向ける相手（呼んだ直後だけ）
@@ -61,6 +66,9 @@ class Mark extends Control:
 					var a := -PI * 0.5 + k * PI / 5.0
 					pts.append(c + Vector2(cos(a), sin(a)) * r * (0.86 if k % 2 == 0 else 0.36))
 				draw_colored_polygon(pts, ink)
+			"pots":   # 一つ目
+				draw_arc(c, r * 0.68, 0.0, TAU, 32, ink, r * 0.2, true)
+				draw_circle(c, r * 0.34, ink)
 			"sona":
 				draw_arc(c, r * 0.52, 0.0, TAU, 32, ink, r * 0.17, true)
 				for k in 4:
@@ -161,6 +169,59 @@ func _ready() -> void:
 	pair_lbl.visible = false
 	root.add_child(pair_lbl)
 
+func set_solo(p: Creature) -> void:
+	solo = p
+	solo_home = p.position
+
+# その合図で呼べる相手
+func caller(a: Dictionary) -> String:
+	return "pots" if solo else String(a.call)
+
+func _can_come(cid: String) -> bool:
+	return solo != null if cid == "pots" else ally(cid) != null
+
+# ポッツが割って入り、光の輪で技をはじく
+func _pots_go() -> void:
+	var e := signal_enemy()
+	if e == null or float(cool.get("pots", 0.0)) > 0.0:
+		Game.sfx("select", -8, 0.6)
+		return
+	stats.calls += 1
+	if battle.auto: print("CALL pots -> %s %s t=%.1f" % [e.kind, e.atk_cur.get("id", ""), battle.elapsed])
+	cool["pots"] = COOL_OK
+	shut_t = 0.35
+	battle.hud.strike_name_off()
+	e._cancel_attack()
+	e.stun = maxf(e.stun, 0.8)
+	var d: Vector3 = battle.ctrl.global_position - e.global_position
+	d.y = 0
+	d = d.normalized() if d.length() > 0.1 else Vector3.BACK
+	var from: Vector3 = battle.ctrl.global_position - d.cross(Vector3.UP) * 1.4
+	var at: Vector3 = e.global_position + d * (e.radius + 1.0)
+	solo.global_position = Vector3(from.x, 0.3, from.z)
+	solo.look_at(Vector3(e.global_position.x, 0.3, e.global_position.z), Vector3.UP)
+	solo.mood = 1.0
+	solo.scale = Vector3.ONE * 1.5
+	Fx.streak(solo.global_position + Vector3(0, 1.4, 0), POTS_COL, -d)
+	HitFeel.slow_mo(0.25, 0.45)
+	Game.sfx("cutin", -8, 1.4)
+	battle.chat_cd = 0.0
+	battle._play_chat([["pots", ["防御、展開します", "当機におまかせを", "解析ずみ。止めます"][stats.calls % 3]]])
+	if solo_tw: solo_tw.kill()
+	solo_tw = create_tween().set_ignore_time_scale(true)
+	solo_tw.tween_property(solo, "global_position", Vector3(at.x, 0.3, at.z), 0.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUART)
+	solo_tw.tween_callback(func():
+		if not is_instance_valid(e): return
+		var p := Vector3(at.x, 1.7, at.z)
+		Fx.burst(p, POTS_COL, 3.0, 0.3)
+		Fx.ring(p, POTS_COL, 4.5, 0.45, false)
+		_stopped(e, POTS_COL))
+	solo_tw.tween_interval(0.9)
+	solo_tw.tween_callback(func(): Fx.burst(solo.global_position + Vector3(0, 1.4, 0), POTS_COL, 1.0, 0.2))
+	solo_tw.tween_property(solo, "global_position", solo_home, 0.5).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
+	solo_tw.parallel().tween_property(solo, "scale", Vector3.ONE, 0.5)
+	solo_tw.tween_callback(func(): solo.mood = 0.0)
+
 func _say(text: String) -> void:
 	say_lbl.text = text
 	say_t = 1.5
@@ -180,7 +241,7 @@ func signal_enemy() -> Enemy:
 	var best: Enemy = null
 	var score := 99.0
 	for e in battle._alive_enemies():
-		if e.state != "windup" or not e.atk_cur.has("call") or ally(e.atk_cur.call) == null:
+		if e.state != "windup" or not e.atk_cur.has("call") or not _can_come(caller(e.atk_cur)):
 			continue
 		var s: float = e.time_to_hit() - (1.0 if e.target == battle.ctrl else 0.0)
 		if s < score:
@@ -189,9 +250,9 @@ func signal_enemy() -> Enemy:
 	return best
 
 func on_windup(e: Enemy, a: Dictionary) -> void:
-	if a.has("call") and hinted < 3 and ally(a.call):
+	if a.has("call") and hinted < 3 and _can_come(caller(a)):
 		hinted += 1
-		battle.hud.hint("合図だ！　L1 を押して、同じ印の仲間を呼ぼう", UiKit.CREAM)
+		battle.hud.hint("合図だ！　L1 でポッツを呼ぼう" if solo else "合図だ！　L1 を押して、同じ印の仲間を呼ぼう", UiKit.CREAM)
 
 # 毎フレーム。real は、ゆっくりにしていても変わらない実時間
 func step(real: float) -> void:
@@ -224,6 +285,10 @@ func step(real: float) -> void:
 	_draw_ui()
 
 func _open() -> void:
+	if solo:
+		if shut_t <= 0.0 and not battle.ctrl.dead:
+			_pots_go()
+		return
 	if shut_t > 0.0 or battle.ctrl.dead or battle._alive_enemies().is_empty():
 		return
 	if BUTTONS.all(func(b): return ally(b[0]) == null):
@@ -278,7 +343,7 @@ func _pick(cid: String) -> void:
 			battle.ctrl.global_position = e.global_position + d.normalized() * (e.radius + 3.2)
 		f.face_dir(f.flat_dir_to(e.global_position), 1.0)
 	if right:
-		get_tree().create_timer(0.24).timeout.connect(func(): _stopped(e, f))
+		get_tree().create_timer(0.24).timeout.connect(func(): _stopped(e, f.data.color))
 
 # 呼んだ仲間と敵を画面に入れる。遠距離の仲間は、操作キャラの斜め前に立たせる
 func _look(e: Enemy, f: Fighter) -> void:
@@ -307,13 +372,13 @@ func is_open(e: Enemy) -> bool:
 	return battle.elapsed < float(gap.get(e.get_instance_id(), -1.0))
 
 # 技を止めた
-func _stopped(e: Enemy, f: Fighter) -> void:
+func _stopped(e: Enemy, col: Color) -> void:
 	stats.stops += 1
 	if not is_instance_valid(e) or e.dead:
 		return
 	HitFeel.slow_mo(0.35, 0.25)
 	HitFeel.add_trauma(0.6)
-	Fx.ring(e.global_position, f.data.color, 6.0, 0.4)
+	Fx.ring(e.global_position, col, 6.0, 0.4)
 	Game.sfx("shatter", -6, 1.2)
 	var big: bool = e.kind in ["golem", "beast"]
 	gap[e.get_instance_id()] = battle.elapsed + (3.0 if big else 2.8)
@@ -330,7 +395,7 @@ func _stopped(e: Enemy, f: Fighter) -> void:
 		_gather(e)
 	else:
 		e.stun = maxf(e.stun, 2.4)
-		_say("止めた！　あと1回で総攻撃")
+		_say("止めた！　あと1回で" + ("ダウン" if solo else "総攻撃"))
 
 # 総攻撃：全員が敵の正面を囲むように駆けつける。操作キャラの両わきで、カメラに入る位置
 var posts := {}   # cid -> 総攻撃の間の持ち場
@@ -406,7 +471,7 @@ func _bot(real: float) -> void:
 		if open_t < OPEN_T - 0.5:
 			if e: _pick(e.atk_cur.call)
 			else: _close()
-	elif e and ready(e.atk_cur.call) and shut_t <= 0.0:
+	elif e and (ready(e.atk_cur.call) or (solo and float(cool.get("pots", 0.0)) <= 0.0)) and shut_t <= 0.0:
 		_bot_t += real
 		if _bot_t > 0.35:
 			_bot_t = 0.0
@@ -425,8 +490,8 @@ func _draw_ui() -> void:
 			s = Vector2(vp.x - s.x, vp.y)   # うしろの敵は、画面の端に出す
 		sign_box.position = Vector2(clampf(s.x, 70.0, vp.x - 70.0), clampf(s.y, 215.0 if s.x < 520.0 else 130.0, vp.y - 260.0))
 		sign_box.scale = Vector2.ONE * (1.0 + 0.08 * sin(battle.elapsed * 16.0))
-		if sign_mark.who != e.atk_cur.call:
-			sign_mark.who = e.atk_cur.call
+		if sign_mark.who != caller(e.atk_cur):
+			sign_mark.who = caller(e.atk_cur)
 			sign_mark.queue_redraw()
 	say_lbl.modulate.a = 0.0 if cut else clampf(say_t * 4.0, 0.0, 1.0)
 	if say_t > 0.0:

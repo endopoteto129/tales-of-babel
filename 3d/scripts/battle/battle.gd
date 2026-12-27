@@ -80,11 +80,14 @@ func _ready() -> void:
 	HitFeel.base_fov = 62.0
 	# 単体のバトルサンプルは4人。フィールドから来た戦闘は、加入している仲間だけ
 	var roster: Array = D.PARTY if Game.encounter.is_empty() else Game.party()
+	var story_call := _arg("storycall") != ""   # 試作：レン1人の物語のバトルで、ポッツを呼べる
+	if story_call:
+		roster = ["ren"]
 	hud = preload("res://scripts/battle/hud.gd").new()
 	hud.roster = roster
 	add_child(hud)
 	hud.battle = self
-	if Game.encounter.is_empty() and _arg("oldbattle") == "":
+	if (Game.encounter.is_empty() and _arg("oldbattle") == "") or (story_call and int(Game.encounter.get("tutorial", 0)) == 0):
 		calls = CallMode.new().setup(self)
 		add_child(calls)
 	# 仲間
@@ -107,6 +110,8 @@ func _ready() -> void:
 	add_child(pots)
 	pots.position = Vector3(-5.0, 0, 17.0)
 	spectators.append(pots)
+	if calls and roster.size() == 1:
+		calls.set_solo(pots)
 	cam_focus = ctrl.global_position
 	cam_yaw = 0.0
 	if _arg("camdist") != "":
