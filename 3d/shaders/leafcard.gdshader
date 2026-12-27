@@ -6,6 +6,7 @@ uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform vec4 shade : source_color = vec4(0.42, 0.55, 0.72, 1.0);
 uniform float wind = 0.05;
+global uniform vec3 hero_pos;    // 操作キャラの胸
 varying vec3 wn;
 
 void vertex() {
@@ -14,7 +15,18 @@ void vertex() {
 	vec3 right = normalize(INV_VIEW_MATRIX[0].xyz);
 	vec3 up = normalize(INV_VIEW_MATRIX[1].xyz);
 	float sw = sin(TIME * 1.3 + center.x * 0.4 + center.z * 0.3) * wind * (1.0 + UV.y);
-	vec3 wp = center + (right * (VERTEX.x + sw) + up * VERTEX.y) * s;
+	// 操作キャラを隠す葉の塊と、カメラのすぐ前に来た塊は、1つずつ縮めて消す（影の描画=平行投影では消さない）
+	float show = 1.0;
+	if (PROJECTION_MATRIX[3][3] < 0.5) {
+		vec3 cv = (VIEW_MATRIX * vec4(center, 1.0)).xyz;
+		show = smoothstep(2.2, 3.6, length(cv));
+		if (hero_pos.y > -900.0) {
+			vec3 hp = (VIEW_MATRIX * vec4(hero_pos, 1.0)).xyz;
+			float off = length(cross(normalize(hp), cv));   // カメラとキャラを結ぶ線からの離れ
+			show = min(show, 1.0 - smoothstep(0.1, 0.8, cv.z - hp.z) * (1.0 - smoothstep(1.1, 1.9, off)));
+		}
+	}
+	vec3 wp = center + (right * (VERTEX.x + sw) + up * VERTEX.y) * s * show;
 	VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 	// 樹冠の中心からの向き（INSTANCE_CUSTOM.yzw）を法線に。板の平らさを感じさせない
 	vec3 d = INSTANCE_CUSTOM.yzw * 2.0 - 1.0;
@@ -25,10 +37,6 @@ void vertex() {
 }
 
 void fragment() {
-	// カメラのすぐ前に来た葉は、網目状に抜いて画面をふさがないようにする
-	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float near_a = smoothstep(2.3, 3.4, distance(wp, CAMERA_POSITION_WORLD));
-	if (near_a < 1.0 && near_a < fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) + 0.001) discard;
 	vec4 c = texture(atlas, UV);
 	if (c.a < 0.45) discard;
 	ALBEDO = c.rgb * tint.rgb;

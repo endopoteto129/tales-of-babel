@@ -184,7 +184,7 @@ func _start_wave(i: int) -> void:
 		var e := Enemy.new().setup(w.enemies[j], self)
 		add_child(e)
 		var ang := -PI * 0.5 + (float(j) - (n - 1) * 0.5) * (0.55 if boss_wave else 0.75)
-		var r := 7.0 if w.enemies[j] != "beast" else 11.0   # 始まった瞬間に、何と戦うのかが見える近さ
+		var r := 7.0 if w.enemies[j] != "beast" else 9.0   # 始まった瞬間に、何と戦うのかが見える近さ
 		e.position = Vector3(cos(ang) * r * 0.9, 0, sin(ang) * r - 1.0)
 		e.rotation.y = 0.0
 		if _arg("weak") != "":

@@ -447,7 +447,13 @@ func on_just(e: Enemy) -> void:
 	var pool: Array = battle._alive_party().filter(func(a): return a != battle.ctrl and a.state != "boost")
 	if pool.size() > 1:
 		pool = pool.filter(func(a): return a.cid != last_pair)
-	if pool.is_empty() or e.dead:
+	if e.dead:
+		return
+	if pool.is_empty():   # 1人の時は、技を空振りした敵がよろめいて反撃のすきができる
+		if solo:
+			e._cancel_attack()
+			e.stun = maxf(e.stun, 1.6)
+			HitFeel.slow_mo(0.4, 0.5)
 		return
 	pair = pool[randi() % pool.size()]
 	last_pair = pair.cid

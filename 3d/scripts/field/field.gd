@@ -39,6 +39,7 @@ const VIEW := Vector3(29.0, 0, -0.6)
 const AUTO_PATHS := {
 	"hill": [Vector3(9, 0, 8), Vector3(12, 0, 5), Vector3(24, 0, 5), Vector3(31.5, 0, 3.3), Vector3(29.0, 0, 0.4)],
 	"bridge": [Vector3(-6, 0, -12), Vector3(-4, 0, -17), Vector3(-4, 0, -26)],
+	"lair": [Vector3(-4, 0, -24), Vector3(-7.5, 0, -29), Vector3(-9, 0, -34)],
 }
 const SEAT_R := 2.4
 const SEATS := [
@@ -227,6 +228,7 @@ func _terrain_setup() -> void:
 	var bc := Terrain.river_c(Terrain.BRIDGE_X)
 	for c in [Vector2(11, 5), Vector2(14, 5), Vector2(18, 5), Vector2(22, 5), Terrain.HILL, Vector2(Terrain.BRIDGE_X, bc + 7.0), Vector2(Terrain.BRIDGE_X, bc - 7.0)]:
 		Arena.clear_zones.append([c, 4.0 if c != Terrain.HILL else 7.5])
+	Arena.clear_zones.append([Vector2(-6.0, -31.5), 4.5])   # 橋を渡った先の曲がり角。大きな茂みが道にかぶり、カメラもふさいでいた
 	for id in CHESTS:
 		var cp: Vector3 = CHESTS[id].pos
 		Arena.clear_zones.append([Vector2(cp.x, cp.z), 2.5])
