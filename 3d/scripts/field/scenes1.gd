@@ -116,6 +116,7 @@ func ots(speaker: Humanoid, listener: Humanoid, side := 1.0, back := 1.0, fov :=
 
 # 人物だけに当たる、斜め後ろからの縁の光。寄りのカットで髪と肩を背景から切り離す
 func _kick(h: Humanoid, from: Vector3, power := 1.7) -> void:
+	if "--nokick" in OS.get_cmdline_user_args(): return   # 確認用：最初の光の準備を待たない
 	if _rim == null:
 		_rim = OmniLight3D.new()
 		_rim.omni_range = 2.6
@@ -465,15 +466,18 @@ func meet(node: Node3D, beast: Creature) -> void:
 	Game.sfx("roar", -3)
 	shake(0.95)
 	create_tween().tween_callback(func(): shake(0.6)).set_delay(0.5)
-	await wait(0.9)
+	await wait(0.85)
+	# 3b. 吠え終えて頭を下げ、こちらをにらむ。角が顔にかからない低い正面から
+	beast.play("idle")
+	cut(at.call(1.5, 8.4) + Vector3(0, 0.9, 0), bp + Vector3(0, 2.35, 0) + south * 1.0, 42.0, 0.4, 1.4)
 	await say("pots", "警告。大型の塔内生物。個体名、グランバウロス。")
 	# 4. レンがナインの前へ出て、剣を抜く
-	var guard: Vector3 = at.call(-0.55, 7.5)
+	var guard: Vector3 = at.call(0.1, 7.4)
 	face(ren, guard)
 	f._weapons(ren, true)
 	ren.run = 0.5
 	nine.act("surprise", ren, 0.0, 0.0, -0.05)
-	cut(at.call(1.3, 5.0) + Vector3(0, 1.2, 0), at.call(-0.6, 8.0) + Vector3(0, 1.12, 0), 38.0, 0.08)
+	cut(at.call(0.75, 4.7) + Vector3(0, 1.2, 0), at.call(-0.55, 8.0) + Vector3(0, 1.12, 0), 38.0, 0.08)
 	var tw := create_tween()
 	tw.tween_property(ren, "global_position", guard, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	await tw.finished
@@ -486,11 +490,13 @@ func meet(node: Node3D, beast: Creature) -> void:
 	# 5. 怖さをこらえて、こぶしを握る
 	nine.act("", ren, 0.06, 0.0, 0.05)
 	nine.gest("cheer")
-	on(nine, -20.0, 1.2, -0.02, 34.0, -0.1, 0.10)
+	on(nine, 34.0, 0.92, 0.10, 34.0, 0.1, 0.08)
 	await say("nine", "う、うん！　がんばれ、レン！", 1.6)
 	# 6. にらみ合い。レンの肩ごしに巨獣
 	beast.play("windup")
-	cut(at.call(0.0, 10.3) + Vector3(0, 1.45, 0), bp + Vector3(0, 1.65, 0), 42.0, 0.9, 1.0)
+	var eye: Vector3 = at.call(0.85, 9.7)
+	eye.y = ren.global_position.y + 1.62
+	cut(eye, bp + Vector3(0, 1.75, 0), 42.0, 0.3, 1.0)
 	await wait(1.0)
 	for h: Humanoid in [ren, nine]:
 		h.act_off()
