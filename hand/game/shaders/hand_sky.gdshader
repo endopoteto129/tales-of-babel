@@ -28,8 +28,8 @@ void sky() {
 	if (y < 0.0) col = mix(hor_col * 0.55, vec3(0.10, 0.09, 0.2), smoothstep(0.0, -0.25, y));
 	// 太陽
 	float sd = dot(d, normalize(sun_dir));
-	col += vec3(1.0, 0.75, 0.45) * smoothstep(0.985, 0.995, sd) * 0.9;
-	col += hor_col * pow(max(sd, 0.0), 12.0) * 0.35;
+	col += vec3(1.0, 0.75, 0.45) * smoothstep(0.9975, 0.9985, sd) * 0.8;
+	col += hor_col * pow(max(sd, 0.0), 24.0) * 0.3;
 	// 雲: 天球を平面に投影してノイズを段で切る
 	if (y > 0.02) {
 		vec2 uv = d.xz / (y + 0.12) * 1.3 + vec2(TIME * 0.004, 0.0);

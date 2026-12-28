@@ -76,6 +76,9 @@ func setup(main: Color, sub: Color, ghost := false) -> Body:
 	play("idle")
 	return self
 
+func attach(bone: String) -> BoneAttachment3D:
+	return _attach(bone)
+
 func _attach(bone: String) -> BoneAttachment3D:
 	var b := BoneAttachment3D.new()
 	sk.add_child(b)

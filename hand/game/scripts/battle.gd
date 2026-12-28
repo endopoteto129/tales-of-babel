@@ -146,15 +146,15 @@ func _world() -> void:
 			q.position = pos + Vector3(cos(a + 0.6) * 1.6, 0.55, sin(a + 0.6) * 1.6)
 			q.rotation = Vector3(PI / 2, rng.randf() * TAU, 0)
 	# 遠景: 台地の崖と、崩れた水道橋のアーチ(紺のシルエット)
-	var far := StandardMaterial3D.new(); far.albedo_color = Color(0.22, 0.18, 0.34); far.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var far2 := StandardMaterial3D.new(); far2.albedo_color = Color(0.34, 0.26, 0.40); far2.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var far := StandardMaterial3D.new(); far.albedo_color = Color(0.17, 0.15, 0.30); far.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var far2 := StandardMaterial3D.new(); far2.albedo_color = Color(0.26, 0.21, 0.36); far2.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for i in 10:
 		var a := TAU * i / 10.0 + 0.2
 		var m := MeshInstance3D.new()
 		var cy := CylinderMesh.new(); cy.top_radius = rng.randf_range(8, 16); cy.bottom_radius = cy.top_radius * 1.3; cy.height = rng.randf_range(8, 26); cy.radial_segments = 7
 		m.mesh = cy; m.material_override = far if i % 2 else far2
 		add_child(m)
-		var rr := rng.randf_range(85, 110)
+		var rr := rng.randf_range(120, 150)
 		m.position = Vector3(cos(a) * rr, cy.height * 0.5 - 8.0, sin(a) * rr)
 	for k in 2:
 		var base_a := 0.9 + k * 2.6
@@ -304,10 +304,16 @@ func _process(delta: float) -> void:
 	var ex := 0.0
 	var tf = lock if lock and is_instance_valid(lock) else target_for(ren)
 	if tf:
-		ex = clampf(0.28 * (ren.global_position.distance_to(tf.global_position) - 2.0), 0.0, 2.0) + clampf((tf.size - 1.0) * 0.6, 0.0, 1.2)
+		ex = clampf(0.28 * (ren.global_position.distance_to(tf.global_position) - 2.0), 0.0, 2.0) + clampf((tf.size - 1.0) * 1.5, 0.0, 3.2)
 	_cam_extra = lerpf(_cam_extra, ex, minf(1.0, delta * 2.0))
 	var want_pos := pivot + dir * (cam_dist + _cam_extra)
 	want_pos.y = maxf(want_pos.y, 0.4)
+	# 柱の輪より外に出そうなら、内側に寄せて上から見下ろす
+	var hz := Vector2(want_pos.x, want_pos.z)
+	if hz.length() > 17.0:
+		want_pos.y += (hz.length() - 17.0) * 0.7
+		hz = hz.limit_length(17.0)
+		want_pos.x = hz.x; want_pos.z = hz.y
 	cam.global_position = cam.global_position.lerp(want_pos, minf(1.0, delta * 10.0)) if _t > 0.2 else want_pos
 	var aim := pivot
 	if lock and is_instance_valid(lock): aim = pivot.lerp(lock.center(), 0.3)

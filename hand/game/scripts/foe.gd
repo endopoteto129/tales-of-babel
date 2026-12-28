@@ -48,6 +48,7 @@ func setup(b: Node, k: String) -> Foe:
 		body = Body.new().setup(c[0], c[1])
 		body.scale = Vector3.ONE * 1.12
 		add_child(body)
+		dress(body, k)
 		if d.has("weapon"):
 			var sw: Node3D = load("res://assets/weapons/sword56.glb").instantiate()
 			var h := Node3D.new(); body.hand_r.add_child(h); h.add_child(sw); h.rotation_degrees.z = -90
@@ -62,6 +63,53 @@ func setup(b: Node, k: String) -> Foe:
 		regen_on = true
 	_make_marks()
 	return self
+
+# マネキンに鎧やローブを着せる(トゥーン＋輪郭線)
+static func _tm(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	m.specular_mode = BaseMaterial3D.SPECULAR_TOON
+	m.roughness = 0.45
+	var o := StandardMaterial3D.new()
+	o.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	o.albedo_color = Color(0.08, 0.06, 0.12)
+	o.cull_mode = BaseMaterial3D.CULL_FRONT
+	o.grow = true; o.grow_amount = 0.012
+	m.next_pass = o
+	return m
+
+static func _part(parent: Node3D, mesh: Mesh, m: Material, pos: Vector3, rot := Vector3.ZERO, sc := Vector3.ONE) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh; mi.material_override = m
+	parent.add_child(mi)
+	mi.position = pos; mi.rotation_degrees = rot; mi.scale = sc
+	return mi
+
+static func dress(b: Body, k: String) -> void:
+	var head := b.attach("Head"); var chest := b.attach("Chest"); var hips := b.attach("Hips")
+	var ua_l := b.attach("LeftUpperArm"); var ua_r := b.attach("RightUpperArm")
+	var sp := SphereMesh.new(); sp.radius = 0.5; sp.height = 1.0; sp.radial_segments = 14; sp.rings = 8
+	var bx := BoxMesh.new()
+	var cy := CylinderMesh.new(); cy.radial_segments = 14
+	if k == "soldier":
+		var steel := _tm(Color(0.36, 0.38, 0.48)); var dark := _tm(Color(0.13, 0.13, 0.2)); var red := _tm(Color(0.55, 0.1, 0.14))
+		_part(head, sp, steel, Vector3(0, 0.1, 0.0), Vector3.ZERO, Vector3(0.27, 0.3, 0.3))
+		_part(head, bx, dark, Vector3(0, 0.1, 0.13), Vector3.ZERO, Vector3(0.2, 0.04, 0.06))
+		_part(head, bx, red, Vector3(0, 0.27, -0.02), Vector3.ZERO, Vector3(0.04, 0.1, 0.26))
+		_part(chest, bx, steel, Vector3(0, 0.05, 0.02), Vector3.ZERO, Vector3(0.38, 0.36, 0.28))
+		_part(hips, cy, dark, Vector3(0, -0.12, 0), Vector3.ZERO, Vector3(0.4, 0.28, 0.32))
+		for ua in [ua_l, ua_r]:
+			_part(ua, sp, steel, Vector3(0, 0.05, 0), Vector3.ZERO, Vector3(0.2, 0.16, 0.2))
+	elif k == "mage":
+		var robe := _tm(Color(0.28, 0.14, 0.38)); var trim := _tm(Color(0.85, 0.66, 0.3)); var shade := _tm(Color(0.06, 0.04, 0.1))
+		var cone := CylinderMesh.new(); cone.top_radius = 0.12; cone.bottom_radius = 0.5; cone.height = 1.0; cone.radial_segments = 16
+		_part(hips, cone, robe, Vector3(0, -0.42, 0), Vector3(180, 0, 0) * 0, Vector3(0.8, 0.95, 0.75))
+		_part(chest, cy, robe, Vector3(0, 0.0, 0), Vector3.ZERO, Vector3(0.36, 0.42, 0.3))
+		var hood := CylinderMesh.new(); hood.top_radius = 0.0; hood.bottom_radius = 0.5; hood.height = 1.0; hood.radial_segments = 14
+		_part(head, hood, robe, Vector3(0, 0.14, -0.03), Vector3(-10, 0, 0), Vector3(0.34, 0.34, 0.34))
+		_part(head, sp, shade, Vector3(0, 0.06, 0.07), Vector3.ZERO, Vector3(0.22, 0.24, 0.16))
+		_part(hips, cy, trim, Vector3(0, -0.05, 0), Vector3.ZERO, Vector3(0.36, 0.05, 0.3))
 
 func _make_marks() -> void:
 	_dome = _sphere(GCOL.barrier, size * 1.5)
@@ -160,7 +208,7 @@ func _physics_process(delta: float) -> void:
 			# 踏み込んでから当てる。離れていても少しなら追ってくる
 			if st_t < 0.16:
 				global_position += _lunge * delta
-				global_position = global_position.limit_length(19.0)
+				global_position = global_position.limit_length(16.5)
 			elif not _hit_done:
 				_hit_done = true
 				_strike_hit()
@@ -194,7 +242,7 @@ func _physics_process(delta: float) -> void:
 				_play("attack")
 		"charge":
 			global_position += _charge_dir * 15.0 * delta
-			global_position = global_position.limit_length(20.0)
+			global_position = global_position.limit_length(17.0)
 			if not _charge_hit and global_position.distance_to(ren.global_position) < size + 0.6:
 				_charge_hit = true
 				battle.foe_hits_player(self, d.atk * 1.4, false)
@@ -206,7 +254,7 @@ func _physics_process(delta: float) -> void:
 func _move(dir: Vector3, spd: float, delta: float) -> void:
 	global_position += dir * spd * delta
 	_turn(dir, delta)
-	global_position = global_position.limit_length(19.0)
+	global_position = global_position.limit_length(16.5)
 
 func _turn(dir: Vector3, delta: float) -> void:
 	if dir.length() < 0.01: return

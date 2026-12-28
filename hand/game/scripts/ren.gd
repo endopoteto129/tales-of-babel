@@ -177,6 +177,8 @@ func _physics_process(delta: float) -> void:
 			velocity = Vector3.ZERO
 	velocity.y = 0
 	move_and_slide()
+	var hp2 := Vector2(global_position.x, global_position.z).limit_length(16.5)   # 柱の輪の内側
+	global_position.x = hp2.x; global_position.z = hp2.y
 	global_position.y = 0
 	for i in _spirits.size():
 		var g: Body = _spirits[i]
