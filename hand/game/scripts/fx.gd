@@ -252,12 +252,12 @@ static var _num_t := -10.0
 static var _num_pos := Vector3.ZERO
 static var _num_n := 0
 
-static var num_gap := 0.12
+static var num_gap := 0.18
 static var hide_numbers := false   # 「総攻撃！」の大文字が出ている間は、ダメージ数字を出さない
 static func number(pos: Vector3, text: String, color: Color, size := 64, dur := 0.8) -> void:
 	if hide_numbers:
 		return
-	var now := Time.get_ticks_msec() / 1000.0
+	var now: float = HitFeel._clock   # ゲームの時計(動画撮影の固定フレームでも本番と同じ間隔)
 	var small := size < 80 and not text.contains("!")
 	if small and now - _num_t < num_gap:
 		return
