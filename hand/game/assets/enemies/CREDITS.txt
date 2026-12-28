@@ -1,0 +1,4 @@
+All CC0, from opengameart.org:
+- Wolf.fbx: Quaternius "Animal Pack Vol.2" (https://opengameart.org/content/animated-animales-low-poly)
+- Bat.fbx: Quaternius "Animated Monster Pack" (https://opengameart.org/content/lowpoly-animated-monsters)
+- golem.gltf: "Golem Knight" (https://opengameart.org/content/golem-knight); untextured parts are recolored in code

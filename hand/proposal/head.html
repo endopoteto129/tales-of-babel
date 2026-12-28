@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>テイルズオブハンド バトル提案書</title>
+<meta name="claude:search" content="テイルズオブハンド バトル 提案書 スタイル ダブルスタイル OVL 秘奥義 オートガード">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Shippori;src:url(mincho.woff2) format("woff2");font-display:swap}
+:root{--bg:#f6efe0;--ink:#1b2145;--sub:#5a5a72;--line:#cbbd9c;--navy:#1b2145;--red:#b3263a;--gold:#b98a2c;--panel:#fffaf0;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#11152c;--ink:#f3ead6;--sub:#b3b0bf;--line:#3b4066;--red:#e5566a;--gold:#e0b65a;--panel:#1a1f3f}}
+:root[data-theme=dark]{--bg:#11152c;--ink:#f3ead6;--sub:#b3b0bf;--line:#3b4066;--red:#e5566a;--gold:#e0b65a;--panel:#1a1f3f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "Hiragino Sans","Noto Sans JP",system-ui,sans-serif}
+main{max-width:960px;margin:0 auto;padding:28px 0 64px}
+.p{padding:0 18px}
+h1,h2,h3{font-family:Shippori,"Hiragino Mincho ProN",serif;font-weight:700;line-height:1.3;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,8vw,48px)}
+h2{font-size:clamp(26px,6.4vw,38px)}
+h3{font-size:22px;margin:0 0 12px}
+p{margin:8px 0 0}
+section{margin-top:64px}
+.lead{color:var(--sub);max-width:38em}
+.kick{color:var(--red);font-weight:700;font-size:14px;letter-spacing:.08em}
+.hero{width:100%;display:block;margin-top:18px;aspect-ratio:16/9;object-fit:cover;background:#1b2145}
+.stage{margin-top:16px;position:relative;background:#1b2145}
+canvas{display:block;width:100%;aspect-ratio:16/9}
+.steps{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--navy)}
+.steps button{all:unset;box-sizing:border-box;cursor:pointer;color:#d9d3c4;padding:10px 4px 11px;text-align:center;font-size:13px;line-height:1.4;border-top:4px solid #3b4066;min-height:56px}
+.steps button.on{color:#fff;border-top-color:#f0c75e;font-weight:700;background:#2a3164}
+.steps button:focus-visible,.play:focus-visible{outline:3px solid #f0c75e;outline-offset:-3px}
+.play{position:absolute;right:10px;bottom:10px;border:0;background:#1b2145d9;color:#fff;font:700 13px/1 inherit;font-family:inherit;padding:0 14px;min-height:40px;cursor:pointer}
+.keys{display:grid;gap:12px;margin-top:20px}
+.key{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center}
+.key .k{display:flex;gap:4px}
+.key svg{width:44px;height:44px;display:block}
+.key b{display:block;line-height:1.4}
+.key span{color:var(--sub);font-size:14px;line-height:1.5;display:block}
+.cast{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:16px}
+.cast figure{margin:0;background:var(--panel);border-top:4px solid var(--c)}
+.cast img{width:100%;display:block;aspect-ratio:16/10;object-fit:cover;object-position:var(--pos,50% 30%)}
+.cast figcaption{padding:10px 12px 12px;font-size:14px;line-height:1.55}
+.cast figcaption b{font-family:Shippori,serif;font-size:19px;display:block}
+.cast figcaption i{font-style:normal;color:var(--c);font-weight:700}
+.tw{overflow-x:auto;margin-top:12px}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:760px}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-weight:400;line-height:1.55}
+thead th{font-weight:700;color:var(--sub);font-size:13px}
+tbody th{font-weight:700;white-space:nowrap}
+tbody th span{display:inline-block;width:10px;height:10px;margin-right:6px;transform:skewX(-20deg)}
+.arte{color:var(--sub);font-size:13px}
+.bars{display:grid;gap:10px;margin-top:8px;max-width:620px}
+.bars .r{display:grid;grid-template-columns:8em 1fr;gap:12px;align-items:center}
+.bars i{display:block;height:10px;transform:skewX(-20deg)}
+.bars small{color:var(--sub);font-size:13px;display:block;line-height:1.5}
+.ask{background:var(--navy);color:#f6efe0;padding:26px 18px 28px}
+.ask ol{margin:12px 0 0;padding-left:1.4em;max-width:40em}
+.ask li{margin-top:8px}
+.ask small{color:#c9c3b4}
+.gal{display:grid;grid-template-columns:1fr;gap:12px;margin-top:14px}
+.gal img{width:100%;display:block}
+@media(min-width:760px){.keys{grid-template-columns:repeat(3,1fr)}.p{padding:0 24px}.ask{padding:32px 24px}.cast{grid-template-columns:repeat(3,1fr)}.gal{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<main>
+<header class="p">
+<div class="kick">TALES OF HAND ／ バトル提案書 v1</div>
+<h1>戦えない手で、<br>みんなの力を借りて戦う</h1>
+<p class="lead">主人公レンは武器も術技も持たない。仲間の手を握ると、その仲間の武器と戦い方が自分のものになる。このページは、ユキさんの仕様をそのまま動きで確かめるための提案書です。下の図は再生ボタンで動き、帯のボタンで見たい場面へ飛べます。</p>
+</header>
+<img class="hero" src="art/keyart.jpg" alt="キービジュアル：手を差し出すレンと、金の糸でつながった4人の仲間" onerror="this.remove()">
+
+<section class="p" id="cast">
+<h2>手をつなぐ仲間たち</h2>
+<p class="lead">全員どこか半端者。半端なところが、そのままスタイルの弱点と強みになっています。</p>
+<div class="cast" id="castlist"></div>
+</section>
+
+<section class="p">
+<h2>コンセプトアート</h2>
+<p class="lead">ユキさんのPCの画像生成で描いた第1弾。画風はバベルで選んだ「色数を絞ったグラフィック」を土台に、テーマ色を「紺の夜空と金の糸」にしました。</p>
+<div class="gal">
+<figure style="margin:0"><img src="art/styles.jpg" alt="4つのスタイル：剣・魔法・盾・銃を借りたレン" loading="lazy"><figcaption class="lead" style="font-size:14px">4つのスタイル。借りた武器は金色に光り、背後に貸した仲間が立つ</figcaption></figure>
+<figure style="margin:0"><img src="art/double.jpg" alt="ダブルスタイル：剣魔法と盾銃" loading="lazy"><figcaption class="lead" style="font-size:14px">ダブルスタイル。左が剣＋魔法、右が盾＋銃</figcaption></figure>
+<figure style="margin:0"><img src="art/ovl.jpg" alt="OVL：4人が手をつなぎ、中央のレンが拳のラッシュ" loading="lazy"><figcaption class="lead" style="font-size:14px">OVL。4人が手をつないだ輪の中で、レンが超強力パンチのラッシュ</figcaption></figure>
+<figure style="margin:0"><img src="art/cutin.jpg" alt="カットイン案：ライガ単独と、ライガとリリカのふたり" loading="lazy"><figcaption class="lead" style="font-size:14px">カットイン案。スタイル設定時は1人、ダブル時は2人同時</figcaption></figure>
+</div>
+</section>
+
+<section class="p">
+<h2>操作</h2>
+<div class="keys" id="ctl"></div>
+<p class="lead" style="font-size:14px">R3はロックオンとOVLで共用します。R3を押して0.15秒以内にL3も押されたらOVL、そうでなければロックオンとして扱います。OVLゲージが満タンでない時は、同時押しでもロックオンになります。</p>
+</section>
+
+<div id="scenes"></div>
+
+<section class="p">
+<h2>10のスタイル</h2>
+<p class="lead">ふたり憑依は「お互いの強みを出し、弱みを薄める」。遠くの敵には近接武器を空振りさせず、剣は斬撃を飛ばし、盾は構えたままもう一方の武器を使います。技名は歴代テイルズの名前を使います(△のスタイルアクション名は新規)。</p>
+<div class="tw"><table><thead><tr><th>スタイル</th><th>得意なこと</th><th>□ コンボ(表示する技名)</th><th>△ スタイルアクション</th><th>パッシブ</th></tr></thead><tbody id="styles"></tbody></table></div>
+</section>
+
+<section class="p">
+<h2>ふだん見るゲージは2本</h2>
+<p class="lead">「何本ものゲージ管理は避ける」の方針どおり、見るのはHPとOVLの2本だけ。秘奥義ゲージはOVL中にだけ出ます。スタイルの切り替えにはゲージもクールタイムも使いません。</p>
+<div class="bars" id="bars"></div>
+</section>
+
+<section class="ask" id="ask">
+<h2>ユキさんに決めてほしいこと</h2>
+<ol id="asks"></ol>
+</section>
+</main>

@@ -1,0 +1,60 @@
+# タイトル：キービジュアルとメニュー。選ぶとバトル体験版へ
+extends Node
+
+var menu: Control
+var battle: Node
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--wave=") or a == "--autoplay" or a == "--battle":
+			_start(1); return
+	_title()
+
+func _title() -> void:
+	menu = Control.new()
+	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(menu)
+	var bg := TextureRect.new()
+	bg.texture = load("res://assets/ui/keyart.jpg")
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	menu.add_child(bg)
+	var shade := ColorRect.new(); shade.color = Color(0.03, 0.04, 0.12, 0.55)
+	shade.set_anchors_preset(Control.PRESET_LEFT_WIDE); shade.size.x = 520
+	menu.add_child(shade)
+	var t := Label.new(); t.text = "テイルズオブハンド"
+	t.add_theme_font_override("font", UiKit.title_font()); t.add_theme_font_size_override("font_size", 58)
+	t.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.14)); t.add_theme_constant_override("outline_size", 12)
+	t.position = Vector2(48, 90); menu.add_child(t)
+	var s := Label.new(); s.text = "バトル体験版"; s.add_theme_font_size_override("font_size", 26)
+	s.add_theme_color_override("font_color", Color(0.94, 0.78, 0.37)); s.position = Vector2(52, 172); menu.add_child(s)
+	var box := VBoxContainer.new(); box.position = Vector2(52, 270); box.add_theme_constant_override("separation", 14)
+	menu.add_child(box)
+	var items := [["はじめから(全6戦)", 1], ["ボス戦から", 6], ["スタイルの練習(バリアの兵士)", 2]]
+	for it in items:
+		var b := Button.new(); b.text = it[0]; b.custom_minimum_size = Vector2(380, 54)
+		b.add_theme_font_size_override("font_size", 24)
+		b.pressed.connect(_start.bind(it[1]))
+		box.add_child(b)
+	var help := Label.new()
+	help.text = "PS4コントローラー推奨\n□攻撃 △スタイルアクション ×回避\nR1を押しながら十字キー：仲間の力を借りる\n(2つ押して離すとダブルスタイル)\nR3ロックオン(右スティックで切替)　L3+R3：OVL\n\nキーボード：WASD移動 J攻撃 Iアクション K回避\nQ+1〜4 仲間　Tabロックオン　F OVL　矢印/右ドラッグでカメラ"
+	help.add_theme_font_size_override("font_size", 16)
+	help.add_theme_color_override("font_color", Color(0.9, 0.88, 0.82))
+	help.position = Vector2(52, 480)
+	menu.add_child(help)
+	(box.get_child(0) as Button).grab_focus()
+
+func _start(w: int) -> void:
+	if menu: menu.queue_free(); menu = null
+	battle = Node3D.new()
+	battle.set_script(load("res://scripts/battle.gd"))
+	battle.set("wave", w - 1)
+	add_child(battle)
+
+func _unhandled_input(e: InputEvent) -> void:
+	if battle and e.is_action_pressed("pause") and battle.hud and battle.wave >= 0:
+		get_tree().paused = false
+		Engine.time_scale = 1.0
+		battle.queue_free(); battle = null
+		_title()
