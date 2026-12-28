@@ -128,6 +128,7 @@ func _apply_style(k: String, ms: Array) -> void:
 		var m: Dictionary = Styles.MATE[ms[i]]
 		var g := Body.new().setup(m.col, m.col, true)
 		add_child(g)
+		g.ghost_dress(ms[i], m.col)
 		g.position = Vector3(-0.6 + i * 1.2, 0.25, 1.3) if ms.size() > 1 else Vector3(0, 0.25, 1.3)
 		g.scale = Vector3.ONE * 1.12
 		_spirits.append(g)

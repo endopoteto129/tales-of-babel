@@ -514,6 +514,7 @@ func auto_guard(r: Ren, who: String, from: Node3D) -> void:
 	hud.cutin([[who, m.guard]], 0.8)
 	var g := Body.new().setup(m.col, m.col, true)
 	add_child(g)
+	g.ghost_dress(who, m.col)
 	var to := (from.global_position - r.global_position); to.y = 0
 	to = to.normalized()
 	g.global_position = r.global_position + to * 0.9
