@@ -30,6 +30,29 @@ var _pick: Array = []          # R1 を押している間に選んだ向き
 var _r1 := false
 var _weapons := {}             # style -> Node3D
 var _spirits: Array = []
+var _spirit_cache := {}
+const SPIRIT_MODELS := ["raiga", "lilica"]   # モデルのある仲間は本人の姿の霊、ほかはマネキン＋目印
+
+func _spirit(who: String, m: Dictionary) -> Body:
+	if _spirit_cache.has(who):
+		return _spirit_cache[who]
+	var g: Body
+	if who in SPIRIT_MODELS:
+		g = Body.new().setup_model(who)
+		var gm := ShaderMaterial.new()
+		gm.shader = preload("res://shaders/ghost_rim.gdshader")
+		gm.set_shader_parameter("col", m.col)
+		for mi in g.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).material_override = gm
+			(mi as MeshInstance3D).material_overlay = null
+			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(g)
+		_spirit_cache[who] = g
+	else:
+		g = Body.new().setup(m.col, m.col, true)
+		add_child(g)
+		g.ghost_dress(who, m.col)
+	return g
 var cut := 1.0                 # いまの段の被ダメージ倍率
 var face_dir := Vector3.FORWARD
 var bot := false
@@ -122,15 +145,16 @@ func _apply_style(k: String, ms: Array) -> void:
 	else:
 		_reparent(_weapons["gun"], body.hand_r)
 	if "sword" in ps and "shield" in ps: pass
-	for g in _spirits: g.queue_free()
+	for g in _spirits:
+		if g in _spirit_cache.values(): g.visible = false
+		else: g.queue_free()
 	_spirits.clear()
 	for i in ms.size():
 		var m: Dictionary = Styles.MATE[ms[i]]
-		var g := Body.new().setup(m.col, m.col, true)
-		add_child(g)
-		g.ghost_dress(ms[i], m.col)
-		g.position = Vector3(-0.6 + i * 1.2, 0.25, 1.3) if ms.size() > 1 else Vector3(0, 0.25, 1.3)
-		g.scale = Vector3.ONE * 1.12
+		var g: Body = _spirit(ms[i], m)
+		g.visible = true
+		g.position = Vector3(-1.15 + i * 2.3, 0.25, 0.5) if ms.size() > 1 else Vector3(0.9, 0.25, 0.6)
+		g.scale = Vector3.ONE * (1.0 if ms[i] in SPIRIT_MODELS else 1.12)
 		_spirits.append(g)
 	combo_i = 0
 	style_changed.emit(k, ms)
