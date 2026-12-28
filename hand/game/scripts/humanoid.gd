@@ -50,7 +50,8 @@ var _hip_y := 1.0
 # 本番モデル（VRoid製VRM）。無いキャラは従来のコード製モデル
 const VRMS := {"ren": "res://assets/models/ren.vrm", "angie": "res://assets/models/angie.vrm", "sona": "res://assets/models/sona.vrm", "john": "res://assets/models/john.vrm", "nine": "res://assets/models/nine.vrm"}
 # 設定画から直接作ったモデル（art_src/models/<id>56/rig.py で書き出し）。あればVRMより優先。--vroid で旧版に戻して比べられる
-const RIGGED := {"ren": "res://assets/models/ren56", "raiga": "res://assets/models/raiga56", "sona": "res://assets/models/sona56", "angie": "res://assets/models/angie56",
+const ALIAS := {"raiga": "ren", "lilica": "angie"}
+const RIGGED := {"ren": "res://assets/models/ren56", "raiga": "res://assets/models/raiga56", "lilica": "res://assets/models/lilica56", "sona": "res://assets/models/sona56", "angie": "res://assets/models/angie56",
 	"john": "res://assets/models/john56", "nine": "res://assets/models/nine56"}
 # ゲーム側の動き名 -> モーション集のクリップ（Quaternius Universal Animation Library, CC0）
 const CLIPS := {
@@ -298,6 +299,8 @@ func _use_vrm(char_id: String) -> void:
 # 直接作ったモデル：1枚のアトラス＋専用トゥーン。コートの裾とケープは揺れ骨（足に当たって避ける）
 static var _rig_mats := {}
 func _setup_rigged(char_id: String) -> void:
+	var _rpath: String = RIGGED[char_id]
+	char_id = ALIAS.get(char_id, char_id)   # ハンドの仲間はバベルの人物の形を借りるので、調整値もその人物のものを使う
 	var sk: Skeleton3D = vrm.find_children("*", "Skeleton3D", true, false)[0]
 	sk.name = "GeneralSkeleton"   # モーション集のトラックは %GeneralSkeleton:骨名 を指す
 	sk.owner = vrm
@@ -306,60 +309,60 @@ func _setup_rigged(char_id: String) -> void:
 	if not _rig_mats.has(char_id):
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://shaders/char_toon.gdshader")
-		m.set_shader_parameter("atlas", load(RIGGED[char_id] + "_atlas.png"))
+		m.set_shader_parameter("atlas", load(_rpath + "_atlas.png"))
 		m.set_shader_parameter("edge_light", 0.55)
 		m.set_shader_parameter("hair_deep", {"ren": 0.9, "john": 2.2}.get(char_id, 1.5))   # 黒髪は暗がりを浅くして房を見せる
 		m.set_shader_parameter("hair_gloss", {"ren": 0.5}.get(char_id, 0.4))
 		m.set_shader_parameter("hair_rim", {"angie": Vector3(1.0, 0.42, 0.38), "sona": Vector3(1.0, 0.76, 0.5), "ren": Vector3(0.17, 0.12, 0.16)}.get(char_id, Vector3(1.0, 0.62, 0.2)))
 		if char_id in ["ren", "john", "raiga"]:
 			m.set_shader_parameter("nose_z", Vector2(0.545, 0.655) if char_id in ["ren", "raiga"] else Vector2(0.40, 0.60))
-		m.set_shader_parameter("faces", load(RIGGED[char_id] + "_faces.png"))
-		if ResourceLoader.exists(RIGGED[char_id] + "_iris.png"):   # 層に分けた顔
+		m.set_shader_parameter("faces", load(_rpath + "_faces.png"))
+		if ResourceLoader.exists(_rpath + "_iris.png"):   # 層に分けた顔
 			m.set_shader_parameter("layered", true)
 			m.set_shader_parameter("eye_v", EYE_V.get(char_id, 0.52))
-			m.set_shader_parameter("iris_tex", load(RIGGED[char_id] + "_iris.png"))
-			m.set_shader_parameter("lash_tex", load(RIGGED[char_id] + "_lash.png"))
-			m.set_shader_parameter("fshade", load(RIGGED[char_id] + "_fshade.png"))
-		var kit := ResourceLoader.exists(RIGGED[char_id] + "_eyei.png")   # 目だけ別の細かい絵
+			m.set_shader_parameter("iris_tex", load(_rpath + "_iris.png"))
+			m.set_shader_parameter("lash_tex", load(_rpath + "_lash.png"))
+			m.set_shader_parameter("fshade", load(_rpath + "_fshade.png"))
+		var kit := ResourceLoader.exists(_rpath + "_eyei.png")   # 目だけ別の細かい絵
 		if kit:
 			m.set_shader_parameter("eyekit", true)
 			m.set_shader_parameter("skin_tint", Vector3(1.0, 0.92, 0.885))
 			m.set_shader_parameter("eye_v", EYE_V.get(char_id, 0.52))
-			m.set_shader_parameter("fshade", load(RIGGED[char_id] + "_fshade.png"))
+			m.set_shader_parameter("fshade", load(_rpath + "_fshade.png"))
 			for k: String in ["eyew", "eyel", "eyei"]:
-				m.set_shader_parameter(k, load(RIGGED[char_id] + "_" + k + ".png"))
+				m.set_shader_parameter(k, load(_rpath + "_" + k + ".png"))
 			if IRIS_AT.has(char_id):
 				m.set_shader_parameter("iris_at", IRIS_AT[char_id])
 			if char_id == "john": m.set_shader_parameter("eye_top", 155.0)
 		var o := ShaderMaterial.new()
 		o.shader = preload("res://shaders/char_ink.gdshader")
-		o.set_shader_parameter("atlas", load(RIGGED[char_id] + "_atlas.png"))
+		o.set_shader_parameter("atlas", load(_rpath + "_atlas.png"))
 		o.set_shader_parameter("hair_tint", 0.2)
-		if ResourceLoader.exists(RIGGED[char_id] + "_face.glb"):   # 線は細く、髪色に寄せる
+		if ResourceLoader.exists(_rpath + "_face.glb"):   # 線は細く、髪色に寄せる
 			o.set_shader_parameter("hair_tint", 0.42)
 			o.set_shader_parameter("width", 0.0026)
 		m.next_pass = o
 		if kit:
 			m.set_shader_parameter("face_turn", 0.4)
 			o.set_shader_parameter("face_turn", 0.4)
-		if kit or ResourceLoader.exists(RIGGED[char_id] + "_lash.png"):
+		if kit or ResourceLoader.exists(_rpath + "_lash.png"):
 			var br := ShaderMaterial.new()
 			br.shader = preload("res://shaders/char_brow.gdshader")
 			br.set_shader_parameter("eye_v", EYE_V.get(char_id, 0.52))
 			br.set_shader_parameter("eyekit", kit)
 			if char_id == "john": br.set_shader_parameter("eye_top", 155.0)
 			br.set_shader_parameter("face_turn", 0.4 if kit else 0.0)
-			br.set_shader_parameter("lash_tex", load(RIGGED[char_id] + ("_eyel.png" if kit else "_lash.png")))
+			br.set_shader_parameter("lash_tex", load(_rpath + ("_eyel.png" if kit else "_lash.png")))
 			o.next_pass = br
 		_rig_mats[char_id] = m
 	for mi in vrm.find_children("*", "MeshInstance3D", true, false):
 		mi.material_override = _rig_mats[char_id]
 		mi.extra_cull_margin = 0.6
 		_face_mi = mi
-	if ResourceLoader.exists(RIGGED[char_id] + "_face.glb"):
+	if ResourceLoader.exists(_rpath + "_face.glb"):
 		face3d = Face3D.new()
 		sk.add_child(face3d)
-		face3d.setup(RIGGED[char_id], null)
+		face3d.setup(_rpath, null)
 	_look = preload("res://scripts/look_mod.gd").new()
 	sk.add_child(_look)
 	_look.legs_in = {"nine": 0.85, "angie": 0.7, "sona": 0.6, "ren": 0.4, "john": 0.15}.get(char_id, 0.0)

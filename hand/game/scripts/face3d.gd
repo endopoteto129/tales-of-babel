@@ -23,7 +23,7 @@ var _blend := {}
 
 func setup(path: String, overlay: Material) -> Face3D:
 	bone_name = "Head"
-	rest = REST.get(path.get_file().trim_suffix("56"), {})
+	rest = REST.get({"raiga": "ren", "lilica": "angie"}.get(path.get_file().trim_suffix("56"), path.get_file().trim_suffix("56")), {})
 	var n: Node = (load(path + "_face.glb") as PackedScene).instantiate()
 	mi = n if n is MeshInstance3D else n.find_children("*", "MeshInstance3D", true, false)[0]
 	mi.owner = null
