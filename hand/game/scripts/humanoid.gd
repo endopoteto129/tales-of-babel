@@ -50,7 +50,7 @@ var _hip_y := 1.0
 # 本番モデル（VRoid製VRM）。無いキャラは従来のコード製モデル
 const VRMS := {"ren": "res://assets/models/ren.vrm", "angie": "res://assets/models/angie.vrm", "sona": "res://assets/models/sona.vrm", "john": "res://assets/models/john.vrm", "nine": "res://assets/models/nine.vrm"}
 # 設定画から直接作ったモデル（art_src/models/<id>56/rig.py で書き出し）。あればVRMより優先。--vroid で旧版に戻して比べられる
-const RIGGED := {"ren": "res://assets/models/ren56", "sona": "res://assets/models/sona56", "angie": "res://assets/models/angie56",
+const RIGGED := {"ren": "res://assets/models/ren56", "raiga": "res://assets/models/raiga56", "sona": "res://assets/models/sona56", "angie": "res://assets/models/angie56",
 	"john": "res://assets/models/john56", "nine": "res://assets/models/nine56"}
 # ゲーム側の動き名 -> モーション集のクリップ（Quaternius Universal Animation Library, CC0）
 const CLIPS := {
@@ -67,8 +67,8 @@ const CLIPS := {
 const HIDE_SKIN := {
 	"sona": [Rect2(0.0, 0.51, 0.24, 0.49), Rect2(0.76, 0.51, 0.24, 0.49), Rect2(0.3, 0.55, 0.4, 0.24)],
 }
-const EYE_V := {"ren": 0.506, "nine": 0.5375, "sona": 0.525, "angie": 0.519, "john": 0.45}   # 顔の絵の中の、目の高さ
-const IRIS_AT := {"ren": Vector4(41.0, 99.6, 10.0, 11.6), "sona": Vector4(40.5, 90.0, 11.6, 14.4), "angie": Vector4(40.0, 93.8, 11.0, 12.8), "john": Vector4(36.5, 119.4, 8.6, 9.6)}   # 瞳の中心と半径（頭の絵の単位。art_src の KIT と同じ値）
+const EYE_V := {"ren": 0.506, "raiga": 0.506, "nine": 0.5375, "sona": 0.525, "angie": 0.519, "john": 0.45}   # 顔の絵の中の、目の高さ
+const IRIS_AT := {"ren": Vector4(41.0, 99.6, 10.0, 11.6), "raiga": Vector4(41.0, 99.6, 10.0, 11.6), "sona": Vector4(40.5, 90.0, 11.6, 14.4), "angie": Vector4(40.0, 93.8, 11.0, 12.8), "john": Vector4(36.5, 119.4, 8.6, 9.6)}   # 瞳の中心と半径（頭の絵の単位。art_src の KIT と同じ値）
 static var _skin_cache := {}
 # 武器の3Dモデル(CC0)。axis=モデル内で柄→切っ先(銃口)の向き、side=モデル内で刃の背→刃(銃の上→グリップ)の向き
 # 武器ノードの座標系は 切っ先=-Y・柄=原点 なので、そこへ合わせて縮尺と向きを決める
@@ -311,8 +311,8 @@ func _setup_rigged(char_id: String) -> void:
 		m.set_shader_parameter("hair_deep", {"ren": 0.9, "john": 2.2}.get(char_id, 1.5))   # 黒髪は暗がりを浅くして房を見せる
 		m.set_shader_parameter("hair_gloss", {"ren": 0.5}.get(char_id, 0.4))
 		m.set_shader_parameter("hair_rim", {"angie": Vector3(1.0, 0.42, 0.38), "sona": Vector3(1.0, 0.76, 0.5), "ren": Vector3(0.17, 0.12, 0.16)}.get(char_id, Vector3(1.0, 0.62, 0.2)))
-		if char_id in ["ren", "john"]:
-			m.set_shader_parameter("nose_z", Vector2(0.545, 0.655) if char_id == "ren" else Vector2(0.40, 0.60))
+		if char_id in ["ren", "john", "raiga"]:
+			m.set_shader_parameter("nose_z", Vector2(0.545, 0.655) if char_id in ["ren", "raiga"] else Vector2(0.40, 0.60))
 		m.set_shader_parameter("faces", load(RIGGED[char_id] + "_faces.png"))
 		if ResourceLoader.exists(RIGGED[char_id] + "_iris.png"):   # 層に分けた顔
 			m.set_shader_parameter("layered", true)
