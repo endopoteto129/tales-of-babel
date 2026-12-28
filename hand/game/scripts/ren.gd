@@ -223,6 +223,8 @@ func _style_input() -> void:
 		for d in ["up", "right", "down", "left"]:
 			if _in("dpad_" + d):
 				var m: String = Styles.DIR[d]
+				if m not in battle.unlocked:
+					continue
 				if m in _pick:
 					continue
 				_pick.append(m)

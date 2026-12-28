@@ -56,13 +56,14 @@ func _village() -> void:
 	add_child(village)
 	village.to_battle.connect(func() -> void:
 		village.queue_free(); village = null
-		_start(1))
+		_start(1, true))
 
-func _start(w: int) -> void:
+func _start(w: int, story := false) -> void:
 	if menu: menu.queue_free(); menu = null
 	battle = Node3D.new()
 	battle.set_script(load("res://scripts/battle.gd"))
 	battle.set("wave", w - 1)
+	battle.set("story", story)
 	add_child(battle)
 
 func _unhandled_input(e: InputEvent) -> void:
