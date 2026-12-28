@@ -12,7 +12,8 @@ const WAVES := [
 # 1章の試作：素手の戦い → 「折れた剣と手」(ライガ加入) → 剣で押し返す
 const STORY_WAVES := [
 	{"foes": ["wolf"], "title": "裂け目から来たもの", "hint": "今のレンは素手。□で殴り、×で避けよう", "hp_k": 0.14, "atk_k": 0.6},
-	{"foes": ["soldier", "wolf"], "title": "剣で押し返す", "hint": "R1+↑でライガの剣を借りる。剣の△でバリアを壊せ"},
+	{"foes": ["soldier", "wolf"], "title": "剣で押し返す", "hint": "R1+↑でライガの剣を借りる。剣の△でバリアを壊せ", "atk_k": 0.8},
+	{"foes": ["mage", "wolf"], "title": "詠唱を止めろ", "hint": "紫の魔法陣は特殊詠唱。R1+→でリリカの魔法を借り、△で止めよう"},
 ]
 var story := false
 var unlocked: Array = ["raiga", "lilica", "bram", "sierra"]
@@ -70,6 +71,10 @@ func _ready() -> void:
 		ren.double_ok = false; ren.ovl_ok = false
 	ren.global_position = Vector3(0, 0, 6)
 	cam_yaw = 0.0
+	if "--event=lilica" in OS.get_cmdline_user_args():   # 確認用：リリカの場面から
+		story = true; wave = 1; unlocked = ["raiga"]
+		_event_lilica.call_deferred()
+		return
 	_start_wave()
 
 static func _inputs() -> void:
@@ -240,6 +245,8 @@ func on_foe_dead(f: Foe) -> void:
 		HitFeel.hit("kill", [])
 		if story and wave == 0:
 			get_tree().create_timer(2.2).timeout.connect(_event_raiga)
+		elif story and wave == 1:
+			get_tree().create_timer(2.2).timeout.connect(_event_lilica)
 		else:
 			get_tree().create_timer(2.2).timeout.connect(_next_wave)
 		hud.notify("WAVE CLEAR", Color(1, 0.85, 0.4))
@@ -251,7 +258,7 @@ func _next_wave() -> void:
 	wave += 1
 	if wave >= _waves().size():
 		if story:
-			hud.big_word("1章 試作はここまで", "次は「白紙の魔導書」(リリカ加入)。Escでタイトルへ", Color(1, 0.85, 0.4))
+			hud.big_word("1章 試作はここまで", "次は「二人の手を同時に」(ダブルスタイル)。Escでタイトルへ", Color(1, 0.85, 0.4))
 		else:
 			hud.finish()
 		return
@@ -631,6 +638,7 @@ func _bot(delta: float) -> void:
 			ren._pick.clear()
 			for s in want.split("+"):
 				if Styles.mate_of(s) in unlocked: ren._pick.append(Styles.mate_of(s))
+			if not ren.double_ok and ren._pick.size() > 1: ren._pick = [ren._pick[-1]] if ren.style == "sword" else [ren._pick[0]]
 			if not ren._pick.is_empty(): ren._commit()
 		_bot_r1 = 0
 		var dist := to.length()
@@ -654,21 +662,39 @@ func _world_to_stick(d: Vector3) -> Vector2:
 
 # ---------- イベント「折れた剣と手」
 func _event_raiga() -> void:
+	_join_event("raiga", "kneel", "hurt", [["？？？", "……くそ。こんなところで、折れやがって……"],
+		["レン", "大丈夫！？ ひどい怪我だ……"],
+		["？？？", "来るな。剣が折れた。俺はもう戦えねえ……お前だけでも逃げろ"],
+		["レン", "置いていけないよ。俺は戦えないけど……手なら、貸せる"]],
+		[["ライガ", "……なんだ、これ。俺の力が、お前の手に流れてく……"],
+		["ライガ", "ハッ、面白え。使え、レン！ 俺の剣だ！"],
+		["レン", "うん……！ 借りるよ、ライガ！"]], "sword", "剣スタイル解放　R1+↑")
+
+# ---------- イベント「白紙の魔導書」
+func _event_lilica() -> void:
+	_join_event("lilica", "idle", "normal", [["？？？", "……読めない。何度めくっても、白紙のまま……"],
+		["ライガ(霊)", "おい、そこの帽子。ぼーっとしてると食われるぞ"],
+		["？？？", "わたしの魔導書、文字が消えちゃったの。これじゃ、何も唱えられない……"],
+		["レン", "じゃあ、一緒に読もう。手を貸して"]],
+		[["リリカ", "……文字が、戻ってくる。あなたの手を通ると、ちゃんと読める……！"],
+		["リリカ", "わたしはリリカ。詠唱なら任せて。……あっちの魔導師の詠唱も、止めてみせる"],
+		["レン", "ありがとう、リリカ。行こう！"]], "magic", "魔法スタイル解放　R1+→")
+
+func _join_event(who: String, pose: String, face: String, pre: Array, post: Array, st: String, note: String) -> void:
+	print("[event] %s at %.1f" % [who, _t])
 	frozen = true
 	ren.state = "move"; ren.velocity = Vector3.ZERO
 	ren.global_position = Vector3(0, 0, 4.2)
 	ren._face(Vector3.FORWARD); ren.body.play("idle")
-	var rg := Humanoid.new(); add_child(rg); rg.setup("raiga")
+	var rg := Humanoid.new(); add_child(rg); rg.setup(who)
 	if rg.weapon_l: rg.weapon_l.visible = false
-	if rg.weapon: rg.weapon.scale = Vector3(1, 0.45, 1)   # 折れた剣
+	if rg.weapon and who == "raiga": rg.weapon.scale = Vector3(1, 0.45, 1)   # 折れた剣
+	elif rg.weapon: rg.weapon.visible = false
 	rg.position = Vector3(0.25, 0, 2.5); rg.rotation.y = PI
-	rg.play("kneel"); rg.expr = "hurt"
+	rg.play(pose); rg.expr = face
 	hud.visible = false
 	ev_cam = [Vector3(2.9, 1.2, 3.9), Vector3(0.1, 0.85, 3.2)]
-	talk.talk([["？？？", "……くそ。こんなところで、折れやがって……"],
-		["レン", "大丈夫！？ ひどい怪我だ……"],
-		["？？？", "来るな。剣が折れた。俺はもう戦えねえ……お前だけでも逃げろ"],
-		["レン", "置いていけないよ。俺は戦えないけど……手なら、貸せる"]], func() -> void:
+	talk.talk(pre, func() -> void:
 			rg.play("idle"); rg.expr = "surprise"
 			ren.body.play("cast_hold")
 			ev_cam = [Vector3(-2.2, 1.35, 3.4), Vector3(0.15, 1.1, 3.35)]
@@ -692,13 +718,11 @@ func _event_raiga() -> void:
 			tw.tween_interval(0.6)
 			tw.tween_callback(func() -> void:
 				th.queue_free(); rg.queue_free()
-				ren._apply_style(Styles.key("sword", ""), ["raiga"])   # ライガの霊がレンの後ろに
+				ren._apply_style(st, [who])   # 仲間の霊がレンの後ろに
 				ren.body.play("idle")
 				ev_cam = [Vector3(1.8, 1.5, 6.6), Vector3(0, 1.1, 3.6)]
-				talk.talk([["ライガ", "……なんだ、これ。俺の力が、お前の手に流れてく……"],
-					["ライガ", "ハッ、面白え。使え、レン！ 俺の剣だ！"],
-					["レン", "うん……！ 借りるよ、ライガ！"]], func() -> void:
-						unlocked.append("raiga")
-						hud.notify("剣スタイル解放　R1+↑", Color(1, 0.85, 0.4))
+				talk.talk(post, func() -> void:
+						unlocked.append(who)
+						hud.notify(note, Color(1, 0.85, 0.4))
 						ev_cam = []; frozen = false; hud.visible = true
 						_next_wave())))
