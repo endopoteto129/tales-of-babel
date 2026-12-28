@@ -9,6 +9,15 @@ const WAVES := [
 	{"foes": ["treant", "wolf"], "title": "リジェネ", "hint": "緑の光はリジェネ。銃スタイル(R1+←)の△で止める。銃は撃つたびにHPが回復"},
 	{"foes": ["boss"], "title": "異界の守護獣", "hint": "R1を押したまま十字キーを2つ押して離すとダブルスタイル。OVLが満タンならL3+R3", "ovl": 0.6},
 ]
+# 1章の試作：素手の戦い → 「折れた剣と手」(ライガ加入) → 剣で押し返す
+const STORY_WAVES := [
+	{"foes": ["wolf"], "title": "裂け目から来たもの", "hint": "今のレンは素手。□で殴り、×で避けよう", "hp_k": 0.14, "atk_k": 0.6},
+	{"foes": ["soldier", "wolf"], "title": "剣で押し返す", "hint": "R1+↑でライガの剣を借りる。剣の△でバリアを壊せ"},
+]
+var story := false
+var unlocked: Array = ["raiga", "lilica", "bram", "sierra"]
+var ev_cam: Array = []          # イベント中のカメラ [位置, 注視点]
+var talk: TalkBox
 var ren: Ren
 var hud: Hud
 var cam: Camera3D
@@ -47,6 +56,7 @@ func _ready() -> void:
 	hud.setup(self)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--wave="): wave = int(a.split("=")[1]) - 1
+		if a == "--story": story = true
 		if a.begins_with("--pitch="): cam_pitch = float(a.split("=")[1])
 		if a == "--autoplay": autoplay = true
 		if a == "--guard": force_guard = true
@@ -54,6 +64,10 @@ func _ready() -> void:
 		if a.begins_with("--quit="):
 			get_tree().create_timer(float(a.split("=")[1]), true, false, false).timeout.connect(get_tree().quit)
 	ren.bot = autoplay
+	talk = TalkBox.new(); talk.auto = autoplay; add_child(talk)
+	if story:
+		unlocked = []
+		ren.double_ok = false; ren.ovl_ok = false
 	ren.global_position = Vector3(0, 0, 6)
 	cam_yaw = 0.0
 	_start_wave()
@@ -201,19 +215,21 @@ func _start_wave() -> void:
 	for f in foes:
 		if is_instance_valid(f): f.queue_free()
 	foes.clear()
-	var w: Dictionary = WAVES[wave]
+	var w: Dictionary = _waves()[wave]
 	var n: int = w.foes.size()
 	for i in n:
 		var f := Foe.new()
 		add_child(f)
 		f.setup(self, w.foes[i])
+		if w.has("hp_k"): f.max_hp *= w.hp_k; f.hp = f.max_hp
+		if w.has("atk_k"): f.d = f.d.duplicate(); f.d.atk = f.d.atk * w.atk_k
 		var a := -0.6 + 1.2 * (float(i) / maxf(1, n - 1)) if n > 1 else 0.0
 		f.global_position = Vector3(sin(a) * 9.0, 0, -cos(a) * 9.0 + 2.0)
 		f.rotation.y = 0.0
 		foes.append(f)
 	if w.has("ovl"): ren.ovl = maxf(ren.ovl, w.ovl)
 	ren.hp = Ren.MAX_HP
-	hud.wave_banner(wave + 1, WAVES.size(), w.title, w.hint)
+	hud.wave_banner(wave + 1, _waves().size(), w.title, w.hint)
 
 func on_foe_dead(f: Foe) -> void:
 	if lock == f: lock = null
@@ -222,13 +238,22 @@ func on_foe_dead(f: Foe) -> void:
 		_wave_clear = true
 		print("[wave] taken %d hits %d dmg" % [hits_taken, int(dmg_taken)]); print("[wave] clear %d at %.1f hp=%d" % [wave + 1, _t, ren.hp])
 		HitFeel.hit("kill", [])
-		get_tree().create_timer(2.2).timeout.connect(_next_wave)
+		if story and wave == 0:
+			get_tree().create_timer(2.2).timeout.connect(_event_raiga)
+		else:
+			get_tree().create_timer(2.2).timeout.connect(_next_wave)
 		hud.notify("WAVE CLEAR", Color(1, 0.85, 0.4))
+
+func _waves() -> Array:
+	return STORY_WAVES if story else WAVES
 
 func _next_wave() -> void:
 	wave += 1
-	if wave >= WAVES.size():
-		hud.finish()
+	if wave >= _waves().size():
+		if story:
+			hud.big_word("1章 試作はここまで", "次は「白紙の魔導書」(リリカ加入)。Escでタイトルへ", Color(1, 0.85, 0.4))
+		else:
+			hud.finish()
 		return
 	_start_wave()
 
@@ -318,6 +343,8 @@ func _process(delta: float) -> void:
 	var aim := pivot
 	if lock and is_instance_valid(lock): aim = pivot.lerp(lock.center(), 0.3)
 	cam.look_at(aim)
+	if not ev_cam.is_empty():
+		cam.global_position = ev_cam[0]; cam.look_at(ev_cam[1])
 	cam.rotate_object_local(Vector3.FORWARD, HitFeel.roll)
 	RenderingServer.global_shader_parameter_set("hero_pos", ren.global_position)
 	hud.tick(delta)
@@ -603,8 +630,8 @@ func _bot(delta: float) -> void:
 			_bot_r1 = 1; _bot_t = 0.5
 			ren._pick.clear()
 			for s in want.split("+"):
-				ren._pick.append(Styles.mate_of(s))
-			ren._commit()
+				if Styles.mate_of(s) in unlocked: ren._pick.append(Styles.mate_of(s))
+			if not ren._pick.is_empty(): ren._commit()
 		_bot_r1 = 0
 		var dist := to.length()
 		var want_d := 2.0 if not "magic" in ren.style and not "gun" in ren.style else 6.0
@@ -624,3 +651,54 @@ func _world_to_stick(d: Vector3) -> Vector2:
 	var f := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
 	var r := Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
 	return Vector2(r.dot(d), -f.dot(d))
+
+# ---------- イベント「折れた剣と手」
+func _event_raiga() -> void:
+	frozen = true
+	ren.state = "move"; ren.velocity = Vector3.ZERO
+	ren.global_position = Vector3(0, 0, 4.2)
+	ren._face(Vector3.FORWARD); ren.body.play("idle")
+	var rg := Humanoid.new(); add_child(rg); rg.setup("raiga")
+	if rg.weapon_l: rg.weapon_l.visible = false
+	if rg.weapon: rg.weapon.scale = Vector3(1, 0.45, 1)   # 折れた剣
+	rg.position = Vector3(0.25, 0, 2.5); rg.rotation.y = PI
+	rg.play("kneel"); rg.expr = "hurt"
+	hud.visible = false
+	ev_cam = [Vector3(2.9, 1.2, 3.9), Vector3(0.1, 0.85, 3.2)]
+	talk.talk([["？？？", "……くそ。こんなところで、折れやがって……"],
+		["レン", "大丈夫！？ ひどい怪我だ……"],
+		["？？？", "来るな。剣が折れた。俺はもう戦えねえ……お前だけでも逃げろ"],
+		["レン", "置いていけないよ。俺は戦えないけど……手なら、貸せる"]], func() -> void:
+			rg.play("idle"); rg.expr = "surprise"
+			ren.body.play("cast_hold")
+			ev_cam = [Vector3(-2.2, 1.35, 3.4), Vector3(0.15, 1.1, 3.35)]
+			var th := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.022; cm.bottom_radius = 0.022; cm.height = 1.0
+			th.mesh = cm
+			var gm := StandardMaterial3D.new(); gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			gm.albedo_color = Color(1, 0.85, 0.4); gm.emission_enabled = true; gm.emission = Color(1, 0.75, 0.3); gm.emission_energy_multiplier = 3.0
+			th.material_override = gm; add_child(th)
+			var fl := ren.global_position - rg.global_position; fl.y = 0
+			var a: Vector3 = ren.global_position + Vector3(0, 1.32, 0) - fl.normalized() * 0.62
+			var b: Vector3 = rg.global_position + Vector3(0, 1.05, 0) + fl.normalized() * 0.35
+			cm.height = a.distance_to(b)
+			th.global_transform = Transform3D(Basis.looking_at(b - a, Vector3.UP), (a + b) * 0.5)
+			th.rotate_object_local(Vector3.RIGHT, -PI / 2)
+			th.scale = Vector3(1, 0.01, 1)
+			var tw := create_tween()
+			tw.tween_property(th, "scale:y", 1.0, 0.6)
+			tw.tween_callback(func() -> void:
+				HitFeel.add_trauma(0.5)
+				Fx.flash_in(0.6, Color(1, 0.9, 0.6)))
+			tw.tween_interval(0.6)
+			tw.tween_callback(func() -> void:
+				th.queue_free(); rg.queue_free()
+				ren._apply_style(Styles.key("sword", ""), ["raiga"])   # ライガの霊がレンの後ろに
+				ren.body.play("idle")
+				ev_cam = [Vector3(1.8, 1.5, 6.6), Vector3(0, 1.1, 3.6)]
+				talk.talk([["ライガ", "……なんだ、これ。俺の力が、お前の手に流れてく……"],
+					["ライガ", "ハッ、面白え。使え、レン！ 俺の剣だ！"],
+					["レン", "うん……！ 借りるよ、ライガ！"]], func() -> void:
+						unlocked.append("raiga")
+						hud.notify("剣スタイル解放　R1+↑", Color(1, 0.85, 0.4))
+						ev_cam = []; frozen = false; hud.visible = true
+						_next_wave())))
