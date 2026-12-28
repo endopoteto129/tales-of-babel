@@ -130,3 +130,47 @@ func _process(_d: float) -> void:
 
 func set_hitstop(on: bool) -> void:
 	ap.speed_scale = 0.02 if on else 1.0
+
+# 仲間の霊の持ち物と目印（髪・帽子・武器）。半透明の光で描く
+static func ghost_mat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.no_depth_test = false
+	m.albedo_color = Color(c.r, c.g, c.b, 0.28)
+	return m
+
+func ghost_dress(who: String, c: Color) -> void:
+	var m := ghost_mat(c)
+	var head := attach("Head"); var hips := attach("Hips"); var chest := attach("Chest")
+	var cone := func(r: float, h: float) -> CylinderMesh:
+		var cm := CylinderMesh.new(); cm.top_radius = 0.0; cm.bottom_radius = r; cm.height = h; cm.radial_segments = 10; return cm
+	var add := func(par: Node3D, mesh: Mesh, pos: Vector3, rot := Vector3.ZERO, sc := Vector3.ONE) -> void:
+		var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		par.add_child(mi); mi.position = pos; mi.rotation_degrees = rot; mi.scale = sc
+	match who:
+		"raiga":   # 逆立つ赤い髪と、ひびの入った大剣
+			for i in 5:
+				add.call(head, cone.call(0.05, 0.22), Vector3((i - 2) * 0.05, 0.22, -0.02 - absf(i - 2) * 0.02), Vector3(-25 - absf(i - 2) * 8, 0, (i - 2) * -14))
+			var b := BoxMesh.new(); b.size = Vector3(0.09, 1.2, 0.02)
+			add.call(hand_r, b, Vector3(0, 0.55, 0.05))
+		"lilica":   # とんがり帽子と本
+			add.call(head, cone.call(0.16, 0.38), Vector3(0, 0.3, -0.03), Vector3(-14, 0, 0))
+			var br := CylinderMesh.new(); br.top_radius = 0.3; br.bottom_radius = 0.3; br.height = 0.02; br.radial_segments = 16
+			add.call(head, br, Vector3(0, 0.13, 0))
+			var bk := BoxMesh.new(); bk.size = Vector3(0.26, 0.05, 0.2)
+			add.call(hand_l, bk, Vector3(0, 0.08, 0.06))
+		"bram":   # 大盾と肩当て
+			var sh := BoxMesh.new(); sh.size = Vector3(0.08, 1.0, 0.6)
+			add.call(hand_l, sh, Vector3(0.02, 0.1, 0.05))
+			var sp := SphereMesh.new(); sp.radius = 0.14; sp.height = 0.24
+			add.call(chest, sp, Vector3(0.24, 0.2, 0)); add.call(chest, sp, Vector3(-0.24, 0.2, 0))
+		"sierra":   # 白衣の裾、まとめ髪、銃
+			var coat := CylinderMesh.new(); coat.top_radius = 0.2; coat.bottom_radius = 0.38; coat.height = 0.75; coat.radial_segments = 12
+			add.call(hips, coat, Vector3(0, -0.36, 0))
+			var tail := SphereMesh.new(); tail.radius = 0.07; tail.height = 0.3
+			add.call(head, tail, Vector3(0, 0.06, -0.14), Vector3(30, 0, 0))
+			var gb := BoxMesh.new(); gb.size = Vector3(0.05, 0.12, 0.25)
+			add.call(hand_r, gb, Vector3(0, 0.05, 0.08))
