@@ -1,0 +1,416 @@
+# 主人公レン。素手では弱いパンチだけ。R1+十字キーで仲間の力を借りる
+class_name Ren
+extends CharacterBody3D
+
+signal style_changed(k: String, mates: Array)
+
+const SPEED := 6.2
+const MAX_HP := 600.0
+var battle: Node
+var body: Body
+var hp := MAX_HP
+var style := "fist"
+var mates: Array = []          # 憑依中の仲間
+var double_ok := true          # ダブルスタイル解放
+var ovl_ok := true             # OVL解放
+var ovl := 0.0                 # 0..1
+var ovl_t := 0.0               # OVL の残り秒
+var mystic := 0.0              # OVL中だけたまる
+var state := "move"            # move / attack / act / dodge / hurt / mystic / down
+var st_t := 0.0
+var step: Dictionary = {}
+var combo_i := 0
+var queued := false
+var _hits_done := 0
+var _step_dur := 0.0
+var act_cd := 0.0
+var invuln := 0.0
+var just_t := 0.0              # ジャスト回避の受付が残っている秒
+var _pick: Array = []          # R1 を押している間に選んだ向き
+var _r1 := false
+var _weapons := {}             # style -> Node3D
+var _spirits: Array = []
+var cut := 1.0                 # いまの段の被ダメージ倍率
+var face_dir := Vector3.FORWARD
+var bot := false
+var bot_in := {}
+
+func setup(b: Node) -> Ren:
+	battle = b
+	body = Body.new().setup_model("ren")
+	add_child(body)
+	var col := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new(); cap.radius = 0.35; cap.height = 1.7
+	col.shape = cap; col.position.y = 0.85
+	add_child(col)
+	_make_scarf()
+	_make_weapons()
+	_apply_style("fist", [])
+	return self
+
+# 赤いマフラー（レンの目印）
+func _make_scarf() -> void:
+	var b := BoneAttachment3D.new()
+	body.sk.add_child(b)
+	for n in ["Neck", "neck", "Spine2", "Chest"]:
+		if body.sk.find_bone(n) >= 0:
+			b.bone_name = n; break
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.76, 0.16, 0.22)
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new(); tm.inner_radius = 0.07; tm.outer_radius = 0.15
+	ring.mesh = tm; ring.material_override = m
+	b.add_child(ring)
+	ring.position = Vector3(0, 0.03, 0)
+	var tail := MeshInstance3D.new()
+	var bm := BoxMesh.new(); bm.size = Vector3(0.12, 0.55, 0.03)
+	tail.mesh = bm; tail.material_override = m
+	b.add_child(tail)
+	tail.position = Vector3(0.06, -0.18, 0.13)
+	tail.rotation_degrees = Vector3(-25, 0, 10)
+	tail.name = "ScarfTail"
+
+func _wmat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new(); m.albedo_color = c
+	m.emission_enabled = true; m.emission = Color(0.94, 0.78, 0.37) * 0.35
+	return m
+
+func _make_weapons() -> void:
+	var gold := Color(0.95, 0.8, 0.45)
+	# 剣：ひびの入った片刃剣（金色に光る＝借りた武器）
+	var sw: Node3D = load("res://assets/weapons/sword56.glb").instantiate()
+	sw.scale = Vector3.ONE * 1.0
+	_weapons["sword"] = _holder(sw, body.hand_r, Vector3(0, 0.05, 0), Vector3(0, 0, -90))
+	# 魔導書：左手の前に浮かぶ
+	var book := MeshInstance3D.new()
+	var bm := BoxMesh.new(); bm.size = Vector3(0.32, 0.05, 0.24)
+	book.mesh = bm; book.material_override = _wmat(Color(0.25, 0.2, 0.5))
+	var pages := MeshInstance3D.new()
+	var pm := BoxMesh.new(); pm.size = Vector3(0.3, 0.06, 0.2)
+	pages.mesh = pm; pages.material_override = _wmat(Color(1, 0.96, 0.86)); pages.position.y = 0.01
+	book.add_child(pages)
+	_weapons["magic"] = _holder(book, body.hand_l, Vector3(0, 0.12, 0.15), Vector3(20, 0, 0))
+	# 盾：左腕
+	var sh := MeshInstance3D.new()
+	var sm := BoxMesh.new(); sm.size = Vector3(0.62, 0.95, 0.07)
+	sh.mesh = sm; sh.material_override = _wmat(Color(0.42, 0.55, 0.36))
+	var rim := MeshInstance3D.new(); var rm := BoxMesh.new(); rm.size = Vector3(0.7, 1.03, 0.05)
+	rim.mesh = rm; rim.material_override = _wmat(gold); rim.position.z = -0.02
+	sh.add_child(rim)
+	_weapons["shield"] = _holder(sh, body.hand_l, Vector3(0.05, 0.05, 0.12), Vector3(0, 90, 0))
+	# 銃：右手
+	var gn: Node3D = load("res://assets/weapons/gun56.glb").instantiate()
+	_weapons["gun"] = _holder(gn, body.hand_r, Vector3(0, 0.03, 0.02), Vector3(0, 0, 0))
+
+func _holder(n: Node3D, at: Node3D, pos: Vector3, rot: Vector3) -> Node3D:
+	var h := Node3D.new()
+	at.add_child(h)
+	h.add_child(n)
+	h.position = pos
+	h.rotation_degrees = rot
+	h.visible = false
+	return h
+
+func _apply_style(k: String, ms: Array) -> void:
+	style = k
+	mates = ms
+	var ps := Styles.parts(k)
+	for s in _weapons:
+		_weapons[s].visible = s in ps
+	# 両手とも剣と銃なら、銃は左手へ
+	if "sword" in ps and "gun" in ps:
+		_reparent(_weapons["gun"], body.hand_l)
+	else:
+		_reparent(_weapons["gun"], body.hand_r)
+	if "sword" in ps and "shield" in ps: pass
+	for g in _spirits: g.queue_free()
+	_spirits.clear()
+	for i in ms.size():
+		var m: Dictionary = Styles.MATE[ms[i]]
+		var g := Body.new().setup(m.col, m.col, true)
+		add_child(g)
+		g.position = Vector3(-0.6 + i * 1.2, 0.25, 1.3) if ms.size() > 1 else Vector3(0, 0.25, 1.3)
+		g.scale = Vector3.ONE * 1.12
+		_spirits.append(g)
+	combo_i = 0
+	style_changed.emit(k, ms)
+
+func _reparent(n: Node3D, to: Node3D) -> void:
+	if n.get_parent() != to:
+		n.get_parent().remove_child(n)
+		to.add_child(n)
+
+# ---------- 入力
+func _in(a: String) -> bool:
+	if bot: return bot_in.get(a, false)
+	return Input.is_action_just_pressed(a)
+
+func _held(a: String) -> bool:
+	if bot: return bot_in.get(a + "_h", false)
+	return Input.is_action_pressed(a)
+
+func _move_vec() -> Vector2:
+	if bot: return bot_in.get("move", Vector2.ZERO)
+	return Input.get_vector("move_left", "move_right", "move_up", "move_down")
+
+func _physics_process(delta: float) -> void:
+	if battle == null or battle.frozen:
+		return
+	st_t += delta
+	act_cd = maxf(0.0, act_cd - delta)
+	invuln = maxf(0.0, invuln - delta)
+	just_t = maxf(0.0, just_t - delta)
+	if ovl_t > 0.0:
+		ovl_t -= delta
+		if ovl_t <= 0.0:
+			_end_ovl()
+	_style_input()
+	if ovl_ok and ovl >= 1.0 and ovl_t <= 0.0 and state in ["move", "attack"] and _ovl_pressed():
+		_start_ovl()
+	match state:
+		"move": _st_move(delta)
+		"attack", "act": _st_attack(delta)
+		"dodge": _st_dodge(delta)
+		"hurt":
+			velocity = velocity.move_toward(Vector3.ZERO, 20 * delta)
+			if st_t > 0.45: state = "move"
+		"mystic", "down":
+			velocity = Vector3.ZERO
+	velocity.y = 0
+	move_and_slide()
+	global_position.y = 0
+	for i in _spirits.size():
+		var g: Body = _spirits[i]
+		g.position.y = 0.12 + sin(Time.get_ticks_msec() / 400.0 + i) * 0.06
+
+func _ovl_pressed() -> bool:
+	if bot: return bot_in.get("ovl", false)
+	var l3 := Input.is_action_pressed("l3"); var r3 := Input.is_action_pressed("r3")
+	return (l3 and r3 and (Input.is_action_just_pressed("l3") or Input.is_action_just_pressed("r3"))) or Input.is_action_just_pressed("ovl_key")
+
+# R1 を押したまま十字キー → R1 を離すと決定
+func _style_input() -> void:
+	if ovl_t > 0.0 or state == "mystic":
+		return
+	var held := _held("r1")
+	if held:
+		for d in ["up", "right", "down", "left"]:
+			if _in("dpad_" + d):
+				var m: String = Styles.DIR[d]
+				if m in _pick:
+					continue
+				_pick.append(m)
+				if _pick.size() > (2 if double_ok else 1):
+					_pick.pop_front()
+				battle.hud.pick_preview(_pick)
+				if not double_ok:
+					_commit()
+	if _r1 and not held:
+		_commit()
+	_r1 = held
+
+func _commit() -> void:
+	if _pick.is_empty():
+		battle.hud.pick_preview([])
+		return
+	var ss := _pick.map(func(m): return Styles.MATE[m].style)
+	var k := Styles.key(ss[0], ss[1] if ss.size() > 1 else "")
+	var ms := _pick.duplicate()
+	_pick.clear()
+	battle.hud.pick_preview([])
+	if k == style:
+		return
+	_apply_style(k, ms)
+	battle.on_style(k, ms)
+
+func _st_move(delta: float) -> void:
+	var mv := _move_vec()
+	var dir: Vector3 = battle.cam_dir(mv)
+	if dir.length() > 0.1:
+		velocity = dir * SPEED * minf(1.0, mv.length() * 1.3)
+		face_dir = face_dir.slerp(dir.normalized(), minf(1.0, delta * 14.0))
+		body.play("run", 1.15)
+	else:
+		velocity = velocity.move_toward(Vector3.ZERO, 40 * delta)
+		body.play("idle")
+	_face(face_dir)
+	if st_t > 0.7: combo_i = 0
+	if _in("attack"):
+		_start_step(false)
+	elif _in("action") and style != "fist" and act_cd <= 0.0:
+		_start_step(true)
+	elif _in("dodge"):
+		_start_dodge(dir)
+
+func _face(d: Vector3) -> void:
+	if d.length() > 0.01:
+		body.rotation.y = atan2(-d.x, -d.z)
+
+func target() -> Node3D:
+	return battle.target_for(self)
+
+func _start_step(act: bool) -> void:
+	var cmb: Array
+	if ovl_t > 0.0 and not act:
+		cmb = _ovl_combo()
+	else:
+		cmb = Styles.STYLES[style].combo
+	if act:
+		step = Styles.STYLES[style].act
+		state = "act"
+		act_cd = 1.0
+	else:
+		if combo_i >= cmb.size(): combo_i = 0
+		step = cmb[combo_i]
+		combo_i += 1
+		state = "attack"
+		var tg := target()
+		if step.has("far") and tg and tg.global_position.distance_to(global_position) > 4.2:
+			step = step.far
+	st_t = 0.0
+	_hits_done = 0
+	queued = false
+	cut = step.get("cut", 1.0)
+	var tg2 := target()
+	if tg2:
+		var to := tg2.global_position - global_position; to.y = 0
+		if to.length() > 0.1:
+			face_dir = to.normalized()
+			_face(face_dir)
+		# 近接は少し踏み込む
+		if step.kind == "melee" and to.length() > 1.6 and to.length() < 5.0:
+			velocity = face_dir * minf(to.length() - 1.4, 3.0) / 0.12
+	var spd := 1.0
+	if ovl_t > 0.0 and not act: spd = 1.6
+	_step_dur = step.dur / spd
+	body.play(step.clip, spd * _clip_speed(step))
+	if step.n != "":
+		battle.hud.arte(step.n, act)
+	if act:
+		battle.hud.arte(step.n, true)
+
+func _clip_speed(s: Dictionary) -> float:
+	var c: String = Body.CLIPS.get(s.clip, s.clip)
+	if not body.ap.has_animation(c): return 1.0
+	var seg: Array = Body.SEG.get(c, [0.0, body.ap.get_animation(c).length])
+	return clampf((seg[1] - seg[0]) / s.dur, 0.5, 2.6)
+
+func _st_attack(delta: float) -> void:
+	velocity = velocity.move_toward(Vector3.ZERO, 30 * delta)
+	var hits: Array = step.hits
+	var sp: float = step.dur / _step_dur
+	while _hits_done < hits.size() and st_t * sp >= hits[_hits_done]:
+		battle.player_hit(self, step, _hits_done, state == "act")
+		_hits_done += 1
+	if state == "attack" and _in("attack"):
+		queued = true
+	if state == "attack" and _in("action") and style != "fist" and act_cd <= 0.0 and st_t > _step_dur * 0.5:
+		_start_step(true); return
+	if _in("dodge") and st_t > _step_dur * 0.35:
+		cut = 1.0
+		_start_dodge(battle.cam_dir(_move_vec())); return
+	if st_t >= _step_dur:
+		cut = 1.0
+		if queued:
+			_start_step(false)
+		else:
+			state = "move"
+			st_t = 0.0
+	# コンボの受付：攻撃の後半で押せば次へ
+	if state == "move" and _in("attack"):
+		_start_step(false)
+
+func _start_dodge(dir: Vector3) -> void:
+	if dir.length() < 0.1:
+		dir = -face_dir   # 方向なしなら後ろへ
+	state = "dodge"
+	st_t = 0.0
+	velocity = dir.normalized() * 13.0
+	face_dir = dir.normalized()
+	_face(face_dir)
+	body.play("roll", 1.6)
+	invuln = 0.42
+	just_t = Styles.passive(style).dodge
+	combo_i = 0
+	battle.check_just(self)
+
+func _st_dodge(delta: float) -> void:
+	velocity = velocity.move_toward(Vector3.ZERO, 22 * delta)
+	if st_t > 0.5:
+		state = "move"
+
+func on_just() -> void:
+	just_t = 0.0
+	invuln = 0.9
+	add_ovl(0.18)
+
+# ---------- 被弾
+func take_hit(dmg: float, from: Node3D, mag := false) -> void:
+	if invuln > 0.0 or state in ["mystic", "down"]:
+		return
+	# オートガード：憑依中の仲間が確率で庇う
+	if mates.size() > 0 and ovl_t <= 0.0:
+		var p := 0.2
+		if "shield" in Styles.parts(style): p = 0.35
+		if battle.force_guard or randf() < p:
+			var who: String = mates[randi() % mates.size()]
+			battle.auto_guard(self, who, from)
+			invuln = 0.6
+			return
+	var p2 := Styles.passive(style)
+	dmg *= (p2.mdef if mag else p2.pdef) * cut
+	if ovl_t > 0.0: dmg *= 0.5
+	hp = maxf(0.0, hp - dmg)
+	add_ovl(0.04)
+	battle.on_player_damaged(self, dmg)
+	if hp <= 0.0:
+		state = "down"
+		body.play("die")
+		battle.on_player_down()
+		return
+	if cut >= 0.99 and ovl_t <= 0.0:
+		state = "hurt"
+		st_t = 0.0
+		body.play("hurt", 1.3)
+		var away := global_position - from.global_position; away.y = 0
+		velocity = away.normalized() * 5.0
+
+func heal(v: float) -> void:
+	hp = minf(MAX_HP, hp + v)
+
+func add_ovl(v: float) -> void:
+	if not ovl_ok or ovl_t > 0.0: return
+	ovl = minf(1.0, ovl + v)
+
+# ---------- OVL
+var _pre_ovl_style := "fist"
+var _pre_ovl_mates: Array = []
+func _start_ovl() -> void:
+	_pre_ovl_style = style; _pre_ovl_mates = mates.duplicate()
+	ovl = 0.0
+	ovl_t = 14.0
+	mystic = 0.0
+	_apply_style("fist", ["raiga", "lilica", "bram", "sierra"])
+	for g in _spirits:
+		g.visible = false
+	battle.on_ovl()
+
+func _end_ovl() -> void:
+	ovl_t = 0.0
+	mystic = 0.0
+	_apply_style(_pre_ovl_style, _pre_ovl_mates)
+	battle.hud.ovl_end()
+
+func _ovl_combo() -> Array:
+	return [
+		{"n": "烈破掌", "clip": "jab", "dur": 0.2, "hits": [0.07], "dmg": 34, "kind": "melee", "r": 2.4, "ovl": true},
+		{"n": "", "clip": "cross", "dur": 0.2, "hits": [0.07], "dmg": 34, "kind": "melee", "r": 2.4, "ovl": true},
+		{"n": "", "clip": "jab", "dur": 0.2, "hits": [0.07], "dmg": 34, "kind": "melee", "r": 2.4, "ovl": true},
+		{"n": "", "clip": "cross", "dur": 0.2, "hits": [0.07], "dmg": 34, "kind": "melee", "r": 2.4, "ovl": true},
+		{"n": "獅子戦吼", "clip": "hook", "dur": 0.38, "hits": [0.16], "dmg": 90, "kind": "ring", "r": 3.2, "push": 3.0, "col": Color(1.0, 0.85, 0.4), "ovl": true},
+	]
+
+func add_mystic(v: float) -> void:
+	if ovl_t <= 0.0 or state == "mystic": return
+	mystic = minf(1.0, mystic + v)
+	if mystic >= 1.0:
+		battle.start_mystic(self)
