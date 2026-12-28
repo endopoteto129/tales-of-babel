@@ -8,6 +8,8 @@ uniform vec3 cloud_lit : source_color = vec3(0.98, 0.88, 0.70);
 uniform vec3 cloud_dark : source_color = vec3(0.30, 0.22, 0.42);
 uniform vec3 cloud_red : source_color = vec3(0.62, 0.12, 0.20);
 uniform vec3 sun_dir = vec3(-0.55, 0.12, -0.83);
+uniform float crack_k = 1.0;   // 空のひびの強さ(村の朝は0)
+uniform float red_k = 1.0;     // 雲の赤み
 
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) {
@@ -40,20 +42,20 @@ void sky() {
 		float n2 = fbm(uv * 1.4 + vec2(0.06, -0.08));
 		float lit = smoothstep(0.63 - aa, 0.63 + aa, n2);
 		vec3 cc = mix(cloud_dark, cloud_lit, lit * (0.4 + 0.6 * max(sd, 0.0) + 0.3));
-		cc = mix(cc, cloud_red, smoothstep(0.55, 0.65, vn(uv * 0.5 + 3.0)) * (1.0 - lit) * 0.7);
+		cc = mix(cc, cloud_red, smoothstep(0.55, 0.65, vn(uv * 0.5 + 3.0)) * (1.0 - lit) * 0.7 * red_k);
 		col = mix(col, cc, c);
 		// 星
 		float st = step(0.997, h21(floor(d.xz / (y + 0.3) * 160.0))) * smoothstep(0.35, 0.7, y) * (1.0 - c);
 		col += vec3(st) * 0.8;
 	}
 	// 空のひび(ノクス王の門)
-	if (y > 0.25) {
+	if (y > 0.25 && crack_k > 0.001) {
 		vec2 q = d.xz / (y + 0.05);
 		q += vec2(0.0, 0.9);
 		float w = abs(q.y + 0.35 * sin(q.x * 3.1) + 0.12 * sin(q.x * 11.0) + 0.05 * sin(q.x * 27.0));
 		float crack = (1.0 - smoothstep(0.0, 0.025, w)) * smoothstep(1.8, 0.3, abs(q.x));
-		col = mix(col, vec3(0.9, 0.12, 0.22), crack);
-		col += vec3(0.5, 0.03, 0.1) * (1.0 - smoothstep(0.0, 0.18, w)) * smoothstep(1.8, 0.3, abs(q.x)) * 0.5;
+		col = mix(col, vec3(0.9, 0.12, 0.22), crack * crack_k);
+		col += vec3(0.5, 0.03, 0.1) * (1.0 - smoothstep(0.0, 0.18, w)) * smoothstep(1.8, 0.3, abs(q.x)) * 0.5 * crack_k;
 	}
 	COLOR = col;
 }
