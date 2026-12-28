@@ -91,7 +91,7 @@ func _ready() -> void:
 			_refresh())
 		right.add_child(card)
 		cards.append(card)
-	var help := _lbl("↑↓ 選ぶ　　× 決定", 15, Color(1.0, 0.96, 0.86, 0.8))
+	var help := _lbl("↑↓ 選ぶ　　○ 決定", 15, Color(1.0, 0.96, 0.86, 0.8))
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	help.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	help.offset_top = -44

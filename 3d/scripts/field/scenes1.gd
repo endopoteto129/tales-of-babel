@@ -417,6 +417,75 @@ func camp() -> void:
 	await wait(0.36)
 	finish()
 
+# ---------------- 宝箱を開ける（2秒半。ひざをつき、ふたが開いて、金の光が顔を照らす）
+func chest(c: Node3D, item: String) -> void:
+	begin()
+	var fw := c.global_basis.z.normalized()
+	var rt := fw.cross(Vector3.UP).normalized()
+	# 斜面のとき、カメラは開けた側（低い草の側）へ置く
+	var sd := 1.0 if f._walk_y((c.global_position + rt * 2.4).x, (c.global_position + rt * 2.4).z) <= f._walk_y((c.global_position - rt * 2.4).x, (c.global_position - rt * 2.4).z) else -1.0
+	var at := func(a: float, b: float) -> Vector3:
+		var q := c.global_position + fw * a + rt * b * sd
+		return Vector3(q.x, f._walk_y(q.x, q.z), q.z)
+	ren.global_position = at.call(0.98, 0.0)
+	nine.global_position = at.call(1.05, -0.85)
+	pots.global_position = at.call(0.2, -1.25)
+	var mid := c.global_position + Vector3(0, 0.45, 0)
+	for n: Node3D in [ren, nine, pots]:
+		face(n, c.global_position)
+		if n is Humanoid:
+			(n as Humanoid).run = 0.0
+			(n as Humanoid).play("idle")
+	ren.play("kneel")
+	ren.act("", mid)
+	nine.act("", mid, 0.0, 0.0, 0.12)
+	nine.gest("clasp")
+	cut(at.call(0.95, 2.35) + Vector3(0, 0.95, 0), at.call(0.42, -0.1) + Vector3(0, 0.72, 0), 42.0, 0.10)
+	await wait(0.75)
+	Game.sfx("select", -6, 0.8)
+	var lid := _lid(c)
+	var tw := create_tween()
+	tw.tween_property(lid, "rotation:x", deg_to_rad(6.0), 0.12)
+	tw.tween_property(lid, "rotation:x", deg_to_rad(-104.0), 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await wait(0.2)
+	for nm in ["glint", "beam"]:
+		if c.has_node(nm): c.get_node(nm).queue_free()
+	var gl := c.get_node_or_null("glow") as OmniLight3D
+	if gl:
+		gl.position = Vector3(0, 0.75, 0.1)
+		gl.omni_range = 3.0
+		var gt := create_tween()
+		gt.tween_property(gl, "light_energy", 2.2, 0.25)
+		gt.tween_interval(1.4)
+		gt.tween_property(gl, "light_energy", 0.0, 0.7)
+		gt.tween_callback(gl.queue_free)
+	Game.sfx("select", -2, 1.25)
+	Fx.burst(mid + Vector3(0, 0.25, 0), Color(1.0, 0.9, 0.5), 0.8, 0.3)
+	f._toast(item)
+	nine.act("smile", mid, 0.05, 0.0, 0.1)
+	nine.gest("cheer")
+	await wait(1.75)
+	ren.play("idle")
+	nine.gest("")
+	finish()
+
+# ふたの部品をちょうつがい（箱の後ろの上の縁）に集めて、まとめて回せるようにする
+func _lid(c: Node3D) -> Node3D:
+	var body := c.get_node("closed")
+	var hinge: Node3D = null
+	var parts := []
+	for mi: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		var b := mi.mesh.get_aabb()
+		if b.position.z > -0.1 and b.end.z > 0.7:   # 原点がちょうつがいにある部品＝ふた
+			parts.append(mi)
+	for mi: MeshInstance3D in parts:
+		if hinge == null:
+			hinge = Node3D.new()
+			mi.get_parent().add_child(hinge)
+			hinge.transform = Transform3D(Basis.IDENTITY, mi.position)
+		mi.reparent(hinge)
+	return hinge if hinge else Node3D.new()
+
 # ---------------- 巨獣との出会い（台詞は2D版 f1_boss_pre のまま）。終わるとそのまま戦闘へ入る
 func meet(node: Node3D, beast: Creature) -> void:
 	begin()
