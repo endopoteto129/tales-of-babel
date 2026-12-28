@@ -159,6 +159,8 @@ func _ready() -> void:
 		_start_skit.call_deferred()
 	if "--meetscene" in OS.get_cmdline_user_args():
 		_meet.call_deferred()
+	if "--chestscene" in OS.get_cmdline_user_args():
+		_open_chest.call_deferred("chest_west")
 	if "--viewscene" in OS.get_cmdline_user_args():
 		_view_cut.call_deferred()
 	for a in OS.get_cmdline_user_args():
@@ -1023,27 +1025,18 @@ func _check_spots() -> void:
 		return
 	if near_chest:
 		Game.defeated[near_id] = true
-		var cp: Vector3 = CHESTS[near_id].pos
-		var cnode: Node3D = chest_lids[near_id]
-		cnode.get_node("closed").visible = false
-		var om: Node3D = cnode.get_node("open")
-		om.visible = true
-		var base := om.scale
-		om.scale = base * Vector3(1.15, 0.8, 1.15)
-		var tw := create_tween()
-		tw.tween_property(om, "scale", base, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		for nm in ["glint", "glow", "beam"]:
-			if cnode.has_node(nm):
-				cnode.get_node(nm).queue_free()
-		Fx.burst(cp + Vector3(0, Terrain.ground(cp.x, cp.z) + 0.7, 0), Color(1.0, 0.9, 0.5), 1.0, 0.25)
-		Game.sfx("select", -4, 1.2)
-		_toast("%s を手に入れた" % CHESTS[near_id].item)
 		print("CHEST %s opened t=%.1f" % [near_id, t])
+		await _open_chest(near_id)
 		if auto and auto_goal == near_id:
 			auto_goal = _auto_next()
 			auto_step = 0
 	else:
 		_view_cut()
+
+func _open_chest(id: String) -> void:
+	state = "cut"
+	await preload("res://scripts/field/scenes1.gd").new().setup(self).chest(chest_lids[id], "%s を手に入れた" % CHESTS[id].item)
+	state = "walk"
 
 # 見晴らし：高台の北の縁から、川・巨獣の寝床・光の柱を見渡す
 func _view_cut() -> void:
@@ -1207,10 +1200,12 @@ func _banner(text: String, low := 0.0) -> void:
 	tw.tween_callback(box.queue_free)
 
 func _toast(text: String) -> void:
-	var l := _lbl(text, 26, Color(0.9, 1.0, 0.9), 8)
+	var l := UiKit.use(_lbl(text, 30, UiKit.CREAM, 8), UiKit.title_font())
+	UiKit.shade(l, 0.6)
 	l.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	l.position = Vector2(-200, 110)
-	l.custom_minimum_size = Vector2(400, 0)
+	l.position = Vector2(-320, 110)
+	l.custom_minimum_size = Vector2(640, 50)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_to_group("banner")
 	ui.add_child(l)
