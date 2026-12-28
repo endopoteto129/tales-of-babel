@@ -9,6 +9,7 @@ uniform vec3 stone_b : source_color = vec3(0.54, 0.48, 0.43);
 uniform vec3 joint : source_color = vec3(0.30, 0.25, 0.27);
 uniform vec3 gold : source_color = vec3(0.95, 0.72, 0.30);
 uniform float plaza_r = 16.0;
+uniform float gold_k = 1.0;
 varying vec3 wp;
 
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -44,6 +45,7 @@ void fragment() {
 	// 金の線: 中心の円と、外周の輪
 	float gl = 1.0 - smoothstep(0.03, 0.08, abs(r - 4.0));
 	gl = max(gl, 1.0 - smoothstep(0.04, 0.1, abs(r - (plaza_r - 3.2))));
+	gl *= gold_k;
 	col = mix(col, gold, gl * 0.85);
 	ALBEDO = col;
 	EMISSION = gold * gl * 0.35;
