@@ -11,7 +11,7 @@ static func play(id: String, db := -6.0, fade := 1.0, once := false) -> void:
 	_id = id
 	if _pair.is_empty():
 		for i in 2:
-			var a := AudioStreamPlayer.new(); a.process_mode = Node.PROCESS_MODE_ALWAYS
+			var a := AudioStreamPlayer.new(); a.process_mode = Node.PROCESS_MODE_ALWAYS; a.bus = "bgm"
 			(Engine.get_main_loop() as SceneTree).root.add_child.call_deferred(a); _pair.append(a)
 	var old: AudioStreamPlayer = _pair[_on]; _on = 1 - _on
 	var p: AudioStreamPlayer = _pair[_on]

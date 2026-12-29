@@ -17,14 +17,14 @@ static func play(id: String, db := 0.0, pitch := 1.0, vary := 0.04) -> void:
 	if not ResourceLoader.exists(path): return
 	if _pool.is_empty():
 		for i in 14:
-			var a := AudioStreamPlayer.new(); a.process_mode = Node.PROCESS_MODE_ALWAYS; _host().add_child.call_deferred(a); _pool.append(a)
+			var a := AudioStreamPlayer.new(); a.process_mode = Node.PROCESS_MODE_ALWAYS; a.bus = "se"; _host().add_child.call_deferred(a); _pool.append(a)
 	var p: AudioStreamPlayer = _pool[_next]; _next = (_next + 1) % _pool.size()
 	p.stream = load(path); p.volume_db = db - 7.0; p.pitch_scale = pitch * randf_range(1.0 - vary, 1.0 + vary); p.play.call_deferred()   # 起動直後は木に入るのが1拍遅れる
 
 # 流しっぱなしの低い音。"" で消える
 static func loop(id: String, db := -10.0) -> void:
 	if _bed == null:
-		_bed = AudioStreamPlayer.new(); _bed.process_mode = Node.PROCESS_MODE_ALWAYS; _host().add_child.call_deferred(_bed)
+		_bed = AudioStreamPlayer.new(); _bed.process_mode = Node.PROCESS_MODE_ALWAYS; _bed.bus = "se"; _host().add_child.call_deferred(_bed)
 	var tw := (Engine.get_main_loop() as SceneTree).create_tween()
 	if id == "":
 		tw.tween_property(_bed, "volume_db", -60.0, 0.8); tw.tween_callback(_bed.stop); return
