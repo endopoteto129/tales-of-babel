@@ -19,6 +19,19 @@ const SEG := {
 	"ual1/Roll": [0.0, 1.1], "ual2/Shield_OneShot": [0.0, 0.7], "ual2/OverhandThrow": [0.2, 1.0],
 }
 static var _libs := {}
+# 剣の連続技は、根元の骨が最大1.7m前へ進む。位置はゲーム側で動かすので、絵だけが先へ飛ばないように止める
+static var _rooted := false
+static func _hold_root(lib: AnimationLibrary) -> void:
+	if _rooted: return
+	_rooted = true
+	for n in lib.get_animation_list():
+		if not String(n).begins_with("Sword_Regular"): continue
+		var a := lib.get_animation(n)
+		for t in a.get_track_count():
+			if a.track_get_type(t) != Animation.TYPE_POSITION_3D or not String(a.track_get_path(t)).ends_with(":Root"): continue
+			var p0: Vector3 = a.track_get_key_value(t, 0)
+			for k in a.track_get_key_count(t):
+				var v: Vector3 = a.track_get_key_value(t, k); a.track_set_key_value(t, k, Vector3(p0.x, v.y, p0.z))
 static var _mats := {}
 
 var ap: AnimationPlayer
@@ -49,6 +62,7 @@ func setup_model(char_id: String) -> Body:
 		if w:
 			w.visible = false
 	ap = hum.ap
+	if ap.has_animation_library("ual2"): _hold_root(ap.get_animation_library("ual2"))
 	sk = hum.vrm.find_children("*", "Skeleton3D", true, false)[0]
 	hand_r = _attach("RightHand")
 	hand_l = _attach("LeftHand")
@@ -73,6 +87,7 @@ func setup(main: Color, sub: Color, ghost := false) -> Body:
 		var own := ap.get_animation_library("")
 		ap.remove_animation_library("")
 		ap.add_animation_library("ual1", own)
+	_hold_root(_libs["ual2"])
 	ap.add_animation_library("ual2", _libs["ual2"])
 	for mi in src.find_children("*", "MeshInstance3D", true, false):
 		mesh = mi

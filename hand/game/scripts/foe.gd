@@ -3,7 +3,7 @@ class_name Foe
 extends Node3D
 
 const KINDS := {
-	"wolf": {"name": "ウルフ", "hp": 640, "model": "wolf", "atk": 38, "reach": 2.0, "speed": 4.6, "size": 0.8, "gimmicks": []},
+	"wolf": {"name": "ウルフ", "hp": 640, "model": "wolf", "atk": 38, "reach": 2.0, "speed": 4.6, "size": 0.8, "body_r": 1.0, "gimmicks": [], "moves": ["pounce"], "circle": 3.5},
 	"soldier": {"name": "鎧の兵士", "hp": 2200, "model": "body", "col": [Color(0.25, 0.28, 0.42), Color(0.18, 0.2, 0.3)], "atk": 58, "reach": 2.3, "speed": 2.8, "size": 1.0, "gimmicks": ["barrier"], "weapon": "sword", "moves": ["swing", "rush"]},
 	"mage": {"name": "詠唱する魔導師", "hp": 1800, "model": "body", "col": [Color(0.32, 0.2, 0.48), Color(0.22, 0.14, 0.34)], "atk": 44, "reach": 2.0, "speed": 2.0, "size": 1.0, "gimmicks": ["chant"], "keep": 7.0, "moves": ["lance", "nova"]},
 	"boar": {"name": "魂を喰う大狼", "hp": 2600, "model": "wolf", "scale": 1.7, "atk": 64, "reach": 2.8, "speed": 3.0, "size": 1.5, "gimmicks": ["curse"], "tint": Color(0.9, 0.6, 0.5)},
@@ -21,6 +21,8 @@ const MOVES := {
 	# 鎧の兵士
 	"swing": {"name": "なぎ斬り", "kind": "fan", "wind": 0.80, "range": 2.9, "r": 3.0, "ang": 1.15, "atk": 1.0, "rec": 0.9},
 	"rush": {"name": "踏み込み斬り", "kind": "band", "wind": 0.95, "range": 5.6, "w": 1.7, "len": 5.4, "atk": 1.1, "rec": 1.2, "dash": 2.6},
+	# 狼
+	"pounce": {"name": "とびかかり", "kind": "band", "wind": 0.80, "range": 5.4, "w": 1.5, "len": 4.8, "atk": 1.0, "rec": 1.25, "dash": 3.0, "hit": 0.28},
 	# 詠唱する魔導師
 	"lance": {"name": "影の槍", "kind": "spot", "wind": 1.15, "range": 13.0, "r": 1.7, "atk": 1.0, "rec": 1.0},
 	"nova": {"name": "闇の輪", "kind": "ring", "wind": 0.95, "range": 2.8, "r": 3.0, "atk": 1.0, "rec": 1.1},
@@ -244,6 +246,7 @@ func _physics_process(delta: float) -> void:
 	weak_t = maxf(0.0, weak_t - delta)
 	if label.text != "ダウン": label.position.y = _label_y
 	flash = maxf(0.0, flash - delta * 4.0)
+	label.pixel_size = 0.006 * clampf(battle.cam.global_position.distance_to(label.global_position) / 5.5, 0.25, 1.0)   # カメラの近くで文字が巨大にならないように
 	if body and body.mesh:
 		body.mesh.set_instance_shader_parameter("flash", flash)
 		body.mesh.set_instance_shader_parameter("see", 1.0 if battle.ev_cam.is_empty() else 0.0)
@@ -260,12 +263,20 @@ func _physics_process(delta: float) -> void:
 		_aura.visible = regen_on
 		_aura.scale = Vector3.ONE * (1.0 + 0.04 * sin(st_t * 6.0))
 	_dome.visible = barrier
+	_apart(delta)
 	match state:
 		"idle", "chase":
 			for g in g_cd.keys():
 				g_cd[g] -= delta
 			var keep: float = d.get("keep", 0.0)
-			if keep > 0.0 and dist < keep - 1.0:
+			var ring: float = d.get("circle", 0.0)   # 狼：重ならないよう、周りを回りながら順番を待つ
+			if ring > 0.0 and dist < ring + 0.6:
+				if _orbit == 0.0: _orbit = 1.0 if get_index() % 2 == 0 else -1.0
+				var side := to.normalized().cross(Vector3.UP) * _orbit
+				global_position += (side * 1.5 - to.normalized() * clampf((ring - dist) * 1.6, -1.0, 1.8)) * delta
+				global_position = global_position.limit_length(16.5)
+				_play("walk"); _turn(to, delta)
+			elif keep > 0.0 and dist < keep - 1.0:
 				_move(-to.normalized(), d.speed * 0.8, delta)
 				_play("walk")
 			elif dist > d.reach * 0.85 and (keep == 0.0 or dist > keep + 1.5):
@@ -288,7 +299,7 @@ func _physics_process(delta: float) -> void:
 		"windup" when move != "":
 			_wind_move(to, delta)
 		"strike" when move != "":
-			if st_t >= HIT_DELAY and not _hit_done:
+			if st_t >= _hd() and not _hit_done:
 				_hit_done = true; _land_move()
 			if st_t > MOVES[move].rec:
 				state = "chase"; cd = randf_range(0.6, 1.2) if d.get("boss", false) else randf_range(1.0, 2.0); move = ""
@@ -338,6 +349,21 @@ func _move(dir: Vector3, spd: float, delta: float) -> void:
 	_turn(dir, delta)
 	global_position = global_position.limit_length(16.5)
 
+# 敵どうしが重ならないように離れる。大技の間は動かない
+var _orbit := 0.0
+func body_r() -> float:
+	return d.get("body_r", size * 0.6)
+func _apart(delta: float) -> void:
+	if state not in ["idle", "chase"]: return
+	for f in battle.alive_foes():
+		if f == self: continue
+		var o: Vector3 = global_position - f.global_position; o.y = 0
+		var need: float = body_r() + f.body_r()
+		if o.length() >= need: continue
+		if o.length() < 0.05: o = Vector3(cos(get_index()), 0, sin(get_index()))
+		global_position += o.normalized() * minf(need - o.length(), 4.0 * delta)
+		if _orbit != 0.0 and randf() < delta * 2.0: _orbit = -_orbit   # ぶつかったら逆回り
+
 func _turn(dir: Vector3, delta: float) -> void:
 	if dir.length() < 0.01: return
 	var want := atan2(-dir.x, -dir.z)
@@ -353,7 +379,10 @@ func _strike_hit() -> void:
 		battle.foe_hits_player(self, d.atk, false)
 
 # ---------- 大技：床の印を出して構え、溜まりきったら振る
-const HIT_DELAY := 0.16
+# 振り始めてから当たるまでの秒
+func _hd() -> float:
+	return MOVES[move].get("hit", 0.16) if move != "" else 0.16
+
 func _pick_move(dist: float, to: Vector3) -> void:
 	var can: Array = d.moves.filter(func(m): return dist < MOVES[m].range and m != _last_move or not d.get("boss", false) and dist < MOVES[m].range)
 	if can.is_empty(): return
@@ -376,6 +405,8 @@ func _pick_move(dist: float, to: Vector3) -> void:
 		"sweep", "swing": body.span("ual2/Zombie_Scratch", 0.0, 0.32, mv.wind * 0.6)
 		"lance", "nova":
 			body.play("cast_hold"); Se.play("charge", -12.0, 1.1)
+		"pounce":
+			_play("windup"); Se.play("roar", -12.0, 1.5)
 		"cleave", "rush": body.span("ual1/Sword_Attack", 0.0, 0.27, mv.wind * 0.6)
 		"hand":
 			body.play("cast_hold"); Se.play("charge", -9.0, 0.7)
@@ -390,23 +421,30 @@ func _wind_move(to: Vector3, delta: float) -> void:
 		_turn(to, delta)
 		if mv.kind == "spot": _aim = _aim.lerp(battle.ren.global_position * Vector3(1, 0, 1), minf(1.0, delta * 5.0))
 	_from = global_position; _put_mark()
-	_mark_m.set_shader_parameter("fill", clampf((st_t) / (mv.wind + HIT_DELAY), 0.0, 1.0))
+	_mark_m.set_shader_parameter("fill", clampf((st_t) / (mv.wind + _hd()), 0.0, 1.0))
 	if move == "hand": _put_fist(0.10 * smoothstep(0.0, 0.5, k) - 0.10 * smoothstep(0.75, 1.0, k), smoothstep(0.0, 0.35, k))
 	if st_t < mv.wind: return
 	state = "strike"; st_t = 0.0
 	match move:
 		"sweep", "swing": body.span("ual2/Zombie_Scratch", 0.32, 0.95, 0.30, 0.03)
 		"lance", "nova": body.play("ual1/Spell_Simple_Shoot")
+		"pounce":
+			_play("attack")
+			var hop := create_tween(); hop.tween_property(cre, "position:y", 0.75, _hd() * 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+			hop.tween_property(cre, "position:y", 0.0, _hd() * 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+			_dash(mv)
 		"cleave", "rush":
-			if mv.has("dash"):   # 印の上を踏み込む
-				var go := create_tween(); go.tween_property(self, "global_position", (global_position + _fwd() * mv.dash).limit_length(16.5), HIT_DELAY).set_ease(Tween.EASE_OUT)
+			if mv.has("dash"): _dash(mv)
 			body.span("ual1/Sword_Attack", 0.27, 0.62, 0.20, 0.03)
 			var tw := create_tween()   # この動きは左へ流れて終わるので、体をひねって刃を印の向きへ合わせる
 			tw.tween_property(body, "rotation:y", -1.05, 0.17); tw.tween_interval(0.6); tw.tween_property(body, "rotation:y", 0.0, 0.35)
 		"hand":
 			body.play("ual1/Spell_Simple_Shoot")
-			create_tween().tween_method(_put_fist, 0.0, 1.0, HIT_DELAY).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+			create_tween().tween_method(_put_fist, 0.0, 1.0, _hd()).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	Se.play("swing1", -1.0, 0.7)
+
+func _dash(mv: Dictionary) -> void:   # 印の上を踏み込む
+	create_tween().tween_property(self, "global_position", (global_position + _fwd() * mv.dash).limit_length(16.5), _hd()).set_ease(Tween.EASE_OUT)
 
 func _fwd() -> Vector3:
 	var f := -global_basis.z; f.y = 0
@@ -443,8 +481,8 @@ func in_move(p: Vector3, margin := 0.0) -> bool:
 
 # 攻撃が当たるまでの秒。構えていなければ大きな値
 func time_to_hit() -> float:
-	if state == "windup": return (MOVES[move].wind if move != "" else 0.7) + HIT_DELAY - st_t
-	if state == "strike" and st_t < HIT_DELAY: return HIT_DELAY - st_t
+	if state == "windup": return (MOVES[move].wind if move != "" else 0.7) + _hd() - st_t
+	if state == "strike" and st_t < _hd(): return _hd() - st_t
 	return 99.0
 
 func threatens(p: Vector3) -> bool:
@@ -465,6 +503,7 @@ func _land_move() -> void:
 				Fx.pillar(_aim + Vector3(cos(a), 0, sin(a)) * mv.r * 0.55, GCOL.chant, 0.55, 2.6, 0.4)
 			Fx.pillar(_aim, GCOL.chant, 0.9, 4.2, 0.45); Fx.ring(_aim, GCOL.chant, mv.r * 2.4, 0.4)
 		"nova": Fx.ring(global_position, GCOL.chant, mv.r * 2.2, 0.45); Fx.burst(center(), GCOL.chant, 1.6); Fx.dust(global_position, 0.9)
+		"pounce": Fx.dust(global_position + f * 0.6, 0.6)
 		"rush":
 			Fx.slash(Transform3D(Basis(f.cross(Vector3.UP), Vector3.UP, -f), global_position + Vector3(0, 1.2, 0)), Color(0.85, 0.30, 0.34), 2.3, 2.3, PI / 2, 0.6, 0.22)
 			Fx.dust(global_position + f * 1.8, 0.7)

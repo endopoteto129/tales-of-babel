@@ -414,7 +414,7 @@ func _process(delta: float) -> void:
 		want_pos.x = hz.x; want_pos.z = hz.y
 	cam.global_position = cam.global_position.lerp(want_pos, minf(1.0, delta * 10.0)) if _t > 0.2 else want_pos
 	var aim := pivot
-	if lock and is_instance_valid(lock): aim = pivot.lerp(lock.center(), 0.38)
+	if lock and is_instance_valid(lock): aim = pivot + ((lock.center() - pivot) * 0.38).limit_length(1.5)   # 遠い敵を狙っていても、レンが画面の外へ出ない
 	cam.look_at(aim)
 	if not ev_cam.is_empty():
 		cam.global_position = ev_cam[0]; cam.look_at(ev_cam[1])
@@ -673,7 +673,7 @@ func _push_out() -> void:
 	if ren.state in ["mystic", "down"]: return
 	for f in alive_foes():
 		var o: Vector3 = ren.global_position - f.global_position; o.y = 0
-		var r: float = f.size * (0.52 if f.size < 1.6 else 0.80) + 0.3
+		var r: float = f.d.get("body_r", f.size * (0.52 if f.size < 1.6 else 0.80) + 0.3)
 		if o.length() < r:
 			var to: Vector3 = f.global_position + (o.normalized() if o.length() > 0.05 else Vector3.BACK) * r
 			ren.global_position.x = to.x; ren.global_position.z = to.z
