@@ -36,6 +36,7 @@ varying flat float kind;
 varying vec3 sh;
 
 #include "res://shaders/see_through.gdshaderinc"
+#include "res://shaders/gone.gdshaderinc"
 instance uniform vec3 head_up : instance_index(1) = vec3(0.0, 1.0, 0.0);
 instance uniform vec3 head_fwd : instance_index(2) = vec3(0.0, 0.0, 1.0);
 instance uniform vec3 act : instance_index(3) = vec3(0.0, 0.0, -1.0);   // 視線のずれ（絵の単位）と、口の絵の番号（-1なら表情と同じ）
@@ -94,6 +95,8 @@ void vertex() {
 }
 
 void fragment() {
+	float gl = 1.0;
+	if (gone > 0.0) { gl = gone_left((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz); if (gl < 0.0) discard; }
 	// カメラが大きな敵の中へ入ったとき、すぐ前の面を網目状に抜いて視界を残す（near_cut=0 で無効）
 	float nd = 1.0;
 	if (near_cut > 0.0 || hole_on > 0.01) {
@@ -172,6 +175,7 @@ void fragment() {
 	EMISSION = (kind > 0.3 && kind < 0.7 ? hair_rim : vec3(1.0, 0.85, 0.62)) * r * rim * (kind > 0.7 ? 0.4 : 1.0);   // 髪の縁は設定画どおり金色に光らせる
 	if (kind > 2.6 && kind < 2.8) { ALBEDO = c * 0.7; EMISSION = vec3(0.0); }
 	else if (kind > 2.5) { ALBEDO = c * 0.25; EMISSION = c * glow; }
+	if (gl < 0.10) { ALBEDO = vec3(0.0); EMISSION = gl < 0.05 ? vec3(0.95, 0.78, 1.0) : vec3(0.50, 0.22, 0.85); }
 }
 
 void light() {

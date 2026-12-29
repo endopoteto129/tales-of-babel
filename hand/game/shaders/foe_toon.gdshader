@@ -14,6 +14,7 @@ bool see_cut(vec3 v, mat4 view, mat4 proj, vec2 frag, float on) {
 	vec2 bp = mod(floor(frag), 2.0);
 	return nd < (bp.x == bp.y ? 0.125 : 0.625) + bp.y * 0.25;
 }
+#include "res://shaders/gone.gdshaderinc"
 varying float kind;
 varying vec3 base;
 void vertex() {
@@ -24,6 +25,8 @@ void vertex() {
 }
 void fragment() {
 	if (see_cut(VERTEX, VIEW_MATRIX, PROJECTION_MATRIX, FRAGCOORD.xy, see)) discard;
+	float gl = 1.0;
+	if (gone > 0.0) { gl = gone_left((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz); if (gl < 0.0) discard; }
 	vec3 b = pow(base, vec3(1.75)) * 1.12;
 	float up = 0.5 + 0.5 * normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
 	if (!FRONT_FACING) b *= vec3(0.42, 0.36, 0.52);
@@ -47,6 +50,7 @@ void fragment() {
 		float e = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
 		EMISSION += vec3(0.42, 0.34, 0.62) * smoothstep(0.30, 0.42, e) * 0.30;   // 暗い背景でも形が分かる縁の光
 	}
+	if (gl < 0.10) { ALBEDO = vec3(0.0); EMISSION = gl < 0.05 ? vec3(0.95, 0.78, 1.0) : vec3(0.50, 0.22, 0.85); }   // 消えぎわの光
 	ROUGHNESS = 1.0; SPECULAR = 0.0;
 }
 void light() {

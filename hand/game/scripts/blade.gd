@@ -3,6 +3,7 @@ class_name Blade
 extends RefCounted
 
 const RED := Color(1.0, 0.26, 0.30)
+const CREAM := Color(1.0, 0.95, 0.84)
 const HOT := Color(1.0, 0.56, 0.30)
 
 # 名前のある技なら自分で描いて true を返す(いつもの弧は出さない)
@@ -11,6 +12,10 @@ static func art(r: Ren, s: Dictionary, idx: int, fwd: Vector3) -> bool:
 	if s.n == "" and s.clip in ["sw_a", "sw_b"]:   # いつもの一太刀: 前へふくらむ大きな弧。左右へ振り分ける
 		_sweep(g + fwd * 0.35 + Vector3(0, 1.1, 0), fwd, 1.0 if s.clip == "sw_a" else -1.0, 1.75)
 		return true
+	if r.style == "fist" and s.clip in ["jab", "cross"]:   # 素手: まっすぐ伸びる短い筋
+		_thrust(g + fwd * 0.15 + Vector3(0, 1.22, 0) + rt * (0.14 if s.clip == "cross" else -0.14), fwd, CREAM, 0.0, 0.62); return true
+	if r.style == "fist" and s.clip == "hook":
+		_sweep(g + fwd * 0.2 + Vector3(0, 1.2, 0), fwd, -1.0, 1.15, Color(0.36, 0.52, 0.86)); Fx.dust(g + fwd * 0.3, 0.3); return true
 	match s.n:
 		"虎牙破斬":
 			if idx == 0:   # 斬り上げ: 縦の大きな弧と、昇る火花
@@ -29,14 +34,14 @@ static func art(r: Ren, s: Dictionary, idx: int, fwd: Vector3) -> bool:
 			return true
 	return false
 
-static func _sweep(c: Vector3, fwd: Vector3, side: float, rad: float) -> void:
+static func _sweep(c: Vector3, fwd: Vector3, side: float, rad: float, back_col := RED) -> void:
 	if not (Fx.root and is_instance_valid(Fx.root)): return
 	var cam := Fx.root.get_viewport().get_camera_3d(); if cam == null: return
 	var to := (cam.global_position - c).normalized(); var n := (to * 0.55 + Vector3.UP * 0.55 + fwd.cross(Vector3.UP) * 0.38 * side).normalized()
 	var u := (fwd - n * fwd.dot(n)).normalized(); var x := n.cross(-u) * side; var nn := n * side
 	for k in 2:
 		var b := Basis(x, nn, -u); var back := -to * (0.08 if k == 0 else 0.0)
-		Fx.slash(Transform3D(b, c - u * 0.35 + back), RED if k == 0 else Color(1.0, 0.90, 0.70), rad * (1.1 if k == 0 else 1.0), 2.7, 0.0, 0.62 if k == 0 else 0.36, 0.23 if k == 0 else 0.19)
+		Fx.slash(Transform3D(b, c - u * 0.35 + back), back_col if k == 0 else Color(1.0, 0.90, 0.70), rad * (1.1 if k == 0 else 1.0), 2.7, 0.0, 0.62 if k == 0 else 0.36, 0.23 if k == 0 else 0.19)
 
 # カメラから面が見える向きに立てた、大きな三日月。up=1 で下から上、-1 で上から下
 static func _vertical(c: Vector3, fwd: Vector3, up: float, rad: float) -> void:
@@ -51,15 +56,15 @@ static func _vertical(c: Vector3, fwd: Vector3, up: float, rad: float) -> void:
 		var back := (c - cam.global_position).normalized() * (0.10 if k == 0 else 0.0)
 		Fx.slash(Transform3D(b, c - u * 0.55 + back), RED if k == 0 else Color(1.0, 0.86, 0.62), rad * (1.12 if k == 0 else 0.98), 2.9, 0.0, 1.05 if k == 0 else 0.55, 0.30 if k == 0 else 0.25)
 
-static func _thrust(p: Vector3, d: Vector3, col: Color, wait: float) -> void:   # 突き: 前へ伸びる鋭い筋
-	var mi := MeshInstance3D.new(); mi.mesh = Fx._quad(Vector2(0.34, 3.0)); var m := Toon.fx_mat(col, 9); mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+static func _thrust(p: Vector3, d: Vector3, col: Color, wait: float, k := 1.0) -> void:   # 突き: 前へ伸びる鋭い筋
+	var mi := MeshInstance3D.new(); mi.mesh = Fx._quad(Vector2(0.34, 3.0) * k); var m := Toon.fx_mat(col, 9); mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	Fx._add(mi)
 	if not mi.is_inside_tree(): mi.free(); return
 	var cam := mi.get_viewport().get_camera_3d(); var n := (cam.global_position - p) if cam else Vector3.UP
 	n = (n - d * n.dot(d)).normalized(); mi.global_transform = Transform3D(Basis(d.cross(n), d, n), p + d * 0.4); mi.scale = Vector3(1, 0.2, 1)
 	var tw := mi.create_tween()
 	tw.tween_interval(maxf(0.001, wait)); tw.tween_property(mi, "scale", Vector3.ONE, 0.06)
-	tw.parallel().tween_property(mi, "global_position", p + d * 1.7, 0.09).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(mi, "global_position", p + d * 1.7 * k, 0.09).set_ease(Tween.EASE_OUT)
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 1.0, 0.0, 0.10); tw.tween_callback(mi.queue_free)
 
 # 魔神剣: 地面をはって進む衝撃波。前に立つ刃と、左右へ開く波

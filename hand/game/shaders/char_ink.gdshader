@@ -10,6 +10,7 @@ uniform float hair_tint = 0.0;   // 0より大きいと、髪の線を黒でな�
 varying flat float skin;
 varying flat float hair;
 #include "res://shaders/see_through.gdshaderinc"
+#include "res://shaders/gone.gdshaderinc"
 instance uniform vec3 head_up : instance_index(1) = vec3(0.0, 1.0, 0.0);
 instance uniform vec3 head_fwd : instance_index(2) = vec3(0.0, 0.0, 1.0);
 uniform float face_level = 0.8;   // 上や下から見たとき、顔の丸みで目がつり上がる（たれる）ぶんを戻す割合
@@ -45,6 +46,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (gone > 0.0 && gone_left((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz) < 0.03) discard;
 	// カメラが大きな敵の中へ入ったとき、すぐ前の面を網目状に抜いて視界を残す（near_cut=0 で無効）
 	if (near_cut > 0.0 || hole_on > 0.01) {
 		if (see_density(VERTEX, VIEW_MATRIX, PROJECTION_MATRIX) < 0.75) discard;   // 抜いた所は線も消す（体の裏側の線が網目から黒く見えるため）
