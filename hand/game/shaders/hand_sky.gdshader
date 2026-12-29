@@ -10,6 +10,7 @@ uniform vec3 cloud_red : source_color = vec3(0.62, 0.12, 0.20);
 uniform vec3 sun_dir = vec3(-0.55, 0.12, -0.83);
 uniform float crack_k = 1.0;   // 空のひびの強さ(村の朝は0)
 uniform float red_k = 1.0;     // 雲の赤み
+uniform float below_k = 0.55;  // 地平線の下の明るさ(霧の町は1)
 
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) {
@@ -27,7 +28,7 @@ void sky() {
 	float y = d.y;
 	vec3 col = mix(hor_col, mid_col, smoothstep(0.0, 0.22, y));
 	col = mix(col, top_col, smoothstep(0.18, 0.7, y));
-	if (y < 0.0) col = mix(hor_col * 0.55, vec3(0.10, 0.09, 0.2), smoothstep(0.0, -0.25, y));
+	if (y < 0.0) col = mix(hor_col * below_k, vec3(0.10, 0.09, 0.2), smoothstep(0.0, -0.25, y) * (below_k > 0.9 ? 0.0 : 1.0));
 	// 太陽
 	float sd = dot(d, normalize(sun_dir));
 	col += vec3(1.0, 0.75, 0.45) * smoothstep(0.9975, 0.9985, sd) * 0.8;

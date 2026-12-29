@@ -5,6 +5,15 @@ var st := SurfaceTool.new()
 var xf := Transform3D()          # 今作っている物の置き場所
 var rng := RandomNumberGenerator.new()
 var _n := 0
+var wall_col := Color(0.86, 0.78, 0.64)   # 家の壁の色
+var lit = null                             # 光る面だけを別にまとめる道具(夜や霧の町用)。なければ同じ形に入れる
+
+func glow_box(c: Vector3, s: Vector3, col: Color, rot := Vector3.ZERO) -> void:
+	if lit == null: box(c, s, col, rot); return
+	lit.xf = xf; lit.box(c, s, col, rot)
+
+func done_glow(parent: Node3D) -> void:
+	_flat(parent, st.commit()).disable_fog = false
 
 func _init() -> void:
 	rng.seed = 11
@@ -98,8 +107,8 @@ const STONE := Color(0.56, 0.51, 0.49)
 func window(c: Vector3, face: Vector3, flowers := true, w := 0.78, h := 0.86) -> void:
 	var keep := xf
 	xf = xf * Transform3D(Basis(Vector3.UP, atan2(face.x, face.z)), c)
-	box(Vector3(0, 0, 0.0), Vector3(w, h, 0.05), Color(0.98, 0.82, 0.48))        # 明かりのともる窓
-	box(Vector3(-w * 0.22, h * 0.2, 0.02), Vector3(w * 0.3, h * 0.42, 0.03), Color(1.0, 0.93, 0.72))
+	glow_box(Vector3(0, 0, 0.0), Vector3(w, h, 0.05), Color(0.98, 0.82, 0.48))        # 明かりのともる窓
+	glow_box(Vector3(-w * 0.22, h * 0.2, 0.02), Vector3(w * 0.3, h * 0.42, 0.03), Color(1.0, 0.93, 0.72))
 	for s in [-1, 1]:
 		box(Vector3(s * w * 0.5, 0, 0.04), Vector3(0.09, h + 0.09, 0.12), WOOD)
 		box(Vector3(0, s * h * 0.5, 0.04), Vector3(w + 0.2, 0.09, 0.14), WOOD)
@@ -116,7 +125,7 @@ func window(c: Vector3, face: Vector3, flowers := true, w := 0.78, h := 0.86) ->
 
 func house(pos: Vector3, ry: float, w: float, d: float, h: float, roof: Color, far := false) -> Vector3:
 	at(pos, ry)
-	var wall := Color(0.86, 0.78, 0.64); var hw := w * 0.5; var hd := d * 0.5; var rise := h * 0.78
+	var wall := wall_col; var hw := w * 0.5; var hd := d * 0.5; var rise := h * 0.78
 	box(Vector3(0, h * 0.5, 0), Vector3(w, h, d), wall)
 	# 妻の三角(左右の面)
 	for s in [-1.0, 1.0]:
@@ -179,7 +188,7 @@ func house(pos: Vector3, ry: float, w: float, d: float, h: float, roof: Color, f
 	# 軒下のランプ
 	if not far:
 		beam(Vector3(dx - 0.85, 2.25, hd), Vector3(dx - 0.85, 2.25, hd + 0.36), 0.05, Color(0.2, 0.18, 0.24))
-		box(Vector3(dx - 0.85, 2.05, hd + 0.34), Vector3(0.18, 0.24, 0.18), Color(1.0, 0.84, 0.46))
+		glow_box(Vector3(dx - 0.85, 2.05, hd + 0.34), Vector3(0.18, 0.24, 0.18), Color(1.0, 0.84, 0.46))
 		box(Vector3(dx - 0.85, 2.2, hd + 0.34), Vector3(0.26, 0.06, 0.26), Color(0.2, 0.18, 0.24))
 	return xf * (ch + Vector3(0, rise * 0.62, 0))
 
@@ -608,3 +617,117 @@ func glade(parent: Node3D) -> void:
 	hills(parent, FOREST_FAR, Color(0.42, 0.40, 0.42))
 	shafts(parent, [[Vector3(-9, 0, -12), 1.5], [Vector3(-3, 0, -15), 1.0], [Vector3(8, 0, -13), 1.7], [Vector3(14, 0, -3), 1.2], [Vector3(-14, 0, 1), 1.4], [Vector3(-10, 0, 11), 1.5], [Vector3(6, 0, 14), 1.4]])
 	leaves(parent, Vector3(14, 3, 14)).position.y = 4.5
+
+# ---------- 港: 桟橋、船、街灯、灯台、食卓、掲示板
+func pier(a: Vector3, ln: float, w: float) -> void:   # a から -z へのびる板の桟橋
+	at(a)
+	var c := Color(0.50, 0.40, 0.33)
+	for i in int(ln / 0.42): box(Vector3(rng.randf_range(-0.04, 0.04), -0.06, -0.2 - i * 0.42), Vector3(w + rng.randf_range(-0.1, 0.1), 0.1, 0.37), jit(c, 0.14))
+	for s in [-1.0, 1.0]:
+		box(Vector3(s * w * 0.42, -0.2, -ln * 0.5), Vector3(0.16, 0.18, ln), c.darkened(0.3))
+		for i in int(ln / 3.0) + 1:
+			cyl(Vector3(s * (w * 0.5 + 0.02), -0.5, -0.4 - i * 3.0), 0.14, 0.16, 2.5, c.darkened(0.25), 8); cyl(Vector3(s * (w * 0.5 + 0.02), 0.78, -0.4 - i * 3.0), 0.16, 0.16, 0.06, c.lightened(0.15), 8)
+
+func boat(pos: Vector3, ry: float, col: Color, sail := true) -> void:   # 小さな漁船
+	at(pos, ry); var wd := Color(0.44, 0.30, 0.22); var N := 9
+	var pt := func(i: int, s: float, y: float) -> Vector3:   # 舷側の形。前と後ろがすぼまる
+		var t := float(i) / N * 2.0 - 1.0; var bw := 1.05 * pow(maxf(0.0, 1.0 - pow(absf(t), 2.6)), 0.6)
+		return Vector3(s * bw * (0.62 + 0.38 * y), -0.35 + y * (0.95 + 0.38 * t * t), t * 2.6)
+	for i in N:
+		for s in [-1.0, 1.0]:
+			for q in [[0.0, 0.55, wd.darkened(0.2)], [0.55, 0.85, col], [0.85, 1.0, Color(0.92, 0.88, 0.80)]]:
+				var v := [xf * pt.call(i, s, q[0]), xf * pt.call(i + 1, s, q[0]), xf * pt.call(i + 1, s, q[1]), xf * pt.call(i, s, q[1])]
+				var n: Vector3 = xf.basis * Vector3(s, 0.1, 0)
+				quad(v[0], v[1], v[2], v[3], n.normalized(), q[2])
+				var iw: Vector3 = n.normalized() * -0.06; quad(v[0] + iw, v[1] + iw, v[2] + iw, v[3] + iw, -n.normalized(), wd)
+		quad(xf * pt.call(i, -1.0, 0.45), xf * pt.call(i, 1.0, 0.45), xf * pt.call(i + 1, 1.0, 0.45), xf * pt.call(i + 1, -1.0, 0.45), Vector3.UP, jit(Color(0.56, 0.42, 0.32), 0.08))
+	for z in [-1.0, 0.9]: box(Vector3(0, 0.36, z), Vector3(1.75, 0.09, 0.34), Color(0.62, 0.46, 0.33))
+	if sail:   # 帆はたたんである
+		cyl(Vector3(0, 2.2, -0.35), 0.05, 0.09, 4.0, wd, 8); cyl(Vector3(0, 1.25, 0.75), 0.05, 0.05, 2.5, wd, 6, Vector3(PI * 0.5, 0, 0))
+		for i in 6: blob(Vector3(0, 1.42 + (i % 2) * 0.05, -0.2 + i * 0.38), Vector3(0.15, 0.17, 0.42), Color(0.66, 0.62, 0.58), Color(0.94, 0.90, 0.82), 6)
+		for z in [-2.4, 2.4]: beam(Vector3(0, 4.1, -0.35), Vector3(0, 0.85, z), 0.025, Color(0.30, 0.26, 0.28))
+
+func lamp(pos: Vector3, ry := 0.0) -> Vector3:   # 街灯
+	at(pos, ry); var ir := Color(0.17, 0.18, 0.26)
+	cyl(Vector3(0, 0.15, 0), 0.13, 0.2, 0.3, ir, 8); cyl(Vector3(0, 1.6, 0), 0.05, 0.07, 2.9, ir, 8)
+	beam(Vector3(0, 2.95, 0), Vector3(0.55, 3.15, 0), 0.06, ir); beam(Vector3(0, 2.6, 0), Vector3(0.4, 3.08, 0), 0.04, ir)
+	glow_box(Vector3(0.55, 2.82, 0), Vector3(0.24, 0.34, 0.24), Color(1.0, 0.86, 0.52))
+	for sx in [-0.13, 0.13]:
+		for sz in [-0.13, 0.13]: box(Vector3(0.55 + sx, 2.82, sz), Vector3(0.035, 0.38, 0.035), ir)
+	cyl(Vector3(0.55, 3.08, 0), 0.03, 0.24, 0.16, ir, 8); box(Vector3(0.55, 2.62, 0), Vector3(0.3, 0.05, 0.3), ir)
+	return xf * Vector3(0.55, 2.8, 0)
+
+func lighthouse(pos: Vector3, s: float) -> void:   # 灯りの消えた灯台
+	at(pos, 0.4, s); var w := Color(0.80, 0.80, 0.82); var bl := Color(0.24, 0.32, 0.50)
+	for i in 6: cyl(Vector3(0, 0.9 + i * 1.8, 0), 1.55 - (i + 1) * 0.12, 1.55 - i * 0.12, 1.8, w if i % 2 == 0 else bl, 18)
+	cyl(Vector3(0, 10.95, 0), 1.35, 1.0, 0.35, w, 18); cyl(Vector3(0, 11.2, 0), 1.4, 1.4, 0.14, bl.darkened(0.3), 18)
+	for i in 12: beam(Vector3(cos(i * TAU / 12) * 1.3, 11.2, sin(i * TAU / 12) * 1.3), Vector3(cos(i * TAU / 12) * 1.3, 11.9, sin(i * TAU / 12) * 1.3), 0.05, bl.darkened(0.4))
+	cyl(Vector3(0, 11.9, 0), 1.34, 1.34, 0.05, bl.darkened(0.4), 18)
+	cyl(Vector3(0, 12.0, 0), 0.72, 0.72, 1.5, Color(0.13, 0.15, 0.24), 10)
+	for i in 8: beam(Vector3(cos(i * TAU / 8) * 0.76, 11.2, sin(i * TAU / 8) * 0.76), Vector3(cos(i * TAU / 8) * 0.76, 12.8, sin(i * TAU / 8) * 0.76), 0.07, bl)
+	cyl(Vector3(0, 13.25, 0), 0.05, 1.05, 0.95, Color(0.46, 0.18, 0.20), 16); blob(Vector3(0, 13.85, 0), Vector3.ONE * 0.16, bl, w, 7, 0.0)
+	for y in [2.6, 5.4, 8.2]: box(Vector3(0, y, 1.45 - y * 0.066), Vector3(0.36, 0.6, 0.16), Color(0.14, 0.15, 0.24))
+	box(Vector3(0, 0.95, 1.52), Vector3(0.8, 1.7, 0.16), Color(0.36, 0.24, 0.20))
+
+func board(pos: Vector3, ry: float) -> void:   # 尋ね人の張り紙でいっぱいの掲示板
+	at(pos, ry)
+	for s in [-1.0, 1.0]: box(Vector3(s * 1.05, 0.95, 0), Vector3(0.14, 1.9, 0.14), WOOD)
+	box(Vector3(0, 1.25, 0), Vector3(2.0, 1.15, 0.08), Color(0.56, 0.42, 0.30)); box(Vector3(0, 1.98, 0.04), Vector3(2.5, 0.1, 0.5), Color(0.30, 0.34, 0.46), Vector3(0.25, 0, 0))
+	for i in 15:
+		var c := Vector3(-0.8 + (i % 5) * 0.4 + rng.randf_range(-0.05, 0.05), 0.92 + (i / 5) * 0.34 + rng.randf_range(-0.04, 0.04), 0.05 + (i % 3) * 0.006); var rz := rng.randf_range(-0.14, 0.14)
+		box(c, Vector3(0.28, 0.33, 0.012), jit(Color(0.92, 0.87, 0.74), 0.08), Vector3(0, 0, rz))
+		box(c + Vector3(0, 0.05, 0.008), Vector3(0.13, 0.13, 0.006), Color(0.42, 0.36, 0.40), Vector3(0, 0, rz)); box(c + Vector3(0, -0.09, 0.008), Vector3(0.2, 0.02, 0.006), Color(0.42, 0.36, 0.40), Vector3(0, 0, rz))
+
+func table_set(pos: Vector3, ry: float) -> void:   # 食べかけの食卓。椅子が一つ倒れている
+	at(pos, ry); var c := Color(0.55, 0.38, 0.26)
+	box(Vector3(0, 0.74, 0), Vector3(1.7, 0.08, 0.95), c)
+	for sx in [-0.72, 0.72]:
+		for sz in [-0.36, 0.36]: box(Vector3(sx, 0.36, sz), Vector3(0.09, 0.72, 0.09), c.darkened(0.2))
+	box(Vector3(0, 0.785, 0), Vector3(0.5, 0.015, 1.1), Color(0.78, 0.30, 0.28))
+	for q in [[-0.5, 0.22], [0.5, 0.2], [0.45, -0.24]]:
+		cyl(Vector3(q[0], 0.82, q[1]), 0.15, 0.09, 0.09, Color(0.92, 0.89, 0.82), 12); cyl(Vector3(q[0], 0.862, q[1]), 0.125, 0.125, 0.012, Color(0.86, 0.52, 0.22), 12)
+		box(Vector3(q[0] + 0.22, 0.79, q[1]), Vector3(0.03, 0.02, 0.2), Color(0.7, 0.7, 0.76))
+	blob(Vector3(-0.1, 0.86, -0.15), Vector3(0.2, 0.09, 0.11), Color(0.62, 0.38, 0.18), Color(0.88, 0.62, 0.32), 7)
+	cyl(Vector3(-0.55, 0.84, -0.2), 0.06, 0.06, 0.12, Color(0.4, 0.5, 0.62), 10, Vector3(0, 0.4, PI * 0.5))   # 倒れたコップ
+	var chair := func(t: Transform3D) -> void:
+		var keep := xf; xf = xf * t
+		box(Vector3(0, 0.44, 0), Vector3(0.44, 0.06, 0.44), c.lightened(0.08)); box(Vector3(0, 0.76, 0.2), Vector3(0.44, 0.5, 0.05), c.lightened(0.05))
+		for sx in [-0.18, 0.18]:
+			for sz in [-0.18, 0.18]: box(Vector3(sx, 0.22, sz), Vector3(0.05, 0.44, 0.05), c.darkened(0.15))
+		xf = keep
+	chair.call(Transform3D(Basis(), Vector3(0.45, 0, 0.8))); chair.call(Transform3D(Basis(Vector3.UP, PI), Vector3(0.4, 0, -0.8)))
+	chair.call(Transform3D(Basis(Vector3.RIGHT, PI * 0.5) , Vector3(-0.55, 0.25, 0.75)))
+
+func bollard(pos: Vector3) -> void:   # 船をつなぐ杭と、巻いた縄
+	at(pos, rng.randf() * TAU)
+	cyl(Vector3(0, 0.25, 0), 0.15, 0.19, 0.5, Color(0.22, 0.23, 0.32), 10); cyl(Vector3(0, 0.53, 0), 0.22, 0.2, 0.1, Color(0.27, 0.28, 0.38), 10)
+	for i in 3: cyl(Vector3(0.5, 0.05 + i * 0.07, 0.1), 0.24 - i * 0.02, 0.26 - i * 0.02, 0.07, jit(Color(0.70, 0.58, 0.40), 0.1), 12)
+
+func net(pos: Vector3, ry: float) -> void:   # 干した漁網と浮き
+	at(pos, ry)
+	for s in [-1.3, 1.3]: beam(Vector3(s, 0, 0), Vector3(s, 1.8, 0), 0.09, WOOD)
+	beam(Vector3(-1.4, 1.75, 0), Vector3(1.4, 1.75, 0), 0.08, WOOD)
+	var nc := Color(0.36, 0.52, 0.50); var pt := func(x: float, y: float) -> Vector3:   # たるんだ網の面
+		return Vector3(x * (1.25 - 0.12 * y), 1.72 - y * (1.45 - 0.35 * x * x), 0.05 + y * 0.22)
+	for i in 13:   # 斜めの目
+		for j in 7:
+			var x := -1.0 + i / 6.0; var y := j / 7.0
+			if i < 12: beam(pt.call(x, y), pt.call(x + 1.0 / 6.0, y + 1.0 / 7.0), 0.022, nc)
+			if i > 0: beam(pt.call(x, y), pt.call(x - 1.0 / 6.0, y + 1.0 / 7.0), 0.022, nc)
+	for i in 12: beam(pt.call(-1.0 + i / 6.0, 1.0), pt.call(-1.0 + (i + 1) / 6.0, 1.0), 0.05, Color(0.72, 0.62, 0.44))
+	for i in 4: blob(pt.call(-0.85 + i * 0.57, 1.0), Vector3(0.12, 0.09, 0.09), Color(0.6, 0.3, 0.2), Color(0.95, 0.58, 0.28), 7, 0.0)
+
+# 流れる霧のかたまり
+static func mist(parent: Node3D, area: Vector3, col: Color, n := 16) -> void:
+	var p := CPUParticles3D.new(); p.amount = n; p.lifetime = 16.0; p.preprocess = 16.0
+	var q := QuadMesh.new(); q.size = Vector2(9, 3.2); p.mesh = q
+	var g := GradientTexture2D.new(); g.fill = GradientTexture2D.FILL_RADIAL; g.fill_from = Vector2(0.5, 0.5); g.fill_to = Vector2(0.5, 0.0); g.width = 64; g.height = 64
+	var gr := Gradient.new(); gr.set_color(0, Color(1, 1, 1, 1)); gr.set_color(1, Color(1, 1, 1, 0)); g.gradient = gr
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_texture = g; m.albedo_color = col; m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.disable_fog = true
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA; m.distance_fade_min_distance = 2.5; m.distance_fade_max_distance = 9.0
+	p.material_override = m
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; p.emission_box_extents = area
+	p.direction = Vector3(1, 0, 0.1); p.spread = 10.0; p.gravity = Vector3.ZERO; p.initial_velocity_min = 0.25; p.initial_velocity_max = 0.6; p.scale_amount_min = 0.7; p.scale_amount_max = 1.5
+	var f := Gradient.new(); f.set_color(0, Color(1, 1, 1, 0)); f.set_color(1, Color(1, 1, 1, 0)); f.add_point(0.3, Color(1, 1, 1, 1)); f.add_point(0.7, Color(1, 1, 1, 1)); p.color_ramp = f
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(p); p.position.y = area.y

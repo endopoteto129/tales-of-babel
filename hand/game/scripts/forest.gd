@@ -84,16 +84,20 @@ func _village() -> void:
 	for i in 24: sh.append([Vector3(px(59.0 - i * 5.4) + [-2.5, 2.8, -4.2, 4.0][i % 4], 0, 59.0 - i * 5.4), rng.randf_range(0.8, 1.6)])
 	Kit.shafts(self, sh)
 
+func _pal(id: String, nm: String) -> Pal:
+	var p := Pal.new(); add_child(p)
+	p.hum = Humanoid.new(); p.add_child(p.hum); p.hum.setup(id)
+	for w in [p.hum.weapon, p.hum.weapon_l]:
+		if w: w.visible = false
+	p.add_child(Label3D.new())   # 村の人と同じ並び(最後の子が名札。会話中は隠れる)
+	npcs.append({"d": {"id": id, "name": nm, "scale": 1.0, "follow": true}, "b": p})
+	return p
+
 func _cast() -> void:
 	var z := Z0 if part == 0 else ZF - 1.0
 	player.position = Vector3(px(z), 0, z); player.rotation.y = 0.0
-	raiga = Pal.new(); add_child(raiga)
-	raiga.hum = Humanoid.new(); raiga.add_child(raiga.hum); raiga.hum.setup("raiga")
-	for w in [raiga.hum.weapon, raiga.hum.weapon_l]:
-		if w: w.visible = false
-	raiga.add_child(Label3D.new())   # 村の人と同じ並び(最後の子が名札。会話中は隠れる)
+	raiga = _pal("raiga", "ライガ")
 	raiga.position = Vector3(px(z) + 1.3, 0, z - 0.6)
-	npcs.append({"d": {"id": "raiga", "name": "ライガ", "scale": 1.0, "follow": true}, "b": raiga})
 	preload("res://scripts/village_kit.gd").leaves(player, Vector3(9, 2.5, 9), 34).position = Vector3(0, 4.0, -4.0)
 	# [道のり z, 立ち止まるか, 台詞, 終わったら]
 	if part == 0:
@@ -130,13 +134,16 @@ const SPOTS := [
 	{"id": "stone", "z": 14.0, "dx": -3.9, "lines": [["レン", "手の形の石碑だ。「手を取る者に、道はひらく。手を拒む者は」……"], ["ライガ", "続きは？"], ["レン", "欠けてる。削られた、みたいに見える"]]},
 	{"id": "log", "z": -32.0, "dx": -3.8, "lines": [["レン", "大きな爪あと……。倒れた木が、まだ新しい"], ["ライガ", "獣じゃねえな。こいつは、もっとでかい"]]},
 ]
+func _spots() -> Array:
+	return SPOTS
+
 var _spot = null
 
 func _nearest():
 	if not _walk.is_empty(): return null
-	for s in SPOTS:
+	for s in _spots():
 		if talked.has(s.id): continue
-		var p := Vector3(px(s.z) + s.dx, 0, s.z)
+		var p := _spot_pos(s)
 		if p.distance_to(player.position) < 2.5:
 			_spot = s; return {"b": self_at(p), "d": {"scale": 0.8, "id": s.id, "spot": true}}
 	return null
@@ -154,7 +161,7 @@ func _start_talk(n) -> void:
 	player.look_target = _pt
 
 func _spot_pos(s: Dictionary) -> Vector3:
-	return Vector3(px(s.z) + s.dx, 0, s.z)
+	return s.p if s.has("p") else Vector3(px(s.z) + s.dx, 0, s.z)
 
 func _process(delta: float) -> void:
 	super._process(delta)
@@ -167,14 +174,16 @@ func _process(delta: float) -> void:
 	if _marks.size() > 0 and player.position.z <= _marks[0][0] and _walk.is_empty():
 		var m: Array = _marks.pop_front()
 		if m[1]:   # 立ち止まって話す
-			_walk = []; _with = npcs[0]
-			var ahead := player.position + Vector3(1.25, 0, -0.35)
-			raiga.position = ahead if raiga.position.distance_to(player.position) > 2.4 or raiga.position.distance_to(player.position) < 0.9 else raiga.position
-			var to := raiga.position - player.position
-			player.rotation.y = atan2(-to.x, -to.z); raiga.rotation.y = atan2(to.x, to.z)
+			_walk = []; _with = npcs[0]; _line_up()
 			talk(m[2], m[3])
 		else:
 			_walk = m[2].duplicate(); _walk_show()
+
+func _line_up() -> void:   # 立ち止まって話す時の立ち位置
+	var d := raiga.position.distance_to(player.position)
+	if d > 2.4 or d < 0.9: raiga.position = player.position + Vector3(1.25, 0, -0.35)
+	var to := raiga.position - player.position
+	player.rotation.y = atan2(-to.x, -to.z); raiga.rotation.y = atan2(to.x, to.z)
 
 # 歩きながらの会話: 止まらず、台詞は自動で送る
 func _walk_show() -> void:
@@ -183,8 +192,12 @@ func _walk_show() -> void:
 	_name_l.text = l[0]; _text_l.text = l[1]; _text_l.visible_ratio = 0.0; Se.play("text", -16.0)
 	_walk_t = 1.2 + 0.075 * String(l[1]).length()
 	create_tween().tween_property(_text_l, "visible_ratio", 1.0, 0.02 * String(l[1]).length())
-	player.speaking = 1.0 if l[0] == "レン" else 0.0; raiga.hum.speaking = 1.0 - player.speaking
-	player.look_target = raiga.hum; raiga.hum.look_target = player
+	player.speaking = 1.0 if l[0] == "レン" else 0.0
+	if l[0] == "レン": player.look_target = raiga.hum
+	for n in npcs:   # 話している人を、ほかの人が見る
+		var h: Humanoid = n.b.hum
+		h.speaking = 1.0 if n.d.name == l[0] else 0.0; h.look_target = player
+		if n.d.name == l[0]: player.look_target = h
 
 func _walk_tick(delta: float) -> void:
 	_walk_t -= delta
@@ -192,7 +205,8 @@ func _walk_tick(delta: float) -> void:
 	if _walk_t > 0.0: return
 	_walk.pop_front()
 	if _walk.is_empty():
-		_dlg.visible = false; player.look_target = null; raiga.hum.look_target = null
+		_dlg.visible = false; player.look_target = null
+		for n in npcs: n.b.hum.look_target = null
 	else: _walk_show()
 
 func _follow(delta: float) -> void:   # ライガは少し前の右を歩く。レンが止まると止まる
@@ -214,7 +228,7 @@ func _limit(p: Vector3) -> Vector3:
 
 func _auto_dir() -> Vector3:   # テスト用：調べる場所に寄りながら進む
 	if _walk.is_empty():
-		for s in SPOTS:
+		for s in _spots():
 			if not talked.has(s.id) and absf(player.position.z - float(s.z)) < 2.5: return (_spot_pos(s) - player.position).normalized()
 	var z := player.position.z - 1.5
 	return (Vector3(px(z), 0, z) - player.position).normalized()
