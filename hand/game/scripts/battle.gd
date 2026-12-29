@@ -34,6 +34,7 @@ var cam_pitch := -0.17
 var cam_dist := 3.7
 const CAM_SIDE := 0.46      # 敵とレンが一直線に重ならないよう、少し斜め後ろから写す(ラジアン)
 var _side := 1.0
+var _lift := 0.0
 var _cam_extra := 0.0
 var lock: Foe = null
 var foes: Array = []
@@ -397,14 +398,23 @@ func _process(delta: float) -> void:
 		cam_yaw -= look.x * delta * 2.6
 		cam_pitch = clampf(cam_pitch - look.y * delta * 1.8, -0.9, 0.2)   # 右スティック前でカメラが上を向く
 	var pivot := ren.global_position + Vector3(0, 1.3, 0)
-	var dir := Vector3(sin(cam_yaw) * cos(cam_pitch), -sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch))
+	# 敵がカメラとレンの間に入ったら、少し上から見下ろして引く(向きは変えない)
+	var back := Vector3(sin(cam_yaw), 0, cos(cam_yaw)); var hide := 0.0
+	for f in alive_foes():
+		var o: Vector3 = f.global_position - ren.global_position; o.y = 0
+		var near := o.dot(back)
+		if near > 0.2 and near < cam_dist + 1.5:
+			hide = maxf(hide, 1.0 - clampf(((o - back * near).length() - 0.7 * maxf(f.size, 1.0)) / 1.1, 0.0, 1.0))
+	_lift = lerpf(_lift, hide, minf(1.0, delta * (4.0 if hide > _lift else 1.4)))
+	var pit := clampf(cam_pitch - 0.36 * _lift, minf(cam_pitch, -0.75), 0.2)
+	var dir := Vector3(sin(cam_yaw) * cos(pit), -sin(pit), cos(cam_yaw) * cos(pit))
 	# 敵が遠い・大きいほど少し引く(バベルで良かった 1.1〜2.6m)
 	var ex := 0.0
 	var tf = lock if lock and is_instance_valid(lock) else target_for(ren)
 	if tf:
 		ex = clampf(0.28 * (ren.global_position.distance_to(tf.global_position) - 2.0), 0.0, 2.0) + clampf((tf.size - 1.0) * 1.5, 0.0, 3.2)
 	_cam_extra = lerpf(_cam_extra, ex, minf(1.0, delta * 2.0))
-	var want_pos := pivot + dir * (cam_dist + _cam_extra)
+	var want_pos := pivot + dir * (cam_dist + _cam_extra + 1.1 * _lift)
 	want_pos.y = maxf(want_pos.y, 0.4)
 	# 柱の輪より外に出そうなら、内側に寄せて上から見下ろす
 	var hz := Vector2(want_pos.x, want_pos.z)
@@ -415,7 +425,7 @@ func _process(delta: float) -> void:
 	cam.global_position = cam.global_position.lerp(want_pos, minf(1.0, delta * 10.0)) if _t > 0.2 else want_pos
 	var aim := pivot
 	if lock and is_instance_valid(lock): aim = pivot + ((lock.center() - pivot) * 0.38).limit_length(1.5)   # 遠い敵を狙っていても、レンが画面の外へ出ない
-	cam.look_at(aim)
+	cam.look_at(aim - Vector3(0, 0.75 * _lift, 0))   # 見下ろす時は、レンを画面のまん中寄りに置く
 	if not ev_cam.is_empty():
 		cam.global_position = ev_cam[0]; cam.look_at(ev_cam[1])
 	cam.rotate_object_local(Vector3.FORWARD, HitFeel.roll)
@@ -568,6 +578,8 @@ func _stop(r: Ren, list: Array, stops: Array) -> void:
 	chat.say("stop_" + names[0])
 
 var _rep_t := -9.0
+var _chain := 0
+var _chain_t := -9.0
 func _deal(r: Ren, f: Foe, s: Dictionary, act: bool, dir: Vector3) -> void:
 	var p := Styles.passive(r.style)
 	var v: float = s.dmg * (p.mag if s.get("mag", false) else p.phys) * randf_range(0.92, 1.08)
@@ -584,7 +596,13 @@ func _deal(r: Ren, f: Foe, s: Dictionary, act: bool, dir: Vector3) -> void:
 	Fx.sparks(f.center(), s.get("col", Color(1, 0.9, 0.6)), 8)
 	HitFeel.hit("heavy" if s.get("big", false) or got > 60 else "light", [f, r.body])
 	var hv := "_heavy" if s.get("big", false) or got > 60 else ""
-	Se.play("explode" if s.get("mag", false) and hv != "" else ("hit_slash" if "sword" in Styles.parts(r.style) else "hit_punch") + hv, -3.0)
+	_chain = _chain + 1 if _t - _chain_t < 1.3 else 0
+	_chain_t = _t
+	var top := 1.0 + 0.028 * mini(_chain, 9)   # 続けて当てるほど、音が少しずつ高くなる
+	Se.play("explode" if s.get("mag", false) and hv != "" else ("hit_slash" if "sword" in Styles.parts(r.style) else "hit_punch") + hv, -3.0, top if hv == "" else 1.0, 0.02)
+	Fx.burst(f.center(), Color(1.0, 0.96, 0.84), 0.55 if hv == "" else 1.0, 0.12)
+	if hv != "":
+		Se.play("impact_big", -10.0, 1.15); Fx.streak(f.center(), s.get("col", Color(1, 0.9, 0.6)), dir)
 	r.add_ovl(0.006)
 	if s.has("heal"):
 		r.heal(s.heal)

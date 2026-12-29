@@ -15,6 +15,10 @@ var myst_lbl: Label
 var chips: HBoxContainer
 var ehp: Control
 var ehp_bar: ColorRect
+var ehp_lag: ColorRect
+var _lag_of: Node3D
+var _lag_wait := 0.0
+var _lag_seen := 0.0
 var ehp_name: Label
 var arte_box: Control
 var arte_lbl: Label
@@ -58,6 +62,8 @@ func setup(b: Node) -> void:
 	ehp = _panel(Vector2(-348, 22), Vector2(320, 52), Control.PRESET_TOP_RIGHT)
 	ehp_name = _label("", 18, Color.WHITE); ehp_name.position = Vector2(14, 4); ehp.add_child(ehp_name)
 	ehp_bar = _bar(ehp, Vector2(14, 34), 288, 7, Color(0.88, 0.28, 0.36))
+	ehp_lag = ColorRect.new(); ehp_lag.color = Color(1.0, 0.90, 0.72); ehp_lag.size = Vector2(0, 7)   # 今減った分が白く残って、遅れて縮む
+	ehp_bar.get_parent().add_child(ehp_lag); ehp_bar.get_parent().move_child(ehp_lag, 0)
 	# 中央上：技名
 	arte_box = Control.new()
 	arte_box.set_anchors_preset(Control.PRESET_CENTER_TOP); arte_box.position = Vector2(-210, 22)
@@ -219,7 +225,13 @@ func tick(delta: float) -> void:
 	if tg:
 		var f := tg as Foe
 		ehp_name.text = f.d.name + ("　バリア" if f.barrier else "")
-		ehp_bar.size.x = 288.0 * f.hp / f.max_hp
+		var w := 288.0 * f.hp / f.max_hp
+		if _lag_of != f: _lag_of = f; ehp_lag.size.x = w; _lag_seen = w
+		if w < _lag_seen - 0.5: _lag_wait = 0.45
+		_lag_seen = w; ehp_bar.size.x = w
+		var dt := get_process_delta_time(); _lag_wait -= dt
+		if _lag_wait <= 0.0: ehp_lag.size.x = move_toward(ehp_lag.size.x, w, 220.0 * dt)
+		ehp_lag.size.x = maxf(ehp_lag.size.x, w)
 		if battle.lock == f:
 			var p: Vector2 = battle.cam.unproject_position(f.center() + Vector3(0, f.size * 1.3, 0))
 			reticle.visible = not battle.cam.is_position_behind(f.center())
