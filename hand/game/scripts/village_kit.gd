@@ -428,7 +428,10 @@ func arch(pos: Vector3, ry: float, w: float, h: float, whole: bool) -> void:
 		var a := PI - PI * (i + 0.5) / n
 		box(Vector3(cos(a) * w * 0.5, h + sin(a) * w * 0.5, 0), Vector3(1.05, PI * w * 0.5 / n * 1.12, 1.3), jit(c.lightened(0.04), 0.09), Vector3(0, 0, a))
 
-func ruins(parent: Node3D) -> void:
+func ruins(parent: Node3D, fort := false) -> void:
+	if fort:   # 1章の旧砦: 森から見えた塔と城壁を、中庭の奥にも置く
+		tower(Vector3(-12.0, 0, -28.5), 3.4, 15.0); tower(Vector3(17.0, 0, -26.0), 2.4, 9.0)
+		rampart(Vector3(-15.5, 0, -27.5), Vector3(-27.0, 0, -17.0), 5.4); rampart(Vector3(-8.4, 0, -29.0), Vector3(3.0, 0, -30.0), 4.4)
 	for i in 12:
 		var a := TAU * (i + 0.5) / 12.0; var pos := Vector3(cos(a) * 19.0, 0, sin(a) * 19.0)
 		var stand := i % 3 != 0; var h := rng.randf_range(4.6, 7.2) if stand else rng.randf_range(1.6, 2.8)
@@ -483,3 +486,125 @@ func _scatter(parent: Node3D, mesh: Mesh, mat: Material, n: int, r0: float, r1: 
 		mm.set_instance_transform(i, ts[i])
 		if cols.size() > 0: mm.set_instance_color(i, cols[(i / 6) % cols.size()])
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(mi)
+
+# ---------- 森: 背の高い木、倒木、石碑、シダ
+func wood(pos: Vector3, s: float, tone := 0.0, low := false) -> void:   # 幹が見える高い木。low = 奥の簡単な木
+	at(pos, rng.randf() * TAU, s)
+	var bark := Color(0.34, 0.25, 0.22); var h := rng.randf_range(4.4, 5.6)
+	cyl(Vector3(0, h * 0.5, 0), 0.2, 0.36, h, jit(bark, 0.1), 6 if low else 9)
+	var lo := Color(0.12, 0.25, 0.20).lerp(Color(0.36, 0.28, 0.13), tone); var hi := Color(0.40, 0.55, 0.24).lerp(Color(0.86, 0.62, 0.24), tone)
+	if low:
+		blob(Vector3(0, h + 0.4, 0), Vector3(1.9, 1.5, 1.9), lo, hi.lerp(lo, 0.35), 7); return
+	for i in 4:   # 根
+		var a := i * TAU / 4.0 + 0.4
+		beam(Vector3(cos(a) * 0.18, 0.5, sin(a) * 0.18), Vector3(cos(a) * 0.75, -0.05, sin(a) * 0.75), 0.17, bark.darkened(0.1))
+	for i in 3: beam(Vector3(0, h * 0.72, 0), Vector3(cos(i * 2.1) * 1.3, h + 0.1, sin(i * 2.1) * 1.3), 0.13, bark)
+	for i in 5:
+		var a := i * TAU / 5.0
+		blob(Vector3(cos(a) * 1.3, h + 0.1 + (i % 2) * 0.55, sin(a) * 1.3), Vector3(1.25, 0.85, 1.25), lo, hi, 8)
+	blob(Vector3(0, h + 1.3, 0), Vector3(1.6, 1.15, 1.6), lo, hi, 9)
+
+func fern(pos: Vector3, s: float) -> void:
+	at(pos, rng.randf() * TAU, s)
+	for i in 7:
+		var a := i * TAU / 7.0; var d := Vector3(cos(a), 0, sin(a)); var w := Vector3(-d.z, 0, d.x) * 0.1
+		var m := d * 0.38 + Vector3(0, 0.42, 0); var e := d * 0.85 + Vector3(0, 0.2, 0); var c := jit(Color(0.33, 0.48, 0.22), 0.12)
+		for q in [1.0, -1.0]:
+			var v := [xf * Vector3(0, 0.02, 0), xf * (w * q + m), xf * e, xf * m]; var cc := c if q > 0 else c.darkened(0.16)
+			for t in ([[0, 1, 3], [3, 1, 2]] if q < 0 else [[0, 3, 1], [3, 2, 1]]):   # 表と裏
+				_tri(v[t[0]], v[t[1]], v[t[2]], Vector3.UP, Vector3.UP, Vector3.UP, cc); _tri(v[t[0]], v[t[2]], v[t[1]], Vector3.UP, Vector3.UP, Vector3.UP, cc)
+
+func log_tree(pos: Vector3, ry: float, ln: float) -> void:   # 苔むした倒木
+	at(pos, ry)
+	cyl(Vector3(0, 0.32, 0), 0.3, 0.38, ln, Color(0.38, 0.28, 0.23), 10, Vector3(0, 0, PI * 0.5))
+	for s in [-1.0, 1.0]: cyl(Vector3(s * (ln * 0.5 + 0.01), 0.32, 0), 0.25, 0.25, 0.02, Color(0.72, 0.56, 0.38), 10, Vector3(0, 0, PI * 0.5))
+	for i in int(ln * 1.6): blob(Vector3(-ln * 0.45 + i * 0.6, 0.6, rng.randf_range(-0.1, 0.1)), Vector3(0.42, 0.13, 0.3), Color(0.22, 0.36, 0.18), Color(0.50, 0.60, 0.26), 6)
+
+func monument(pos: Vector3, ry: float) -> void:   # 手の形を彫った古い石碑
+	at(pos, ry); var c := Color(0.56, 0.53, 0.56)
+	box(Vector3(0, 0.14, 0), Vector3(1.5, 0.28, 0.9), jit(c.darkened(0.2)))
+	box(Vector3(0, 1.0, 0), Vector3(1.0, 1.5, 0.34), c); cyl(Vector3(0, 1.75, 0), 0.5, 0.5, 0.34, c, 14, Vector3(PI * 0.5, 0, 0))
+	var g := Color(0.93, 0.76, 0.40)
+	box(Vector3(0, 1.36, 0.18), Vector3(0.26, 0.28, 0.03), g)
+	for i in 4: box(Vector3(-0.1 + i * 0.066, 1.6 + (0.03 if i in [1, 2] else 0.0), 0.18), Vector3(0.048, 0.24, 0.03), g)
+	box(Vector3(0.18, 1.42, 0.18), Vector3(0.05, 0.2, 0.03), g, Vector3(0, 0, -0.6))
+	for i in 3: box(Vector3(0, 0.98 - i * 0.15, 0.175), Vector3(0.62 - i * 0.12, 0.035, 0.02), c.darkened(0.4))
+	blob(Vector3(-0.42, 0.4, 0.2), Vector3(0.36, 0.24, 0.2), Color(0.20, 0.34, 0.18), Color(0.46, 0.58, 0.26), 6)
+	blob(Vector3(0.3, 2.2, 0), Vector3(0.36, 0.1, 0.22), Color(0.20, 0.34, 0.18), Color(0.46, 0.58, 0.26), 6)
+
+func rampart(a: Vector3, b: Vector3, h: float, th := 1.8) -> void:   # 砦の城壁(凸凹のある石積み)
+	var ln := a.distance_to(b); at(a.lerp(b, 0.5), atan2(-(b - a).z, (b - a).x)); var c := Color(0.47, 0.42, 0.46)
+	box(Vector3(0, h * 0.5, 0), Vector3(ln, h, th), c.darkened(0.12)); box(Vector3(0, h - 0.2, 0), Vector3(ln + 0.1, 0.3, th + 0.4), c)
+	for i in int(ln / 1.5): 
+		if rng.randf() < 0.82: box(Vector3(-ln * 0.5 + 0.75 + i * 1.5, h + 0.4, 0), Vector3(0.85, 0.9, th), jit(c, 0.08))
+	for i in int(ln * h * 0.32):   # 浮いた石
+		for q in [1.0, -1.0]: box(Vector3(rng.randf_range(-0.48, 0.48) * ln, rng.randf_range(0.3, h - 0.6), q * th * 0.5), Vector3(rng.randf_range(0.6, 1.2), 0.42, 0.12), jit(c.lightened(0.06), 0.12))
+	for i in int(ln / 2.4): blob(Vector3(rng.randf_range(-0.48, 0.48) * ln, h - rng.randf_range(0.2, 1.4), th * 0.5 + 0.08), Vector3(0.75, rng.randf_range(0.5, 1.1), 0.08), Color(0.17, 0.28, 0.18), Color(0.38, 0.46, 0.22), 6)
+
+func tower(pos: Vector3, r: float, h: float) -> void:   # 砦の塔。片側が崩れている
+	at(pos, rng.randf() * TAU); var c := Color(0.45, 0.40, 0.46)
+	cyl(Vector3(0, h * 0.5, 0), r * 0.94, r * 1.08, h, c.darkened(0.1), 14); cyl(Vector3(0, h, 0), r * 1.16, r * 0.98, 0.7, c, 14)
+	for i in 9:
+		var a := TAU * i / 9.0
+		if i < 6: box(Vector3(cos(a) * r, h + 0.85, sin(a) * r), Vector3(0.5, 1.0, r * 0.42), jit(c, 0.08), Vector3(0, -a, 0))
+	for i in 34:
+		var a := rng.randf() * TAU; var y := rng.randf_range(0.4, h - 0.6)
+		box(Vector3(cos(a) * r * 1.02, y, sin(a) * r * 1.02), Vector3(0.14, 0.44, rng.randf_range(0.6, 1.1)), jit(c.lightened(0.06), 0.12), Vector3(0, -a, 0))
+	for i in 4: 
+		var a := i * TAU / 4.0 + 0.5
+		box(Vector3(cos(a) * r * 1.0, h * 0.66, sin(a) * r * 1.0), Vector3(0.2, 1.2, 0.36), Color(0.12, 0.09, 0.16), Vector3(0, -a, 0))
+
+# 木もれ日: 斜めに差す光の帯
+static func shafts(parent: Node3D, list: Array, col := Color(1.0, 0.88, 0.55, 0.13)) -> void:
+	var s := SurfaceTool.new(); s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for l in list:   # [地面の位置, 幅]
+		var b: Vector3 = l[0]; var up := Vector3(3.4, 8.5, 2.6)
+		for dir in [Vector3(1, 0, 0), Vector3(0.5, 0, -0.87), Vector3(0.5, 0, 0.87)]:
+			var w: Vector3 = dir * float(l[1])
+			for row in [[0.0, 0.45, 0.25, 1.0], [0.45, 1.0, 1.0, 0.0]]:   # 下と上の端は消える
+				var y0 := b + up * float(row[0]); var y1 := b + up * float(row[1]); var k0: float = row[2]; var k1: float = row[3]
+				for q in [-1.0, 1.0]:
+					for t in [[y0, k0], [y0 + w * q, 0.0], [y1, k1], [y1, k1], [y0 + w * q, 0.0], [y1 + w * q * 0.8, 0.0]]:
+						var c := col; c.a *= t[1]; s.set_color(c); s.add_vertex(t[0])
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.disable_fog = true
+	m.no_depth_test = false; m.proximity_fade_enabled = false
+	var mi := MeshInstance3D.new(); mi.mesh = s.commit(); mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(mi)
+
+# 舞い落ちる葉
+static func leaves(parent: Node3D, area: Vector3, n := 40) -> CPUParticles3D:
+	var p := CPUParticles3D.new(); p.amount = n; p.lifetime = 7.0; p.preprocess = 7.0
+	var q := QuadMesh.new(); q.size = Vector2(0.1, 0.06); p.mesh = q
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	p.material_override = m
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; p.emission_box_extents = area
+	p.direction = Vector3(-1, -0.6, 0.2); p.spread = 25.0; p.initial_velocity_min = 0.3; p.initial_velocity_max = 0.8; p.gravity = Vector3(0, -0.08, 0)
+	p.particle_flag_rotate_y = true; p.angle_min = 0.0; p.angle_max = 360.0; p.angular_velocity_min = -120.0; p.angular_velocity_max = 120.0
+	var g := Gradient.new(); g.set_color(0, Color(0.95, 0.78, 0.35)); g.set_color(1, Color(0.62, 0.70, 0.30)); p.color_initial_ramp = g
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(p)
+	return p
+
+const FOREST_FAR := [[52.0, 4.0, 4.0, Color(0.15, 0.24, 0.21), 7.0], [70.0, 7.0, 8.0, Color(0.21, 0.30, 0.29), 5.0], [120.0, 13.0, 20.0, Color(0.30, 0.30, 0.46), 4.0], [180.0, 26.0, 40.0, Color(0.42, 0.36, 0.54), 5.0]]
+const F_GRASS := [Color(0.20, 0.30, 0.16), Color(0.36, 0.48, 0.20), Color(0.62, 0.60, 0.28)]
+
+# 戦いの舞台: 森の中の開けた場所
+func glade(parent: Node3D) -> void:
+	for i in 26:
+		var a := TAU * (i + rng.randf_range(-0.3, 0.3)) / 26.0; var r := rng.randf_range(18.5, 21.0)
+		wood(Vector3(cos(a) * r, 0, sin(a) * r), rng.randf_range(1.0, 1.35), 0.8 if i % 6 == 2 else 0.0)
+		if i % 2 == 0: bush(Vector3(cos(a + 0.1) * (r - 1.4), 0, sin(a + 0.1) * (r - 1.4)), rng.randf_range(1.0, 1.5))
+		else: fern(Vector3(cos(a + 0.12) * (r - 2.0), 0, sin(a + 0.12) * (r - 2.0)), 1.2)
+	for i in 44:   # 奥の茂みで地平線を隠す
+		var a := TAU * i / 44.0; bush(Vector3(cos(a) * 23.5, 0, sin(a) * 23.5), rng.randf_range(2.0, 3.0))
+	for ring in [[25.5, 34], [31.0, 40]]:
+		for i in int(ring[1]):
+			var a: float = TAU * (i + rng.randf_range(-0.3, 0.3)) / float(ring[1]); wood(Vector3(cos(a) * ring[0], 0, sin(a) * ring[0]), rng.randf_range(1.2, 1.7), 0.7 if i % 9 == 0 else 0.0, true)
+	for q in [[2.3, 4.0], [5.1, 3.2]]: log_tree(Vector3(cos(q[0]) * 16.6, 0, sin(q[0]) * 16.6), q[0] + 1.4, q[1])
+	for i in 8: rock(Vector3(cos(i * 0.83) * 17.4, 0, sin(i * 0.83) * 17.4), rng.randf_range(0.6, 1.2))
+	done(parent)
+	var free := func(_p: Vector3) -> bool: return false
+	_grass(parent, F_GRASS, 2400, 5.0, 24.0, free)
+	_flowers(parent, 200, 7.0, 21.0, free, [Color(1, 1, 1), Color(0.80, 0.80, 1.0), Color(1.0, 0.86, 0.5)])
+	hills(parent, FOREST_FAR, Color(0.42, 0.40, 0.42))
+	shafts(parent, [[Vector3(-9, 0, -12), 1.5], [Vector3(-3, 0, -15), 1.0], [Vector3(8, 0, -13), 1.7], [Vector3(14, 0, -3), 1.2], [Vector3(-14, 0, 1), 1.4], [Vector3(-10, 0, 11), 1.5], [Vector3(6, 0, 14), 1.4]])
+	leaves(parent, Vector3(14, 3, 14)).position.y = 4.5

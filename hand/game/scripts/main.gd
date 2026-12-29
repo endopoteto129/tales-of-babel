@@ -8,6 +8,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a == "--village":
 			_village(); return
+		if a == "--forest" or a == "--forest2":
+			_forest(1 if a == "--forest2" else 0); return
 		if a.begins_with("--wave=") or a == "--autoplay" or a == "--battle":
 			_start(1); return
 	_title()
@@ -33,7 +35,7 @@ func _title() -> void:
 	s.add_theme_color_override("font_color", Color(0.94, 0.78, 0.37)); s.position = Vector2(52, 172); menu.add_child(s)
 	var box := VBoxContainer.new(); box.position = Vector2(52, 236); box.add_theme_constant_override("separation", 8)
 	menu.add_child(box)
-	var items := [["はじめから(全6戦)", 1], ["ボス戦から", 6], ["スタイルの練習(バリアの兵士)", 2], ["1章 試作：レンの村", 0]]
+	var items := [["はじめから(全6戦)", 1], ["ボス戦から", 6], ["スタイルの練習(バリアの兵士)", 2], ["1章 試作：差し出した手", 0]]
 	for it in items:
 		var b := Button.new(); b.text = it[0]; b.custom_minimum_size = Vector2(380, 48)
 		b.add_theme_font_size_override("font_size", 24)
@@ -65,13 +67,27 @@ func _village() -> void:
 		village.queue_free(); village = null
 		_start(1, true))
 
-func _start(w: int, story := false) -> void:
+func _forest(part: int) -> void:
+	if battle: battle.queue_free(); battle = null
+	if village: village.queue_free(); village = null
+	village = Node3D.new(); village.set_script(load("res://scripts/forest.gd"))
+	village.part = part
+	add_child(village)
+	Bgm.play("ev_daily", -11.0)
+	village.to_battle.connect(func() -> void:
+		village.queue_free(); village = null
+		if part == 0: _start(3, true, true)
+		else: _start(3, true, true, "lilica"))
+
+func _start(w: int, story := false, resumed := false, enter := "") -> void:
 	if menu: menu.queue_free(); menu = null
 	battle = Node3D.new()
 	battle.set_script(load("res://scripts/battle.gd"))
 	battle.set("wave", w - 1)
 	battle.set("story", story)
+	battle.set("_resumed", resumed); battle.set("enter", enter)
 	add_child(battle)
+	battle.to_forest.connect(_forest)
 	battle.finished.connect(func() -> void:
 		battle.queue_free(); battle = null
 		_title())

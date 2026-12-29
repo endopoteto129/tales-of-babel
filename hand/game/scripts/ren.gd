@@ -231,6 +231,7 @@ func _style_input() -> void:
 
 # mates は古い順。ダブル解放後は2人まで持ち、3人目を選ぶと古い側が押し出される
 func link(m: String) -> void:
+	if m not in battle.unlocked and state != "down": battle.locked_note()
 	if m not in battle.unlocked or ovl_t > 0.0 or state in ["mystic", "down"]: return
 	var fresh := not m in mates
 	var ms := mates.duplicate()
