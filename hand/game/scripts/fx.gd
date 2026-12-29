@@ -371,7 +371,7 @@ static func rise_sparks(pos: Vector3, color: Color, n := 10) -> void:
 		tw.tween_callback(mi.queue_free)
 
 # 稲妻：ジグザグの帯をカメラ向きに立てる
-static func bolt(pos: Vector3, color: Color, height := 12.0) -> void:
+static func bolt(pos: Vector3, color: Color, height := 12.0, w := 0.3) -> void:
 	var pts: Array[Vector3] = []
 	var segs := 9
 	for i in segs + 1:
@@ -381,7 +381,6 @@ static func bolt(pos: Vector3, color: Color, height := 12.0) -> void:
 	for k in 1:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var w := 0.3
 		for i in segs:
 			var a := pts[i]; var b := pts[i + 1]
 			var v := [a + Vector3(-w, 0, 0), a + Vector3(w, 0, 0), b + Vector3(w, 0, 0), b + Vector3(-w, 0, 0)]

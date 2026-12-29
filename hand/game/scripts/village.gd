@@ -6,7 +6,7 @@ signal to_battle
 const NPCS := [
 	{"id": "mina", "name": "ミナ", "pos": Vector3(4.5, 0, -3.0), "col": [Color(0.82, 0.34, 0.40), Color(0.95, 0.88, 0.72)], "scale": 0.72, "kind": "kid",
 	 "lines": [["ミナ", "レン兄ちゃん！ 見て見て、わたしのトリガー！", "smile", "cheer"], ["ミナ", "ちっちゃいスコップ！ これで畑のお手伝いするの", "smile", "show"], ["レン", "すごいな、ミナ。おばあちゃん、きっと喜ぶよ", "smile", "nod"]]},
-	{"id": "oldo", "name": "鍛冶屋のオルド", "pos": Vector3(-6.0, 0, 2.0), "col": [Color(0.30, 0.36, 0.46), Color(0.24, 0.24, 0.30)], "scale": 1.08, "kind": "smith",
+	{"id": "oldo", "name": "鍛冶屋のオルド", "pos": Vector3(-6.44, 0, 1.20), "col": [Color(0.30, 0.36, 0.46), Color(0.24, 0.24, 0.30)], "scale": 1.08, "kind": "smith",
 	 "lines": [["オルド", "レン、また人の荷物運びか。お人好しにもほどがあるぞ", "angry", "shake"], ["オルド", "……で、お前のトリガーは、まだ出ねえのか", "normal", "lean"], ["レン", "うん。でも手が空いてるから、誰の手伝いでもできるよ", "smile", "palm"], ["オルド", "ハッ。そういうとこだぞ、お前は", "smirk", "nod"]]},
 	{"id": "elder", "name": "長老", "pos": Vector3(0.5, 0, -9.0), "col": [Color(0.38, 0.34, 0.52), Color(0.82, 0.74, 0.56)], "scale": 0.96, "kind": "elder", "last": true,
 	 "lines": [["長老", "……レン。西の空の音を聞いたか", "hurt", "sky"], ["長老", "古い言い伝えじゃ。空が裂けるとき、黒い手が人を連れ去る、と", "normal", "front"], ["レン", "黒い、手……？", "surprise", "own"]]},
@@ -65,12 +65,56 @@ func _ready() -> void:
 	_make_ui()
 	_opening()
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--cam="): _fix = a.split("=")[1].split_floats(",")   # 確認用：カメラを固定して動きを見る
 		if a == "--rift": _rift.call_deferred()   # 確認用：裂け目の場面から
 		if a.begins_with("--look="): _look(a.split("=")[1])
 
 # 森の場面(forest.gd)が差し替えるところ
 func _cast() -> void:
 	for d in NPCS: _npc(d)
+	for n in npcs: _work(n, true)
+	_life = Critters.new(); add_child(_life)
+	_life.setup(player, obst, [Vector3(3.4, 0, 3.4), Vector3(4.6, 0, 4.4), Vector3(5.2, 0, 3.0), Vector3(-3.4, 0, -6.6), Vector3(-4.4, 0, -5.6)], Vector3(-7.3, 0.9, 3.9), [Vector3(7.0, 1.0, 1.2), Vector3(8.6, 1.1, -0.4), Vector3(-6.4, 0.9, -7.6), Vector3(5.6, 0.9, 8.4)])
+
+# 話していない間の仕事: オルドは金床を打ち、ミナは苗の世話をする
+var _life: Critters
+var _fix: PackedFloat64Array = []
+var _beat := 0.0
+func _work(n: Dictionary, on: bool) -> void:
+	var b: Body = n.b
+	match n.d.kind:
+		"smith":
+			if not n.has("tool"):
+				var t := Node3D.new(); b.hand_r.add_child(t); n.tool = t; t.position = Vector3(0, 0.02, 0.04)
+				for q in [[Vector3(0.035, 0.42, 0.035), Vector3(0, 0.13, 0), Color(0.55, 0.38, 0.24)], [Vector3(0.10, 0.10, 0.20), Vector3(0, 0.35, 0), Color(0.42, 0.44, 0.54)]]:
+					var m := MeshInstance3D.new(); var bx := BoxMesh.new(); bx.size = q[0]; m.mesh = bx; m.position = q[1]
+					var sm := StandardMaterial3D.new(); sm.albedo_color = q[2]; sm.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON; sm.specular_mode = BaseMaterial3D.SPECULAR_DISABLED; m.material_override = sm; t.add_child(m)
+			n.tool.visible = on
+			if on: b.rotation.y = atan2(-(-6.9 - b.position.x), -(0.6 - b.position.z)); b.play("ual1/Idle", 1.0, 0.3)
+			else: b.hum._look.hands["Right"] = null; b.play("ual2/Idle_FoldArms", 1.0, 0.25)
+			_beat = 0.0 if on else -1.0
+		"kid":
+			if on: n.busy = true; b.rotation.y = -1.9; b.play("ual2/Farm_Harvest", 0.8)
+			else: n.erase("busy"); b.play("idle", 1.0, 0.25)
+
+func _smith(delta: float) -> void:   # 振り上げて、打つ。火花と音は当たる瞬間に合わせる
+	var kid: Body = npcs[0].b
+	if npcs[0].has("busy") and not kid.ap.is_playing(): kid.clip = ""; kid.play("ual2/Farm_Harvest", 0.8, 0.4)
+	if _beat < 0.0: return
+	var n: Dictionary = npcs[1]; var was := _beat; _beat += delta
+	if _beat > 1.35: _beat = 0.001
+	# 腕の位置と槌の向きを直に決める: ゆっくり振り上げ、すばやく落とし、少し跳ね返る
+	var k2 := smoothstep(0.0, 0.62, _beat) if _beat < 0.70 else 1.0 - minf(1.0, (_beat - 0.70) / 0.10)
+	if _beat > 0.80: k2 = sin(clampf((_beat - 0.80) / 0.25, 0.0, 1.0) * PI) * 0.12
+	var b: Body = n.b; var fw := Vector3(-6.9 - b.position.x, 0, 0.6 - b.position.z).normalized(); var rt := fw.cross(Vector3.UP)
+	var lo := Vector3(-6.9, 1.02, 0.6) - fw * 0.36; var hi: Vector3 = b.position + fw * 0.22 + rt * 0.34 + Vector3(0, 1.78, 0)
+	b.hum._look.hands["Right"] = {"at": lo.lerp(hi, k2) + (rt * 0.10 + fw * 0.16) * sin(k2 * PI), "reach": 0.98, "el": rt * 0.9 - fw * 0.3 - Vector3(0, 0.6, 0)}
+	var y := (fw - Vector3(0, 0.12, 0)).slerp((Vector3.UP - fw * 0.75).normalized(), k2).normalized()
+	(n.tool as Node3D).global_basis = Basis(rt, y, rt.cross(y))
+	if was < 0.80 and _beat >= 0.80:
+		var at := Vector3(-6.9, 0.93, 0.6); Fx.root = self; Fx.sparks(at, Color(1.0, 0.74, 0.30), 7, 7.0)
+		var k := clampf(1.0 - player.position.distance_to(at) / 16.0, 0.0, 1.0)
+		if k > 0.0: Se.play("guard", -26.0 + 14.0 * k, 1.75, 0.06)
 
 func _opening() -> void:
 	_say_hint("村のみんなと話そう(□ / J で話す)")
@@ -150,6 +194,7 @@ func _village() -> void:
 	# ミナの畑と、暮らしの小物
 	k.garden(Vector3(8.6, 0, 0.6), PI * 0.5)
 	k.fence(Vector3(7.3, 0, -1.4), Vector3(7.3, 0, 2.6)); k.fence(Vector3(7.3, 0, 2.6), Vector3(10.2, 0, 2.6)); obst.append([Vector3(8.8, 0, 0.6), 1.9])
+	k.sprouts(Vector3(5.25, 0, -2.75), 0.35)
 	k.crate(Vector3(6.2, 0, -3.6), 0.4, 0.62, Color(0.90, 0.30, 0.20)); k.crate(Vector3(6.1, 0, -4.5), 0.1, 0.62, Color(0.96, 0.72, 0.28)); obst.append([Vector3(6.2, 0, -4.0), 0.8])
 	k.cart(Vector3(2.9, 0, -11.2), 0.5); obst.append([Vector3(2.9, 0, -11.2), 1.3])
 	k.sign_post(Vector3(3.0, 0, 9.2), 2.7)
@@ -316,6 +361,8 @@ func _process(delta: float) -> void:
 	_prompt.visible = near != null and _talk.is_empty() and not _busy
 	if near: _prompt.position = near.b.position + Vector3(0, 2.42 * float(near.d.scale) + 0.12, 0)
 	if not _scene: _camera(delta)
+	if not _fix.is_empty(): cam.look_at_from_position(Vector3(_fix[0], _fix[1], _fix[2]), Vector3(_fix[3], _fix[4], _fix[5]))
+	if _life and not _scene: _smith(delta)
 
 func _pressed(a: String) -> bool:
 	return Input.is_action_just_pressed(a)
@@ -412,6 +459,7 @@ func _clear(from: Vector3, to: Vector3) -> Vector3:   # カメラが家や井戸
 
 func _start_talk(n) -> void:
 	var b: Body = n.b
+	_work(n, false)
 	var to := player.position - b.position
 	b.rotation.y = atan2(-to.x, -to.z)
 	player.rotation.y = atan2(to.x, to.z)
@@ -446,5 +494,8 @@ func sub(who: String, text: String) -> void:   # イベント中の字幕。空�
 
 func _rift() -> void:
 	_busy = true; _with = null; _scene = true
+	if _life:
+		_life.queue_free(); _life = null   # 生き物は気配を感じて、もういない
+		for n in npcs: _work(n, false)
 	_say_hint("")
 	var s := RiftScene.new(); add_child(s); s.setup(self); s.run()

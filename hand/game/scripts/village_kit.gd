@@ -309,6 +309,12 @@ func garden(pos: Vector3, ry: float) -> void:   # ミナの畑
 				for k in 4: beam(p, p + Vector3(cos(k * 1.6 + i) * 0.17, 0.26, sin(k * 1.6 + i) * 0.17), 0.045, jit(Color(0.36, 0.56, 0.25), 0.1))
 				if r == 0: blob(p + Vector3(0, 0.02, 0.1), Vector3.ONE * 0.1, Color(0.72, 0.18, 0.14), Color(0.94, 0.36, 0.22), 6, 0.0)
 
+func sprouts(pos: Vector3, ry: float) -> void:   # ミナが世話をしている、小さな苗の列
+	at(pos, ry); box(Vector3(0, 0.03, 0), Vector3(0.62, 0.08, 1.25), Color(0.44, 0.30, 0.22))
+	for i in 8:
+		var p := Vector3(-0.15 if i % 2 else 0.15, 0.07, -0.5 + (i / 2) * 0.33)
+		for s in [-1.0, 1.0]: beam(p, p + Vector3(s * 0.06, 0.13, 0.02), 0.035, jit(Color(0.45, 0.68, 0.28), 0.1))
+
 func laundry(a: Vector3, b: Vector3) -> void:   # 物干し
 	xf = Transform3D()
 	for p in [a, b]: box(p + Vector3(0, 1.1, 0), Vector3(0.1, 2.2, 0.1), WOOD)

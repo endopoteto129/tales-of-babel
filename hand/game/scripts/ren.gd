@@ -342,6 +342,7 @@ func _start_step(act: bool) -> void:
 	_step_dur = step.dur / spd
 	body.play(step.clip, spd * _clip_speed(step))
 	_spirit_act(step.clip, spd * _clip_speed(step))
+	if step.get("mag", false): Spell.cast(self, step, float(step.hits[0]) / spd, target())
 	if step.n != "":
 		battle.hud.arte(step.n, step.col if act else Color.WHITE)
 

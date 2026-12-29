@@ -528,11 +528,11 @@ func player_hit(r: Ren, s: Dictionary, idx: int, act: bool) -> void:
 		"bolt":
 			var tg := target_for(r) as Foe
 			if tg:
-				Fx.bolt(tg.global_position, col, 14.0)
+				Spell.thunder(tg.global_position, col)
 				_deal(r, tg, s, act, fwd)
 				if act: _act_area(r, s, tg.global_position)
 			else:
-				Fx.bolt(r.global_position + fwd * 6.0, col, 14.0)
+				Spell.thunder(r.global_position + fwd * 6.0, col)
 		_:
 			_projectile(r, s, act, origin + fwd * 0.6, col, big)
 
@@ -570,16 +570,21 @@ func _projectile(r: Ren, s: Dictionary, act: bool, from: Vector3, col: Color, bi
 	p.look_at(from + dir, Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT)
 	if s.kind == "shot": p.rotate_object_local(Vector3.RIGHT, PI / 2)
 	if s.kind == "wave": p.rotate_object_local(Vector3.FORWARD, randf_range(-0.35, 0.35))
+	var e := Spell.el(s)
+	if e != "": p.mesh = null; Spell.dress(p, e, col)
 	var life := 0.0
+	var puff := [0.0]
 	var hit := {}
 	var cb := func(dt: float) -> bool:
 		life += dt
 		p.global_position += dir * spd * dt
+		if e != "" and life - puff[0] > 0.035: puff[0] = life; Spell.trail(p, e, dir)
 		for f in alive_foes():
 			if hit.has(f): continue
 			if p.global_position.distance_to(f.center()) < f.size * 0.9 + (0.9 if big else 0.4):
 				hit[f] = true
 				Fx.burst(p.global_position, col, 1.2 if big else 0.7)
+				if e != "": Spell.hit(f, e, p.global_position, dir, col)
 				_deal(r, f, s, act, dir)
 				if act: _act_area(r, s, f.global_position)
 				if s.kind != "wave" or not big:
@@ -593,10 +598,11 @@ func _physics_process(delta: float) -> void:
 	_tick_curse(delta)
 	_push_out()
 	for i in range(_moving.size() - 1, -1, -1):
+		if i >= _moving.size(): continue   # 当たった拍子に後半戦が始まると、弾は全部消えている
 		var e: Array = _moving[i]
 		if not is_instance_valid(e[0]) or not e[1].call(delta):
 			if is_instance_valid(e[0]): e[0].queue_free()
-			_moving.remove_at(i)
+			_moving.erase(e)
 
 # スタイルアクションは当たった場所の周り（半径5m）の敵すべてに効く
 func _act_area(r: Ren, s: Dictionary, at: Vector3) -> void:
@@ -926,7 +932,7 @@ func _bot(delta: float) -> void:
 		if _nostop or need != "" and Styles.mate_of(need) not in unlocked: need = ""
 		var has := Styles.parts(ren.style)
 		if _bot_t <= 0.0:
-			var want: Array = [need] if need != "" else ["sword", "magic"].slice(0, 2 if ren.double_ok else 1)
+			var want: Array = [need] if need != "" else ["magic"] if "--magic" in OS.get_cmdline_user_args() else ["sword", "magic"].slice(0, 2 if ren.double_ok else 1)
 			want = want.filter(func(s): return Styles.mate_of(s) in unlocked)
 			for s in want:
 				if s not in has:
