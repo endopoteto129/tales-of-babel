@@ -145,11 +145,13 @@ func _apply_style(k: String, ms: Array) -> void:
 	_spirits.clear()
 	for w in ms:
 		var g: Body = _spirit(w, Styles.MATE[w])
-		g.visible = true
+		g.visible = false; g.fade = 1.0; g.set_fade(0.0)
 		g.scale = Vector3.ONE
 		_spirits.append(g)
 	spirits_home()
 	_link_t = 1.0
+	_show.clear()
+	_aura_col(ms)
 	combo_i = 0
 	style_changed.emit(k, ms)
 
@@ -160,7 +162,7 @@ func gather() -> void:   # 体験版の最後は、4人の仲間がそろって�
 		g.visible = true; g.scale = Vector3.ONE; g.top_level = false
 
 func cheer() -> void:   # 勝利の笑顔
-	state = "cheer"; st_t = 0.0; velocity = Vector3.ZERO; body.play("idle", 1.0, 0.25); _link_t = 3.0 if _spirits.size() < 3 else 9999.0
+	state = "cheer"; st_t = 0.0; velocity = Vector3.ZERO; body.play("idle", 1.0, 0.25); _link_t = 0.0
 	var c: Vector3 = battle.cam.global_position - global_position; c.y = 0; _face(c.normalized().rotated(Vector3.UP, 0.22 * battle._side))
 	body.hum.act("smile", battle.cam, 0.06); body.hum.gest("cheer")
 	for g: Body in _spirits: g.play("yes", 0.9, 0.2)
@@ -196,7 +198,11 @@ func spirits_home() -> void:
 func _spirit_at(i: int) -> Vector3:
 	if _spirits.size() > 2: return body.basis * Vector3([-0.85, 0.85, -1.65, 1.65][i], 0.10, [0.30, 0.30, 0.62, 0.62][i])
 	var side: float = -battle._side if _spirits.size() < 2 else (-1.0 if i == 0 else 1.0)
+	if _spirits.size() == 2 and (battle.lock or _solo):   # 狙う敵が画面の中心に来るので、仲間はその反対側に立つ
+		var second := i == 1 and not _solo
+		return body.basis * Vector3(-battle._side * (1.62 if second else 0.88), 0.14, 0.05 if second else 0.42)
 	return body.basis * Vector3(0.92 * side, 0.14, 0.42)
+var _solo := false   # ダブルの時に、片方だけが実体化している
 
 # 霊が、カメラとレン・カメラと狙う敵の間に立っているか
 func _spirit_hides(g: Body) -> bool:
@@ -211,10 +217,35 @@ func _spirit_hides(g: Body) -> bool:
 
 # レンと一緒に技を出す。前へ踏み込んで、すぐ戻る
 var _sp_t := 9.0
-func _spirit_act(clip: String, spd: float) -> void:
+func _spirit_act(act: bool) -> void:
+	var us := [] if ovl_t > 0.0 else Styles.users(style, step, act)
 	_sp_t = 0.0
-	for g: Body in _spirits:
-		if not g.top_level: g.play(clip, spd)
+	_solo = us.size() < 2 and _spirits.size() == 2
+	for i in _spirits.size():
+		var g: Body = _spirits[i]; var st: String = Styles.MATE[mates[i]].style if i < mates.size() else ""
+		if g.top_level: continue
+		if not st in us: _show[g] = minf(_show.get(g, 0.0), 0.06); continue
+		var clip: String = step.clip if us.size() < 2 or (st == "sword" and String(step.clip).begins_with("sw_")) else Styles.MATE_CLIP[st]
+		if _show.get(g, 0.0) <= 0.0: g.position = _spirit_at(i) * Vector3(0.35, 1, 0.35)   # レンの体から抜け出るように現れる
+		_show[g] = _step_dur + 0.10
+		g.visible = true
+		g.play(clip, _clip_speed({"clip": clip, "dur": _step_dur}))
+var _show := {}   # 実体化している仲間 -> 残り秒
+
+# いま実体化して、技を出している仲間か
+func acting(g: Body) -> bool:
+	return g.visible and not g.top_level and _show.get(g, 0.0) > 0.0
+
+var _aura: ShaderMaterial
+var _aura_k := 0.0
+func _aura_col(ms: Array) -> void:
+	if _aura == null:
+		var ink := (body.hum._face_mi.material_override as ShaderMaterial).next_pass as ShaderMaterial
+		_aura = ShaderMaterial.new(); _aura.shader = preload("res://shaders/aura.gdshader"); ink.next_pass = _aura
+	if ms.is_empty(): return
+	_aura.set_shader_parameter("col_a", Styles.MATE[ms[0]].col.lightened(0.15)); _aura.set_shader_parameter("col_b", Styles.MATE[ms[-1]].col.lightened(0.15))
+func _exit_tree() -> void:   # 材質は村や森のレンと共用なので、戦いの外では消しておく
+	if _aura: _aura.set_shader_parameter("power", 0.0)
 
 func _reparent(n: Node3D, to: Node3D) -> void:
 	if n.get_parent() != to:
@@ -265,14 +296,19 @@ func _physics_process(delta: float) -> void:
 	for i in _spirits.size():
 		var g: Body = _spirits[i]
 		if g.top_level: continue   # リンクカウンターで攻撃中
+		_show[g] = maxf(0.0, _show.get(g, 0.0) - delta)
 		_sp_t += delta / _spirits.size()
 		var k := 0.0 if _sp_t > 0.5 else sin(PI * clampf(_sp_t / 0.5, 0.0, 1.0))
 		var at := _spirit_at(i) + body.basis * Vector3(0, 0, -0.75 * k)
 		at.y += sin(Time.get_ticks_msec() / 400.0 + i) * 0.05
 		g.position = g.position.lerp(at, minf(1.0, delta * 12.0))
 		g.rotation.y = lerp_angle(g.rotation.y, body.rotation.y, minf(1.0, delta * 14.0))
-		if _sp_t > 0.6 and state != "cheer" and g.clip != "ual1/Idle": g.play("idle", 1.0, 0.2)
-		g.set_fade(lerpf(g.fade, 0.30 if _spirit_hides(g) else (1.0 if _sp_t < 0.6 or _link_t > 0.0 else 0.50), minf(1.0, delta * 8.0)))   # 技を出す時だけはっきり見せる
+		# 技を出す間だけ実体になる。ふだんは姿を消し、レンのまわりの色の気配だけを残す
+		var on: bool = _show[g] > 0.0 or state == "cheer"
+		g.set_fade(move_toward(g.fade, (0.5 if state != "cheer" and _spirit_hides(g) else 1.0) if on else 0.0, delta * (12.0 if on else 6.0)))
+		g.visible = ovl_t <= 0.0 and g.fade > 0.01
+	_aura_k = move_toward(_aura_k, 0.0 if state in ["cheer", "down", "mystic"] or mates.is_empty() else 1.0 if _link_t > 0.0 else 0.62, delta * 3.0)
+	if _aura: _aura.set_shader_parameter("power", _aura_k)
 	_link_t = maxf(0.0, _link_t - delta)
 
 func _ovl_pressed() -> bool:
@@ -371,7 +407,7 @@ func _start_step(act: bool) -> void:
 	if ovl_t > 0.0 and not act: spd = 1.6
 	_step_dur = step.dur / spd
 	body.play(step.clip, spd * _clip_speed(step))
-	_spirit_act(step.clip, spd * _clip_speed(step))
+	_spirit_act(act)
 	if step.get("mag", false): Spell.cast(self, step, float(step.hits[0]) / spd, target())
 	if step.n != "":
 		battle.hud.arte(step.n, step.col if act else Color.WHITE)
@@ -434,7 +470,8 @@ func _start_dodge(dir: Vector3) -> void:
 		dir = -face_dir   # 方向なしなら後ろへ
 	state = "dodge"
 	st_t = 0.0
-	velocity = dir.normalized() * 13.0
+	_dodge_v = dir.normalized() * DODGE_V
+	velocity = _dodge_v
 	face_dir = dir.normalized()
 	_face(face_dir)
 	body.play("roll", 1.6); Se.play("swing1", -9.0, 1.35)
@@ -443,12 +480,18 @@ func _start_dodge(dir: Vector3) -> void:
 	combo_i = 0
 	battle.check_just(self)
 
+# 回避：一瞬で大きく滑り込む。バベルと同じ約5.5m(0.38秒)
+const DODGE_T := 0.38
+const DODGE_V := 43.2
+var _dodge_v := Vector3.ZERO
 func _st_dodge(delta: float) -> void:
-	velocity = velocity.move_toward(Vector3.ZERO, 22 * delta)
+	var k := maxf(0.0, 1.0 - st_t / DODGE_T)
+	velocity = _dodge_v * k * k
+	if st_t < DODGE_T * 0.8 and int(st_t / 0.05) != int((st_t - delta) / 0.05): Fx.streak(global_position + Vector3(0, 0.9, 0), Color(0.80, 0.88, 1.0), _dodge_v.normalized())
 	if st_t > 0.12 and _in("attack") and _start_just():
 		return
-	if st_t > 0.5:
-		state = "move"
+	if st_t > 0.42:
+		state = "move"; velocity = Vector3.ZERO
 
 func on_just() -> void:
 	just_t = 0.0

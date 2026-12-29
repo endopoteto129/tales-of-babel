@@ -1,6 +1,6 @@
-// 仲間の霊：本人の絵を力の色に染めた、光る姿。奥の線が透けて重ならないよう不透明で描き、足もとは光の粒になって消える
+// 仲間の霊：本人の絵を力の色に染めた、光る姿。奥の線が透けて重ならないよう手前の面だけを半透明で描き、足もとは光の粒になって消える
 shader_type spatial;
-render_mode unshaded, cull_back, shadows_disabled;
+render_mode unshaded, cull_back, shadows_disabled, depth_prepass_alpha;
 uniform vec4 col : source_color = vec4(1.0, 0.4, 0.4, 1.0);
 uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform bool has_tex = false;
@@ -24,4 +24,5 @@ void fragment() {
 	c += mix(col.rgb, vec3(1.0, 0.95, 0.9), 0.45) * smoothstep(0.30, 0.55, rim) * 0.75;
 	c += col.rgb * 0.10 * (0.5 + 0.5 * sin(h * 26.0 - TIME * 6.0));
 	ALBEDO = c * mix(0.78, 1.0, fade);
+	ALPHA = 0.80;   // 後ろの景色がうっすら透ける
 }

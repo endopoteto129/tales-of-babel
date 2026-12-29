@@ -32,7 +32,7 @@ static func cast(r: Ren, s: Dictionary, wait: float, foe: Node3D) -> void:
 	var fwd := -r.body.global_basis.z
 	_circle(r.global_position + Vector3(0, 1.35, 0) + fwd * 0.95, fwd, s.col, 1.4 if e != "seal" else 2.2, wait)
 	for g: Body in r._spirits:
-		if g.visible and not g.top_level and r.mates[r._spirits.find(g)] == "lilica": _circle(g.global_position + Vector3(0, 1.3, 0) + fwd * 0.8, fwd, s.col, 1.3, wait, -2.4)
+		if r.acting(g) and r.mates[r._spirits.find(g)] == "lilica": _circle(g.global_position + Vector3(0, 1.3, 0) + fwd * 0.8, fwd, s.col, 1.3, wait, -2.4)
 	if e == "thunder" and foe: _circle(foe.global_position + Vector3(0, 0.07, 0), Vector3.UP, s.col, 4.6, wait + 0.1, 3.5)
 
 # ---------- 氷
