@@ -8,9 +8,9 @@ const KINDS := {
 	"mage": {"name": "詠唱する魔導師", "hp": 1800, "model": "body", "col": [Color(0.32, 0.2, 0.48), Color(0.22, 0.14, 0.34)], "atk": 44, "reach": 2.0, "speed": 2.0, "size": 1.0, "gimmicks": ["chant"], "keep": 7.0, "moves": ["lance", "nova"]},
 	"boar": {"name": "魂を喰う大狼", "hp": 2600, "model": "wolf", "scale": 1.7, "atk": 64, "reach": 2.8, "speed": 3.0, "size": 1.5, "gimmicks": ["curse"], "tint": Color(0.9, 0.6, 0.5)},
 	"treant": {"name": "再生する岩人形", "hp": 3000, "model": "golem", "scale": 0.8, "atk": 66, "reach": 2.8, "speed": 1.8, "size": 1.4, "gimmicks": ["regen"]},
-	"boss": {"name": "異界の守護獣", "hp": 12000, "model": "beast", "scale": 0.85, "atk": 85, "reach": 4.0, "speed": 2.8, "size": 2.6, "body_r": 3.1, "gimmicks": ["barrier", "chant", "curse", "regen"], "boss": true},
+	"boss": {"name": "異界の守護獣", "hp": 12000, "model": "beast", "scale": 0.85, "atk": 85, "reach": 4.0, "speed": 2.8, "size": 2.6, "body_r": 3.1, "gimmicks": ["barrier", "chant", "curse", "regen"], "boss": true, "stops": 4},
 	# 1章のボス。ノクス王の「黒い籠手」と同じ手を持つ、砦に残った影
-	"shadow": {"name": "砦の影", "hp": 12000, "model": "body", "scale": 1.9, "col": [Color(0.10, 0.09, 0.17), Color(0.06, 0.05, 0.11)], "atk": 85, "reach": 3.6, "speed": 2.8, "size": 1.9, "gimmicks": ["barrier", "chant"], "weapon": "sword", "boss": true, "moves": ["sweep", "cleave", "hand"], "rage": 0.5},
+	"shadow": {"name": "砦の影", "hp": 12000, "model": "body", "scale": 1.9, "col": [Color(0.10, 0.09, 0.17), Color(0.06, 0.05, 0.11)], "atk": 85, "reach": 3.6, "speed": 2.8, "size": 1.9, "gimmicks": ["barrier", "chant"], "weapon": "sword", "boss": true, "moves": ["sweep", "cleave", "hand"], "rage": 0.5, "stops": 3},
 }
 # 大技。wind=予兆の長さ、range=仕掛けてくる距離。床の印がそのまま当たる範囲
 # kind: fan=前の扇 / band=前へ伸びる帯 / spot=狙った場所の円 / ring=自分の周りの円
@@ -49,6 +49,7 @@ var power := 1.0         # 波ごとの攻撃力の倍率(特殊詠唱にも掛�
 var barrier := false
 var regen_on := false
 var regen_off_t := 0.0
+var need := 0          # ボス：あと何回看破されるとダウンするか
 var weak_t := 0.0       # 止めた後、ダメージが増える秒
 var size := 1.0
 var rage := false       # 砦の影の後半戦
@@ -73,7 +74,7 @@ var _label_y := 2.0
 func setup(b: Node, k: String) -> Foe:
 	battle = b; kind = k; d = KINDS[k]
 	max_hp = d.hp; hp = max_hp
-	size = d.size
+	size = d.size; need = d.get("stops", 0)
 	if d.model == "body":
 		var c: Array = d.col
 		body = Body.new().setup(c[0], c[1])
@@ -286,6 +287,7 @@ func _physics_process(delta: float) -> void:
 	_dome.visible = barrier
 	_apart(delta)
 	match state:
+		"idle", "chase" when need <= 0 and d.has("stops"): _go_down()   # 詠唱中に最後の球が割れていたら、詠唱が終わった所で倒れる
 		"idle", "chase":
 			for g in g_cd.keys():
 				g_cd[g] -= delta
@@ -347,8 +349,10 @@ func _physics_process(delta: float) -> void:
 				state = "chase"; cd = randf_range(0.7, 1.5) * (0.7 if d.get("boss", false) else 1.0)
 		"stun":
 			if st_t > 2.6:
-				state = "chase"; cd = 1.0
+				state = "chase"; cd = 1.0; need = d.get("stops", 0)
 				label.text = ""
+		"flinch":   # ボス：看破されて一瞬ひるむ。まだ倒れない
+			if st_t > 0.75: state = "chase"; cd = maxf(cd, 0.5)
 		"chant":
 			_play("cast")
 			var p := st_t / CHANT_TIME
@@ -620,14 +624,22 @@ func try_stop(stops: Array) -> Array:
 		curse_on = false; g_cd["curse"] = randf_range(11.0, 14.0); done.append("curse")
 	if "regen" in stops and regen_on:
 		regen_on = false; regen_off_t = 12.0; done.append("regen")
-	if done.size() > 0:
-		clear_marks()
-		state = "stun"; st_t = 0.0
-		weak_t = 5.0
-		_play("down")
-		label.text = "ダウン"; label.position.y = 1.35 * minf(size, 1.4)   # 倒れた体のすぐ上。画面上の大きな文字と重ねない
-		label.modulate = Color(1, 0.85, 0.4)
+	if done.is_empty() or state == "stun" and d.has("stops"): return done
+	if d.has("stops"): need = maxi(0, need - done.size())
+	# 詠唱そのものを止めていないなら、バリアなどを壊しても詠唱は続く
+	if state == "chant" and not "chant" in done or state == "curse_cast" and not "curse" in done: return done
+	if d.has("stops") and need > 0:
+		clear_marks(); state = "flinch"; st_t = 0.0; _play("hurt")
+	else: _go_down()
 	return done
+
+func _go_down() -> void:
+	clear_marks()
+	state = "stun"; st_t = 0.0
+	weak_t = 5.0
+	_play("down")
+	label.text = "ダウン"; label.position.y = 1.35 * minf(size, 1.4)   # 倒れた体のすぐ上。画面上の大きな文字と重ねない
+	label.modulate = Color(1, 0.85, 0.4)
 
 # ダメージ。バリア中は通らない
 func hurt(v: float, from_dir: Vector3, push := 0.0) -> float:
@@ -667,7 +679,7 @@ func hurt(v: float, from_dir: Vector3, push := 0.0) -> float:
 	return v
 
 func _enrage() -> void:
-	rage = true; barrier = false; weak_t = 0.0; _dome.visible = false; flash = 0.0
+	rage = true; barrier = false; weak_t = 0.0; need = d.get("stops", 0); _dome.visible = false; flash = 0.0
 	if body and body.mesh: body.mesh.set_instance_shader_parameter("flash", 0.0)
 	clear_marks(); state = "chase"; st_t = 0.0; cd = 1.0; _combo = 0
 	for g in g_cd: g_cd[g] = maxf(g_cd[g], 9.0)
