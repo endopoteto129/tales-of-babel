@@ -50,11 +50,11 @@ void fragment() {
 	} else if (shape == 4) {
 		// 三日月：振り終わりが太く、しっぽへ向かって細くなり、筋に割れる
 		float t = clamp((UV.x - progress + 1.0), 0.0, 1.0);
-		float th = pow(t, 0.7) * (1.0 - smoothstep(0.985, 1.0, t) * 0.6);
+		float th = pow(t, 0.7) * (1.0 - smoothstep(0.86, 1.0, t) * 0.95);
 		float tip = min(smoothstep(0.0, 0.12, UV.x), smoothstep(1.0, 0.94, UV.x) * 0.999 + 0.001);
 		float q = abs(UV.y - 0.55) * 1.9;
 		v = th * tip - q - (1.0 - t) * 0.30 * n1(UV.y * 16.0 + seed * 20.0);
-		v *= step(UV.x, progress);
+		if (UV.x > progress) { discard; }   // 刃がまだ通っていない所
 		core_at = 0.40; ink_w = min(0.09, th * tip * 0.22);
 	} else if (shape == 5) {
 		v = 1.0 - abs(p.x) - e;

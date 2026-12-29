@@ -49,7 +49,7 @@ static func make_spirit(who: String, col: Color) -> Body:
 	var sh := preload("res://shaders/ghost_rim.gdshader")
 	if who == "raiga":   # 本人の剣も持たせる
 		var h := Node3D.new(); g.hand_r.add_child(h); h.rotation_degrees.z = 90
-		h.add_child(load("res://assets/weapons/sword56.glb").instantiate())
+		h.add_child(load("res://assets/weapons/sword56.glb").instantiate()); g.atk.blade = h
 	for mi: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.material_overlay = null
@@ -84,6 +84,7 @@ func setup(b: Node) -> Ren:
 	col.shape = cap; col.position.y = 0.85
 	add_child(col)
 	_make_weapons()
+	body.atk.blade = _weapons["sword"]
 	_apply_style("fist", [])
 	return self
 
@@ -264,7 +265,8 @@ func _spirit_act(act: bool) -> void:
 		if _show.get(g, 0.0) <= 0.0: g.position = _spirit_at(i) * Vector3(0.35, 1, 0.35)   # レンの体から抜け出るように現れる
 		_show[g] = _step_dur + 0.10
 		g.visible = guarded <= 0.0
-		g.play(clip, _clip_speed({"clip": clip, "dur": _step_dur}))
+		# ひとりで出す技はレンと同じ動き。二人の技は、それぞれの得意な動きで合わせる
+		g.motion(Duo.MATE_MO[st] if step.get("duo", false) else Moves.pick(step) if us.size() < 2 and g.hum else Moves.BY_CLIP[clip], _step_dur)
 var _show := {}   # 実体化している仲間 -> 残り秒
 
 # いま実体化して、技を出している仲間か
@@ -447,11 +449,13 @@ func _start_step(act: bool) -> void:
 	var spd := 1.0
 	if ovl_t > 0.0 and not act: spd = 1.6
 	_step_dur = step.dur / spd
-	body.play(step.clip, spd * _clip_speed(step))
+	body.motion(Moves.pick(step), _step_dur)
 	_spirit_act(act)
-	if step.get("mag", false): Spell.cast(self, step, float(step.hits[0]) / spd, target())
+	if step.get("duo", false): Duo.begin(self, step)
+	elif Moves.pick(step) in ["breaker", "koga", "cast_bolt", "snipe"]: battle.zoom(0.45, float(step.hits[0]) / spd)
+	if step.get("mag", false) and not step.get("duo", false): Spell.cast(self, step, float(step.hits[0]) / spd, target())
 	if step.n != "":
-		battle.hud.arte(step.n, step.col if act else Color.WHITE)
+		battle.hud.arte(step.n, step.col if act or step.get("duo", false) else Color.WHITE)
 
 # ジャスト回避の後の□：敵の前へ踏み込み、リンク中の仲間と同時に攻撃する
 func _start_just() -> bool:
@@ -470,7 +474,7 @@ func _start_just() -> bool:
 	face_dir = -off
 	_face(face_dir)
 	create_tween().tween_property(self, "global_position", tg.global_position + off * (tg.size + 0.8), 0.1)
-	body.play("sw_c" if "sword" in Styles.parts(style) else step.clip, 1.2)
+	body.motion("breaker" if "sword" in Styles.parts(style) else "hook", _step_dur * 0.8)
 	battle.hud.arte(step.n, step.col)
 	battle.link_attack(self, tg)
 	return true

@@ -181,6 +181,13 @@ func _model_anim() -> void:
 	var key := anim
 	if not clips.has(key):
 		key = "walk" if moving > 0.3 else "idle"
+	if anim == "tired" and clips.has("down"):   # 倒れる動きの途中で止めて、脚をついた姿勢にする
+		if _clip != "tired":
+			_clip = "tired"; ap.play(clips.down, 0.35, 1.0)
+		elif ap.current_animation_position > ap.current_animation_length * 0.3:
+			ap.speed_scale = 0.0
+		return
+	ap.speed_scale = 1.0
 	var c: String = clips.get(key, clips.idle)
 	var spd := 1.0
 	if key == "windup": spd = 0.5

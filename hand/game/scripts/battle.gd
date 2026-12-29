@@ -40,6 +40,11 @@ var _idle := false
 var _idle_t := 0.0
 var _aim := Vector3.ZERO
 var _cam_extra := 0.0
+var _zoom := 0.0
+var _zoom_to := 0.0
+var _zoom_t := 0.0
+func zoom(k: float, sec: float) -> void:
+	_zoom_to = k; _zoom_t = sec
 var lock: Foe = null
 var foes: Array = []
 var wave := 0
@@ -293,7 +298,7 @@ func _start_wave() -> void:
 		if is_instance_valid(f): f.queue_free()
 	foes.clear()
 	var w: Dictionary = _waves()[wave]
-	if w.foes[0] == "shadow": sky_mood(0.0)   # やり直した時に赤い空のままにしない
+	if w.foes[0] in ["shadow", "boss"]: sky_mood(0.0)   # やり直した時に赤い空のままにしない
 	var n: int = w.foes.size()
 	for i in n:
 		var f := Foe.new()
@@ -365,20 +370,23 @@ func shadow_rage(f: Foe) -> void:
 	var side := fw.cross(Vector3.UP)
 	if fw.length() > 0.0 and ren.global_position.distance_to(at) < 7.0: ren.global_position = (at + fw * 7.0).limit_length(16.0)
 	f.look_at(at + fw); f.set_hitstop(false)
-	f.body.play("ual1/Crouch_Idle"); Se.play("down", -4.0, 0.7)
-	ev_cam = [at + fw * 4.4 + side * 1.7 + Vector3(0, 0.7, 0), at + Vector3(0, 1.4, 0)]
+	var bz := 1.0 if f.body else 1.75   # 四つ足の大きな獣は、離れて写す
+	if f.body: f.body.play("ual1/Crouch_Idle")
+	else: f._play("hurt")
+	Se.play("down", -4.0, 0.7)
+	ev_cam = [at + (fw * 4.4 + side * 1.7) * bz + Vector3(0, 0.7, 0), at + Vector3(0, 1.4 * bz, 0)]
 	Bgm.play("", 0.0, 0.5)
 	await get_tree().create_timer(0.9, false).timeout
 	if not is_instance_valid(f): return
 	Se.play("hand_roar", -1.0, 0.8); Se.play("rift_crack", -4.0)
-	f.rage_glow(); f.body.play("cast_hold"); HitFeel.add_trauma(1.0)
+	f.rage_glow(); f._play("cast"); HitFeel.add_trauma(1.0)
 	Fx.ring(at, Color(1.0, 0.25, 0.36), 12.0, 0.7); Fx.ring(at, Foe.GCOL.chant, 7.0, 0.5); Fx.dust(at, 2.0)
 	create_tween().tween_method(sky_mood, 0.0, 1.0, 0.7)
-	ev_cam = [at + fw * 3.5 - side * 1.3 + Vector3(0, 0.8, 0), at + Vector3(0, 2.3, 0)]
-	create_tween().tween_method(func(k: float) -> void: if not ev_cam.is_empty(): ev_cam[0] = at + fw * k - side * 1.3 + Vector3(0, 0.8, 0), 3.5, 4.6, 1.2)
+	ev_cam = [at + (fw * 3.5 - side * 1.3) * bz + Vector3(0, 0.8, 0), at + Vector3(0, 2.3, 0)]
+	create_tween().tween_method(func(k: float) -> void: if not ev_cam.is_empty(): ev_cam[0] = at + (fw * k - side * 1.3) * bz + Vector3(0, 0.8, 0), 3.5, 4.6, 1.2)
 	await get_tree().create_timer(1.3, false).timeout
 	if not is_instance_valid(f): return
-	f.body.play("idle"); ev_cam = []; frozen = false; hud.visible = true
+	f._play("idle"); ev_cam = []; frozen = false; hud.visible = true
 	Bgm.play("boss", -4.0, 0.3)
 	chat.say("rage")
 
@@ -571,7 +579,10 @@ func _process(delta: float) -> void:
 	if tf:
 		ex = clampf(0.28 * (ren.global_position.distance_to(tf.global_position) - 2.0), 0.0, 2.0) + clampf((tf.size - 1.0) * 1.5, 0.0, 3.2)
 	_cam_extra = lerpf(_cam_extra, ex, minf(1.0, delta * 2.0))
-	var want_pos := pivot + dir * (cam_dist + _cam_extra + 1.1 * _lift)
+	_zoom_t -= delta   # 大技の構えで少し寄り、当たる時に引く
+	_zoom = lerpf(_zoom, _zoom_to if _zoom_t > 0.0 else 0.0, minf(1.0, delta * (7.0 if _zoom_t > 0.0 else 12.0)))
+	pivot.y += ren.body.hum.position.y * 0.35
+	var want_pos := pivot + dir * (cam_dist + _cam_extra + 1.1 * _lift - _zoom)
 	want_pos.y = maxf(want_pos.y, 0.4)
 	# 舞台の端でも、カメラの高さと向きは変えない。柱の輪の外に出た時は、手前の柱を写さない(near で切る)
 	var hz := Vector2(want_pos.x, want_pos.z).limit_length(19.8)
@@ -634,6 +645,7 @@ func player_hit(r: Ren, s: Dictionary, idx: int, act: bool) -> void:
 	var col: Color = s.get("col", Color(1, 0.92, 0.7))
 	if s.get("ovl", false): col = Color(1.0, 0.85, 0.35)
 	var big: bool = s.get("big", false) or act
+	if s.kind == "duo": Duo.hit(self, r, s, idx, fwd); return
 	if act and idx == 0:
 		# OVLの△は場の全員を同時に看破。盾の△は、呪いをどこからでも断ち切る
 		if s.stops.size() > 2: _stop(r, alive_foes(), s.stops)
@@ -1130,6 +1142,10 @@ func _bot(delta: float) -> void:
 		elif tg.regen_on: need = "gun"
 		if _nostop or need != "" and Styles.mate_of(need) not in unlocked: need = ""
 		var has := Styles.parts(ren.style)
+		for a in OS.get_cmdline_user_args(): if a.begins_with("--duo="):   # 確認用: 二人の組み合わせを決めて戦う
+			need = ""
+			for s in a.trim_prefix("--duo=").split("+"): if s not in has: ren.link(Styles.mate_of(s))
+			_bot_t = 1.0
 		if _bot_t <= 0.0:
 			var want: Array = [need] if need != "" else ["magic"] if "--magic" in OS.get_cmdline_user_args() else ["sword"] if "--sword" in OS.get_cmdline_user_args() else ["sword", "magic"].slice(0, 2 if ren.double_ok else 1)
 			want = want.filter(func(s): return Styles.mate_of(s) in unlocked)
