@@ -14,6 +14,7 @@ var mates: Array = []          # 憑依中の仲間
 var double_ok := true          # ダブルスタイル解放
 var ovl_ok := true             # OVL解放
 var ovl := 0.0                 # 0..1
+const OVL_T := 14.0
 var ovl_t := 0.0               # OVL の残り秒
 var mystic := 0.0              # OVL中だけたまる
 var state := "move"            # move / attack / act / dodge / hurt / mystic / down
@@ -277,6 +278,8 @@ func _aura_col(ms: Array) -> void:
 		var ink := (body.hum._face_mi.material_override as ShaderMaterial).next_pass as ShaderMaterial
 		_aura = ShaderMaterial.new(); _aura.shader = preload("res://shaders/aura.gdshader"); ink.next_pass = _aura
 	if ms.is_empty(): return
+	if ms.size() > 2:   # OVL：4人分が一つの金の光になる
+		_aura.set_shader_parameter("col_a", Color(1.0, 0.78, 0.28)); _aura.set_shader_parameter("col_b", Color(1.0, 0.93, 0.62)); return
 	_aura.set_shader_parameter("col_a", Styles.MATE[ms[0]].col.lightened(0.15)); _aura.set_shader_parameter("col_b", Styles.MATE[ms[-1]].col.lightened(0.15))
 func _exit_tree() -> void:   # 材質は村や森のレンと共用なので、戦いの外では消しておく
 	if _aura: _aura.set_shader_parameter("power", 0.0)
@@ -343,7 +346,7 @@ func _physics_process(delta: float) -> void:
 		g.set_fade(move_toward(g.fade, (0.5 if state != "cheer" and _spirit_hides(g) else 1.0) if on else 0.0, delta * (12.0 if on else 6.0)))
 		g.visible = ovl_t <= 0.0 and guarded <= 0.0 and g.fade > 0.01
 	guarded = maxf(0.0, guarded - delta)
-	_aura_k = move_toward(_aura_k, 0.0 if state in ["cheer", "down", "mystic"] or mates.is_empty() else 1.0 if _link_t > 0.0 else 0.62, delta * 3.0)
+	_aura_k = move_toward(_aura_k, 0.0 if state in ["cheer", "down", "mystic"] or mates.is_empty() else 1.0 if _link_t > 0.0 or ovl_t > 0.0 else 0.62, delta * 3.0)
 	if _aura: _aura.set_shader_parameter("power", _aura_k)
 	_link_t = maxf(0.0, _link_t - delta)
 
@@ -583,7 +586,7 @@ var _pre_ovl_mates: Array = []
 func _start_ovl() -> void:
 	_pre_ovl_style = style; _pre_ovl_mates = mates.duplicate()
 	ovl = 0.0
-	ovl_t = 14.0
+	ovl_t = OVL_T
 	mystic = 0.0
 	_apply_style("fist", ["raiga", "lilica", "bram", "sierra"])
 	battle.on_ovl()

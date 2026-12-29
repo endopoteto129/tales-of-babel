@@ -312,6 +312,8 @@ func _start_wave() -> void:
 		f.rotation.y = 0.0
 		foes.append(f)
 	if w.has("ovl"): ren.ovl = maxf(ren.ovl, w.ovl)
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--ovl="): ren.ovl = float(a.split("=")[1])   # 確認用
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--hp="): get_tree().create_timer(1.0, false).timeout.connect(func() -> void: ren.hp = Ren.MAX_HP * float(a.split("=")[1]))
 	ren.hp = Ren.MAX_HP
 	if w.foes[0] == "shadow" and not _intro_done:   # やり直しの時は見せない
 		_intro_done = true
@@ -1049,9 +1051,13 @@ func on_style(m: String) -> void:
 	HitFeel.slow_mo(0.35, 0.25)
 
 func on_ovl() -> void:
-	_log("[ovl] at %.1f" % _t); Se.play("levelup", -5.0, 0.8); Se.play("impact_big", -2.0)
-	hud.cutin(["raiga", "lilica", "bram", "sierra"].map(func(m): return [m, ""]), 1.2)
-	Fx.ring(ren.global_position, Color(1, 0.85, 0.4), 10.0, 0.5)
+	_log("[ovl] at %.1f" % _t)
+	var sc := OvlScene.new().setup(self); add_child(sc); sc.run()
+	await sc.done
+	Se.play("levelup", -5.0, 0.8); Se.play("impact_big", -2.0); Fx.flash_in(0.45, Color(1.0, 0.90, 0.62))
+	ren.invuln = maxf(ren.invuln, 0.8)   # 演出から戻った瞬間に殴られないように
+	for q in [[10.0, 0.5], [16.0, 0.8]]: Fx.ring(ren.global_position, Color(1, 0.85, 0.4), q[0], q[1])
+	Fx.rise_sparks(ren.global_position, Color(1.0, 0.85, 0.45), 18); HitFeel.add_trauma(0.4)
 	Fx.pillar(ren.global_position, Color(1, 0.85, 0.4), 1.5, 6.0, 0.7)
 	HitFeel.hit("crit", [ren.body])
 	hud.ovl_start()

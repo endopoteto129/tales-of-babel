@@ -6,12 +6,8 @@ const NAVY := Color(0.05, 0.07, 0.19, 0.78)
 const GOLD := Color(0.94, 0.78, 0.37)
 var battle: Node
 var root: Control
-var hp_bar: ColorRect
-var ovl_bar: ColorRect
-var ovl_lbl: Label
+var vit: Vitals
 var _help_t := 0.0
-var myst_bar: ColorRect
-var myst_lbl: Label
 var chips: HBoxContainer
 var ehp: Control
 var ehp_bar: ColorRect
@@ -58,17 +54,11 @@ func setup(b: Node) -> void:
 	for k in ["ren", "raiga", "lilica", "bram", "sierra"]:
 		_faces[k] = load("res://assets/faces/face_%s.webp" % k)
 	# 左下：レン
-	var pl := _panel(Vector2(28, -112), Vector2(380, 84), Control.PRESET_BOTTOM_LEFT)
-	var nm := _label("レン", 22, Color.WHITE, true); nm.position = Vector2(14, 6); pl.add_child(nm)
-	chips = HBoxContainer.new(); chips.position = Vector2(84, 10); chips.add_theme_constant_override("separation", 6); pl.add_child(chips)
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--gauge="): Vitals.look = int(a.split("=")[1])   # 確認用
+	vit = Vitals.new(); vit.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); vit.position = Vector2.ZERO; vit.face = _faces.ren; root.add_child(vit)
+	chips = HBoxContainer.new(); chips.position = [Vector2(204, -111), Vector2(100, -112), Vector2(120, -107)][Vitals.look]; chips.add_theme_constant_override("separation", 6); vit.add_child(chips)
 	ring = ActRing.new(); ring.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); ring.position = Vector2(0, -146); root.add_child(ring)
-	item = ItemChip.new(); item.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); item.position = Vector2(28, -172); root.add_child(item)
-	hp_bar = _bar(pl, Vector2(14, 44), 340, 9, Color(0.39, 0.77, 0.53))
-	ovl_bar = _bar(pl, Vector2(14, 62), 340, 6, GOLD)
-	ovl_lbl = _label("OVL", 13, GOLD); var ol := ovl_lbl; ol.position = Vector2(358, 54); pl.add_child(ol)
-	myst_bar = _bar(pl, Vector2(14, -14), 340, 7, Color(0.85, 0.22, 0.29))
-	myst_lbl = _label("秘奥義", 13, Color(1, 0.55, 0.6)); myst_lbl.position = Vector2(358, -22); pl.add_child(myst_lbl)
-	myst_bar.get_parent().visible = false; myst_lbl.visible = false
+	item = ItemChip.new(); item.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); item.position = [Vector2(154, -152), Vector2(28, -168), Vector2(28, -152)][Vitals.look]; root.add_child(item)
 	# 右上：ねらっている敵
 	ehp = _panel(Vector2(-348, 22), Vector2(320, 52), Control.PRESET_TOP_RIGHT)
 	ehp_name = _label("", 18, Color.WHITE); ehp_name.position = Vector2(14, 4); ehp.add_child(ehp_name)
@@ -108,7 +98,7 @@ func setup(b: Node) -> void:
 	root.add_child(sub_lbl)
 	_make_tiles()
 	_make_chat()
-	curse_lbl = _label("呪い：HPが減り続ける", 16, Color(0.80, 1.0, 0.35)); curse_lbl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); curse_lbl.position = Vector2(262, -166); curse_lbl.visible = false; root.add_child(curse_lbl)
+	curse_lbl = _label("呪い：HPが減り続ける", 16, Color(0.80, 1.0, 0.35)); curse_lbl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); curse_lbl.position = Vector2(334, -150); curse_lbl.visible = false; root.add_child(curse_lbl)
 	# 右下：操作の手がかり
 	help = _label("□攻撃  △看破  ×回避  ○アイテム  R3ロックオン  L3+R3 OVL", 14, Color(0.85, 0.83, 0.78))
 	help.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -219,32 +209,25 @@ func _chip(text: String, col: Color, w := 70) -> Control:
 
 func tick(delta: float) -> void:
 	var r: Ren = battle.ren
-	hp_bar.size.x = 340.0 * r.hp / Ren.MAX_HP
-	var hp_col := Color(0.39, 0.77, 0.53)
-	hp_bar.color = Color(0.16, 0.30, 0.10).lerp(Color(0.80, 1.0, 0.35), 0.5 + 0.5 * sin(Time.get_ticks_msec() / 130.0)) if battle.cursed() else hp_col
+	vit.put(r, battle.cursed())
 	curse_lbl.visible = battle.cursed()
 	_tick_tiles(r)
 	ring.put(1.0 - r.act_cd / Ren.ACT_CD, Styles.act_col(r.style))
-	ovl_lbl.visible = r.ovl_ok; ovl_bar.get_parent().visible = r.ovl_ok   # まだ使えない力のゲージは出さない
 	_help_t -= delta
 	help.modulate.a = clampf(_help_t / 0.5, 0.0, 1.0)
-	ovl_bar.size.x = 340.0 * (r.ovl_t / 14.0 if r.ovl_t > 0.0 else r.ovl)
-	ovl_bar.color = GOLD.lerp(Color.WHITE, 0.5 + 0.5 * sin(Time.get_ticks_msec() / 80.0)) if r.ovl >= 1.0 and r.ovl_t <= 0.0 else GOLD
-	myst_bar.size.x = 340.0 * r.mystic
 	var on := r.ovl_t > 0.0
-	myst_bar.get_parent().visible = on; myst_lbl.visible = on
 	# チップ
 	var want := "OVL" if on else str(r.mates)
 	if chips.get_meta("k", "") != want:
 		chips.set_meta("k", want)
 		for c in chips.get_children(): c.queue_free()
 		if on:
-			chips.add_child(_chip("OVL  4人とリンク", GOLD.darkened(0.1), 170))
+			chips.add_child(_chip("OVL", GOLD.darkened(0.1), 62))
 		elif r.style == "fist":
 			chips.add_child(_chip("素手", Color(0.3, 0.32, 0.45)))
 		else:
 			for m in r.mates:
-				chips.add_child(_chip(Styles.JP[Styles.MATE[m].style], Styles.MATE[m].col))
+				chips.add_child(_chip(Styles.JP[Styles.MATE[m].style], Styles.MATE[m].col, 62))
 	# 敵
 	var tg: Node3D = battle.target_for(r)
 	ehp.visible = tg != null and not tg.d.get("boss", false)
@@ -429,7 +412,7 @@ func quiet(on: bool) -> void:
 	_hid.clear()
 	if on:
 		_help_t = 0.0; help.modulate.a = 0.0
-		for c in [hp_bar.get_parent().get_parent(), ehp, boss_box, item, ring] + tiles.values().map(func(t): return t.root):
+		for c in [vit, ehp, boss_box, item, ring] + tiles.values().map(func(t): return t.root):
 			if c is CanvasItem and c != root: c.modulate.a = 0.0; _hid.append(c)
 
 # 体験版の結果。右に3つだけ
