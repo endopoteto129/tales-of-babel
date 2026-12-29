@@ -3,9 +3,13 @@ config_version=5
 
 [application]
 
-config/name="テイルズオブハンド バトル体験版"
+config/name="テイルズオブハンド"
 config/description="Tales of Hand - battle trial"
 run/main_scene="res://scenes/main.tscn"
+boot_splash/bg_color=Color(0.05, 0.05, 0.15, 1)
+boot_splash/image="res://assets/ui/boot.png"
+boot_splash/fullsize=true
+boot_splash/use_filter=true
 config/features=PackedStringArray("4.5", "GL Compatibility")
 
 [autoload]
@@ -37,6 +41,7 @@ renderer/rendering_method.mobile="gl_compatibility"
 renderer/rendering_method.web="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=1
+mesh_lod/lod_change/threshold_pixels=2.0
 lights_and_shadows/directional_shadow/size=2048
 environment/defaults/default_clear_color=Color(0.05, 0.05, 0.08, 1)
 

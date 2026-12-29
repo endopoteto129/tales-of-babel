@@ -3,10 +3,10 @@ extends BoneAttachment3D
 # 土台のある顔。まぶた・眉・口を本当に動かす。humanoid.gd から表情の番号と口の番号を受け取る
 const E := {   # 表情の番号（Humanoid.EXPR）-> 目と眉
 	0: {}, 1: {"blink": 1.0}, 2: {"eangry": 0.7, "bangry": 1.0}, 3: {"esad": 0.6, "bsad": 1.0, "blink": 0.45},
-	4: {"joy": 1.0, "bjoy": 0.7}, 5: {}, 6: {"wide": 0.8, "bup": 0.9}, 7: {"blink": 0.12, "bfun": 0.6},
+	4: {"blink": 0.16, "bfun": 0.3, "bsad": 0.38, "bup": 0.35}, 5: {}, 6: {"wide": 0.8, "bup": 0.9}, 7: {"blink": 0.12, "bfun": 0.6},
 }
 const M := {   # 口の番号 -> 口の形
-	0: {"smile": 0.45}, 1: {"smile": 0.45}, 2: {"a": 0.75, "mangry": 0.3}, 3: {"i": 0.8, "msad": 0.4}, 4: {"grin": 0.9},
+	0: {"smile": 0.45}, 1: {"smile": 0.45}, 2: {"a": 0.75, "mangry": 0.3}, 3: {"i": 0.8, "msad": 0.4}, 4: {"smile": 1.0, "a": 0.38},
 	5: {"a": 0.45, "smile": 0.2}, 6: {"o": 0.5}, 7: {"smile": 1.0},
 }
 const REST := {   # 人物ごとの、ふだんの顔つき（表情 0 と 5 に足す）と眉の濃さ・髪越しの見え方
@@ -70,6 +70,7 @@ func setup(path: String, overlay: Material) -> Face3D:
 	add_child(mi)
 	mi.transform = Transform3D.IDENTITY.scaled(Vector3.ONE * float(SHARE[who][1])) if SHARE.has(who) else Transform3D.IDENTITY
 	mi.extra_cull_margin = 0.3
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # 影は髪と体の形で足りる
 	mi.material_overlay = overlay
 	for i in mi.mesh.get_surface_count():
 		var k: String = (mi.mesh as ArrayMesh).surface_get_name(i)

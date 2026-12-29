@@ -441,6 +441,7 @@ func ruins(parent: Node3D, fort := false) -> void:
 	if fort:   # 1章の旧砦: 森から見えた塔と城壁を、中庭の奥にも置く
 		tower(Vector3(-12.0, 0, -28.5), 3.4, 15.0); tower(Vector3(17.0, 0, -26.0), 2.4, 9.0)
 		rampart(Vector3(-15.5, 0, -27.5), Vector3(-27.0, 0, -17.0), 5.4); rampart(Vector3(-8.4, 0, -29.0), Vector3(3.0, 0, -30.0), 4.4)
+		done(parent).name = "Fort"; st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)   # 章の結びで隠せるように分ける
 	for i in 12:
 		var a := TAU * (i + 0.5) / 12.0; var pos := Vector3(cos(a) * 19.0, 0, sin(a) * 19.0)
 		var stand := i % 3 != 0; var h := rng.randf_range(4.6, 7.2) if stand else rng.randf_range(1.6, 2.8)

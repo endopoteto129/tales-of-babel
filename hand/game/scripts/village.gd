@@ -120,7 +120,7 @@ func _world() -> void:
 	var we := WorldEnvironment.new(); we.environment = _env; add_child(we)
 	_sun = DirectionalLight3D.new(); _sun.rotation_degrees = Vector3(-38, 48, 0)
 	_sun.light_color = Color(1.0, 0.92, 0.78); _sun.light_energy = 0.85; _sun.shadow_enabled = true
-	_sun.directional_shadow_max_distance = 40.0
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; _sun.directional_shadow_max_distance = 32.0
 	add_child(_sun)
 	var g := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(130, 220); g.mesh = pm
 	var gm := ShaderMaterial.new(); gm.shader = preload("res://shaders/hand_ground.gdshader")
