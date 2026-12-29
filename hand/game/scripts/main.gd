@@ -5,6 +5,7 @@ var menu: Control
 var battle: Node
 
 func _ready() -> void:
+	Vol.setup()
 	if OS.has_feature("web"): get_window().size_changed.connect(_apply_q)
 	for a in OS.get_cmdline_user_args():
 		if a == "--village":

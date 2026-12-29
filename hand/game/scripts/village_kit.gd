@@ -530,6 +530,59 @@ func log_tree(pos: Vector3, ry: float, ln: float) -> void:   # 苔むした倒�
 	for s in [-1.0, 1.0]: cyl(Vector3(s * (ln * 0.5 + 0.01), 0.32, 0), 0.25, 0.25, 0.02, Color(0.72, 0.56, 0.38), 10, Vector3(0, 0, PI * 0.5))
 	for i in int(ln * 1.6): blob(Vector3(-ln * 0.45 + i * 0.6, 0.6, rng.randf_range(-0.1, 0.1)), Vector3(0.42, 0.13, 0.3), Color(0.22, 0.36, 0.18), Color(0.50, 0.60, 0.26), 6)
 
+func dead_wood(pos: Vector3, s: float) -> void:   # 影に触れて枯れた木。葉がなく、枝が折れ曲がる
+	at(pos, rng.randf() * TAU, s); var c := Color(0.17, 0.13, 0.19); var h := rng.randf_range(3.6, 5.2)
+	cyl(Vector3(0, h * 0.5, 0), 0.10, 0.36, h, c, 7)
+	for i in 5:
+		var a := i * 2.4 + rng.randf(); var y := h * (0.45 + i * 0.12); var d := Vector3(cos(a), 0, sin(a)); var e := Vector3(0, y + 0.5, 0) + d * rng.randf_range(0.9, 1.5)
+		beam(Vector3(0, y, 0), e, 0.11, c); beam(e, e + d.rotated(Vector3.UP, 0.8) * 0.7 + Vector3(0, 0.75, 0), 0.06, c.lightened(0.05))
+	for i in 4:
+		var a := i * TAU / 4.0; beam(Vector3(cos(a) * 0.18, 0.5, sin(a) * 0.18), Vector3(cos(a) * 0.8, -0.05, sin(a) * 0.8), 0.16, c)
+
+func plank_bridge(pos: Vector3, ln: float, w: float) -> void:   # z 方向に渡る板の橋
+	at(pos); var c := Color(0.50, 0.36, 0.24)
+	for i in int(ln / 0.31): box(Vector3(rng.randf_range(-0.05, 0.05), 0.045, -ln * 0.5 + 0.15 + i * 0.31), Vector3(w + rng.randf_range(-0.08, 0.12), 0.05, 0.27), jit(c, 0.13), Vector3(0, rng.randf_range(-0.03, 0.03), 0))
+	for s in [-1.0, 1.0]:
+		for z in [-1.0, 0.0, 1.0]: box(Vector3(s * (w * 0.5 + 0.08), 0.4, z * ln * 0.46), Vector3(0.13, 0.9, 0.13), jit(c.darkened(0.25)), Vector3(0, 0.1 * z, 0.03 * s))
+		beam(Vector3(s * (w * 0.5 + 0.08), 0.76, -ln * 0.5), Vector3(s * (w * 0.5 + 0.08), 0.72, ln * 0.5), 0.09, c.darkened(0.12))
+	blob(Vector3(-w * 0.5 - 0.08, 0.84, ln * 0.46), Vector3(0.13, 0.06, 0.13), Color(0.22, 0.36, 0.18), Color(0.50, 0.60, 0.26), 6)
+
+func training(pos: Vector3, ry: float) -> void:   # 打ち込みの丸太。下から上へ、古い傷から新しい傷
+	at(pos, ry); var c := Color(0.58, 0.42, 0.29)
+	cyl(Vector3(0, 1.05, 0), 0.22, 0.27, 2.1, c, 10); cyl(Vector3(0, 2.11, 0), 0.20, 0.20, 0.02, Color(0.74, 0.58, 0.40), 10)
+	beam(Vector3(-0.75, 1.45, 0.05), Vector3(0.75, 1.52, 0.05), 0.13, c.darkened(0.1))
+	for i in 11: box(Vector3(rng.randf_range(-0.07, 0.07), 0.45 + i * 0.14, 0.235 - 0.003 * i), Vector3(0.26, 0.032, 0.03), Color(0.34, 0.24, 0.18).lerp(Color(0.88, 0.72, 0.50), i / 10.0), Vector3(0, 0, 0.5 if i % 2 else -0.45))
+	for i in 3: cyl(Vector3(0, 1.36 + i * 0.05, 0), 0.245, 0.245, 0.035, Color(0.74, 0.62, 0.42), 10)
+	for i in 5: box(Vector3(rng.randf_range(-0.9, 0.9), 0.03, rng.randf_range(0.3, 1.0)), Vector3(0.22, 0.03, 0.05), Color(0.70, 0.54, 0.36), Vector3(0, rng.randf() * 3.0, 0))
+	cyl(Vector3(1.3, 0.22, -0.3), 0.34, 0.38, 0.44, c.darkened(0.08), 10); cyl(Vector3(1.3, 0.45, -0.3), 0.32, 0.32, 0.02, Color(0.72, 0.56, 0.38), 10)
+	for i in 3: beam(Vector3(-1.35 - i * 0.16, 0.0, -0.5), Vector3(-1.15 - i * 0.12, 1.15, -0.75), 0.05, Color(0.62, 0.46, 0.30))   # 折れた木剣
+
+func log_arch(pos: Vector3, ry: float) -> void:   # 道をまたいで倒れた大木。下をくぐる
+	at(pos, ry); var c := Color(0.33, 0.25, 0.22)
+	cyl(Vector3(0, 3.35, 0), 0.52, 0.80, 15.0, c, 12, Vector3(0, 0, PI * 0.5 - 0.13))
+	for s in [-1.0, 1.0]:
+		var y: float = 3.35 - s * 0.13 * 4.3
+		for i in 4: rock_at(Vector3(s * (4.3 + (i % 2) * 0.9), 0.5 + (i / 2) * 1.1, -0.5 + (i % 2) * 0.9), 1.15 - (i / 2) * 0.2)
+		cyl(Vector3(s * 4.6, y * 0.5, 0.1), 0.34, 0.5, y, c.darkened(0.08), 8)
+	for i in 13:
+		var x := -6.4 + i * 1.05; var y := 3.35 - x * 0.13
+		blob(Vector3(x, y + 0.62, rng.randf_range(-0.15, 0.15)), Vector3(0.75, 0.2, 0.55), Color(0.20, 0.34, 0.18), Color(0.48, 0.60, 0.26), 7)
+		if i % 2 == 0: beam(Vector3(x, y - 0.4, 0.45), Vector3(x + rng.randf_range(-0.1, 0.1), y - rng.randf_range(0.9, 1.5), 0.5), 0.05, Color(0.28, 0.42, 0.20))   # 垂れた蔦
+
+func rock_at(c: Vector3, s: float) -> void:
+	blob(c, Vector3(0.8, 0.62, 0.75) * s, Color(0.34, 0.32, 0.36), Color(0.58, 0.55, 0.54), 7, 0.2)
+
+func camp(pos: Vector3, ry: float) -> void:   # 一人分の野営の跡。書き損じの紙が散らばる
+	at(pos, ry); var ash := Color(0.20, 0.18, 0.19)
+	cyl(Vector3(0, 0.03, 0), 0.42, 0.46, 0.06, ash, 12)
+	for i in 9: rock_at(Vector3(cos(i * TAU / 9.0) * 0.55, 0.06, sin(i * TAU / 9.0) * 0.55), 0.2)
+	for i in 4: beam(Vector3(cos(i * 1.6) * 0.34, 0.05, sin(i * 1.6) * 0.34), Vector3(0, 0.24, 0), 0.07, Color(0.16, 0.12, 0.12))
+	for i in 3: box(Vector3(cos(i * 2.1) * 0.12, 0.09, sin(i * 2.1) * 0.12), Vector3(0.09, 0.05, 0.08), Color(0.98, 0.42, 0.18), Vector3(0, i, 0))
+	cyl(Vector3(0.2, 0.2, -1.5), 0.2, 0.2, 1.7, Color(0.42, 0.26, 0.55), 10, Vector3(0, 0, PI * 0.5))   # 巻いた毛布
+	for x in [-0.4, 0.7]: cyl(Vector3(x, 0.2, -1.5), 0.215, 0.215, 0.06, Color(0.86, 0.68, 0.34), 10, Vector3(0, 0, PI * 0.5))
+	for i in 10: box(Vector3(rng.randf_range(-1.7, 1.7), 0.03 + 0.004 * i, rng.randf_range(0.1, 1.7)), Vector3(0.24, 0.012, 0.32), jit(Color(0.92, 0.88, 0.76), 0.05), Vector3(rng.randf_range(-0.08, 0.08), rng.randf() * 3.0, 0))
+	for i in 3: blob(Vector3(-0.9 + i * 0.3, 0.09, 0.75 - i * 0.35), Vector3(0.1, 0.09, 0.1), Color(0.76, 0.72, 0.62), Color(0.96, 0.92, 0.82), 6, 0.3)
+
 func monument(pos: Vector3, ry: float) -> void:   # 手の形を彫った古い石碑
 	at(pos, ry); var c := Color(0.56, 0.53, 0.56)
 	box(Vector3(0, 0.14, 0), Vector3(1.5, 0.28, 0.9), jit(c.darkened(0.2)))

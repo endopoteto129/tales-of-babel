@@ -11,6 +11,16 @@ var _walk: Array = []     # 歩きながらの会話の残り
 var _walk_t := 0.0
 var _packs: Array = []
 
+const ZB := 34.0          # 小川と板の橋
+const BAYS := [[24.0, 1.0], [-50.0, -1.0]]   # 寄り道の空き地 [z, 右(1)か左(-1)]
+const BAY_W := 5.6
+
+static func bay(z: float, s: float) -> float:   # その側に、道がどれだけ広がっているか
+	var w := 0.0
+	for b in BAYS:
+		if b[1] == s: w = maxf(w, BAY_W * smoothstep(3.8, 2.2, absf(z - b[0])))
+	return w
+
 class Pal extends Node3D:   # 一緒に歩く仲間
 	var hum: Humanoid
 
@@ -42,18 +52,28 @@ func _village() -> void:
 	var at_z := func(zz: float): return ks[clampi(int((Z0 + 14.0 - zz) / 24.0), 0, 5)]
 	var k; var rng := RandomNumberGenerator.new(); rng.seed = 11
 	var z := Z0 + 12.0
+	var open := func(q: Vector3, s: float) -> bool: return absf(q.z - ZB) < 2.3 or absf(q.x - px(q.z)) < 11.5 and BAYS.any(func(b): return b[1] == s and absf(q.z - b[0]) < 4.4)   # 木を置かない所
 	while z > Z1 + 6.0:   # 道の両わきの木
 		k = at_z.call(z)
 		for s in [-1.0, 1.0]:
 			var p := Vector3(px(z) + s * rng.randf_range(5.6, 7.0), 0, z + rng.randf_range(-1.0, 1.0))
-			if not (s < 0 and absf(z - 14.0) < 3.0): k.wood(p, rng.randf_range(0.95, 1.3), 0.85 if rng.randf() < 0.14 else 0.0); obst.append([p, 0.7, 0.8])
+			if not (s < 0 and absf(z - 14.0) < 3.0) and not open.call(p, s):
+				if absf(z + 21.0) < 7.5: k.dead_wood(p, rng.randf_range(0.95, 1.3))   # 影が通った跡
+				else: k.wood(p, rng.randf_range(0.95, 1.3), 0.85 if rng.randf() < 0.14 else 0.0)
+				obst.append([p, 0.7, 0.8])
 			for j in 2:
 				var q := Vector3(px(z) + s * rng.randf_range(4.0, 5.6), 0, z + rng.randf_range(-2.0, 2.0))
-				if s < 0 and absf(q.z - 14.0) < 3.0: continue
+				if s < 0 and absf(q.z - 14.0) < 3.0 or open.call(q, s) or absf(q.z + 21.0) < 7.0: continue
 				if rng.randf() < 0.5: k.bush(q, rng.randf_range(0.8, 1.3))
 				else: k.fern(q, rng.randf_range(0.9, 1.4))
-			for j in 2: k.wood(Vector3(px(z) + s * (10.0 + j * 5.0 + rng.randf_range(-1.5, 1.5)), 0, z + rng.randf_range(-1.6, 1.6)), rng.randf_range(1.1, 1.6), 0.7 if rng.randf() < 0.1 else 0.0, true)
-			k.bush(Vector3(px(z) + s * rng.randf_range(17.5, 19.0), 0, z), rng.randf_range(2.4, 3.4)); k.bush(Vector3(px(z) + s * rng.randf_range(8.0, 9.5), 0, z + 1.7), rng.randf_range(1.2, 2.0))
+			for j in 2:
+				var q := Vector3(px(z) + s * (10.0 + j * 5.0 + rng.randf_range(-1.5, 1.5)), 0, z + rng.randf_range(-1.6, 1.6)); var sc := rng.randf_range(1.1, 1.6); var tn := 0.7 if rng.randf() < 0.1 else 0.0
+				if open.call(q, s): continue
+				if j == 0 and absf(z + 21.0) < 6.0: k.dead_wood(q, sc)
+				else: k.wood(q, sc, tn, true)
+			k.bush(Vector3(px(z) + s * rng.randf_range(17.5, 19.0), 0, z), rng.randf_range(2.4, 3.4))
+			var bq := Vector3(px(z) + s * rng.randf_range(8.0, 9.5), 0, z + 1.7); var bs := rng.randf_range(1.2, 2.0)
+			if not open.call(bq, s) and absf(bq.z + 21.0) > 7.0: k.bush(bq, bs)
 		z -= 3.6
 	k = ks[0]
 	for i in 12: k.wood(Vector3(-22 + i * 4.0, 0, Z0 + 16 + (i % 2) * 3.0), 1.5, 0.0, true)
@@ -62,6 +82,28 @@ func _village() -> void:
 		var rz := 58.0 - i * 7.6; at_z.call(rz).rock(Vector3(px(rz) + (3.6 if i % 2 else -3.6), 0, rz), rng.randf_range(0.5, 1.0))
 	at_z.call(57.0).sign_post(Vector3(px(57.0) - 3.3, 0, 57.0), 0.5); obst.append([Vector3(px(57.0) - 3.3, 0, 57.0), 0.4])
 	at_z.call(14.0).monument(Vector3(px(14.0) - 3.9, 0, 14.0), 1.0); obst.append([Vector3(px(14.0) - 3.9, 0, 14.0), 0.9])
+	# 見どころ: 小川と板の橋、ライガの稽古場、影が通って枯れた木、道をまたぐ倒木、リリカの野営の跡
+	k = at_z.call(ZB); k.plank_bridge(Vector3(px(ZB), 0, ZB), 3.7, 2.3)
+	for i in 22:
+		var rx := -21.0 + i * 2.0 + rng.randf_range(-0.6, 0.6); var sd := 1.0 if i % 2 else -1.0
+		if absf(rx - px(ZB)) > 1.9: k.rock(Vector3(rx, -0.05, ZB + sd * rng.randf_range(1.4, 1.75)), rng.randf_range(0.35, 0.75))
+		if absf(rx - px(ZB)) > 5.0 and i % 3 == 0: k.fern(Vector3(rx, 0, ZB - sd * 2.0), rng.randf_range(0.9, 1.4))
+	_brook()
+	k = at_z.call(24.0); var tp := Vector3(px(24.0) + 7.6, 0, 24.0)
+	k.training(tp, -PI * 0.5); obst.append([tp, 0.55])
+	for i in 4: k.bush(tp + Vector3(3.4, 0, -4.0 + i * 2.7), rng.randf_range(1.4, 1.9))
+	for i in 3: k.wood(tp + Vector3(5.4, 0, -3.6 + i * 3.6), 1.4, 0.0, true)
+	k = at_z.call(-44.0); k.log_arch(Vector3(px(-42.0), 0, -42.0), 0.12)
+	for s in [-1.0, 1.0]: obst.append([Vector3(px(-42.0) + s * 4.3, 0, -42.0), 1.0])
+	k = at_z.call(-50.0); var cp := Vector3(px(-50.0) - 7.4, 0, -50.0)
+	k.camp(cp, PI * 0.5); obst.append([cp, 0.7])
+	for i in 4: k.bush(cp + Vector3(-3.6, 0, -4.0 + i * 2.7), rng.randf_range(1.4, 1.9))
+	for i in 3: k.wood(cp + Vector3(-5.6, 0, -3.6 + i * 3.6), 1.4, 0.0, true)
+	var gl = Kit.new(); gl.rng.seed = 4
+	for i in 26:   # 枯れた木のそばに残る、影のかけら
+		var gz := rng.randf_range(-27.5, -14.5); var gs := 1.0 if i % 2 else -1.0
+		gl.at(Vector3(px(gz) + gs * rng.randf_range(2.6, 6.5), 0.0, gz), rng.randf() * TAU, rng.randf_range(0.6, 1.5)); gl.box(Vector3(0, 0.16, 0), Vector3(0.09, 0.42, 0.09), Color(0.62, 0.20, 0.78) if i % 3 else Color(0.90, 0.24, 0.42), Vector3(0.35, 0.4, 0.3))
+	gl.done_glow(self)
 	k = ks[5]
 	# 森の出口。木が切れて、旧い砦が見える
 	var gx := px(-74.0)
@@ -77,12 +119,23 @@ func _village() -> void:
 	Kit.hills(self, [[96.0, 7.0, 8.0, Color(0.21, 0.30, 0.29), 5.0], [120.0, 13.0, 20.0, Color(0.30, 0.30, 0.46), 4.0], [180.0, 26.0, 40.0, Color(0.42, 0.36, 0.54), 5.0]], Color(0.42, 0.40, 0.42))
 	for i in 5:
 		var cz := 52.0 - i * 28.0; var patch := Node3D.new(); patch.position.z = cz; add_child(patch)
-		var blocked := func(p: Vector3) -> bool: return absf(p.z) > 14.0 or absf(p.x - px(p.z + cz)) < 1.9 or absf(p.x - px(p.z + cz)) > 9.0
+		var blocked := func(p: Vector3) -> bool: return absf(p.z) > 14.0 or absf(p.x - px(p.z + cz)) < 1.9 or absf(p.x - px(p.z + cz)) > 9.0 or absf(p.z + cz - ZB) < 1.9 or absf(p.z + cz + 21.0) < 6.5
 		ks[i]._grass(patch, Kit.F_GRASS, 800, 0.0, 17.0, blocked)
 		ks[i]._flowers(patch, 80, 0.0, 17.0, blocked, [Color(1, 1, 1), Color(0.80, 0.80, 1.0), Color(1.0, 0.86, 0.5)])
 	var sh := []
 	for i in 24: sh.append([Vector3(px(59.0 - i * 5.4) + [-2.5, 2.8, -4.2, 4.0][i % 4], 0, 59.0 - i * 5.4), rng.randf_range(0.8, 1.6)])
+	for b in BAYS:
+		for i in 3: sh.append([Vector3(px(b[0]) + b[1] * (6.0 + i * 1.3), 0, b[0] - 1.6 + i * 1.5), 1.7])
+	sh = sh.filter(func(q): return absf(q[0].z + 21.0) > 6.0)   # 枯れた所には光が差さない
 	Kit.shafts(self, sh)
+
+func _brook() -> void:
+	var mi := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(46, 3.6); mi.mesh = pm
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/brook.gdshader"); mi.material_override = m
+	mi.position = Vector3(0, 0.02, ZB); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
+	if part != 0: return
+	var a := AudioStreamPlayer3D.new(); var s: AudioStreamOggVorbis = load("res://assets/se/brook.ogg"); s.loop = true
+	a.stream = s; a.bus = "se"; a.volume_db = -8.0; a.unit_size = 3.5; a.max_distance = 26.0; a.position = Vector3(px(ZB), 0.3, ZB); a.autoplay = true; add_child(a)
 
 func _pal(id: String, nm: String) -> Pal:
 	var p := Pal.new(); add_child(p)
@@ -124,6 +177,9 @@ func _opening() -> void:
 	cam_pitch = -0.16; talk_d = 2.7
 	if not "--look" in " ".join(OS.get_cmdline_user_args()): _fade(1.0, 0.0, 0.7)
 	if part == 0:
+		var at := []
+		for i in 9: at.append(Vector3(px(47.0) + [-1.2, 0.5, 1.5, -0.3, 2.2, -2.1, 0.9, -0.9, 1.9][i], 0.0, 47.0 + [0.0, 0.6, -0.4, -0.9, 0.7, -0.5, -1.5, 1.2, -1.3][i]))
+		add_child(Birds.new().setup(at, player))
 		for i in 3:   # 先に見えている群れ
 			var c := Creature.new().setup("wolf"); add_child(c); var z := ZF - 1.5 - (i % 2) * 1.6
 			c.position = Vector3(px(z) + (i - 1) * 2.0, 0, z); c.rotation.y = PI + (i - 1) * 0.5; c.scale = Vector3.ONE * 0.8; _packs.append(c)
@@ -132,6 +188,11 @@ func _opening() -> void:
 const SPOTS := [
 	{"id": "sign", "z": 57.0, "dx": -3.3, "lines": [["レン", "「この先、旧砦。日が暮れたら引き返すこと」……だって"], ["ライガ", "引き返す気は？"], ["レン", "ないよ"]]},
 	{"id": "stone", "z": 14.0, "dx": -3.9, "lines": [["レン", "手の形の石碑だ。「手を取る者に、道はひらく。手を拒む者は」……"], ["ライガ", "続きは？"], ["レン", "欠けてる。削られた、みたいに見える"]]},
+	{"id": "post", "z": 24.0, "dx": 7.6, "who": "raiga", "lines": [["レン", "打ち込みの丸太だ。傷だらけだね", "surprise", "own"], ["ライガ", "……俺のだ。ガキの頃から、ここで振ってた", "normal", ""],
+		["レン", "高いところの傷ほど、新しい", "smile", "own"], ["ライガ", "背が伸びたからな。……丸太は、折れねえんだよ。何べん打っても", "hurt", "shake"],
+		["レン", "次は、ぼくにも打たせて。ライガの剣で", "smile", "palm"], ["ライガ", "……腰から教えてやる。覚悟しとけ", "smirk", "nod"]]},
+	{"id": "camp", "z": -50.0, "dx": -7.4, "lines": [["レン", "たき火の跡。まだ、あたたかい"], ["ライガ", "本のページが落ちてるぞ。……字が細けえ。読めねえ"],
+		["レン", "「試し書き五十二回目、失敗。詠唱が遅い。五十三回目」……ここで切れてる"], ["ライガ", "しつけえやつだな"], ["レン", "うん。……ちょっと、ライガみたい"]]},
 	{"id": "log", "z": -32.0, "dx": -3.8, "lines": [["レン", "大きな爪あと……。倒れた木が、まだ新しい"], ["ライガ", "獣じゃねえな。こいつは、もっとでかい"]]},
 ]
 func _spots() -> Array:
@@ -140,7 +201,6 @@ func _spots() -> Array:
 var _spot = null
 
 func _nearest():
-	if not _walk.is_empty(): return null
 	for s in _spots():
 		if talked.has(s.id): continue
 		var p := _spot_pos(s)
@@ -148,6 +208,7 @@ func _nearest():
 			_spot = s; return {"b": self_at(p), "d": {"scale": 0.8, "id": s.id, "spot": true}}
 	return null
 
+var _rest: Array = []
 var _pt: Node3D
 func self_at(p: Vector3) -> Node3D:
 	if _pt == null: _pt = Node3D.new(); add_child(_pt)
@@ -156,7 +217,12 @@ func self_at(p: Vector3) -> Node3D:
 
 func _start_talk(n) -> void:
 	talked[n.d.id] = true; _with = null
+	if not _walk.is_empty(): _rest = _walk; _walk = []; _portrait("")   # 歩きながらの会話は、調べ終わったら続きから
 	var to: Vector3 = _spot_pos(_spot) - player.position; player.rotation.y = atan2(-to.x, -to.z)
+	if _spot.has("who"):   # 立ち止まって、顔を見て話す
+		for q in npcs:
+			if q.d.id == _spot.who: _with = q
+		_line_up(); talk(_spot.lines); return
 	talk(_spot.lines)
 	player.look_target = _pt
 
@@ -169,6 +235,7 @@ func _process(delta: float) -> void:
 	if _busy: return
 	_follow(delta)
 	if _talk.size() > 0: return
+	if not _rest.is_empty(): _walk = _rest; _rest = []; _walk_show()
 	if not _walk.is_empty(): _walk_tick(delta)
 	pace = 5.2 if _walk.is_empty() else 2.7   # 話しながらは、ゆっくり歩く
 	if _marks.size() > 0 and player.position.z <= _marks[0][0] and _walk.is_empty():
@@ -227,8 +294,9 @@ func _walk_tick(delta: float) -> void:
 func _follow(delta: float) -> void:   # ライガは少し前の右を歩く。レンが止まると止まる
 	if _talk.size() > 0 and _with != null: return
 	var z := player.position.z - 0.5
-	var want := Vector3(clampf(player.position.x + 1.5, px(z) - 3.2, px(z) + 3.2), 0, z)
+	var want := Vector3(clampf(player.position.x + 1.5, px(z) - 3.2 - bay(z, -1.0), px(z) + 3.2 + bay(z, 1.0)), 0, z)
 	if want.x - player.position.x < 1.0: want.x = player.position.x - 1.5
+	if absf(z - ZB) < 3.6 or absf(raiga.position.z - ZB) < 1.9: want = Vector3(px(ZB), 0, player.position.z - 1.7 if player.position.z > ZB - 1.0 else player.position.z + 1.6)   # 橋は一列で渡る
 	var to := want - raiga.position; to.y = 0
 	var d := to.length()
 	if d < 0.35: return
@@ -238,13 +306,13 @@ func _follow(delta: float) -> void:   # ライガは少し前の右を歩く。�
 
 func _limit(p: Vector3) -> Vector3:
 	p.z = clampf(p.z, Z1 if part == 1 else ZF + 4.5, Z0 + 2.0 if part == 0 else ZF)
-	p.x = clampf(p.x, px(p.z) - 3.9, px(p.z) + 3.9)
+	var w := lerpf(1.0, 3.9, clampf((absf(p.z - ZB) - 1.7) / 2.2, 0.0, 1.0))   # 小川は橋だけ渡れる
+	p.x = clampf(p.x, px(p.z) - w - bay(p.z, -1.0), px(p.z) + w + bay(p.z, 1.0))
 	return p
 
 func _auto_dir() -> Vector3:   # テスト用：調べる場所に寄りながら進む
-	if _walk.is_empty():
-		for s in _spots():
-			if not talked.has(s.id) and absf(player.position.z - float(s.z)) < 2.5: return (_spot_pos(s) - player.position).normalized()
+	for s in _spots():
+		if not talked.has(s.id) and absf(player.position.z - float(s.z)) < 2.5: return (_spot_pos(s) - player.position).normalized()
 	var z := player.position.z - 1.5
 	return (Vector3(px(z), 0, z) - player.position).normalized()
 

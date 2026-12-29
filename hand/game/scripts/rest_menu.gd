@@ -13,14 +13,34 @@ func _ready() -> void:
 	get_tree().paused = true
 	var d := ColorRect.new(); d.color = Color(0.04, 0.04, 0.13, 0.72); d.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(d)
 	var c := Control.new(); c.anchor_left = 0.5; c.anchor_right = 0.5; c.anchor_top = 0.5; c.anchor_bottom = 0.5; add_child(c)
-	TitleScreen._put(c, "ひと休み", Vector2(-300, -170), 600, 38, Color(1.0, 0.95, 0.80), HORIZONTAL_ALIGNMENT_CENTER, true)
-	var ln := ColorRect.new(); ln.color = Color(TitleScreen.GOLD, 0.7); ln.position = Vector2(-150, -104); ln.size = Vector2(300, 1); c.add_child(ln)
-	_col = VBoxContainer.new(); _col.position = Vector2(-140, -78); _col.size = Vector2(280, 0); _col.add_theme_constant_override("separation", 8); c.add_child(_col)
-	for it in [["つづける", close], ["操作方法", _show], ["タイトルへもどる", _leave]]:
-		var b := TitleScreen.item(it[0]); _col.add_child(b); b.pressed.connect(it[1])
+	TitleScreen._put(c, "ひと休み", Vector2(-300, -226), 600, 38, Color(1.0, 0.95, 0.80), HORIZONTAL_ALIGNMENT_CENTER, true)
+	var ln := ColorRect.new(); ln.color = Color(TitleScreen.GOLD, 0.7); ln.position = Vector2(-150, -160); ln.size = Vector2(300, 1); c.add_child(ln)
+	_col = VBoxContainer.new(); _col.position = Vector2(-140, -138); _col.size = Vector2(280, 0); _col.add_theme_constant_override("separation", 8); c.add_child(_col)
+	for it in [["つづける", close], ["操作方法", _show], ["bgm", Callable()], ["se", Callable()], ["タイトルへもどる", _leave]]:
+		var b := TitleScreen.item(it[0] if it[1].is_valid() else ""); _col.add_child(b)
+		if it[1].is_valid(): b.pressed.connect(it[1])
+		else: _slider(b, it[0])
 		b.focus_entered.connect(func() -> void: Se.play("select", -12.0))
-	TitleScreen._put(c, note, Vector2(-400, 112), 800, 15, Color(0.80, 0.79, 0.88), HORIZONTAL_ALIGNMENT_CENTER)
+	TitleScreen._put(c, note, Vector2(-400, 150), 800, 15, Color(0.80, 0.79, 0.88), HORIZONTAL_ALIGNMENT_CENTER)
 	(_col.get_child(0) as Button).grab_focus()
+
+# 音の大きさの行: 名前と10個の目盛り。左右で変える。目盛りを直接押してもよい
+func _slider(b: Button, k: String) -> void:
+	var l := Label.new(); l.text = Vol.NAMES[k]; l.position = Vector2(22, 8); l.add_theme_font_size_override("font_size", 20); l.add_theme_color_override("font_color", Color(0.86, 0.85, 0.92)); l.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(l)
+	var cells := []
+	for i in 10:
+		var c := ColorRect.new(); c.size = Vector2(9, 18); c.position = Vector2(112 + i * 14, 14); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(c); cells.append(c)
+	var draw := func() -> void:
+		for i in 10: cells[i].color = Color(1.0, 0.95, 0.80) if i < Vol.v[k] else Color(1, 1, 1, 0.16)
+	draw.call()
+	b.gui_input.connect(func(e: InputEvent) -> void:
+		var d := 0
+		if e.is_action_pressed("ui_left", true): d = -1
+		elif e.is_action_pressed("ui_right", true): d = 1
+		elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: d = clampi(int(ceilf((e.position.x - 108.0) / 14.0)), 0, 10) - int(Vol.v[k])
+		else: return
+		b.accept_event(); Vol.add(k, d); draw.call()
+		if k == "se": Se.play("hit_slash", -3.0))
 
 func close() -> void:
 	if _closing: return

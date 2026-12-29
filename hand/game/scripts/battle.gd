@@ -638,6 +638,7 @@ func _deal(r: Ren, f: Foe, s: Dictionary, act: bool, dir: Vector3) -> void:
 	var hv := "_heavy" if s.get("big", false) or got > 60 else ""
 	_chain = _chain + 1 if _t - _chain_t < 1.3 else 0
 	_chain_t = _t
+	if _chain == 9 and chat: chat.say("combo")
 	var top := 1.0 + 0.028 * mini(_chain, 9)   # 続けて当てるほど、音が少しずつ高くなる
 	Se.play("explode" if s.get("mag", false) and hv != "" else ("hit_slash" if "sword" in Styles.parts(r.style) else "hit_punch") + hv, -3.0, top if hv == "" else 1.0, 0.02)
 	Fx.burst(f.center(), Color(1.0, 0.96, 0.84), 0.55 if hv == "" else 1.0, 0.12)
@@ -679,6 +680,7 @@ func on_player_damaged(r: Ren, dmg: float) -> void:
 	dmg_taken += dmg; hits_taken += 1
 	Fx.number(r.global_position + Vector3(0, 1.8, 0), str(int(dmg)), Color(1, 0.45, 0.45), 54)
 	HitFeel.hit("heavy", [r.body]); Se.play("hit_heavy", -3.0, 0.8)
+	if dmg > Ren.MAX_HP * 0.06 and chat: chat.say("hurt")
 
 # 特殊詠唱の完成：場の全体に降る。回避もオートガードもできない
 const CHANT_DMG := 270.0
@@ -768,6 +770,7 @@ func _tick_curse_view() -> void:
 
 # ---------- ジャスト回避の後：リンク中の仲間が敵を囲んで同時に攻撃する
 func link_attack(r: Ren, tg: Foe) -> void:
+	if chat: chat.say("link")
 	_log("[link] %s at %.1f" % [r.mates, _t])
 	var tid := tg.get_instance_id()
 	var base := r.global_position - tg.global_position; base.y = 0
