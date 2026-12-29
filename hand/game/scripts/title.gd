@@ -67,13 +67,7 @@ func _menu(sub: bool) -> void:
 		items.append(["バトル体験版", "battle", "戦いだけをすぐに遊ぶ"])
 		items.append(["操作方法", "help", "コントローラーとキーボードの操作"])
 	for it in items:
-		var b := Button.new(); b.text = it[0]; b.custom_minimum_size = Vector2(210, 46); b.add_theme_font_size_override("font_size", 22)
-		var none := StyleBoxEmpty.new()
-		for s in ["normal", "hover", "pressed", "focus", "disabled"]: b.add_theme_stylebox_override(s, none)
-		b.add_theme_stylebox_override("focus", _focus_box())
-		for c in ["font_color", "font_hover_color"]: b.add_theme_color_override(c, Color(0.80, 0.79, 0.88))
-		for c in ["font_focus_color", "font_pressed_color", "font_hover_pressed_color"]: b.add_theme_color_override(c, Color(1.0, 0.95, 0.80))
-		b.mouse_entered.connect(b.grab_focus)
+		var b := item(it[0])
 		b.focus_entered.connect(func() -> void:
 			_note.text = it[2]
 			if _t > 0.2: Se.play("select", -10.0))
@@ -81,7 +75,17 @@ func _menu(sub: bool) -> void:
 		_row.add_child(b)
 	(_row.get_child(0) as Button).grab_focus()
 
-func _focus_box() -> StyleBox:   # 選んでいる項目: 金色の光を下に敷き、細い線を引く
+static func item(t: String) -> Button:
+	var b := Button.new(); b.text = t; b.custom_minimum_size = Vector2(210, 46); b.add_theme_font_size_override("font_size", 22)
+	var none := StyleBoxEmpty.new()
+	for s in ["normal", "hover", "pressed", "focus", "disabled"]: b.add_theme_stylebox_override(s, none)
+	b.add_theme_stylebox_override("focus", _focus_box())
+	for c in ["font_color", "font_hover_color"]: b.add_theme_color_override(c, Color(0.80, 0.79, 0.88))
+	for c in ["font_focus_color", "font_pressed_color", "font_hover_pressed_color"]: b.add_theme_color_override(c, Color(1.0, 0.95, 0.80))
+	b.mouse_entered.connect(b.grab_focus)
+	return b
+
+static func _focus_box() -> StyleBox:   # 選んでいる項目: 金色の光を下に敷き、細い線を引く
 	var g := Gradient.new(); g.offsets = PackedFloat32Array([0.0, 0.5, 1.0]); g.colors = PackedColorArray([Color(GOLD, 0.0), Color(GOLD, 1.0), Color(GOLD, 0.0)])
 	var im := Image.create(128, 46, false, Image.FORMAT_RGBA8)
 	for y in 46:
@@ -100,12 +104,16 @@ func _pick(what: String) -> void:
 		_:
 			_done = true; chosen.emit(what)
 
-const PAD := [["左スティック", "移動"], ["右スティック", "カメラ"], ["□", "攻撃"], ["△", "看破アクション"], ["×", "回避（直後の□で反撃）"], ["十字キー", "仲間の力を借りる"], ["R3", "ロックオン"], ["L3 + R3", "オーバーリンク（OVL）"]]
-const KEYS := [["W A S D", "移動"], ["矢印 / 右ドラッグ", "カメラ"], ["J / 左クリック", "攻撃"], ["I", "看破アクション"], ["K / スペース", "回避（直後のJで反撃）"], ["1  2  3  4", "仲間の力を借りる"], ["Tab", "ロックオン"], ["F", "オーバーリンク（OVL）"]]
+const PAD := [["左スティック", "移動"], ["右スティック", "カメラ"], ["□", "攻撃"], ["△", "看破アクション"], ["×", "回避（直後の□で反撃）"], ["十字キー", "仲間の力を借りる"], ["R3", "ロックオン"], ["L3 + R3", "オーバーリンク（OVL）"], ["OPTIONS", "ひと休み（メニュー）"]]
+const KEYS := [["W A S D", "移動"], ["矢印 / 右ドラッグ", "カメラ"], ["J / 左クリック", "攻撃"], ["I", "看破アクション"], ["K / スペース", "回避（直後のJで反撃）"], ["1  2  3  4", "仲間の力を借りる"], ["Tab", "ロックオン"], ["F", "オーバーリンク（OVL）"], ["Esc", "ひと休み（メニュー）"]]
 func _show_help() -> void:
-	_help = Control.new(); _help.set_anchors_preset(PRESET_FULL_RECT); add_child(_help)
-	var d := ColorRect.new(); d.color = Color(0.04, 0.04, 0.13, 0.90); d.set_anchors_preset(PRESET_FULL_RECT); _help.add_child(d)
-	var c := Control.new(); c.anchor_left = 0.5; c.anchor_right = 0.5; c.anchor_top = 0.5; c.anchor_bottom = 0.5; _help.add_child(c)
+	_help = help_page(); add_child(_help); _row.visible = false
+	_help.modulate.a = 0.0; create_tween().tween_property(_help, "modulate:a", 1.0, 0.2)
+
+static func help_page() -> Control:   # 途中のメニューからも使う
+	var h := Control.new(); h.set_anchors_preset(PRESET_FULL_RECT)
+	var d := ColorRect.new(); d.color = Color(0.04, 0.04, 0.13, 0.90); d.set_anchors_preset(PRESET_FULL_RECT); h.add_child(d)
+	var c := Control.new(); c.anchor_left = 0.5; c.anchor_right = 0.5; c.anchor_top = 0.5; c.anchor_bottom = 0.5; h.add_child(c)
 	_put(c, "操作方法", Vector2(-300, -290), 600, 36, Color(1.0, 0.95, 0.80), HORIZONTAL_ALIGNMENT_CENTER, true)
 	for side in 2:
 		var x := -560.0 if side == 0 else 40.0
@@ -113,13 +121,12 @@ func _show_help() -> void:
 		var ln := ColorRect.new(); ln.color = Color(GOLD, 0.6); ln.position = Vector2(x, -170); ln.size = Vector2(520, 1); c.add_child(ln)
 		var y := -154.0
 		for r in (PAD if side == 0 else KEYS):
-			_put(c, r[0], Vector2(x, y), 200, 20, Color(1, 1, 1)); _put(c, r[1], Vector2(x + 210, y), 320, 20, Color(0.82, 0.81, 0.90)); y += 42.0
-	_put(c, "十字キーと数字：　↑ 1 ライガ（剣）　→ 2 リリカ（魔法）　↓ 3 ブラム（盾）　← 4 シエラ（銃）", Vector2(-560, 204), 1120, 18, Color(0.90, 0.88, 0.94), HORIZONTAL_ALIGNMENT_CENTER)
+			_put(c, r[0], Vector2(x, y), 200, 20, Color(1, 1, 1)); _put(c, r[1], Vector2(x + 210, y), 320, 20, Color(0.82, 0.81, 0.90)); y += 38.0
+	_put(c, "十字キーと数字：　↑ 1 ライガ（剣）　→ 2 リリカ（魔法）　↓ 3 ブラム（盾）　← 4 シエラ（銃）", Vector2(-560, 214), 1120, 18, Color(0.90, 0.88, 0.94), HORIZONTAL_ALIGNMENT_CENTER)
 	_put(c, "決定ボタンかクリックで戻る", Vector2(-560, 268), 1120, 15, Color(0.70, 0.69, 0.80), HORIZONTAL_ALIGNMENT_CENTER)
-	_row.visible = false
-	_help.modulate.a = 0.0; create_tween().tween_property(_help, "modulate:a", 1.0, 0.2)
+	return h
 
-func _put(p: Control, s: String, at: Vector2, w: float, size: int, col: Color, al := HORIZONTAL_ALIGNMENT_LEFT, serif := false) -> void:
+static func _put(p: Control, s: String, at: Vector2, w: float, size: int, col: Color, al := HORIZONTAL_ALIGNMENT_LEFT, serif := false) -> void:
 	var l := Label.new(); l.text = s; l.add_theme_font_size_override("font_size", size); l.add_theme_color_override("font_color", col); l.horizontal_alignment = al
 	if serif: l.add_theme_font_override("font", UiKit.title_font())
 	l.position = at; l.size = Vector2(w, 30); p.add_child(l)

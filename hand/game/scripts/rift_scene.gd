@@ -80,10 +80,29 @@ func _look(b: Node3D, at: Vector3) -> void:
 	var d := at - b.global_position
 	b.rotation.y = atan2(-d.x, -d.z)
 
+# 長押しで飛ばす。うっかり押しただけでは飛ばず、押すと右下に案内が出る
+var _hold := 0.0
+var _hint_t := 0.0
+var _sk: Control
+var _sk_bar: ColorRect
+func _skip_tick(delta: float) -> bool:
+	if _sk == null:
+		var cl := CanvasLayer.new(); cl.layer = 8; add_child(cl)
+		_sk = Control.new(); _sk.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); _sk.modulate.a = 0.0; cl.add_child(_sk)
+		var l := Label.new(); l.text = "× / K 長押しでスキップ"; l.add_theme_font_size_override("font_size", 17); l.position = Vector2(-240, -46); l.size = Vector2(216, 24); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _sk.add_child(l)
+		_sk_bar = ColorRect.new(); _sk_bar.color = Color(1.0, 0.82, 0.42); _sk_bar.position = Vector2(-216, -18); _sk_bar.size = Vector2(0, 3); _sk.add_child(_sk_bar)
+	var on := Input.is_action_pressed("pause") or Input.is_action_pressed("dodge")
+	_hold = _hold + delta if on else maxf(0.0, _hold - delta * 3.0)
+	if on or Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("ui_accept"): _hint_t = 1.8
+	_hint_t = maxf(0.0, _hint_t - delta)
+	_sk.modulate.a = move_toward(_sk.modulate.a, 1.0 if _hint_t > 0.0 else 0.0, delta * 5.0)
+	_sk_bar.size.x = 192.0 * clampf(_hold / 0.8, 0.0, 1.0)
+	return _hold >= 0.8
+
 func _process(delta: float) -> void:
 	_t += delta
 	if over: return
-	if Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("dodge"): skip = true; _end(); return
+	if _skip_tick(delta): skip = true; _end(); return
 	for i in 2:   # 黒帯
 		var r: ColorRect = _bars[i]; var h := 58.0 * smoothstep(0.0, 0.8, _t)
 		if i == 0: r.offset_bottom = h

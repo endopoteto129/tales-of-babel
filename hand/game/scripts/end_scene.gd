@@ -27,6 +27,7 @@ func begin(b: Node) -> void:
 	b.ev_cam = [Vector3(0, 2, 9), Vector3.ZERO]
 	r_at = Vector3(0.0, 18.0, -40.0); r_n = Vector3(0, -0.28, 0.96).normalized(); root_at = r_at + Vector3(-5.0, -1.0, -14.0)
 	_stage()
+	b.sky_mood(0.0)
 	_sun = b.find_children("*", "DirectionalLight3D", false, false)[0]
 	hand.scale = Vector3.ONE * 5.2
 	_red.position = Vector3(0, 12, -18)

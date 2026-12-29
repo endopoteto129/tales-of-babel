@@ -10,7 +10,7 @@ const KINDS := {
 	"treant": {"name": "再生する岩人形", "hp": 3000, "model": "golem", "scale": 0.8, "atk": 66, "reach": 2.8, "speed": 1.8, "size": 1.4, "gimmicks": ["regen"]},
 	"boss": {"name": "異界の守護獣", "hp": 12000, "model": "beast", "scale": 0.85, "atk": 85, "reach": 4.0, "speed": 2.8, "size": 2.6, "gimmicks": ["barrier", "chant", "curse", "regen"], "boss": true},
 	# 1章のボス。ノクス王の「黒い籠手」と同じ手を持つ、砦に残った影
-	"shadow": {"name": "砦の影", "hp": 12000, "model": "body", "scale": 1.9, "col": [Color(0.10, 0.09, 0.17), Color(0.06, 0.05, 0.11)], "atk": 85, "reach": 3.6, "speed": 2.8, "size": 1.9, "gimmicks": ["barrier", "chant"], "weapon": "sword", "boss": true, "moves": ["sweep", "cleave", "hand"]},
+	"shadow": {"name": "砦の影", "hp": 12000, "model": "body", "scale": 1.9, "col": [Color(0.10, 0.09, 0.17), Color(0.06, 0.05, 0.11)], "atk": 85, "reach": 3.6, "speed": 2.8, "size": 1.9, "gimmicks": ["barrier", "chant"], "weapon": "sword", "boss": true, "moves": ["sweep", "cleave", "hand"], "rage": 0.5},
 }
 # 大技。wind=予兆の長さ、range=仕掛けてくる距離。床の印がそのまま当たる範囲
 # kind: fan=前の扇 / band=前へ伸びる帯 / spot=狙った場所の円 / ring=自分の周りの円
@@ -18,6 +18,7 @@ const MOVES := {
 	"sweep": {"name": "薙ぎ払い", "kind": "fan", "wind": 0.95, "range": 5.0, "r": 5.0, "ang": 1.25, "atk": 1.0, "rec": 1.0},
 	"cleave": {"name": "兜割り", "kind": "band", "wind": 1.15, "range": 8.5, "w": 2.6, "len": 10.0, "atk": 1.25, "rec": 1.25},
 	"hand": {"name": "拒む手", "kind": "spot", "wind": 1.35, "range": 13.0, "r": 2.7, "atk": 1.15, "rec": 1.0},
+	"quake": {"name": "影の大波", "kind": "ring", "wind": 1.30, "range": 6.5, "r": 5.6, "atk": 1.2, "rec": 1.25},   # 後半だけ
 	# 鎧の兵士
 	"swing": {"name": "なぎ斬り", "kind": "fan", "wind": 0.80, "range": 2.9, "r": 3.0, "ang": 1.15, "atk": 1.0, "rec": 0.9},
 	"rush": {"name": "踏み込み斬り", "kind": "band", "wind": 0.95, "range": 5.6, "w": 1.7, "len": 5.4, "atk": 1.1, "rec": 1.2, "dash": 2.6},
@@ -50,6 +51,8 @@ var regen_on := false
 var regen_off_t := 0.0
 var weak_t := 0.0       # 止めた後、ダメージが増える秒
 var size := 1.0
+var rage := false       # 砦の影の後半戦
+var _combo := 0         # 後半: 続けて出す残りの技の数
 var _dome: MeshInstance3D
 var _aura: MeshInstance3D
 var _circle: MeshInstance3D
@@ -319,7 +322,11 @@ func _physics_process(delta: float) -> void:
 		"strike" when move != "":
 			if st_t >= _hd() and not _hit_done:
 				_hit_done = true; _land_move()
-			if st_t > MOVES[move].rec:
+			if _combo > 0 and st_t > maxf(0.55, _hd() + 0.25):   # 後半は、薙ぎ払いか兜割りから次の技へつなぐ
+				_combo -= 1; move = ""
+				_pick_move(dist, to)
+				if move == "": state = "chase"; cd = 0.6
+			elif st_t > MOVES[move].rec:
 				state = "chase"; cd = randf_range(0.6, 1.2) if d.get("boss", false) else randf_range(1.0, 2.0); move = ""
 		"windup":
 			_turn(to, delta * 0.5)
@@ -407,6 +414,7 @@ func _pick_move(dist: float, to: Vector3) -> void:
 	for f in battle.alive_foes():   # 大技は一度に一体だけ。印が重なって読めなくならないように
 		if f != self and f.move != "": cd = 0.4; return
 	move = can.pick_random(); _last_move = move
+	if rage and state != "strike": _combo = 1 if move in ["sweep", "cleave"] else 0
 	for a in OS.get_cmdline_user_args():   # 確認用: --move=hand で同じ技だけを出す
 		if a.begins_with("--move="): move = a.split("=")[1]; _last_move = ""
 	var mv: Dictionary = MOVES[move]
@@ -425,7 +433,7 @@ func _pick_move(dist: float, to: Vector3) -> void:
 			body.play("cast_hold"); Se.play("charge", -12.0, 1.1)
 		"pounce":
 			_play("windup"); Se.play("roar", -12.0, 1.5)
-		"cleave", "rush": body.span("ual1/Sword_Attack", 0.0, 0.27, mv.wind * 0.6)
+		"cleave", "rush", "quake": body.span("ual1/Sword_Attack", 0.0, 0.27, mv.wind * 0.6)
 		"hand":
 			body.play("cast_hold"); Se.play("charge", -9.0, 0.7)
 			_fist.visible = true; _fist.pose([0.0, -0.05, 0.0, 0.05, -0.05], 1.1, 0.4); _fist.light_core(0.9, 0.8)
@@ -451,7 +459,7 @@ func _wind_move(to: Vector3, delta: float) -> void:
 			var hop := create_tween(); hop.tween_property(cre, "position:y", 0.75, _hd() * 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 			hop.tween_property(cre, "position:y", 0.0, _hd() * 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 			_dash(mv)
-		"cleave", "rush":
+		"cleave", "rush", "quake":
 			if mv.has("dash"): _dash(mv)
 			body.span("ual1/Sword_Attack", 0.27, 0.62, 0.20, 0.03)
 			var tw := create_tween()   # この動きは左へ流れて終わるので、体をひねって刃を印の向きへ合わせる
@@ -533,6 +541,12 @@ func _land_move() -> void:
 		"cleave":
 			Fx.slash(Transform3D(Basis(global_basis.orthonormalized().x, PI / 2) * Basis(f.cross(Vector3.UP), Vector3.UP, -f), global_position + Vector3(0, 1.4, 0)), c, 4.0, 2.4, PI / 2, 1.1, 0.26)
 			_shock(f, c)
+		"quake":
+			var at := global_position; Fx.ring(at, Color(1.0, 0.25, 0.36), mv.r * 2.2, 0.5); Fx.ring(at, c, mv.r * 1.4, 0.4); HitFeel.add_trauma(0.4)
+			for i in 10:
+				var a := TAU * i / 10.0; var q: Vector3 = at + Vector3(cos(a), 0, sin(a)) * float(mv.r) * (0.5 if i % 2 == 0 else 0.86)
+				Fx.pillar(q, c if i % 2 == 0 else Color(0.90, 0.22, 0.36), 0.7, 2.6, 0.4)
+				if i % 3 == 0: Fx.dust(q, 0.7)
 		"hand":
 			Fx.ring(_aim, VoidHand.VOID, mv.r * 2.6, 0.5); Fx.dust(_aim, 1.3); HitFeel.add_trauma(0.3)
 			var id := _fist
@@ -622,10 +636,12 @@ func hurt(v: float, from_dir: Vector3, push := 0.0) -> float:
 		return -1.0
 	if weak_t > 0.0: v *= 1.5
 	hp -= v
-	flash = 1.0
+	flash = 0.5 if d.get("boss", false) else 1.0   # 大きな敵は、連続で当てると白一色に見えるので弱く
 	if cre: cre.hit_flash()
 	if push > 0.0 and not d.get("boss", false):
 		global_position += from_dir * push * 0.5
+	if d.has("rage") and not rage and hp <= max_hp * float(d.rage):   # 半分で必ず止まり、本気になる
+		hp = max_hp * float(d.rage); _enrage(); return v
 	if hp <= 0.0:
 		hp = 0.0
 		state = "dead"; Se.play("impact_big", -2.0)
@@ -646,6 +662,24 @@ func hurt(v: float, from_dir: Vector3, push := 0.0) -> float:
 	elif state in ["idle", "chase"] and not d.get("boss", false) and kind != "treant":
 		_play("hurt")
 	return v
+
+func _enrage() -> void:
+	rage = true; barrier = false; weak_t = 0.0; _dome.visible = false; flash = 0.0
+	if body and body.mesh: body.mesh.set_instance_shader_parameter("flash", 0.0)
+	clear_marks(); state = "chase"; st_t = 0.0; cd = 1.0; _combo = 0
+	for g in g_cd: g_cd[g] = maxf(g_cd[g], 9.0)
+	d = d.duplicate(); d.speed = d.speed * 1.25; d.moves = ["sweep", "cleave", "hand", "quake"]
+	battle.shadow_rage(self)
+
+func rage_glow() -> void:   # 体から立ちのぼる赤い火の粉と、足元の光
+	var p := CPUParticles3D.new(); p.amount = 44; p.lifetime = 1.5
+	var m := QuadMesh.new(); m.size = Vector2(0.09, 0.09); p.mesh = m
+	var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = Color(1.0, 0.24, 0.30); mt.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; p.material_override = mt
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; p.emission_box_extents = Vector3(0.8, 1.5, 0.6); p.position.y = 1.6
+	p.direction = Vector3.UP; p.spread = 14.0; p.gravity = Vector3.ZERO; p.initial_velocity_min = 0.8; p.initial_velocity_max = 2.4
+	var c := Curve.new(); c.add_point(Vector2(0, 0.1)); c.add_point(Vector2(0.25, 1.0)); c.add_point(Vector2(1, 0)); p.scale_amount_curve = c
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(p)
+	var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.20, 0.32); l.light_energy = 0.5; l.omni_range = 6.0; l.position = Vector3(0, 1.0, -1.4); add_child(l)
 
 func alive() -> bool:
 	return state != "dead" and is_instance_valid(self)
