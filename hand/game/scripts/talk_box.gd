@@ -12,6 +12,7 @@ var _root: Control
 var _name_l: Label
 var _text_l: Label
 var _wait := 0.0
+var _typer: Typer
 
 func _ready() -> void:
 	layer = 5
@@ -24,6 +25,7 @@ func _ready() -> void:
 	_name_l.add_theme_color_override("font_color", Color(0.95, 0.78, 0.38)); _root.add_child(_name_l)
 	_text_l = Label.new(); _text_l.position = Vector2(220, 620); _text_l.size = Vector2(840, 80); _text_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text_l.add_theme_font_size_override("font_size", 28); _text_l.add_theme_color_override("font_color", Color(0.98, 0.96, 0.92)); _root.add_child(_text_l)
+	_typer = Typer.new(_text_l)
 	_root.visible = false
 
 func busy() -> bool:
@@ -42,20 +44,19 @@ func say(lines: Array) -> void:
 func _show() -> void:
 	var l: Array = _lines[_i]
 	if on_line.is_valid(): on_line.call(l[0], l[1])
-	_name_l.text = l[0]; _text_l.text = l[1]; Se.play("text", -14.0)
+	_name_l.text = l[0]; Se.play("text", -14.0)
 	_name_l.visible = l[0] != ""
-	_text_l.visible_ratio = 0.0
 	_wait = 0.0
-	var tw := create_tween(); tw.tween_property(_text_l, "visible_ratio", 1.0, 0.025 * l[1].length())
+	_typer.start(l[1], 40.0)
 
 func _process(delta: float) -> void:
 	if _lines.is_empty(): return
-	_wait += delta
+	_wait += delta; _typer.blink(_wait)
 	var go := Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("ui_accept")
 	if auto and _wait > 0.6 + 0.04 * String(_lines[_i][1]).length(): go = true
 	if not go or _wait < 0.15: return
-	if _text_l.visible_ratio < 1.0:
-		_text_l.visible_ratio = 1.0; return
+	if _typer.typing():
+		_typer.skip(); return
 	_i += 1
 	if _i >= _lines.size():
 		_root.visible = false; _lines = []

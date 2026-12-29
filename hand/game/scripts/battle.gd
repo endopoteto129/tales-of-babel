@@ -859,6 +859,15 @@ func link_attack(r: Ren, tg: Foe) -> void:
 	var tid := tg.get_instance_id()
 	var base := r.global_position - tg.global_position; base.y = 0
 	base = base.normalized() if base.length() > 0.1 else Vector3.BACK
+	# 敵を囲む全員が入る角度へ、一瞬だけ回りこむ
+	if ev_cam.is_empty() and not _wave_clear:
+		var cd := base.rotated(Vector3.UP, 0.62 * _side)
+		var c1 := tg.global_position + cd * (4.3 + tg.size * 1.4) + Vector3(0, 1.0 + tg.size * 0.35, 0); var a1 := tg.center()
+		var hz := Vector2(c1.x, c1.z).limit_length(18.0); c1.x = hz.x; c1.z = hz.y
+		var c0 := cam.global_position; var a0 := c0 - cam.global_basis.z * c0.distance_to(a1); var mine := [c1, a1]; ev_cam = mine
+		var ct := create_tween(); ct.tween_method(func(k: float) -> void: mine[0] = c0.lerp(c1, k); mine[1] = a0.lerp(a1, k), 0.0, 1.0, 0.13).set_ease(Tween.EASE_OUT)
+		ct.tween_interval(0.62); ct.tween_callback(func() -> void: if is_same(ev_cam, mine): ev_cam = [])
+	Fx.ring(tg.global_position + Vector3(0, 0.06, 0), Color(1.0, 0.86, 0.45), 6.0 + tg.size * 2.0, 0.45)
 	for i in r.mates.size():
 		var who: String = r.mates[i]
 		var j: Dictionary = Styles.JUST_MATE[who]
@@ -871,6 +880,7 @@ func link_attack(r: Ren, tg: Foe) -> void:
 		g.global_position = from
 		g.rotation = Vector3(0, atan2(dir.x, dir.z), 0)
 		g.play(j.clip, 1.3); g.set_fade(1.0)
+		Blade.dash(from + Vector3(0, 1.0, 0), tg.global_position + dir * (tg.size + (3.0 if j.far else 1.0)) + Vector3(0, 1.0, 0), Styles.MATE[who].col)
 		var tw := create_tween()
 		tw.tween_property(g, "global_position", tg.global_position + dir * (tg.size + (3.0 if j.far else 1.0)), 0.12)
 		tw.tween_interval(0.1 + 0.05 * i)
@@ -879,6 +889,8 @@ func link_attack(r: Ren, tg: Foe) -> void:
 			if f == null or not f.alive(): return
 			if j.far: Fx.streak(f.center(), col, -dir)
 			Fx.burst(f.center(), col, 1.4)
+			Blade.cross(f.center(), -dir, Styles.MATE[who].col, 1.5 + f.size * 0.5, i)
+			if i == r.mates.size() - 1: StopFx._star(f.center(), minf(f.size, 1.3))
 			var s := {"dmg": j.dmg, "col": col, "big": true, "mag": j.get("mag", false)}
 			if j.has("heal"): s.heal = j.heal
 			_deal(r, f, s, false, -dir))
@@ -888,8 +900,8 @@ var _guards := {}
 func auto_guard(r: Ren, who: String, from: Node3D) -> void:
 	_log("[guard] %s at %.1f" % [who, _t])
 	var m: Dictionary = Styles.MATE[who]
-	hud.cutin([[who, m.guard]], 0.8); Se.play("guard", -1.0); Se.play("cutin", -4.0)
-	_hold(0.8)
+	var sec := 0.75 if not _guards.has(who) else 0.5   # 二度目からは短く
+	hud.cutin([[who, m.guard]], sec, true); Se.play("guard", -1.0); Se.play("cutin", -4.0)
 	var g: Body = _guards[who] if _guards.has(who) else Ren.make_spirit(who, m.col)   # 作るのは重いので使い回す
 	if not _guards.has(who): _guards[who] = g; add_child(g)
 	g.visible = true
@@ -898,25 +910,38 @@ func auto_guard(r: Ren, who: String, from: Node3D) -> void:
 	g.global_position = r.global_position + to * 0.9
 	g.rotation.y = atan2(-to.x, -to.z)
 	g.play("block")
-	Fx.burst(g.global_position + Vector3(0, 1.2, 0), m.col, 1.6)
-	Fx.number(r.global_position + Vector3(0, 2.2, 0), "GUARD 0", Color(1, 0.75, 0.8), 64)
+	g.set_fade(1.0)
+	for q: Body in r._spirits: if not q.top_level: q.visible = false   # 同じ姿が二人並ばないように、寄りそう霊は隠す
+	for n in get_tree().get_nodes_in_group("pillar"):   # 当たるはずだった光の柱は、庇う姿を隠すので消す
+		if n.global_position.distance_to(r.global_position + Vector3(0, n.global_position.y, 0)) < 4.0: n.queue_free()
+	GuardPlate.show(self, g.global_position + to * 0.62 + Vector3(0, 1.05, 0), to, m.col, 0.62)
+	Fx.number(r.global_position + Vector3(0, 2.2, 0), "GUARD", m.col.lightened(0.55), 60)
+	# 横から見た一枚絵: 庇う仲間の背に、守られるレン
+	var sd := to.cross(Vector3.UP); if sd.dot(cam.global_position - r.global_position) < 0.0: sd = -sd
+	var mid := r.global_position + to * 0.75
+	_hold(sec, [mid + sd * 3.3 - to * 0.9 + Vector3(0, 1.0, 0), mid + Vector3(0, 1.05, 0)] if ev_cam.is_empty() else [])
 	hud.arte("オートガード", m.col)
 	HitFeel.hit("parry", [r.body])
 	var tw := g.create_tween()
 	tw.tween_interval(0.7)
-	tw.tween_callback(g.hide)
+	tw.tween_callback(func() -> void:
+		g.hide()
+		for q: Body in r._spirits: q.visible = r.ovl_t <= 0.0)
 
 # カットインの間、画面を止める。庇う姿が見えてから止めるため、ごく短く待つ
-func _hold(sec: float) -> void:
+func _hold(sec: float, shot := []) -> void:
+	if shot.size() > 0: ev_cam = shot.duplicate()
 	await get_tree().create_timer(0.08, true, false, true).timeout
 	get_tree().paused = true
 	# 止まっている間に押したボタンは覚えておき、動き出したらすぐ効かせる
 	var tm := get_tree().create_timer(sec, true, false, true)
 	while tm.time_left > 0.0:
 		await get_tree().process_frame
+		if shot.size() > 0: cam.global_position = shot[0].lerp(shot[1], 0.12 * (1.0 - tm.time_left / sec)); cam.look_at(shot[1])   # じわりと寄る
 		for a in ["dpad_up", "dpad_right", "dpad_down", "dpad_left", "attack", "action", "dodge"]:
 			if Input.is_action_just_pressed(a): ren.buf[a] = 0.3
 	get_tree().paused = false
+	if shot.size() > 0: ev_cam = []
 
 func _log(m: String) -> void:
 	print(m)

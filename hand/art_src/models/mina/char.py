@@ -27,7 +27,7 @@ def parts():
     p=np.array([S.torso(t,790,3) for t in np.linspace(.12,2*np.pi-.12,40)]); G[0][1].extend(ribbon('frillc',p+np.array([0,0,3]),np.array([U(np.array([k[0],k[1]+8,34.])) for k in p]),15,3,'cream',1.)); a=np.array([0,33,784.]); G[0][1].extend(S.gemq(a+[m*9,0,0],(0,.9,.4),9,6,'rribbon',3) if 0 else [S.gemq(a+np.array([m*8,2,0]),(0,.9,.4),9,6,'gold',3) for m in (1,-1)])
     def ds(u,v): a=2*np.pi*u+np.pi; z=655+(362-655)*v; x,y=DS(a,z,0); k=1+.05*v*np.sin(a*10); return (x*k,y*k,z)
     s=sheet('dress',ds,81,28,'dress','redin',2.4,closed=True); q=Paint(s[0].grid,RED_,(1200,900)); q.hang(np.linspace(.03,.97,16),0,.85,10,cs,4); us=np.linspace(0,1,40); q.line([(u,.92) for u in us],5,CRM); q.line([(u,.97) for u in us],8,DK); q.save(T+'dress.png'); C=s
-    C+=_cs('frill',lambda u,v:(lambda a,z:(*[c*(1+.05*np.sin(a*18)) for c in DS(a,z,-6)],z))(2*np.pi*u,385-42*v),121,6,'cream','creamsh',1.4,closed=True)
+    C+=_cs('frill',lambda u,v:(lambda a,z:(*[c*(1+.05*np.sin(a*10)*(655-z)/293) for c in DS(a,z,-5)],z))(2*np.pi*u+np.pi,385-42*v),121,6,'cream','creamsh',1.4,closed=True)
     def ap(u,v): a=(2*u-1)*.85*(.8+.2*v); z=652+(405-652)*v+10*abs(2*u-1)**3; x,y=DS(a,z,6+2*v); return (x,y,z)
     s=sheet('apron',ap,28,22,'apron','creamsh',2.2); q=Paint(s[0].grid,CRM,(600,700)); q.hang((.15,.35,.65,.85),0,.8,7,tones(CRM,(.86,.72,1.02)),3); q.border(4,'lrb','#c8a078'); q.poly([(.30,.32),(.70,.32),(.67,.62),(.33,.62)],'#e6cda4'); q.line([(.30,.32),(.70,.32)],2.5,'#a87850')
     for o,c in (((.42,.47),'#c0483c'),((.58,.47),'#d8943a')):   # ポケットの花の刺しゅう
@@ -52,5 +52,13 @@ def specs(game=False):
 def base(out,Hinv,to):
     import nface; C=nface.CFG; C['brow']='#7a4630'; C['brow_shape']=[(18,116,2.),(28,119,3.4),(42,120,3.4),(54,117.5,2.6),(64,113,.8)]; C['iris']=dict(dark='#3a1a10',mid='#9a5428',light='#e0a052',glow='#ffe8b0',pup='#1c0c08'); C['paint']=C['paint']+[('#ff8a70',.12,48,62,16,11)]; nface.build(out,Hinv,lambda q:to(np.asarray(q)*KH+HO))
 def chains(P):
-    return [('Skirt%s%d'%(s,i),('Left' if m>0 else 'Right')+'UpperLeg' if i<2 else 'Hips',[(lambda x,y:(m*x,y,z))(*DS(th,z,0)) for z in (645,560,460,360)]) for m,s in ((1,'L'),(-1,'R')) for i,th in enumerate((.35,1.15,1.95,2.8))]
-def weight(p,W,L,t): return XC.weight(p,W,L,t)
+    return [('Skirt%s%d'%(s,i),'Hips',[(lambda x,y:(m*x,y,z))(*DS(th,z,0)) for z in (645,560,460,360)]) for m,s in ((1,'L'),(-1,'R')) for i,th in enumerate((.35,1.15,1.95,2.8))]
+def weight(p,W,L,t):
+    if p.grp!='coat': return XC.weight(p,W,L,t)
+    # スカートは骨の列の間を角度でなめらかに混ぜる（近い列だけで決めると、前の真ん中で左右が裂ける）
+    V=p.v; sk=[c for c in t.CH if c[0].startswith('Skirt')]; g=np.linspace(-np.pi,np.pi,181); A=np.array([(.35,1.15,1.95,2.8)[int(c[0][-1])]*(1 if c[0][5]=='L' else -1) for c in sk])
+    P=np.array([DS(q,V[:,2],0) for q in g]); th=g[np.argmin((P[:,0]-V[:,0])**2+(P[:,1]-V[:,1])**2,0)]
+    o=np.argsort(A); a=A[o]; e=np.r_[a[-1]-2*np.pi,a,a[0]+2*np.pi]; D=np.zeros((len(sk),len(V)))
+    for j,i in enumerate(o):
+        l,c,r=e[j],e[j+1],e[j+2]; d=(th-c+np.pi)%(2*np.pi)-np.pi; D[i]=np.where(d<0,np.clip(1+d/(c-l),0,1),np.clip(1-d/(r-c),0,1))
+    D/=D.sum(0); T=[np.interp(-V[:,2],(-645,-560,-460,-360),(0,1,2,3))]*len(sk); t.chainW(V,sk,W,DT=(D,T)); return True

@@ -5,7 +5,7 @@ signal to_battle
 
 const NPCS := [
 	{"id": "mina", "name": "ミナ", "pos": Vector3(4.5, 0, -3.0), "col": [Color(0.82, 0.34, 0.40), Color(0.95, 0.88, 0.72)], "scale": 0.72, "kind": "kid",
-	 "lines": [["ミナ", "レン兄ちゃん！ 見て見て、わたしのトリガー！", "smile", "cheer"], ["ミナ", "ちっちゃいスコップ！ これで畑のお手伝いするの", "smile", "show"], ["レン", "すごいな、ミナ。おばあちゃん、きっと喜ぶよ", "smile", "nod"]]},
+	 "lines": [["ミナ", "レン兄ちゃん！ 見て見て、わたしのトリガー！", "smile", "lift"], ["ミナ", "ちっちゃいスコップ！ これで畑のお手伝いするの", "smile", "show"], ["レン", "すごいな、ミナ。おばあちゃん、きっと喜ぶよ", "smile", "nod"]]},
 	{"id": "oldo", "name": "鍛冶屋のオルド", "pos": Vector3(-6.44, 0, 1.20), "col": [Color(0.30, 0.36, 0.46), Color(0.24, 0.24, 0.30)], "scale": 1.08, "kind": "smith",
 	 "lines": [["オルド", "レン、また人の荷物運びか。お人好しにもほどがあるぞ", "angry", "shake"], ["オルド", "……で、お前のトリガーは、まだ出ねえのか", "normal", "lean"], ["レン", "うん。でも手が空いてるから、誰の手伝いでもできるよ", "smile", "palm"], ["オルド", "ハッ。そういうとこだぞ、お前は", "smirk", "nod"]]},
 	{"id": "elder", "name": "長老", "pos": Vector3(0.5, 0, -9.0), "col": [Color(0.38, 0.34, 0.52), Color(0.82, 0.74, 0.56)], "scale": 0.96, "kind": "elder", "last": true,
@@ -260,6 +260,8 @@ func _npc(d: Dictionary) -> void:
 	npcs.append({"d": d, "b": b})
 
 # ---------- 会話の表示(下の帯に名前と台詞)
+var _typer: Typer
+
 func _make_ui() -> void:
 	_ui = CanvasLayer.new(); add_child(_ui)
 	_dlg = Control.new(); _dlg.set_anchors_preset(Control.PRESET_FULL_RECT); _dlg.mouse_filter = Control.MOUSE_FILTER_IGNORE; _ui.add_child(_dlg)
@@ -270,6 +272,7 @@ func _make_ui() -> void:
 	_name_l.add_theme_color_override("font_color", Color(0.95, 0.78, 0.38)); _dlg.add_child(_name_l)
 	_text_l = Label.new(); _text_l.position = Vector2(220, 620); _text_l.size = Vector2(840, 80); _text_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text_l.add_theme_font_size_override("font_size", 28); _text_l.add_theme_color_override("font_color", Color(0.98, 0.96, 0.92)); _dlg.add_child(_text_l)
+	_typer = Typer.new(_text_l)
 	_dlg.visible = false
 	_hint = Label.new(); _hint.position = Vector2(40, 30); _hint.add_theme_font_size_override("font_size", 22)
 	_hint.add_theme_color_override("font_color", Color(1, 0.97, 0.9)); _hint.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.12))
@@ -288,9 +291,8 @@ func talk(lines: Array, cb := Callable()) -> void:
 
 func _show_line() -> void:
 	var l: Array = _talk[_talk_i]
-	_name_l.text = l[0]; _text_l.text = l[1]; Se.play("text", -14.0)
-	_text_l.visible_ratio = 0.0
-	var tw := create_tween(); tw.tween_property(_text_l, "visible_ratio", 1.0, 0.02 * l[1].length())
+	_name_l.text = l[0]; Se.play("text", -14.0)
+	_typer.start(l[1], 45.0, _hush)
 	for n in npcs:   # 話している人の口を動かし、互いに顔を見る
 		var hm: Humanoid = n.b.hum
 		hm.speaking = 1.0 if String(n.d.name).ends_with(l[0]) else 0.0
@@ -298,8 +300,6 @@ func _show_line() -> void:
 	player.speaking = 1.0 if l[0] == "レン" else 0.0
 	player.look_target = _with.b.hum if _with != null else null
 	if _with != null: _gesture(player if l[0] == "レン" else _with.b.hum, _with.b.hum if l[0] == "レン" else player, l[2] if l.size() > 2 else "normal", l[3] if l.size() > 3 else "")
-	tw.tween_interval(0.25)
-	tw.tween_callback(_hush)
 
 # 台詞ごとの表情と身ぶり。話していない人は、相手を見て軽く反応する
 func _gesture(h: Humanoid, o: Humanoid, face: String, g: String) -> void:
@@ -310,6 +310,7 @@ func _gesture(h: Humanoid, o: Humanoid, face: String, g: String) -> void:
 	var tilt := 0.0; var nod := 0.0; var lean := 0.0; var at = o
 	match g:
 		"cheer": h.gest("cheer"); lean = 0.06; tilt = 0.10
+		"lift": h.gest("reach", base + (f * 0.20 + r * 0.34 + Vector3(0, 1.62, 0)) * k); lean = 0.05; tilt = 0.08   # 顔を隠さず、横へ高く掲げる
 		"show": h.gest("reach", base + (f * 0.36 + r * 0.14 + Vector3(0, 1.42, 0)) * k); lean = 0.10
 		"palm": h.gest("reach", base + f * 0.36 + r * 0.24 + Vector3(0, 1.10, 0)); h._look.hands["Right"].palm = 0.35; tilt = 0.08
 		"own":   # 自分の手を見る
@@ -330,8 +331,8 @@ func _hush() -> void:
 	for n in npcs: n.b.hum.speaking = 0.0
 
 func _advance() -> void:
-	if _text_l.visible_ratio < 1.0:
-		_text_l.visible_ratio = 1.0; return
+	if _typer.typing():
+		_typer.skip(); return
 	_talk_i += 1
 	if _talk_i >= _talk.size():
 		_dlg.visible = false; _talk = []; _hush()
@@ -353,6 +354,7 @@ func _process(delta: float) -> void:
 		get_viewport().get_texture().get_image().save_jpg("/tmp/hand_shots/v_%06.2f.jpg" % _t, 0.85)
 	var near = _nearest()
 	if _talk.size() > 0:
+		_typer.blink(_t)
 		if _pressed("attack") or _pressed("action") or (auto and fmod(_t, 1.2) < delta): _advance()
 	elif not _busy:
 		_move(delta, near)

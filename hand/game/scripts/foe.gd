@@ -197,7 +197,7 @@ static func dress(b: Body, k: String) -> void:
 
 func _make_marks() -> void:
 	_dome = _sphere(GCOL.barrier, size * 1.5)
-	if size > 1.6: (_dome.material_override as StandardMaterial3D).albedo_color.a = 0.13   # 大きい敵では視界を赤く埋めない
+	var dm := ShaderMaterial.new(); dm.shader = preload("res://shaders/dome.gdshader"); dm.set_shader_parameter("col", GCOL.barrier); dm.set_shader_parameter("fill", 0.08 if size > 1.6 else 0.13); _dome.material_override = dm   # 大きい敵では視界を赤く埋めない
 	_dome.visible = false
 	_aura = _sphere(GCOL.regen, size * 1.3)
 	_aura.visible = regen_on
