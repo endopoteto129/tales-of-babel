@@ -271,6 +271,7 @@ func run() -> void:
 	_wrist.queue_free(); _wrist = null; _grip.clear(); _gold.light_energy = 0.0
 	for b in [ren, raiga, lilica]: b.hum._look.hands.clear()
 	var fort := battle.get_node_or_null("Fort"); if fort: fort.visible = false
+	fort = battle.get_node_or_null("FortLife"); if fort: fort.visible = false
 	_dusk()
 	var w := WEST.normalized(); var side := w.cross(Vector3.UP); var st := w * 20.5 + side * 2.6
 	for e in [[ren, 0.0, 0.0], [raiga, -1.05, 0.30], [lilica, 1.0, 0.12]]:

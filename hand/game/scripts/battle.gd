@@ -197,6 +197,10 @@ func _world() -> void:
 	var t0 := Time.get_ticks_msec()
 	var kit := preload("res://scripts/village_kit.gd").new()
 	kit.ruins(self, story)
+	if story:
+		var ring := func(deg: float, r: float) -> Vector3: return Vector3(sin(deg_to_rad(deg)) * r, 0, -cos(deg_to_rad(deg)) * r)
+		var fl := FortLife.new(); fl.name = "FortLife"; add_child(fl)
+		fl.setup([[-30.0, 5.4], [0.0, 6.0], [58.0, 5.2], [120.0, 5.4], [182.0, 5.6], [240.0, 5.2], [298.0, 5.0]].map(func(q): return [ring.call(q[0], 18.6), -deg_to_rad(q[0]), q[1]]), [ring.call(-15.0, 17.6), ring.call(29.0, 17.6), ring.call(152.0, 17.6), ring.call(212.0, 17.6), ring.call(268.0, 17.6)])
 	kit.hills(self, [[230.0, 14.0, 34.0, Color(0.30, 0.24, 0.44), 4.0], [180.0, 6.0, 26.0, Color(0.20, 0.17, 0.35), 5.0]], Color(0.70, 0.45, 0.48), -40.0)
 	kit.cloud_sea(self, Vector3(-0.55, 0.12, -0.83))
 	print("[stage] built in %d ms" % (Time.get_ticks_msec() - t0))
@@ -511,7 +515,8 @@ func player_hit(r: Ren, s: Dictionary, idx: int, act: bool) -> void:
 			var tilt: float = [0.75, -0.85, 0.25, -1.15, 1.2][idx % 5]
 			var rad: float = s.get("r", 2.0) * 0.8
 			xf.origin.y -= rad * 0.28
-			Fx.slash(xf.rotated_local(Vector3.RIGHT, 0.55).rotated_local(Vector3.FORWARD, tilt), col if sw else Color(1, 0.95, 0.85), rad if sw else rad * 0.55, 2.5, 0.0, 0.75 if sw else 0.35, 0.2)
+			var own := Blade.art(r, s, idx, fwd)
+			if not own: Fx.slash(xf.rotated_local(Vector3.RIGHT, 0.55).rotated_local(Vector3.FORWARD, tilt), col if sw else Color(1, 0.95, 0.85), rad if sw else rad * 0.55, 2.5, 0.0, 0.75 if sw else 0.35, 0.2)
 			for g: Body in r._spirits:   # 並んで技を出す仲間の軌跡
 				if g.visible and not g.top_level and sw: Fx.slash(Transform3D(g.global_basis, g.global_position + Vector3(0, 0.7, 0) + fwd * 0.5).rotated_local(Vector3.RIGHT, 0.55).rotated_local(Vector3.FORWARD, -tilt), Styles.MATE[r.mates[r._spirits.find(g)]].col.lightened(0.15), rad * 0.85, 2.1, 0.0, 0.5, 0.2)
 			for f in alive_foes():
@@ -540,11 +545,12 @@ func _projectile(r: Ren, s: Dictionary, act: bool, from: Vector3, col: Color, bi
 	var tg := target_for(r) as Foe
 	var dir := -r.body.global_basis.z
 	if tg: dir = (tg.center() - from).normalized()
+	if s.kind == "wave": dir = Vector3(dir.x, 0, dir.z).normalized()
 	var p := MeshInstance3D.new()
 	var spd := 26.0
 	match s.kind:
 		"wave":
-			p.mesh = Fx._arc_mesh(1.1 * (1.5 if big else 1.0), 0.38, 2.3)
+			p.mesh = null; Blade.wave(p, col, big)
 			spd = 22.0
 		"orb":
 			var sp := SphereMesh.new(); sp.radius = 0.32 * (1.6 if big else 1.0); sp.height = sp.radius * 2
@@ -569,7 +575,7 @@ func _projectile(r: Ren, s: Dictionary, act: bool, from: Vector3, col: Color, bi
 	p.global_position = from
 	p.look_at(from + dir, Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT)
 	if s.kind == "shot": p.rotate_object_local(Vector3.RIGHT, PI / 2)
-	if s.kind == "wave": p.rotate_object_local(Vector3.FORWARD, randf_range(-0.35, 0.35))
+	if s.kind == "wave": p.global_position.y = 0.03; p.rotation = Vector3(0, p.rotation.y, 0)   # 地面をはう
 	var e := Spell.el(s)
 	if e != "": p.mesh = null; Spell.dress(p, e, col)
 	var life := 0.0
@@ -579,11 +585,15 @@ func _projectile(r: Ren, s: Dictionary, act: bool, from: Vector3, col: Color, bi
 		life += dt
 		p.global_position += dir * spd * dt
 		if e != "" and life - puff[0] > 0.035: puff[0] = life; Spell.trail(p, e, dir)
+		if s.kind == "wave" and life - puff[0] > 0.045: puff[0] = life; Blade.wave_trail(p, dir, col)
 		for f in alive_foes():
 			if hit.has(f): continue
-			if p.global_position.distance_to(f.center()) < f.size * 0.9 + (0.9 if big else 0.4):
+			var fc: Vector3 = f.center()
+			if s.kind == "wave": fc.y = p.global_position.y
+			if p.global_position.distance_to(fc) < f.size * 0.9 + (0.9 if big else 0.4):
 				hit[f] = true
 				Fx.burst(p.global_position, col, 1.2 if big else 0.7)
+				if s.kind == "wave": Blade.wave_hit(f, f.center(), dir, col, big)
 				if e != "": Spell.hit(f, e, p.global_position, dir, col)
 				_deal(r, f, s, act, dir)
 				if act: _act_area(r, s, f.global_position)
@@ -932,7 +942,7 @@ func _bot(delta: float) -> void:
 		if _nostop or need != "" and Styles.mate_of(need) not in unlocked: need = ""
 		var has := Styles.parts(ren.style)
 		if _bot_t <= 0.0:
-			var want: Array = [need] if need != "" else ["magic"] if "--magic" in OS.get_cmdline_user_args() else ["sword", "magic"].slice(0, 2 if ren.double_ok else 1)
+			var want: Array = [need] if need != "" else ["magic"] if "--magic" in OS.get_cmdline_user_args() else ["sword"] if "--sword" in OS.get_cmdline_user_args() else ["sword", "magic"].slice(0, 2 if ren.double_ok else 1)
 			want = want.filter(func(s): return Styles.mate_of(s) in unlocked)
 			for s in want:
 				if s not in has:
@@ -940,11 +950,13 @@ func _bot(delta: float) -> void:
 					break
 		var ready: bool = need != "" and need in Styles.parts(ren.style) or (ren.ovl_t > 0.0 and need != "")
 		var dist := to.length()
-		var want_d := 6.0 if "magic" in has or "gun" in has else 2.0 + tg.size * 0.6
+		var want_d := 6.0 if "--far" in OS.get_cmdline_user_args() or "magic" in has or "gun" in has else 2.0 + tg.size * 0.6
 		if ren.just_atk_t > 0.0:
 			b.attack = true
 		elif ready and need == "shield":
 			b.action = true
+		elif "--far" in OS.get_cmdline_user_args() and dist < 4.0:
+			b.move = _world_to_stick(-to.normalized())
 		elif dist > want_d + 0.8:
 			b.move = _world_to_stick(to.normalized())
 		elif tg.time_to_hit() < 0.26 and tg.bot_roll < 0.45:
