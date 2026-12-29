@@ -643,7 +643,9 @@ static func shafts(parent: Node3D, list: Array, col := Color(1.0, 0.88, 0.55, 0.
 # 舞い落ちる葉
 static func leaves(parent: Node3D, area: Vector3, n := 40) -> CPUParticles3D:
 	var p := CPUParticles3D.new(); p.amount = n; p.lifetime = 7.0; p.preprocess = 7.0
-	var q := QuadMesh.new(); q.size = Vector2(0.1, 0.06); p.mesh = q
+	var s := SurfaceTool.new(); s.begin(Mesh.PRIMITIVE_TRIANGLES)   # 先のとがった葉。真ん中で少し折れている
+	for v in [[-0.075, 0.0, 0.0], [0.0, 0.036, 0.014], [0.0, 0.0, 0.0], [0.0, 0.036, 0.014], [0.075, 0.0, 0.0], [0.0, 0.0, 0.0], [-0.075, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, -0.036, 0.014], [0.0, -0.036, 0.014], [0.0, 0.0, 0.0], [0.075, 0.0, 0.0]]: s.add_vertex(Vector3(v[0], v[1], v[2]))
+	p.mesh = s.commit()
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	p.material_override = m
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; p.emission_box_extents = area

@@ -5,6 +5,9 @@ extends Node3D
 var who: Node3D            # この人が近づいたら飛ぶ
 var _b: Array = []         # [体, 左の羽, 右の羽, 飛ぶ向き, 飛び始めの遅れ, 拍子]
 var _go := -1.0
+var shy := 0.0             # 戦いの音で飛び立つまでの秒
+var _scared := false
+func startle() -> void: _scared = true
 var _t := 0.0
 
 func setup(at: Array, w: Node3D) -> Birds:
@@ -37,7 +40,8 @@ func _process(d: float) -> void:
 		for b in _b:   # 地面をつつく。羽はたたんでおく
 			b[0].rotation.x = -0.75 * maxf(0.0, sin(_t * 2.2 + b[5])) ** 6
 			b[1].rotation = Vector3(0.0, -1.5, 0.0); b[2].rotation = Vector3(0.0, 1.5, 0.0)
-		if who.global_position.distance_to(_b[0][0].global_position) < 5.0: _go = 0.0; Se.play("birds", -3.0)
+		if _scared: shy -= d
+		if (_scared and shy <= 0.0) or who.global_position.distance_to(_b[0][0].global_position) < 5.0: _go = 0.0; Se.play("birds", -3.0)
 		return
 	_go += d
 	for b in _b:

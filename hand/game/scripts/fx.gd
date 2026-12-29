@@ -324,7 +324,18 @@ static func circle(pos: Vector3, color: Color, size := 2.0, dur := 0.6) -> MeshI
 	return mi
 
 # 土煙：地面に広がる茶色い円と、舞い上がる粒
+static var leafy := false   # 森の戦い: 土煙といっしょに落ち葉が舞う
+static func leaf_kick(pos: Vector3, n := 10) -> void:
+	var p := CPUParticles3D.new(); var src := preload("res://scripts/village_kit.gd").leaves(p, Vector3.ONE, 1); p.mesh = src.mesh; p.material_override = src.material_override; p.color_initial_ramp = src.color_initial_ramp; src.free()
+	p.amount = n; p.lifetime = 1.5; p.one_shot = true; p.explosiveness = 0.95; p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; p.emission_sphere_radius = 0.6
+	p.direction = Vector3.UP; p.spread = 62.0; p.initial_velocity_min = 2.0; p.initial_velocity_max = 5.2; p.gravity = Vector3(0, -3.4, 0); p.damping_min = 1.2; p.damping_max = 2.4; p.angle_max = 360.0; p.angular_velocity_min = -260.0; p.angular_velocity_max = 260.0; p.scale_amount_min = 1.1; p.scale_amount_max = 2.0
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _add(p)
+	if not p.is_inside_tree(): p.free(); return
+	p.global_position = pos + Vector3(0, 0.15, 0); p.emitting = true
+	p.get_tree().create_timer(1.7).timeout.connect(p.queue_free)
+
 static func dust(pos: Vector3, size := 1.0) -> void:
+	if leafy: leaf_kick(pos, int(8 + 6 * size))
 	var col := Color(0.90, 0.80, 0.68)
 	ring(pos, col, size * 3.0, 0.45)
 	# 大きな土煙は、玉を大きくせず数を増やして輪の上に並べる（画面をふさがない）

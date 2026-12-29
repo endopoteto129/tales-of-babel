@@ -158,6 +158,7 @@ func _look(spec: String) -> void:   # 確認用：--look=x,y,z,見る先x,y,z;..
 	get_tree().quit()
 
 func _world() -> void:
+	Fx.leafy = false
 	var env := Environment.new()
 	var sky := Sky.new()
 	var sm := ShaderMaterial.new()
@@ -219,7 +220,17 @@ func _glade(env: Environment, sm: ShaderMaterial, sun: DirectionalLight3D) -> vo
 	g.material_override = gm; add_child(g)
 	var t0 := Time.get_ticks_msec()
 	preload("res://scripts/village_kit.gd").new().glade(self)
+	_glade_life.call_deferred()
 	print("[stage] glade built in %d ms" % (Time.get_ticks_msec() - t0))
+
+# 空き地のはしの小鳥。近づくか、戦いの音がすると飛び立つ
+func _glade_life() -> void:
+	Fx.leafy = true
+	for q in [Vector3(-6.5, 0, -8.5), Vector3(7.5, 0, -7.0), Vector3(5.0, 0, 9.0)]:
+		var at := []
+		for i in 5: at.append(q + Vector3(cos(i * 2.1) * (0.5 + 0.22 * i), 0, sin(i * 2.1) * (0.5 + 0.22 * i)))
+		var b := Birds.new(); add_child(b); b.setup(at, ren); b.shy = 1.2 + randf() * 2.5; _birds.append(b)
+var _birds: Array = []
 
 var _locked_t := -9.0
 func locked_note() -> void:   # まだ仲間になっていない方向を押した時
@@ -623,6 +634,7 @@ func _stop(r: Ren, list: Array, stops: Array) -> void:
 	var names := []
 	for f in list:
 		for n in f.try_stop(stops):
+			StopFx.play(f, n, f.center(), f.size, Foe.GCOL[n])
 			if not n in names: names.append(n)
 	if names.is_empty(): return
 	_log("[stop] %s by %s at %.1f" % [names, "OVL" if r.ovl_t > 0.0 else r.style, _t])
@@ -648,6 +660,7 @@ func _deal(r: Ren, f: Foe, s: Dictionary, act: bool, dir: Vector3) -> void:
 		Fx.sparks(f.center(), Foe.GCOL.barrier, 6)
 		Se.play("guard", -8.0, 1.3)
 		return
+	for b in _birds: if is_instance_valid(b): b.startle()
 	Fx.number(f.center(), str(int(got)), Color(1, 0.86, 0.45) if got > 60 else Color(1, 0.97, 0.9), 72 if got > 60 else 60)
 	Fx.sparks(f.center(), s.get("col", Color(1, 0.9, 0.6)), 8)
 	HitFeel.hit("heavy" if s.get("big", false) or got > 60 else "light", [f, r.body])
