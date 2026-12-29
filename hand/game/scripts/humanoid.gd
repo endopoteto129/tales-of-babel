@@ -306,7 +306,7 @@ func _setup_rigged(char_id: String) -> void:
 	sk.owner = vrm
 	sk.unique_name_in_owner = true
 	sk.motion_scale = sk.get_bone_global_rest(sk.find_bone("Hips")).origin.y
-	if not _rig_mats.has(char_id):
+	if not _rig_mats.has(_rpath):
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://shaders/char_toon.gdshader")
 		m.set_shader_parameter("atlas", load(_rpath + "_atlas.png"))
@@ -354,9 +354,9 @@ func _setup_rigged(char_id: String) -> void:
 			br.set_shader_parameter("face_turn", 0.4 if kit else 0.0)
 			br.set_shader_parameter("lash_tex", load(_rpath + ("_eyel.png" if kit else "_lash.png")))
 			o.next_pass = br
-		_rig_mats[char_id] = m
+		_rig_mats[_rpath] = m
 	for mi in vrm.find_children("*", "MeshInstance3D", true, false):
-		mi.material_override = _rig_mats[char_id]
+		mi.material_override = _rig_mats[_rpath]
 		mi.extra_cull_margin = 0.6
 		_face_mi = mi
 	if ResourceLoader.exists(_rpath + "_face.glb"):

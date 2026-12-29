@@ -86,6 +86,10 @@ func _ready() -> void:
 		story = true; wave = 1; unlocked = ["raiga"]
 		_event_lilica.call_deferred()
 		return
+	if "--event=raiga" in OS.get_cmdline_user_args():   # 確認用：ライガの場面から
+		story = true; wave = 0
+		_event_raiga.call_deferred()
+		return
 	if "--event=double" in OS.get_cmdline_user_args():   # 確認用：ダブル解放の場面から
 		story = true; wave = 2; unlocked = ["raiga", "lilica"]
 		_event_double.call_deferred()
@@ -710,12 +714,12 @@ func _log(m: String) -> void:
 	_snap[tag] = _snap.get(tag, 0) + 1
 	if _snap[tag] > 2: return
 	var n: int = _snap[tag]
-	_snapping += 1
-	RenderingServer.render_loop_enabled = true
-	for d in [[0.15, 0.15], [0.45, 0.3], [0.9, 0.45]]:
+	for d in [["0.15", 0.05], ["0.45", 0.2], ["0.90", 0.35]]:
 		await get_tree().create_timer(d[1], true, false, true).timeout
-		get_viewport().get_texture().get_image().save_jpg("/tmp/hand_shots/%s%d_%.2f.jpg" % [tag, n, d[0]], 0.85)
-	_snapping -= 1
+		_snapping += 1
+		await get_tree().create_timer(0.1, true, false, true).timeout
+		get_viewport().get_texture().get_image().save_jpg("/tmp/hand_shots/%s%d_%s.jpg" % [tag, n, d[0]], 0.85)
+		_snapping -= 1
 
 # ---------- スタイル・OVL・秘奥義の演出
 func on_style(m: String) -> void:
@@ -846,38 +850,22 @@ func _join_event(who: String, pose: String, face: String, pre: Array, post: Arra
 	print("[event] %s at %.1f" % [who, _t])
 	frozen = true
 	ren.state = "move"; ren.velocity = Vector3.ZERO
-	ren.global_position = Vector3(0, 0, 4.2)
-	ren._face(Vector3.FORWARD); ren.body.play("idle")
-	var rg := Humanoid.new(); add_child(rg); rg.setup(who)
-	if rg.weapon_l: rg.weapon_l.visible = false
-	if rg.weapon and who == "raiga": rg.weapon.scale = Vector3(1, 0.45, 1)   # 折れた剣
-	elif rg.weapon: rg.weapon.visible = false
-	rg.position = Vector3(0.25, 0, 2.5); rg.rotation.y = PI
-	rg.play(pose); rg.expr = face
+	ren._apply_style("fist", [])
 	hud.visible = false
-	ev_cam = [Vector3(2.9, 1.2, 3.9), Vector3(0.1, 0.85, 3.2)]
-	talk.talk(pre, func() -> void:
-			rg.play("idle"); rg.expr = "surprise"
-			ren.body.play("cast_hold")
-			ev_cam = [Vector3(-2.2, 1.35, 3.4), Vector3(0.15, 1.1, 3.35)]
-			var fl := ren.global_position - rg.global_position; fl.y = 0
-			var th := _thread(ren.global_position + Vector3(0, 1.32, 0) - fl.normalized() * 0.62, rg.global_position + Vector3(0, 1.05, 0) + fl.normalized() * 0.35)
-			var tw := create_tween()
-			tw.tween_property(th, "scale:y", 1.0, 0.6)
-			tw.tween_callback(func() -> void:
-				HitFeel.add_trauma(0.5)
-				Fx.flash_in(0.6, Color(1, 0.9, 0.6)))
-			tw.tween_interval(0.6)
-			tw.tween_callback(func() -> void:
-				th.queue_free(); rg.queue_free()
-				ren._apply_style(st, [who])   # 仲間の霊がレンの後ろに
-				ren.body.play("idle")
-				ev_cam = [Vector3(1.8, 1.5, 6.6), Vector3(0, 1.1, 3.6)]
-				talk.talk(post, func() -> void:
-						unlocked.append(who)
-						hud.notify(note, Color(1, 0.85, 0.4))
-						ev_cam = []; frozen = false; hud.visible = true
-						_next_wave())))
+	var sc := LinkScene.new(); add_child(sc); sc.setup(self, who, pose, face)
+	talk.on_line = sc.on_line
+	await talk.say(pre)
+	await sc.join()
+	await talk.say(post.slice(0, 2))
+	await sc.merge(st, who)
+	talk.on_line = sc.after_line
+	await talk.say(post.slice(2))
+	talk.on_line = Callable()
+	sc.finish()
+	unlocked.append(who)
+	hud.notify(note, Color(1, 0.85, 0.4))
+	frozen = false; hud.visible = true
+	_next_wave()
 
 # 金の糸(手と手をつなぐ光)。scale.y を 0→1 にすると伸びる
 func _thread(a: Vector3, b: Vector3) -> MeshInstance3D:
