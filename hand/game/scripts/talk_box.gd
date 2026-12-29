@@ -42,7 +42,7 @@ func say(lines: Array) -> void:
 func _show() -> void:
 	var l: Array = _lines[_i]
 	if on_line.is_valid(): on_line.call(l[0], l[1])
-	_name_l.text = l[0]; _text_l.text = l[1]
+	_name_l.text = l[0]; _text_l.text = l[1]; Se.play("text", -14.0)
 	_name_l.visible = l[0] != ""
 	_text_l.visible_ratio = 0.0
 	_wait = 0.0

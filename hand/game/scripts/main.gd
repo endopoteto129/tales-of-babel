@@ -39,6 +39,7 @@ func _title() -> void:
 		b.add_theme_font_size_override("font_size", 24)
 		if it[1] == 0: b.pressed.connect(_village)
 		else: b.pressed.connect(_start.bind(it[1]))
+		b.focus_entered.connect(func() -> void: Se.play("select", -10.0)); b.pressed.connect(func() -> void: Se.play("confirm", -7.0))
 		box.add_child(b)
 	var help := Label.new()
 	help.text = "PS4コントローラー推奨\n□攻撃 △看破アクション ×回避(ジャスト回避の後に□で反撃)\n十字キー：仲間の力を借りる(押すとすぐ切り替え)\n　↑ライガ 剣　→リリカ 魔法　↓ブラム 盾　←シエラ 銃\nR3ロックオン(右スティックで切替)　L3+R3：OVL\n\nキーボード：WASD移動 J攻撃 I看破 K回避\n1〜4 仲間　Tabロックオン　F OVL　矢印/右ドラッグでカメラ"

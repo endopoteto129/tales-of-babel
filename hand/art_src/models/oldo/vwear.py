@@ -20,7 +20,9 @@ def arm(m,col,wide=0.,bare=True,glove='glove'):
     pts=[(*(S-d*22+np.array([-m*14,0,-6])),10,18),(*(S-d*6+np.array([0,0,-4])),30,38),(*(S+d*20),38,45),(*(S+d*60),37,42),(*(S+d*96),34,38)]
     pts+=[(*(E-e*4),35,39),(*k(8),37,41),(*k(20),35,38),(*k(22),27,30)] if bare else [(*(E),35,40),(*k(40),34+wide*.4,38+wide*.4),(*k(84),34+wide,38+wide),(*k(L-14),36+wide*1.3,40+wide*1.3)]
     s=tube('sleeve%d'%m,pts,'sleeve%d'%m,28,34,wob=lambda u,v:.03*np.sin(v*26+np.sin(u*6.28)*2)*np.clip((v-.4)/.2,0,1),cap=False); P+=s; q,cs,sv=paint(s,'sleeve%d'%m,col); q.crush(q.toward((0,1,0),.7),.66,4,.32,.16,8,cs,28+m); q.crush(q.toward((-m,.3,-.5),.4),.35,4,.32,.3,9,cs,25+m)
-    if not bare: q.border(9,'b','#c9a35a')
+    if not bare:   # 袖口の内側：腕まで閉じる裏地。ないと中の輪郭線が黒い穴に見える
+        q.border(9,'b','#c9a35a'); r=wide*1.3; li=tube('cuffi%d'%m,[(*k(L-15),35+r,39+r),(*k(L-19),33+r,37+r),(*k(L-34),17,19)],'lining',28,6,cap=False)
+        for p in li: p.f=[f[::-1] for f in p.f]; p.n=-p.n; P.append(p)   # tube は面を外へ向けるので裏返す
     sv(); P+=tube('fore%d'%m,[(*k(6),29,32),(*k(30),30.5,33.5),(*k(60),27,29.5),(*k(90),21,23),(*k(L+2),17,19)],'skin',22,16)
     g=RB.glove(m,Wr,e); K=1.2; h=HAND[m]; f=lambda q:Wr+(q-Wr)*K; HAND[m]=dict(h,fing=[[f(q) for q in r] for r in h['fing']],thumb=[f(q) for q in h['thumb']])
     for p in g:
