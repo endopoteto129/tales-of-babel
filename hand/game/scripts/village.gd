@@ -153,32 +153,18 @@ func _village() -> void:
 	_box(Vector3(5.6, 0.3, -1.6), Vector3(0.8, 0.6, 0.6), _tm(Color(0.60, 0.44, 0.28)), 0.4)
 
 func _npc(d: Dictionary) -> void:
-	var b := Body.new().setup(d.col[0], d.col[1])
+	var b := Body.new().setup_model(d.id)
 	add_child(b)
 	b.position = d.pos
 	b.scale = Vector3.ONE * float(d.scale)
 	b.rotation.y = atan2(-(0.0 - d.pos.x), -(6.0 - d.pos.z))
-	var head := b.attach("Head"); var hips := b.attach("Hips")
-	var hair := MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = 0.15; sp.height = 0.27
-	hair.mesh = sp; add_child(hair); remove_child(hair); head.add_child(hair); hair.position = Vector3(0, 0.12, -0.02)
-	var face := MeshInstance3D.new(); var fs := SphereMesh.new(); fs.radius = 0.118; fs.height = 0.25
-	face.mesh = fs; face.material_override = _tm(Color(0.88, 0.66, 0.54)); head.add_child(face); face.position = Vector3(0, 0.07, 0.02)
-	for ex in [-0.04, 0.04]:   # 目
-		var e := MeshInstance3D.new(); var es := SphereMesh.new(); es.radius = 0.016; es.height = 0.04
-		e.mesh = es; e.material_override = _tm(Color(0.12, 0.09, 0.10)); head.add_child(e); e.position = Vector3(ex, 0.08, 0.13)
-	hair.material_override = _tm({"kid": Color(0.62, 0.32, 0.16), "smith": Color(0.20, 0.16, 0.14), "elder": Color(0.86, 0.86, 0.84)}[d.kind])
-	if d.kind == "smith":   # 前掛け
-		var ap := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.36, 0.7, 0.04); ap.mesh = bm
-		ap.material_override = _tm(Color(0.34, 0.24, 0.18)); hips.add_child(ap); ap.position = Vector3(0, -0.12, 0.17)
-	if d.kind == "elder":   # 長い衣
-		var cone := CylinderMesh.new(); cone.top_radius = 0.2; cone.bottom_radius = 0.42; cone.height = 0.85; cone.radial_segments = 14
-		var rb := MeshInstance3D.new(); rb.mesh = cone; rb.material_override = _tm(d.col[0]); hips.add_child(rb); rb.position = Vector3(0, -0.4, 0)
+	b.play({"elder": "ual1/Idle_Talking", "smith": "ual2/Idle_FoldArms"}.get(d.kind, "idle"))
 	if d.kind == "kid":   # 小さなスコップのトリガー(金色に光る)
 		var t := MeshInstance3D.new(); var tb := BoxMesh.new(); tb.size = Vector3(0.08, 0.3, 0.03); t.mesh = tb
 		var gm := StandardMaterial3D.new(); gm.albedo_color = Color(1, 0.8, 0.35); gm.emission_enabled = true; gm.emission = Color(1, 0.7, 0.25); gm.emission_energy_multiplier = 1.5
 		t.material_override = gm; b.hand_r.add_child(t); t.position = Vector3(0, 0.12, 0.04)
 	var l := Label3D.new(); l.text = d.name; l.font_size = 48; l.outline_size = 12; l.pixel_size = 0.008
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; l.position = Vector3(0, 2.2, 0)
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; l.position = Vector3(0, 2.12, 0)
 	l.modulate = Color(1, 0.95, 0.85); l.outline_modulate = Color(0.08, 0.06, 0.14)
 	b.add_child(l)
 	npcs.append({"d": d, "b": b})
@@ -215,13 +201,27 @@ func _show_line() -> void:
 	_name_l.text = l[0]; _text_l.text = l[1]
 	_text_l.visible_ratio = 0.0
 	var tw := create_tween(); tw.tween_property(_text_l, "visible_ratio", 1.0, 0.02 * l[1].length())
+	for n in npcs:   # 話している人の口を動かし、互いに顔を見る
+		var hm: Humanoid = n.b.hum
+		hm.speaking = 1.0 if n.d.name == l[0] else 0.0
+		hm.look_target = player if n == _with else null
+	player.speaking = 1.0 if l[0] == "レン" else 0.0
+	player.look_target = _with.b.hum if _with != null else null
+	tw.tween_interval(0.25)
+	tw.tween_callback(_hush)
+
+func _hush() -> void:
+	player.speaking = 0.0
+	for n in npcs: n.b.hum.speaking = 0.0
 
 func _advance() -> void:
 	if _text_l.visible_ratio < 1.0:
 		_text_l.visible_ratio = 1.0; return
 	_talk_i += 1
 	if _talk_i >= _talk.size():
-		_dlg.visible = false; _talk = []
+		_dlg.visible = false; _talk = []; _hush()
+		player.look_target = null
+		for n in npcs: n.b.hum.look_target = null
 		if _talk_cb.is_valid(): _talk_cb.call()
 	else:
 		_show_line()
@@ -301,7 +301,7 @@ func _camera(delta: float) -> void:
 		pivot = mid
 	cam.position = cam.position.lerp(want, minf(1.0, delta * 5.0)) if _t > 0.2 else want
 	cam.look_at(pivot)
-	for n in npcs: n.b.get_child(n.b.get_child_count() - 1).visible = _talk.is_empty() and not _busy
+	for n in npcs: n.b.get_child(n.b.get_child_count() - 1).visible = _talk.is_empty() and not _busy and n.b.position.distance_to(cam.position) > 4.2
 
 func _start_talk(n) -> void:
 	var b: Body = n.b

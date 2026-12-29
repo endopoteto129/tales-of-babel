@@ -14,7 +14,15 @@ const REST := {   # 人物ごとの、ふだんの顔つき（表情 0 と 5 に
 	"john": {"face": {"eangry": 0.15, "bangry": 0.3}, "mouth": {"smile": 0.7}, "brow": 0.95, "lift": 0.006},
 	"angie": {"face": {"eangry": 0.2, "bangry": 0.25}, "mouth": {}, "brow": 0.85, "lift": 0.03},
 	"sona": {"face": {}, "mouth": {"smile": 0.4}, "brow": 0.8, "lift": 0.04},
+	"bram": {"face": {"bsad": 0.3}, "mouth": {"smile": 0.9}, "brow": 0.95, "lift": 0.006},
+	"sierra": {"face": {"bup": 0.2}, "mouth": {"smile": 0.6}, "brow": 0.85, "lift": 0.04},
+	"oldo": {"face": {"eangry": 0.2, "bangry": 0.3}, "mouth": {}, "brow": 1.0, "lift": 0.006},
+	"elder": {"face": {"bsad": 0.35, "blink": 0.25}, "mouth": {}, "brow": 1.0, "lift": 0.02},
+	"mina": {"face": {"bup": 0.35, "wide": 0.25}, "mouth": {"smile": 0.9}, "brow": 0.85, "lift": 0.04},
 }
+const ALIAS := {"raiga": "ren", "lilica": "angie", "bram": "bram", "sierra": "sierra"}
+# 村人は顔の形を仲間と共用し、絵だけ替える（配信の容量を抑える）。[形の持ち主, 頭の大きさ]
+const SHARE := {"oldo": ["bram", 1.0], "elder": ["bram", 1.0], "mina": ["sierra", 1.42]}
 const PARTS := {"skin": 0, "mouth": 1, "white": 2, "iris": 3, "line": 4, "lash": 4, "high": 5, "brow": 6}
 var mi: MeshInstance3D
 var rest := {}
@@ -23,8 +31,12 @@ var _blend := {}
 
 func setup(path: String, overlay: Material) -> Face3D:
 	bone_name = "Head"
-	rest = REST.get({"raiga": "ren", "lilica": "angie"}.get(path.get_file().trim_suffix("56"), path.get_file().trim_suffix("56")), {})
-	var n: Node = (load(path + "_face.glb") as PackedScene).instantiate()
+	var who := path.get_file().trim_suffix("56")
+	rest = REST.get(ALIAS.get(who, who), {})
+	var shp := path
+	if SHARE.has(who):
+		shp = path.get_base_dir() + "/%s56" % SHARE[who][0]
+	var n: Node = (load(shp + "_face.glb") as PackedScene).instantiate()
 	mi = n if n is MeshInstance3D else n.find_children("*", "MeshInstance3D", true, false)[0]
 	mi.owner = null
 	if mi.get_parent():
@@ -32,7 +44,7 @@ func setup(path: String, overlay: Material) -> Face3D:
 	if n != mi:
 		n.free()
 	add_child(mi)
-	mi.transform = Transform3D.IDENTITY
+	mi.transform = Transform3D.IDENTITY.scaled(Vector3.ONE * float(SHARE[who][1])) if SHARE.has(who) else Transform3D.IDENTITY
 	mi.extra_cull_margin = 0.3
 	mi.material_overlay = overlay
 	for i in mi.mesh.get_surface_count():
