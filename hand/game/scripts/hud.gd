@@ -1,4 +1,4 @@
-# 戦闘の画面表示。ふだん見るのは左下のHPとOVLだけ。技名は左上、敵は右上
+# 戦闘の画面表示。左下にHPとOVL、右下に十字キーと仲間、中央上に技名、右上に敵、中央下にショートチャット
 class_name Hud
 extends CanvasLayer
 
@@ -16,9 +16,16 @@ var ehp_bar: ColorRect
 var ehp_name: Label
 var arte_box: Control
 var arte_lbl: Label
+var arte_line: ColorRect
+var _cut: Control
+var curse_lbl: Label
 var center_lbl: Label
 var sub_lbl: Label
-var pick_box: HBoxContainer
+var tiles := {}          # 仲間 -> 十字キーの札
+var chat_box: Control
+var chat_face: TextureRect
+var chat_name: Label
+var chat_text: Label
 var help: Label
 var reticle: Label
 var _arte_t := 0.0
@@ -49,11 +56,14 @@ func setup(b: Node) -> void:
 	ehp = _panel(Vector2(-420, 22), Vector2(392, 58), Control.PRESET_TOP_RIGHT)
 	ehp_name = _label("", 18, Color.WHITE); ehp_name.position = Vector2(14, 4); ehp.add_child(ehp_name)
 	ehp_bar = _bar(ehp, Vector2(14, 36), 360, 8, Color(0.88, 0.28, 0.36))
-	# 左上：技名
-	arte_box = Control.new(); arte_box.position = Vector2(0, 26); root.add_child(arte_box)
-	var ab := Polygon2D.new(); ab.polygon = PackedVector2Array([Vector2(18, 0), Vector2(380, 0), Vector2(362, 50), Vector2(0, 50)]); ab.color = Color(0.05, 0.07, 0.19, 0.85); arte_box.add_child(ab)
-	var au := ColorRect.new(); au.color = GOLD; au.position = Vector2(0, 48); au.size = Vector2(362, 3); arte_box.add_child(au)
-	arte_lbl = _label("", 30, Color.WHITE, true); arte_lbl.position = Vector2(34, 4); arte_box.add_child(arte_lbl)
+	# 中央上：技名
+	arte_box = Control.new()
+	arte_box.set_anchors_preset(Control.PRESET_CENTER_TOP); arte_box.position = Vector2(-210, 40)
+	root.add_child(arte_box)
+	var ab := Polygon2D.new(); ab.polygon = PackedVector2Array([Vector2(18, 0), Vector2(420, 0), Vector2(402, 50), Vector2(0, 50)]); ab.color = Color(0.05, 0.07, 0.19, 0.85); arte_box.add_child(ab)
+	arte_line = ColorRect.new(); arte_line.color = GOLD; arte_line.position = Vector2(0, 48); arte_line.size = Vector2(402, 3); arte_box.add_child(arte_line)
+	arte_lbl = _label("", 30, Color.WHITE, true); arte_lbl.position = Vector2(0, 4); arte_lbl.size = Vector2(420, 44)
+	arte_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; arte_box.add_child(arte_lbl)
 	arte_box.modulate.a = 0.0
 	# 中央の大きな文字
 	center_lbl = _label("", 56, Color.WHITE, true)
@@ -64,20 +74,74 @@ func setup(b: Node) -> void:
 	sub_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP); sub_lbl.position = Vector2(-600, 222); sub_lbl.size = Vector2(1200, 40)
 	sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(sub_lbl)
-	# R1 を押している間の選択
-	pick_box = HBoxContainer.new()
-	pick_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	pick_box.position = Vector2(-160, -190)
-	pick_box.add_theme_constant_override("separation", 10)
-	root.add_child(pick_box)
+	_make_tiles()
+	_make_chat()
+	curse_lbl = _label("呪い：HPが減り続ける", 16, Color(0.80, 1.0, 0.35)); curse_lbl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); curse_lbl.position = Vector2(40, -140); curse_lbl.visible = false; root.add_child(curse_lbl)
 	# 右下：操作の手がかり
-	help = _label("□攻撃(J)  △アクション(I)  ×回避(K)  R1+十字=仲間(Q+1〜4)  R3ロックオン(Tab)  L3+R3=OVL(F)", 15, Color(0.85, 0.83, 0.78))
+	help = _label("□攻撃  △看破  ×回避  R3ロックオン  L3+R3 OVL", 14, Color(0.85, 0.83, 0.78))
 	help.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	help.position = Vector2(-760, -34); help.size = Vector2(740, 24)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	root.add_child(help)
 	reticle = _label("◆", 26, Color(1, 0.85, 0.4))
 	root.add_child(reticle)
+
+# 右下：十字キーの形に並べた仲間の札。借りている仲間は色が付き、看破の出番が来た札は光る
+const TILE := Vector2(142, 48)
+func _make_tiles() -> void:
+	var at := {"up": Vector2(-243, -206), "left": Vector2(-322, -152), "right": Vector2(-164, -152), "down": Vector2(-243, -98)}
+	for d in Styles.DIR:
+		var who: String = Styles.DIR[d]
+		var m: Dictionary = Styles.MATE[who]
+		var c := Control.new()
+		c.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); c.position = at[d]
+		root.add_child(c)
+		var glow := Polygon2D.new(); glow.polygon = _slant(TILE + Vector2(8, 8)); glow.position = Vector2(-4, -4); glow.color = Color(1, 1, 1, 0); c.add_child(glow)
+		var bg := Polygon2D.new(); bg.polygon = _slant(TILE); c.add_child(bg)
+		var face := TextureRect.new(); face.texture = _faces[who]
+		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		face.position = Vector2(12, 2); face.size = Vector2(44, 44); face.clip_contents = true; c.add_child(face)
+		var arrow: String = {"up": "↑", "right": "→", "down": "↓", "left": "←"}[d]
+		var l1 := _label("%s %s" % [arrow, Styles.JP[m.style]], 19, Color.WHITE); l1.position = Vector2(62, 0); c.add_child(l1)
+		var l2 := _label(m.name, 13, Color(0.9, 0.88, 0.84)); l2.position = Vector2(62, 26); c.add_child(l2)
+		tiles[who] = {"root": c, "bg": bg, "glow": glow, "sub": l2, "col": m.col, "name": m.name, "stop": Styles.STOPS[m.style]}
+
+static func _slant(sz: Vector2) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(8, 0), Vector2(sz.x, 0), Vector2(sz.x - 8, sz.y), Vector2(0, sz.y)])
+
+func _tick_tiles(r: Ren) -> void:
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 110.0)
+	for who in tiles:
+		var t: Dictionary = tiles[who]
+		t.root.visible = who in battle.unlocked
+		var on: bool = who in r.mates or r.ovl_t > 0.0
+		t.bg.color = Color(t.col.darkened(0.15), 0.95) if on else NAVY
+		var need: String = battle.gimmick_now(t.stop)
+		t.glow.color = Color(Styles.STOP_COL[t.stop], 0.35 + 0.65 * pulse) if need != "" else Color(1, 1, 1, 0.75 if on else 0.0)
+		t.sub.text = "△ " + need if need != "" else t.name
+		t.sub.add_theme_color_override("font_color", Color(1, 0.92, 0.6) if need != "" else Color(0.9, 0.88, 0.84))
+
+# 中央下：ショートチャット
+func _make_chat() -> void:
+	chat_box = Control.new()
+	chat_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); chat_box.position = Vector2(-215, -104)
+	root.add_child(chat_box)
+	var bg := Polygon2D.new(); bg.polygon = _slant(Vector2(500, 68)); bg.color = NAVY; chat_box.add_child(bg)
+	chat_face = TextureRect.new(); chat_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; chat_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	chat_face.position = Vector2(12, -6); chat_face.size = Vector2(74, 72); chat_face.clip_contents = true; chat_box.add_child(chat_face)
+	chat_name = _label("", 14, GOLD); chat_name.position = Vector2(98, 4); chat_box.add_child(chat_name)
+	chat_text = _label("", 19, Color.WHITE); chat_text.position = Vector2(98, 28); chat_box.add_child(chat_text)
+	chat_box.modulate.a = 0.0
+
+func chat_show(who: String, line: String) -> void:
+	chat_face.texture = _faces[who]
+	chat_name.text = Styles.MATE[who].name if Styles.MATE.has(who) else "レン"
+	chat_name.add_theme_color_override("font_color", Styles.MATE[who].col.lightened(0.35) if Styles.MATE.has(who) else GOLD)
+	chat_text.text = line
+	chat_box.create_tween().tween_property(chat_box, "modulate:a", 1.0, 0.12)
+
+func chat_hide() -> void:
+	chat_box.create_tween().tween_property(chat_box, "modulate:a", 0.0, 0.2)
 
 func _panel(pos: Vector2, size: Vector2, preset: int) -> Control:
 	var c := Control.new()
@@ -122,13 +186,17 @@ func _chip(text: String, col: Color, w := 70) -> Control:
 func tick(delta: float) -> void:
 	var r: Ren = battle.ren
 	hp_bar.size.x = 340.0 * r.hp / Ren.MAX_HP
+	var hp_col := Color(0.39, 0.77, 0.53)
+	hp_bar.color = Color(0.16, 0.30, 0.10).lerp(Color(0.80, 1.0, 0.35), 0.5 + 0.5 * sin(Time.get_ticks_msec() / 130.0)) if battle.cursed() else hp_col
+	curse_lbl.visible = battle.cursed()
+	_tick_tiles(r)
 	ovl_bar.size.x = 340.0 * (r.ovl_t / 14.0 if r.ovl_t > 0.0 else r.ovl)
 	ovl_bar.color = GOLD.lerp(Color.WHITE, 0.5 + 0.5 * sin(Time.get_ticks_msec() / 80.0)) if r.ovl >= 1.0 and r.ovl_t <= 0.0 else GOLD
 	myst_bar.size.x = 340.0 * r.mystic
 	var on := r.ovl_t > 0.0
 	myst_bar.get_parent().visible = on; myst_lbl.visible = on
 	# チップ
-	var want := "OVL" if on else r.style
+	var want := "OVL" if on else str(r.mates)
 	if chips.get_meta("k", "") != want:
 		chips.set_meta("k", want)
 		for c in chips.get_children(): c.queue_free()
@@ -157,13 +225,14 @@ func tick(delta: float) -> void:
 	center_lbl.modulate.a = clampf(_center_t / 0.3, 0.0, 1.0)
 	sub_lbl.modulate.a = center_lbl.modulate.a
 
-func arte(n: String, act := false) -> void:
+func arte(n: String, col := Color.WHITE) -> void:
 	arte_lbl.text = n
-	arte_lbl.add_theme_color_override("font_color", Color(0.75, 0.93, 1.0) if act else Color.WHITE)
+	arte_lbl.add_theme_color_override("font_color", col.lightened(0.45))
+	arte_line.color = GOLD if col == Color.WHITE else col
 	_arte_t = 1.1
 	var tw := arte_box.create_tween()
-	arte_box.position.x = -40
-	tw.tween_property(arte_box, "position:x", 0.0, 0.12).set_ease(Tween.EASE_OUT)
+	arte_box.scale = Vector2(1.0, 0.3)
+	tw.tween_property(arte_box, "scale", Vector2.ONE, 0.1).set_ease(Tween.EASE_OUT)
 
 func big_word(w: String, sub := "", col := Color.WHITE) -> void:
 	center_lbl.text = w
@@ -182,34 +251,32 @@ func gimmick(n: String, tip: String, col: Color) -> void:
 	# 最初の5つの波だけ、止め方を添える
 	big_word(n, tip if battle.wave < 5 else "", col)
 
-func pick_preview(list: Array) -> void:
-	for c in pick_box.get_children(): c.queue_free()
-	for m in list:
-		var md: Dictionary = Styles.MATE[m]
-		pick_box.add_child(_chip(md.name + "・" + Styles.JP[md.style], md.col, 130))
-	if list.size() > 0:
-		var l := _label("R1を離すと決定", 15, GOLD)
-		pick_box.add_child(l)
-
 # カットイン：[[仲間, 台詞], ...]。1人は大きく、2人は上下、4人は横並び
-func cutin(list: Array, dur := 0.9) -> void:
+# quick=true はスタイル切り替え用。画面を暗くせず、右に小さく出す
+func cutin(list: Array, dur := 0.9, quick := false) -> void:
 	var n := list.size()
 	var vp := root.get_viewport_rect().size
+	if is_instance_valid(_cut): _cut.queue_free()   # 前のカットインと重ねない
 	var layer_c := Control.new()
+	_cut = layer_c
 	layer_c.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer_c.process_mode = Node.PROCESS_MODE_ALWAYS   # 画面を止めている間も動かす
 	root.add_child(layer_c)
 	var dim := ColorRect.new(); dim.color = Color(0.03, 0.04, 0.12, 0.35); dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.visible = not quick
 	layer_c.add_child(dim)
 	for i in n:
 		var who: String = list[i][0]
 		var line: String = list[i][1]
 		var w: float; var h: float; var pos: Vector2
-		if n == 1: w = 640; h = 260; pos = Vector2(vp.x * 0.5 - 320, vp.y * 0.24)
+		if quick: w = 400; h = 170; pos = Vector2(vp.x - 424, 275)
+		elif n == 1: w = 640; h = 260; pos = Vector2(vp.x * 0.5 - 320, vp.y * 0.24)
 		elif n == 2: w = 540; h = 210; pos = Vector2(vp.x * 0.5 - 500 + i * 420, vp.y * 0.16 + i * 230)
 		else: w = 250; h = 330; pos = Vector2(vp.x * 0.5 - 2.0 * 262 + i * 262, vp.y * 0.2)
 		var tr := TextureRect.new()
 		tr.texture = _faces[who]
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE   # これがないと顔絵の元の大きさより小さくできない
 		tr.size = Vector2(w, h)
 		tr.stretch_mode = TextureRect.STRETCH_SCALE
 		var m := ShaderMaterial.new(); m.shader = _shader
@@ -235,7 +302,7 @@ func cutin(list: Array, dur := 0.9) -> void:
 			ll.size = Vector2(w * 0.5 - 30, 30)
 			if n == 2: ll.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			tr.add_child(ll)
-		var from := pos + Vector2((-vp.x if (i % 2 == 0) else vp.x) * 0.6, 0)
+		var from := pos + Vector2((-vp.x if (i % 2 == 0 and not quick) else vp.x) * 0.6, 0)
 		tr.position = from
 		var tw := tr.create_tween()
 		tw.tween_interval(i * 0.05)

@@ -1,4 +1,4 @@
-# 敵。厄介な行動（バリア・特殊詠唱・突進・リジェネ）をそれぞれ持つ
+# 敵。厄介な行動（バリア・特殊詠唱・呪い・リジェネ）をそれぞれ持つ
 class_name Foe
 extends Node3D
 
@@ -6,12 +6,14 @@ const KINDS := {
 	"wolf": {"name": "ウルフ", "hp": 640, "model": "wolf", "atk": 38, "reach": 2.0, "speed": 4.6, "size": 0.8, "gimmicks": []},
 	"soldier": {"name": "鎧の兵士", "hp": 2200, "model": "body", "col": [Color(0.25, 0.28, 0.42), Color(0.18, 0.2, 0.3)], "atk": 58, "reach": 2.3, "speed": 2.8, "size": 1.0, "gimmicks": ["barrier"], "weapon": "sword"},
 	"mage": {"name": "詠唱する魔導師", "hp": 1800, "model": "body", "col": [Color(0.32, 0.2, 0.48), Color(0.22, 0.14, 0.34)], "atk": 44, "reach": 2.0, "speed": 2.0, "size": 1.0, "gimmicks": ["chant"], "keep": 7.0},
-	"boar": {"name": "突進する大猪", "hp": 2600, "model": "wolf", "scale": 1.7, "atk": 64, "reach": 2.8, "speed": 3.0, "size": 1.5, "gimmicks": ["charge"], "tint": Color(0.9, 0.6, 0.5)},
+	"boar": {"name": "魂を喰う大狼", "hp": 2600, "model": "wolf", "scale": 1.7, "atk": 64, "reach": 2.8, "speed": 3.0, "size": 1.5, "gimmicks": ["curse"], "tint": Color(0.9, 0.6, 0.5)},
 	"treant": {"name": "再生する岩人形", "hp": 3000, "model": "golem", "scale": 0.8, "atk": 66, "reach": 2.8, "speed": 1.8, "size": 1.4, "gimmicks": ["regen"]},
-	"boss": {"name": "異界の守護獣", "hp": 12000, "model": "beast", "scale": 0.85, "atk": 85, "reach": 4.0, "speed": 2.8, "size": 2.6, "gimmicks": ["barrier", "chant", "charge", "regen"], "boss": true},
+	"boss": {"name": "異界の守護獣", "hp": 12000, "model": "beast", "scale": 0.85, "atk": 85, "reach": 4.0, "speed": 2.8, "size": 2.6, "gimmicks": ["barrier", "chant", "curse", "regen"], "boss": true},
 }
-const GCOL := {"barrier": Color(0.5, 0.85, 1.0), "chant": Color(0.78, 0.55, 1.0), "charge": Color(1.0, 0.3, 0.35), "regen": Color(0.55, 1.0, 0.6)}
-const GNAME := {"barrier": "バリア", "chant": "特殊詠唱", "charge": "突進", "regen": "リジェネ"}
+const GCOL := Styles.STOP_COL
+const CHANT_TIME := 6.8   # 特殊詠唱の長さ。スタイルを替えて止めに行ける長さにする
+const CURSE_WIND := 1.2
+const GNAME := {"barrier": "バリア", "chant": "特殊詠唱", "curse": "呪い", "regen": "リジェネ"}
 
 var battle: Node
 var kind := ""
@@ -20,10 +22,11 @@ var hp := 1.0
 var max_hp := 1.0
 var body: Body
 var cre: Creature
-var state := "idle"     # idle / chase / windup / strike / stun / chant / charge_wind / charge / dead
+var state := "idle"     # idle / chase / windup / strike / stun / chant / curse_cast / dead
 var st_t := 0.0
 var cd := 1.5
 var g_cd := {}          # 厄介な行動ごとの次までの秒
+var power := 1.0         # 波ごとの攻撃力の倍率(特殊詠唱にも掛ける)
 var barrier := false
 var regen_on := false
 var regen_off_t := 0.0
@@ -32,9 +35,8 @@ var size := 1.0
 var _dome: MeshInstance3D
 var _aura: MeshInstance3D
 var _circle: MeshInstance3D
-var _line: MeshInstance3D
-var _charge_dir := Vector3.ZERO
-var _charge_hit := false
+var _field: MeshInstance3D   # 特殊詠唱：場の全体に広がる陣
+var curse_on := false        # レンたちの魂を削っている
 var hitstop := false
 var flash := 0.0
 var label: Label3D
@@ -58,7 +60,7 @@ func setup(b: Node, k: String) -> Foe:
 		cre.setup(d.model)
 		cre.scale = Vector3.ONE * d.get("scale", 1.0)
 	for g in d.gimmicks:
-		g_cd[g] = {"barrier": 0.3, "chant": 3.5, "charge": 3.0}.get(g, 5.0) + randf_range(0.0, 1.5)
+		g_cd[g] = {"barrier": 0.3, "chant": 3.5, "curse": 2.5}.get(g, 5.0) + randf_range(0.0, 1.5)
 	if "regen" in d.gimmicks:
 		regen_on = true
 	_make_marks()
@@ -119,7 +121,7 @@ func _make_marks() -> void:
 	label = Label3D.new()
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
-	label.font_size = 44; label.outline_size = 12
+	label.font_size = 52; label.outline_size = 18
 	label.pixel_size = 0.006
 	label.position.y = 2.2 * size + 0.6
 	label.font = UiKit.title_font()
@@ -220,36 +222,23 @@ func _physics_process(delta: float) -> void:
 				label.text = ""
 		"chant":
 			_play("cast")
-			var p := st_t / 3.4
+			var p := st_t / CHANT_TIME
 			if _circle:
 				_circle.scale = Vector3.ONE * (1.0 + 0.05 * sin(st_t * 10.0))
 				_circle.rotation.y += delta * 1.5
 			label.text = "特殊詠唱 %d%%" % int(p * 100)
-			label.modulate = GCOL.chant
+			label.modulate = GCOL.chant.lightened(0.65)
 			if p >= 1.0:
-				_end_circle()
-				label.text = ""
+				clear_marks()
 				battle.chant_blast(self)
 				state = "chase"; cd = 1.5
-		"charge_wind":
-			_turn(to, delta * 2.0)
-			_charge_dir = -global_basis.z
-			if _line:
-				_line.global_rotation.y = global_rotation.y
-			if st_t > 1.1:
-				state = "charge"; st_t = 0.0
-				_charge_hit = false
-				_play("attack")
-		"charge":
-			global_position += _charge_dir * 15.0 * delta
-			global_position = global_position.limit_length(17.0)
-			if not _charge_hit and global_position.distance_to(ren.global_position) < size + 0.6:
-				_charge_hit = true
-				battle.foe_hits_player(self, d.atk * 1.4, false)
-			if st_t > 0.75:
-				_end_line()
-				state = "chase"; cd = 1.4
-				label.text = ""
+		"curse_cast":
+			_turn(to, delta)
+			if st_t > CURSE_WIND:
+				clear_marks()
+				curse_on = true
+				battle.curse_begin(self)
+				state = "chase"; cd = 1.2
 
 func _move(dir: Vector3, spd: float, delta: float) -> void:
 	global_position += dir * spd * delta
@@ -275,7 +264,7 @@ func _ready_gimmick(dist: float) -> String:
 		if g_cd[g] > 0.0: continue
 		if g == "barrier" and not barrier: return g
 		if g == "chant": return g
-		if g == "charge" and dist > 4.0 and dist < 14.0: return g
+		if g == "curse" and not battle.cursed(): return g
 	return ""
 
 func _start_gimmick(g: String) -> void:
@@ -288,49 +277,42 @@ func _start_gimmick(g: String) -> void:
 		"chant":
 			state = "chant"; st_t = 0.0
 			_circle = Fx.circle(global_position, GCOL.chant, size * 6.0, 999.0)
+			_field = Fx.circle(Vector3.ZERO, GCOL.chant, 34.0, 999.0)
 			battle.notify_gimmick(self, g)
-		"charge":
-			state = "charge_wind"; st_t = 0.0
+		"curse":
+			state = "curse_cast"; st_t = 0.0
 			_play("windup")
-			_line = _make_line()
-			label.text = "突進"
-			label.modulate = GCOL.charge
+			_circle = Fx.circle(global_position, GCOL.curse, size * 4.0, 999.0)
+			label.text = "呪い"
+			label.modulate = GCOL.curse.lightened(0.5)
 			battle.notify_gimmick(self, g)
 		"regen":
 			pass
 
-func _make_line() -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var pm := PlaneMesh.new(); pm.size = Vector2(size * 1.6, 12.0)
-	mi.mesh = pm
-	var m := StandardMaterial3D.new()
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color(1.0, 0.2, 0.28, 0.45)
-	mi.material_override = m
-	add_child(mi)
-	mi.position = Vector3(0, 0.06, -6.0)
-	return mi
+# 予兆の印をすべて消す。どんな止められ方をしても必ずここを通す
+func clear_marks() -> void:
+	for c in [_circle, _field]:
+		if c and is_instance_valid(c): c.queue_free()
+	_circle = null; _field = null
+	if label: label.text = ""
 
-func _end_line() -> void:
-	if _line: _line.queue_free(); _line = null
-
-func _end_circle() -> void:
-	if _circle and is_instance_valid(_circle): _circle.queue_free()
-	_circle = null
+func _exit_tree() -> void:
+	clear_marks()
 
 # スタイルアクションが届いた。止められるものがあれば止める。止めた名前を返す
 func try_stop(stops: Array) -> Array:
 	var done := []
+	if state == "dead": return done
 	if "barrier" in stops and barrier:
 		barrier = false; done.append("barrier")
 	if "chant" in stops and state == "chant":
-		_end_circle(); done.append("chant")
-	if "charge" in stops and state in ["charge", "charge_wind"]:
-		_end_line(); done.append("charge")
+		done.append("chant")
+	if "curse" in stops and (curse_on or state == "curse_cast"):
+		curse_on = false; g_cd["curse"] = randf_range(11.0, 14.0); done.append("curse")
 	if "regen" in stops and regen_on:
 		regen_on = false; regen_off_t = 12.0; done.append("regen")
 	if done.size() > 0:
+		clear_marks()
 		state = "stun"; st_t = 0.0
 		weak_t = 5.0
 		_play("down")
@@ -352,9 +334,9 @@ func hurt(v: float, from_dir: Vector3, push := 0.0) -> float:
 	if hp <= 0.0:
 		hp = 0.0
 		state = "dead"
-		_end_circle(); _end_line()
+		clear_marks()
+		curse_on = false; barrier = false
 		_dome.visible = false; _aura.visible = false
-		label.text = ""
 		_play("down")
 		var tw := create_tween()
 		tw.tween_interval(0.8)

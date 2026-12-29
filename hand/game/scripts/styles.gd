@@ -2,6 +2,8 @@
 class_name Styles
 extends RefCounted
 
+# 看破するものの色は、止められる仲間の色とそろえる(Foe.GCOL も同じ表を使う)
+const STOP_COL := {"barrier": Color(1.0, 0.34, 0.40), "chant": Color(0.74, 0.50, 1.0), "curse": Color(0.62, 0.86, 0.42), "regen": Color(0.25, 0.95, 0.86)}
 # 十字キーの向き -> 仲間
 const DIR := {"up": "raiga", "right": "lilica", "down": "bram", "left": "sierra"}
 const MATE := {
@@ -12,11 +14,11 @@ const MATE := {
 }
 const ORDER := ["sword", "magic", "shield", "gun"]
 const JP := {"fist": "素手", "sword": "剣", "magic": "魔法", "shield": "盾", "gun": "銃"}
-const STOPS := {"sword": "barrier", "magic": "chant", "shield": "charge", "gun": "regen"}
+const STOPS := {"sword": "barrier", "magic": "chant", "shield": "curse", "gun": "regen"}
 
 # 1段の書き方:
 #  n=技名(空なら表示しない) clip=体の動き dur=全体の秒 hits=当たる時刻の列 dmg=1発の威力
-#  kind: melee(前方 r の扇) / wave(飛ぶ斬撃) / orb(魔法の弾) / bolt(敵の真上から雷) / shot(弾) / ring(周り全部)
+#  kind: melee(前方 r の扇) / disc(投げる盾) / wave(飛ぶ斬撃) / orb(魔法の弾) / bolt(敵の真上から雷) / shot(弾) / ring(周り全部)
 #  far=遠い時に代わりに出す段  col=光の色  mag=魔法ダメージ  heal=当たるたびに回復  cut=この段の間の被ダメ倍率
 const FIST := [
 	{"n": "", "clip": "jab", "dur": 0.34, "hits": [0.12], "dmg": 4, "kind": "melee", "r": 1.6},
@@ -24,6 +26,18 @@ const FIST := [
 	{"n": "", "clip": "hook", "dur": 0.5, "hits": [0.22], "dmg": 7, "kind": "melee", "r": 1.7, "push": 1.0},
 ]
 const SWORD_FAR := {"n": "魔神剣", "clip": "sw_b", "dur": 0.5, "hits": [0.2], "dmg": 34, "kind": "wave", "col": Color(1.0, 0.45, 0.5)}
+# 盾を投げる。遠い敵にも盾の段が無駄にならない
+const SHIELD_FAR := {"n": "シールドスロー", "clip": "throw", "dur": 0.55, "hits": [0.24], "dmg": 40, "kind": "disc", "cut": 0.5, "col": Color(0.75, 0.95, 0.6)}
+# ジャスト回避の後の□。レンが踏み込み、リンク中の仲間も同時に攻撃する
+const JUST := {"n": "リンクカウンター", "clip": "hook", "dur": 0.75, "hits": [0.24], "dmg": 90, "kind": "melee", "r": 3.0, "big": true, "just": true, "col": Color(1.0, 0.85, 0.4)}
+const JUST_MATE := {
+	"raiga": {"clip": "sw_big", "dmg": 95, "far": false},
+	"lilica": {"clip": "cast", "dmg": 95, "far": true, "mag": true},
+	"bram": {"clip": "shield", "dmg": 80, "far": false},
+	"sierra": {"clip": "shoot", "dmg": 75, "far": true, "heal": 15},
+}
+# OVL中の△。4人分の看破を場の全員に同時にかける
+const OVL_ACT := {"n": "オールブレイク", "clip": "sw_big", "dur": 0.7, "hits": [0.26], "dmg": 120, "kind": "ring", "r": 6.0, "big": true}
 const MAGIC_STEPS := {
 	"fire": {"n": "ファイアボール", "clip": "cast", "dur": 0.85, "hits": [0.42], "dmg": 70, "kind": "orb", "col": Color(1.0, 0.55, 0.2), "mag": true},
 	"ice": {"n": "アイシクル", "clip": "cast", "dur": 0.85, "hits": [0.42], "dmg": 74, "kind": "orb", "col": Color(0.55, 0.85, 1.0), "mag": true},
@@ -45,7 +59,7 @@ const STYLES := {
 	"shield": {"combo": [
 		{"n": "シールドバッシュ", "clip": "shield", "dur": 0.55, "hits": [0.22], "dmg": 26, "kind": "melee", "r": 2.0, "cut": 0.5, "push": 1.2},
 		{"n": "", "clip": "hook", "dur": 0.5, "hits": [0.22], "dmg": 24, "kind": "melee", "r": 2.0, "cut": 0.5},
-		{"n": "獅子戦吼", "clip": "throw", "dur": 0.7, "hits": [0.34], "dmg": 48, "kind": "ring", "r": 3.0, "cut": 0.5, "push": 3.0, "col": Color(0.75, 0.95, 0.6)},
+		{"n": "獅子戦吼", "clip": "throw", "dur": 0.7, "hits": [0.34], "dmg": 48, "kind": "ring", "r": 3.0, "cut": 0.5, "push": 3.0, "col": Color(0.75, 0.95, 0.6), "far": SHIELD_FAR},
 	], "act": {"n": "盾受け", "clip": "shield_hold", "dur": 0.9, "hits": [0.2], "dmg": 10, "kind": "ring", "r": 3.5, "cut": 0.0, "col": Color(0.75, 0.95, 0.6), "big": true},
 		"passive": {"pdef": 0.75}},
 	"gun": {"combo": [
@@ -66,9 +80,9 @@ const STYLES := {
 	"sword+shield": {"combo": [
 		{"n": "シールドバッシュ", "clip": "shield", "dur": 0.5, "hits": [0.2], "dmg": 30, "kind": "melee", "r": 2.2, "cut": 0.5, "far": SWORD_FAR},
 		{"n": "虎牙破斬", "clip": "sw_c", "dur": 0.6, "hits": [0.16, 0.36], "dmg": 34, "kind": "melee", "r": 2.4, "cut": 0.6, "far": SWORD_FAR},
-		{"n": "獅子戦吼", "clip": "throw", "dur": 0.62, "hits": [0.3], "dmg": 56, "kind": "ring", "r": 3.0, "cut": 0.5, "push": 3.0, "col": Color(0.75, 0.95, 0.6)},
+		{"n": "獅子戦吼", "clip": "throw", "dur": 0.62, "hits": [0.3], "dmg": 56, "kind": "ring", "r": 3.0, "cut": 0.5, "push": 3.0, "col": Color(0.75, 0.95, 0.6), "far": SHIELD_FAR},
 		{"n": "秋沙雨", "clip": "sw_big", "dur": 0.8, "hits": [0.2, 0.3, 0.4, 0.5, 0.6], "dmg": 18, "kind": "melee", "r": 2.6, "cut": 0.6, "far": SWORD_FAR},
-	], "act": {"n": "破城衝", "clip": "sw_big", "dur": 0.8, "hits": [0.36], "dmg": 70, "kind": "ring", "r": 3.6, "col": Color(0.95, 0.75, 0.5), "big": true}},
+	], "act": {"n": "破城衝", "clip": "sw_big", "dur": 0.8, "hits": [0.36], "dmg": 70, "kind": "wave", "col": Color(0.95, 0.75, 0.5), "big": true}},
 	"sword+gun": {"combo": [
 		{"n": "散沙雨", "clip": "sw_a", "dur": 0.36, "hits": [0.12, 0.2], "dmg": 14, "kind": "melee", "r": 2.3, "far": {"n": "", "clip": "shoot", "dur": 0.28, "hits": [0.08], "dmg": 14, "kind": "shot", "heal": 3, "col": Color(0.5, 1.0, 0.92)}},
 		{"n": "連射", "clip": "shoot", "dur": 0.28, "hits": [0.06, 0.16], "dmg": 13, "kind": "shot", "heal": 3, "col": Color(0.5, 1.0, 0.92)},
@@ -77,11 +91,11 @@ const STYLES := {
 		{"n": "閃空裂破", "clip": "sw_c", "dur": 0.7, "hits": [0.2, 0.34, 0.48], "dmg": 26, "kind": "melee", "r": 2.6, "far": SWORD_FAR},
 	], "act": {"n": "裂空連撃", "clip": "sw_big", "dur": 0.8, "hits": [0.3, 0.45], "dmg": 40, "kind": "wave", "col": Color(0.5, 1.0, 0.75), "big": true}},
 	"magic+shield": {"combo": [
-		{"n": "守護方陣", "clip": "shield_hold", "dur": 0.7, "hits": [0.3], "dmg": 40, "kind": "ring", "r": 3.0, "cut": 0.3, "col": Color(0.75, 0.95, 0.6), "heal": 10},
+		{"n": "守護方陣", "clip": "shield_hold", "dur": 0.7, "hits": [0.3], "dmg": 40, "kind": "ring", "r": 3.0, "cut": 0.3, "col": Color(0.75, 0.95, 0.6), "heal": 10, "far": SHIELD_FAR},
 		{"n": "ファイアボール", "clip": "cast", "dur": 0.75, "hits": [0.38], "dmg": 70, "kind": "orb", "col": Color(1.0, 0.55, 0.2), "mag": true, "cut": 0.5},
 		{"n": "アイシクル", "clip": "cast", "dur": 0.75, "hits": [0.38], "dmg": 74, "kind": "orb", "col": Color(0.55, 0.85, 1.0), "mag": true, "cut": 0.5},
 		{"n": "インディグネイト", "clip": "cast", "dur": 1.0, "hits": [0.5], "dmg": 130, "kind": "bolt", "col": Color(0.8, 0.6, 1.0), "mag": true, "cut": 0.5},
-	], "act": {"n": "封陣結界", "clip": "shield_hold", "dur": 0.9, "hits": [0.3], "dmg": 30, "kind": "ring", "r": 4.0, "col": Color(0.85, 0.65, 1.0), "big": true}},
+	], "act": {"n": "封陣結界", "clip": "shield_hold", "dur": 0.9, "hits": [0.3], "dmg": 40, "kind": "bolt", "col": Color(0.85, 0.65, 1.0), "big": true}},
 	"magic+gun": {"combo": [
 		{"n": "連射", "clip": "shoot", "dur": 0.28, "hits": [0.06, 0.16], "dmg": 13, "kind": "shot", "heal": 3, "col": Color(0.5, 1.0, 0.92)},
 		{"n": "アイシクル", "clip": "cast", "dur": 0.7, "hits": [0.36], "dmg": 74, "kind": "orb", "col": Color(0.55, 0.85, 1.0), "mag": true},
@@ -89,9 +103,9 @@ const STYLES := {
 		{"n": "サンダーブレード", "clip": "cast", "dur": 1.0, "hits": [0.5], "dmg": 140, "kind": "bolt", "col": Color(0.8, 0.6, 1.0), "mag": true},
 	], "act": {"n": "封魔弾", "clip": "shoot", "dur": 0.6, "hits": [0.2], "dmg": 40, "kind": "shot", "col": Color(0.85, 0.65, 1.0), "big": true}},
 	"shield+gun": {"combo": [
-		{"n": "シールドバッシュ", "clip": "shield", "dur": 0.5, "hits": [0.2], "dmg": 26, "kind": "melee", "r": 2.0, "cut": 0.4, "far": {"n": "", "clip": "shoot", "dur": 0.3, "hits": [0.08], "dmg": 14, "kind": "shot", "heal": 5, "col": Color(0.5, 1.0, 0.92), "cut": 0.5}},
+		{"n": "シールドバッシュ", "clip": "shield", "dur": 0.5, "hits": [0.2], "dmg": 26, "kind": "melee", "r": 2.0, "cut": 0.4, "far": SHIELD_FAR},
 		{"n": "連射", "clip": "shoot", "dur": 0.3, "hits": [0.06, 0.16], "dmg": 14, "kind": "shot", "heal": 5, "col": Color(0.5, 1.0, 0.92), "cut": 0.5},
-		{"n": "獅子戦吼", "clip": "throw", "dur": 0.62, "hits": [0.3], "dmg": 50, "kind": "ring", "r": 3.0, "cut": 0.4, "push": 3.0, "col": Color(0.75, 0.95, 0.6)},
+		{"n": "獅子戦吼", "clip": "throw", "dur": 0.62, "hits": [0.3], "dmg": 50, "kind": "ring", "r": 3.0, "cut": 0.4, "push": 3.0, "col": Color(0.75, 0.95, 0.6), "far": SHIELD_FAR},
 		{"n": "狙撃", "clip": "shoot", "dur": 0.6, "hits": [0.3], "dmg": 50, "kind": "shot", "heal": 10, "col": Color(0.7, 1.0, 0.95), "cut": 0.5},
 	], "act": {"n": "制圧射撃", "clip": "shoot", "dur": 0.7, "hits": [0.15, 0.3, 0.45], "dmg": 18, "kind": "shot", "col": Color(0.55, 1.0, 0.6), "big": true}},
 }
@@ -113,6 +127,13 @@ static func label(k: String) -> String:
 # このスタイルの△が止めるもの
 static func stops(k: String) -> Array:
 	return parts(k).map(func(s): return STOPS[s])
+
+# △の光の色。1人なら看破の色、2人なら混ぜた色
+static func act_col(k: String) -> Color:
+	var st := stops(k)
+	if st.is_empty(): return Color(1.0, 0.85, 0.4)
+	var c: Color = STOP_COL[st[0]]
+	return c.lerp(STOP_COL[st[1]], 0.5) if st.size() > 1 else c
 
 static func passive(k: String) -> Dictionary:
 	var p := {"phys": 1.0, "mag": 1.0, "pdef": 1.0, "mdef": 1.0, "dodge": 0.12}
