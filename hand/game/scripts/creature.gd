@@ -126,6 +126,12 @@ func see_through(at: Vector3, on: bool, delta: float) -> void:
 			m.set_shader_parameter("hole_on", _hole)
 			m.set_shader_parameter("hole_pos", at)
 
+# 顔のアップで網目に抜けないよう、カットの間だけ near_cut を切る。材質は共有なので必ず戻すこと
+static func near_fade(who: String, on: bool) -> void:
+	var m: ShaderMaterial = _toons.get(MODELS.get(who, {}).get("toon", ""))
+	if m == null: return
+	for q in [m, m.next_pass]: (q as ShaderMaterial).set_shader_parameter("near_cut", 2.2 if on else 0.0)
+
 static func _toon_mat(path: String, near_cut := 0.0) -> ShaderMaterial:   # near_cut：大きな敵だけ、カメラが中に入ったとき透かす
 	if not _toons.has(path):
 		var m := ShaderMaterial.new()

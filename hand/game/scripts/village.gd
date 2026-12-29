@@ -5,11 +5,11 @@ signal to_battle
 
 const NPCS := [
 	{"id": "mina", "name": "ミナ", "pos": Vector3(4.5, 0, -3.0), "col": [Color(0.82, 0.34, 0.40), Color(0.95, 0.88, 0.72)], "scale": 0.72, "kind": "kid",
-	 "lines": [["ミナ", "レン兄ちゃん！ 見て見て、わたしのトリガー！"], ["ミナ", "ちっちゃいスコップ！ これで畑のお手伝いするの"], ["レン", "すごいな、ミナ。おばあちゃん、きっと喜ぶよ"]]},
+	 "lines": [["ミナ", "レン兄ちゃん！ 見て見て、わたしのトリガー！", "smile", "cheer"], ["ミナ", "ちっちゃいスコップ！ これで畑のお手伝いするの", "smile", "show"], ["レン", "すごいな、ミナ。おばあちゃん、きっと喜ぶよ", "smile", "nod"]]},
 	{"id": "oldo", "name": "鍛冶屋のオルド", "pos": Vector3(-6.0, 0, 2.0), "col": [Color(0.30, 0.36, 0.46), Color(0.24, 0.24, 0.30)], "scale": 1.08, "kind": "smith",
-	 "lines": [["オルド", "レン、また人の荷物運びか。お人好しにもほどがあるぞ"], ["オルド", "……で、お前のトリガーは、まだ出ねえのか"], ["レン", "うん。でも手が空いてるから、誰の手伝いでもできるよ"], ["オルド", "ハッ。そういうとこだぞ、お前は"]]},
+	 "lines": [["オルド", "レン、また人の荷物運びか。お人好しにもほどがあるぞ", "angry", "shake"], ["オルド", "……で、お前のトリガーは、まだ出ねえのか", "normal", "lean"], ["レン", "うん。でも手が空いてるから、誰の手伝いでもできるよ", "smile", "palm"], ["オルド", "ハッ。そういうとこだぞ、お前は", "smirk", "nod"]]},
 	{"id": "elder", "name": "長老", "pos": Vector3(0.5, 0, -9.0), "col": [Color(0.38, 0.34, 0.52), Color(0.82, 0.74, 0.56)], "scale": 0.96, "kind": "elder", "last": true,
-	 "lines": [["長老", "……レン。西の空の音を聞いたか"], ["長老", "古い言い伝えじゃ。空が裂けるとき、黒い手が人を連れ去る、と"], ["レン", "黒い、手……？"]]},
+	 "lines": [["長老", "……レン。西の空の音を聞いたか", "hurt", "sky"], ["長老", "古い言い伝えじゃ。空が裂けるとき、黒い手が人を連れ去る、と", "normal", "front"], ["レン", "黒い、手……？", "surprise", "own"]]},
 ]
 
 var player: Humanoid
@@ -36,7 +36,8 @@ var auto := false   # テスト用：自動で歩いて話す
 var _shots: Array = []
 var _quit_at := -1.0
 var _with = null      # 話している相手
-var _rift_cam := false
+var well: MeshInstance3D
+var _scene := false   # イベントシーン中(カメラは場面の側が動かす)
 var _far: Array = []   # 遠くの山の材質(空が裂けたら暗くする)
 var obst: Array = [[Vector3.ZERO, 1.35, 1.75]]   # [中心, 当たりの半径, 背の高い物はカメラを止める半径]
 
@@ -61,6 +62,7 @@ func _ready() -> void:
 	_make_ui()
 	_say_hint("村のみんなと話そう(□ / J で話す)")
 	for a in OS.get_cmdline_user_args():
+		if a == "--rift": _rift.call_deferred()   # 確認用：裂け目の場面から
 		if a.begins_with("--look="): _look(a.split("=")[1])
 
 func _look(spec: String) -> void:   # 確認用：--look=x,y,z,見る先x,y,z;... の写真を撮って終わる
@@ -108,7 +110,8 @@ func _world() -> void:
 
 func _village() -> void:
 	var k := preload("res://scripts/village_kit.gd").new()
-	k.well(Vector3.ZERO)
+	var wk := preload("res://scripts/village_kit.gd").new()   # 井戸は別の形にする(イベントのカメラをふさぐ時に隠せるように)
+	wk.well(Vector3.ZERO); well = wk.done(self)
 	# 家(扉は広場を向く)
 	var roofs := [Color(0.44, 0.13, 0.15), Color(0.22, 0.26, 0.42), Color(0.56, 0.33, 0.20), Color(0.26, 0.35, 0.31)]
 	var spots := [[Vector3(-9.6, 0, -4.4), 0.95, 4.6], [Vector3(-9, 0, 7.6), 2.3, 4.2], [Vector3(9.6, 0, -5.4), -0.85, 4.4], [Vector3(10, 0, 6.5), -2.2, 4.4], [Vector3(-3.6, 0, -14.5), 0.18, 4.8], [Vector3(5.6, 0, -14), -0.3, 4.2]]
@@ -176,9 +179,15 @@ func _npc(d: Dictionary) -> void:
 	b.rotation.y = atan2(-(0.0 - d.pos.x), -(6.0 - d.pos.z))
 	b.play({"elder": "ual1/Idle_Talking", "smith": "ual2/Idle_FoldArms"}.get(d.kind, "idle"))
 	if d.kind == "kid":   # 小さなスコップのトリガー(金色に光る)
-		var t := MeshInstance3D.new(); var tb := BoxMesh.new(); tb.size = Vector3(0.08, 0.3, 0.03); t.mesh = tb
-		var gm := StandardMaterial3D.new(); gm.albedo_color = Color(1, 0.8, 0.35); gm.emission_enabled = true; gm.emission = Color(1, 0.7, 0.25); gm.emission_energy_multiplier = 1.5
-		t.material_override = gm; b.hand_r.add_child(t); t.position = Vector3(0, 0.12, 0.04)
+		var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.95, 0.66, 0.2); gm.emission_enabled = true; gm.emission = Color(1, 0.7, 0.25); gm.emission_energy_multiplier = 0.25
+		var t := Node3D.new(); b.hand_r.add_child(t); t.position = Vector3(0, 0.02, 0.04)
+		var stick := CylinderMesh.new(); stick.top_radius = 0.014; stick.bottom_radius = 0.014; stick.height = 0.24
+		var grip := CapsuleMesh.new(); grip.radius = 0.02; grip.height = 0.10
+		var blade := BoxMesh.new(); blade.size = Vector3(0.13, 0.11, 0.016)
+		var tip := PrismMesh.new(); tip.size = Vector3(0.13, 0.09, 0.016)
+		var parts := [[stick, Vector3(0, 0.10, 0), Vector3.ZERO, Vector3.ONE], [grip, Vector3(0, -0.03, 0), Vector3(0, 0, PI / 2), Vector3.ONE], [blade, Vector3(0, 0.27, 0), Vector3.ZERO, Vector3.ONE], [tip, Vector3(0, 0.37, 0), Vector3.ZERO, Vector3.ONE]]
+		for q in parts:
+			var m := MeshInstance3D.new(); m.mesh = q[0]; m.position = q[1]; m.rotation = q[2]; m.scale = q[3]; m.material_override = gm; t.add_child(m)
 	var l := Label3D.new(); l.text = d.name; l.font_size = 48; l.outline_size = 12; l.pixel_size = 0.008
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; l.position = Vector3(0, 2.12, 0)
 	l.modulate = Color(1, 0.95, 0.85); l.outline_modulate = Color(0.08, 0.06, 0.14)
@@ -214,7 +223,7 @@ func talk(lines: Array, cb := Callable()) -> void:
 
 func _show_line() -> void:
 	var l: Array = _talk[_talk_i]
-	_name_l.text = l[0]; _text_l.text = l[1]
+	_name_l.text = l[0]; _text_l.text = l[1]; Se.play("text", -14.0)
 	_text_l.visible_ratio = 0.0
 	var tw := create_tween(); tw.tween_property(_text_l, "visible_ratio", 1.0, 0.02 * l[1].length())
 	for n in npcs:   # 話している人の口を動かし、互いに顔を見る
@@ -223,8 +232,33 @@ func _show_line() -> void:
 		hm.look_target = player if n == _with else null
 	player.speaking = 1.0 if l[0] == "レン" else 0.0
 	player.look_target = _with.b.hum if _with != null else null
+	if _with != null: _gesture(player if l[0] == "レン" else _with.b.hum, _with.b.hum if l[0] == "レン" else player, l[2] if l.size() > 2 else "normal", l[3] if l.size() > 3 else "")
 	tw.tween_interval(0.25)
 	tw.tween_callback(_hush)
+
+# 台詞ごとの表情と身ぶり。話していない人は、相手を見て軽く反応する
+func _gesture(h: Humanoid, o: Humanoid, face: String, g: String) -> void:
+	h.gest(""); o.gest("")
+	var f := (o.global_position - h.global_position).normalized(); var r := f.cross(Vector3.UP)   # 相手の向きと、本人の右
+	var k := h.global_basis.get_scale().y * (h.get_parent() as Node3D).scale.y if h != player else 1.0
+	var base := h.global_position
+	var tilt := 0.0; var nod := 0.0; var lean := 0.0; var at = o
+	match g:
+		"cheer": h.gest("cheer"); lean = 0.06; tilt = 0.10
+		"show": h.gest("reach", base + (f * 0.36 + r * 0.14 + Vector3(0, 1.42, 0)) * k); lean = 0.10
+		"palm": h.gest("reach", base + f * 0.36 + r * 0.24 + Vector3(0, 1.10, 0)); h._look.hands["Right"].palm = 0.35; tilt = 0.08
+		"own":   # 自分の手を見る
+			var p := base + f * 0.30 + r * 0.12 + Vector3(0, 1.18, 0)
+			h.gest("reach", p); h._look.hands["Right"].palm = 0.6; at = p; nod = 0.08
+		"sky": at = base + Vector3(-12, 9, -2); h.gest("chest", Vector3.INF, "Left")
+		"front": h.gest("front"); nod = 0.10
+		"lean": lean = 0.14
+		"shake": tilt = -0.08; nod = 0.04
+	h.act(face, at, tilt, nod, lean)
+	o.act("surprise" if face == "hurt" else ("smile" if face in ["smile", "smirk"] else "normal"), at if g == "sky" else h, -0.04)
+	if g in ["nod", "shake"]:   # うなずく、首を振る
+		var tw := create_tween(); var key := "nod" if g == "nod" else "tilt"; var b0: float = h._look.get(key)
+		for i in 2: tw.tween_property(h._look, key, b0 + 0.28, 0.16); tw.tween_property(h._look, key, b0 - (0.0 if g == "nod" else 0.2), 0.2)
 
 func _hush() -> void:
 	player.speaking = 0.0
@@ -236,8 +270,8 @@ func _advance() -> void:
 	_talk_i += 1
 	if _talk_i >= _talk.size():
 		_dlg.visible = false; _talk = []; _hush()
-		player.look_target = null
-		for n in npcs: n.b.hum.look_target = null
+		player.act_off(); player.look_target = null
+		for n in npcs: n.b.hum.act_off(); n.b.hum.look_target = null
 		if _talk_cb.is_valid(): _talk_cb.call()
 	else:
 		_show_line()
@@ -246,10 +280,12 @@ func _advance() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	if _quit_at > 0 and _t >= _quit_at: get_tree().quit()
+	if _shots.size() > 0:   # 確認用の写真。撮る直前だけ描くので速い(--fixed-fps が必要)
+		RenderingServer.render_loop_enabled = _shots[0] - _t < 0.12
 	if _shots.size() > 0 and _t >= _shots[0]:
 		_shots.pop_front()
 		DirAccess.make_dir_recursive_absolute("/tmp/hand_shots")
-		get_viewport().get_texture().get_image().save_jpg("/tmp/hand_shots/v_%05.1f.jpg" % _t, 0.85)
+		get_viewport().get_texture().get_image().save_jpg("/tmp/hand_shots/v_%06.2f.jpg" % _t, 0.85)
 	var near = _nearest()
 	if _talk.size() > 0:
 		if _pressed("attack") or _pressed("action") or (auto and fmod(_t, 1.2) < delta): _advance()
@@ -259,7 +295,7 @@ func _process(delta: float) -> void:
 			_start_talk(near)
 	_prompt.visible = near != null and _talk.is_empty() and not _busy
 	if near: _prompt.position = near.b.position + Vector3(0, 2.3 * float(near.d.scale), 0)
-	_camera(delta)
+	if not _scene: _camera(delta)
 
 func _pressed(a: String) -> bool:
 	return Input.is_action_just_pressed(a)
@@ -304,10 +340,7 @@ func _camera(delta: float) -> void:
 	var pivot := player.position + Vector3(0, 1.35, 0)
 	var dir := Vector3(sin(cam_yaw) * cos(cam_pitch), -sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch))
 	var want := pivot + dir * 4.6
-	if _rift_cam:   # 背中ごしに北の空の裂け目を見上げる
-		want = player.position + Vector3(0.8, 1.1, 3.2)
-		pivot = player.position + Vector3(0, 5.5, -6.0)
-	elif _with != null and not _talk.is_empty():   # 二人を横から
+	if _with != null and not _talk.is_empty():   # 二人を横から
 		var nb: Vector3 = _with.b.position
 		var mid := (player.position + nb) * 0.5 + Vector3(0, 1.35, 0)
 		var ax := (nb - player.position); ax.y = 0; ax = ax.normalized()
@@ -316,7 +349,7 @@ func _camera(delta: float) -> void:
 		want = mid + side * 3.4 - ax * 1.0 + Vector3(0, 0.25, 0)
 		pivot = mid
 	cam.position = cam.position.lerp(want, minf(1.0, delta * 5.0)) if _t > 0.2 else want
-	if not _rift_cam: cam.position = _clear(pivot, cam.position)
+	cam.position = _clear(pivot, cam.position)
 	cam.look_at(pivot)
 	for n in npcs: n.b.get_child(n.b.get_child_count() - 1).visible = _talk.is_empty() and not _busy and n.b.position.distance_to(cam.position) > 4.2
 
@@ -348,22 +381,25 @@ func _start_talk(n) -> void:
 		if talked.size() == npcs.size() - 1: _say_hint("長老のところへ行こう")
 
 # ---------- 空が裂ける
+func darken(k: float) -> void:   # 空が裂けるにつれて、村全体が赤黒く沈む
+	_sky.set_shader_parameter("red_k", k)
+	_sky.set_shader_parameter("cloud_lit", Color(1.0, 0.97, 0.9).lerp(Color(0.50, 0.24, 0.42), k))
+	_sky.set_shader_parameter("top_col", Color(0.30, 0.48, 0.80).lerp(Color(0.07, 0.08, 0.22), k))
+	_sky.set_shader_parameter("mid_col", Color(0.56, 0.68, 0.88).lerp(Color(0.30, 0.16, 0.34), k))
+	_sky.set_shader_parameter("hor_col", Color(0.98, 0.86, 0.66).lerp(Color(0.95, 0.40, 0.30), k))
+	_sky.set_shader_parameter("cloud_dark", Color(0.62, 0.66, 0.82).lerp(Color(0.30, 0.22, 0.42), k))
+	_sun.light_color = Color(1.0, 0.92, 0.78).lerp(Color(0.86, 0.50, 0.62), k); _sun.light_energy = 0.85 - 0.45 * k
+	_env.ambient_light_color = Color(0.70, 0.70, 0.86).lerp(Color(0.46, 0.38, 0.66), k)
+	_env.fog_light_color = Color(0.70, 0.76, 0.90).lerp(Color(0.40, 0.26, 0.42), k)
+	for m in _far: m.albedo_color = Color.WHITE.lerp(Color(0.42, 0.30, 0.50), k)
+
+func sub(who: String, text: String) -> void:   # イベント中の字幕。空なら消す
+	_dlg.visible = text != ""
+	if text == "": return
+	_name_l.text = who; _text_l.text = text; _text_l.visible_ratio = 0.0
+	create_tween().tween_property(_text_l, "visible_ratio", 1.0, 0.03 * text.length())
+
 func _rift() -> void:
-	_busy = true
+	_busy = true; _with = null; _scene = true
 	_say_hint("")
-	_rift_cam = true; _with = null
-	var tw := create_tween()
-	tw.tween_method(func(k: float) -> void:
-		_sky.set_shader_parameter("crack_k", k)
-		_sky.set_shader_parameter("red_k", k)
-		_sky.set_shader_parameter("top_col", Color(0.30, 0.48, 0.80).lerp(Color(0.07, 0.08, 0.22), k))
-		_sky.set_shader_parameter("mid_col", Color(0.56, 0.68, 0.88).lerp(Color(0.30, 0.16, 0.34), k))
-		_sky.set_shader_parameter("hor_col", Color(0.98, 0.86, 0.66).lerp(Color(0.95, 0.40, 0.30), k))
-		_sky.set_shader_parameter("cloud_dark", Color(0.62, 0.66, 0.82).lerp(Color(0.30, 0.22, 0.42), k))
-		_sun.light_color = Color(1.0, 0.92, 0.78).lerp(Color(0.86, 0.50, 0.62), k); _sun.light_energy = 0.85 - 0.45 * k
-		_env.ambient_light_color = Color(0.70, 0.70, 0.86).lerp(Color(0.46, 0.38, 0.66), k)
-		_env.fog_light_color = Color(0.70, 0.76, 0.90).lerp(Color(0.40, 0.26, 0.42), k)
-		for m in _far: m.albedo_color = Color.WHITE.lerp(Color(0.42, 0.30, 0.50), k)
-		HitFeel.add_trauma(0.015 * k), 0.0, 1.0, 2.4)
-	tw.tween_callback(func() -> void:
-		talk([["長老", "裂け目じゃ……！ 皆、家の中へ！"], ["ミナ", "レン兄ちゃん……！ 空から、何か来る！"], ["レン", "ミナ、こっちだ！ 俺の後ろに！"]], func() -> void: to_battle.emit()))
+	var s := RiftScene.new(); add_child(s); s.setup(self); s.run()

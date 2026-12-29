@@ -288,6 +288,7 @@ func _next_wave() -> void:
 	_start_wave()
 
 func on_player_down() -> void:
+	Se.play("down", -4.0)
 	print("[down] wave %d at %.1f" % [wave + 1, _t])
 	hud.notify("やられた…　この波をやり直す", Color(1, 0.5, 0.5))
 	get_tree().create_timer(2.5).timeout.connect(func():
@@ -407,6 +408,7 @@ func player_hit(r: Ren, s: Dictionary, idx: int, act: bool) -> void:
 		# OVLの△は場の全員を同時に看破。盾の△は、呪いをどこからでも断ち切る
 		if s.stops.size() > 2: _stop(r, alive_foes(), s.stops)
 		elif "curse" in s.stops: _stop(r, alive_foes(), ["curse"])
+	Se.play({"bolt": "magic", "ring": "swing3"}.get(s.kind, ["swing1", "swing2", "swing3"][idx % 3]) if s.kind in ["melee", "ring", "bolt"] else {"wave": "slash", "orb": "fire", "disc": "swing2"}.get(s.kind, "shot"), -7.0, 0.85 if big else 1.0)
 	match s.kind:
 		"melee":
 			var xf := Transform3D(r.body.global_basis, origin + fwd * 0.6)
@@ -509,6 +511,7 @@ func _stop(r: Ren, list: Array, stops: Array) -> void:
 	_log("[stop] %s by %s at %.1f" % [names, "OVL" if r.ovl_t > 0.0 else r.style, _t])
 	var many := names.size() > 1
 	hud.big_word("まとめて止めた！" if many else STOP_WORD[names[0]], "＋".join(names.map(func(n): return Foe.GNAME[n])) if many else "", Color(1, 0.85, 0.4) if many else Foe.GCOL[names[0]].lightened(0.3))
+	Se.play("shatter", -2.0)
 	HitFeel.hit("crit", [r.body])
 	r.add_ovl(0.12 * names.size())
 	chat.say("stop_" + names[0])
@@ -521,10 +524,13 @@ func _deal(r: Ren, f: Foe, s: Dictionary, act: bool, dir: Vector3) -> void:
 	if got < 0.0:
 		Fx.number(f.center(), "はじかれた", Foe.GCOL.barrier.lightened(0.3), 56)
 		Fx.sparks(f.center(), Foe.GCOL.barrier, 6)
+		Se.play("guard", -8.0, 1.3)
 		return
 	Fx.number(f.center(), str(int(got)), Color(1, 0.86, 0.45) if got > 60 else Color(1, 0.97, 0.9), 72 if got > 60 else 60)
 	Fx.sparks(f.center(), s.get("col", Color(1, 0.9, 0.6)), 8)
 	HitFeel.hit("heavy" if s.get("big", false) or got > 60 else "light", [f, r.body])
+	var hv := "_heavy" if s.get("big", false) or got > 60 else ""
+	Se.play("explode" if s.get("mag", false) and hv != "" else ("hit_slash" if "sword" in Styles.parts(r.style) else "hit_punch") + hv, -3.0)
 	r.add_ovl(0.006)
 	if s.has("heal"):
 		r.heal(s.heal)
@@ -534,6 +540,7 @@ func _deal(r: Ren, f: Foe, s: Dictionary, act: bool, dir: Vector3) -> void:
 
 # ---------- 敵の攻撃
 func telegraph(f: Foe, _t2: float) -> void:
+	Se.play("warn", -14.0, 1.2)
 	f.label.text = "！"
 	f.label.modulate = Color(1, 0.86, 0.3)
 	var fid := f.get_instance_id()
@@ -550,7 +557,7 @@ func check_just(r: Ren) -> void:
 		if just:
 			r.on_just()
 			hud.big_word("ジャスト！", "□で仲間と反撃" if r.mates.size() > 0 else "□で反撃")
-			chat.say("just")
+			chat.say("just"); Se.play("just", 0.0)
 			HitFeel.hit("perfect", [r.body])
 			return
 
@@ -562,12 +569,12 @@ var hits_taken := 0
 func on_player_damaged(r: Ren, dmg: float) -> void:
 	dmg_taken += dmg; hits_taken += 1
 	Fx.number(r.global_position + Vector3(0, 1.8, 0), str(int(dmg)), Color(1, 0.45, 0.45), 54)
-	HitFeel.hit("heavy", [r.body])
+	HitFeel.hit("heavy", [r.body]); Se.play("hit_heavy", -3.0, 0.8)
 
 # 特殊詠唱の完成：場の全体に降る。回避もオートガードもできない
 const CHANT_DMG := 270.0
 func chant_blast(f: Foe) -> void:
-	_log("[blast] at %.1f" % _t)
+	_log("[blast] at %.1f" % _t); Se.play("hand_boom", 0.0)
 	for i in 9:
 		var a := TAU * i / 8.0
 		var at := Vector3.ZERO if i == 8 else Vector3(cos(a), 0, sin(a)) * 9.0
@@ -580,7 +587,7 @@ func chant_blast(f: Foe) -> void:
 
 func notify_gimmick(f: Foe, g: String) -> void:
 	var tip: String = {"barrier": "剣の△で壊せる", "chant": "魔法の△で止められる", "curse": "盾の△で断ち切れる", "regen": "銃の△で止められる"}[g]
-	hud.gimmick(Foe.GNAME[g], tip, Foe.GCOL[g])
+	hud.gimmick(Foe.GNAME[g], tip, Foe.GCOL[g]); Se.play("charge" if g == "chant" else "cast", -5.0, 0.8)
 	chat.say(g)
 
 # 十字キーの札に出す、いま看破できるもの。なければ空
@@ -684,7 +691,7 @@ func link_attack(r: Ren, tg: Foe) -> void:
 func auto_guard(r: Ren, who: String, from: Node3D) -> void:
 	_log("[guard] %s at %.1f" % [who, _t])
 	var m: Dictionary = Styles.MATE[who]
-	hud.cutin([[who, m.guard]], 0.8)
+	hud.cutin([[who, m.guard]], 0.8); Se.play("guard", -1.0); Se.play("cutin", -4.0)
 	_hold(0.8)
 	var g := Body.new().setup(m.col, m.col, true)
 	add_child(g)
@@ -732,12 +739,12 @@ func _log(m: String) -> void:
 # ---------- スタイル・OVL・秘奥義の演出
 func on_style(m: String) -> void:
 	_log("[style] %s at %.1f" % [ren.mates, _t])
-	hud.cutin([[m, Styles.MATE[m].line]], 0.55, true)
+	hud.cutin([[m, Styles.MATE[m].line]], 0.55, true); Se.play("link", -7.0, 1.1)
 	Fx.burst(ren.global_position + Vector3(0, 1.1, 0), Color(0.95, 0.8, 0.4), 1.5)
 	HitFeel.slow_mo(0.35, 0.25)
 
 func on_ovl() -> void:
-	_log("[ovl] at %.1f" % _t)
+	_log("[ovl] at %.1f" % _t); Se.play("levelup", -5.0, 0.8); Se.play("impact_big", -2.0)
 	hud.cutin(["raiga", "lilica", "bram", "sierra"].map(func(m): return [m, ""]), 1.2)
 	Fx.ring(ren.global_position, Color(1, 0.85, 0.4), 10.0, 0.5)
 	Fx.pillar(ren.global_position, Color(1, 0.85, 0.4), 1.5, 6.0, 0.7)
@@ -759,7 +766,7 @@ func start_mystic(r: Ren) -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--mystic="): who = a.split("=")[1]
 	var my: Dictionary = MYSTIC[who]
-	hud.mystic_title()
+	hud.mystic_title(); Se.play("cutin", 0.0)
 	await get_tree().create_timer(0.9).timeout
 	hud.cutin([[who, my.line[0]], ["ren", my.line[1]]], 1.3)
 	await get_tree().create_timer(1.4).timeout
@@ -772,7 +779,7 @@ func start_mystic(r: Ren) -> void:
 	for i in 5:
 		Fx.bolt(at + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2)), my.col, 16.0)
 		Fx.pillar(at, my.col, 3.5, 12.0, 0.6)
-		HitFeel.add_trauma(0.6)
+		HitFeel.add_trauma(0.6); Se.play("hand_boom" if i == 4 else "explode", -1.0)
 		await get_tree().create_timer(0.12).timeout
 	Fx.flash_in(0.5, Color(0.95, 0.9, 1.0))
 	frozen = false

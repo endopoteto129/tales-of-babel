@@ -176,7 +176,7 @@ func join() -> Array:
 	_hold_at(m)
 	await _wait(0.55)
 	# 4 触れた瞬間：金の粒と光の輪、腕を巻く二本の糸
-	battle._log("[sc_touch] at %.1f" % battle._t)
+	battle._log("[sc_touch] at %.1f" % battle._t); Se.play("just", -3.0, 0.8); Se.play("link", -4.0)
 	HitFeel.add_trauma(0.25)
 	_motes(m, 22)
 	Fx.ring(m, GOLD, 0.9, 0.6, false)
@@ -215,7 +215,7 @@ func merge(style: String, who: String) -> void:
 	cut("merge", Vector3(1.9, 1.3, 4.35), Vector3(0.0, 1.12, 3.55), 34.0)
 	_motes(pal.global_position + Vector3(0, 1.0, 0), 40)
 	await _wait(0.35)
-	Fx.flash_in(0.7, Color(1, 0.9, 0.6))
+	Fx.flash_in(0.7, Color(1, 0.9, 0.6)); Se.play("levelup", -5.0)
 	HitFeel.add_trauma(0.4)
 	pal.visible = false
 	for c in get_children():

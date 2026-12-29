@@ -381,7 +381,7 @@ func hurt(v: float, from_dir: Vector3, push := 0.0) -> float:
 		global_position += from_dir * push * 0.5
 	if hp <= 0.0:
 		hp = 0.0
-		state = "dead"
+		state = "dead"; Se.play("impact_big", -2.0)
 		clear_marks()
 		curse_on = false; barrier = false
 		_dome.visible = false; _aura.visible = false

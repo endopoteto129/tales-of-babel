@@ -45,7 +45,7 @@ def parts():
 def specs(game=False):
     t=lambda n,mul:{'tex':T+n+'.png','mul':mul,'th':.02}; M={**bwear.specs(),**bhead.SPEC}; M={k:v for k,v in M.items() if 'tex' not in v}
     M.update({n:t(n,'#948cb0') for n in ('shirt','sleeve1','sleeve-1','robe','cape','hat','pants','boot','foot')}); M.update({n:t(n,'#c2a8a8') for n in ('stole','robef')}); M['hair']={'tex':T+'hair.png','mul':'#c0b4c4','th':.1}; M['face']={'tex':T+'face.png','mul':'#e2ac8e','th':-.35}
-    for n,b,s in (('trim','#c9a35a','#8a6438'),('inner','#362c50','#241d38'),('strap','#6a4a34','#432e26'),('hairsh','#b6acb0','#8e848c'),('hairdark','#b6acb0','#8e848c'),('hairline','#a89ea2','#887e86'),('skin','#eab694','#b98470'),('scalp','#eab694','#b98470'),('neckd','#d9a486','#b07c68'),('gold_flat','#c9a35a','#8a6438')): M[n]={'base':b,'shade':s,'th':.02}
+    for n,b,s in (('trim','#c9a35a','#8a6438'),('inner','#362c50','#241d38'),('lining','#6a5a92','#4c406e'),('strap','#6a4a34','#432e26'),('hairsh','#b6acb0','#8e848c'),('hairdark','#b6acb0','#8e848c'),('hairline','#a89ea2','#887e86'),('skin','#eab694','#b98470'),('scalp','#eab694','#b98470'),('neckd','#d9a486','#b07c68'),('gold_flat','#c9a35a','#8a6438')): M[n]={'base':b,'shade':s,'th':.02}
     return M
 def base(out,Hinv,to):
     import nface; C=nface.CFG; C['brow']='#d8d0d0'; C['brow_shape']=[(6,128,5.),(14,131,10.),(32,136,12.),(50,136,10.),(70,127,3.)]; C['iris']=dict(dark='#2a2440',mid='#5a5480',light='#9a94c0',glow='#e8e4ff',pup='#121020'); C['skin']='#f6c6a4'; L='#a06a58'

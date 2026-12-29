@@ -378,7 +378,7 @@ func _start_dodge(dir: Vector3) -> void:
 	velocity = dir.normalized() * 13.0
 	face_dir = dir.normalized()
 	_face(face_dir)
-	body.play("roll", 1.6)
+	body.play("roll", 1.6); Se.play("swing1", -9.0, 1.35)
 	invuln = 0.42
 	just_t = Styles.passive(style).dodge
 	combo_i = 0
@@ -430,6 +430,7 @@ func take_hit(dmg: float, from: Node3D, mag := false, sure := false) -> void:
 		velocity = away.normalized() * 5.0
 
 func heal(v: float) -> void:
+	Se.play("heal", -12.0)
 	hp = minf(MAX_HP, hp + v)
 
 func add_ovl(v: float) -> void:
