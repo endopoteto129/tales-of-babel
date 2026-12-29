@@ -5,6 +5,7 @@ var menu: Control
 var battle: Node
 
 func _ready() -> void:
+	if OS.has_feature("web"): get_window().size_changed.connect(_apply_q)
 	for a in OS.get_cmdline_user_args():
 		if a == "--village":
 			_village(); return
@@ -17,51 +18,57 @@ func _ready() -> void:
 	_title()
 
 func _title() -> void:
-	menu = Control.new()
-	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(menu)
-	var bg := TextureRect.new()
-	bg.texture = load("res://assets/ui/keyart.jpg")
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	menu.add_child(bg)
-	var shade := ColorRect.new(); shade.color = Color(0.03, 0.04, 0.12, 0.55)
-	shade.set_anchors_preset(Control.PRESET_LEFT_WIDE); shade.size.x = 520
-	menu.add_child(shade)
-	var t := Label.new(); t.text = "テイルズオブハンド"
-	t.add_theme_font_override("font", UiKit.title_font()); t.add_theme_font_size_override("font_size", 58)
-	t.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.14)); t.add_theme_constant_override("outline_size", 12)
-	t.position = Vector2(48, 90); menu.add_child(t)
-	var s := Label.new(); s.text = "バトル体験版"; s.add_theme_font_size_override("font_size", 26)
-	s.add_theme_color_override("font_color", Color(0.94, 0.78, 0.37)); s.position = Vector2(52, 172); menu.add_child(s)
-	var box := VBoxContainer.new(); box.position = Vector2(52, 236); box.add_theme_constant_override("separation", 8)
-	menu.add_child(box)
-	var items := [["はじめから(全6戦)", 1], ["ボス戦から", 6], ["スタイルの練習(バリアの兵士)", 2], ["1章 試作：差し出した手", 0]]
+	var t := TitleScreen.new(); menu = t
 	var sv := _saved()
-	if sv != "": items.append(["1章 つづきから：" + POINTS[sv][0], -1])
-	box.add_theme_constant_override("separation", 5)
-	for it in items:
-		var b := Button.new(); b.text = it[0]; b.custom_minimum_size = Vector2(380, 42 if sv == "" else 35)
-		b.add_theme_font_size_override("font_size", 22)
-		if it[1] == -2: b.pressed.connect(_harbor)
-		elif it[1] == -1: b.pressed.connect(_resume.bind(sv))
-		elif it[1] == 0: b.pressed.connect(_village)
-		else: b.pressed.connect(_start.bind(it[1]))
-		b.focus_entered.connect(func() -> void: Se.play("select", -10.0)); b.pressed.connect(func() -> void: Se.play("confirm", -7.0))
-		box.add_child(b)
-	var help := Label.new()
-	help.text = "PS4コントローラー推奨\n□攻撃 △看破アクション ×回避(ジャスト回避の後に□で反撃)\n十字キー：仲間の力を借りる(押すとすぐ切り替え)\n　↑ライガ 剣　→リリカ 魔法　↓ブラム 盾　←シエラ 銃\nR3ロックオン(右スティックで切替)　L3+R3：OVL\nキーボード：WASD移動 J攻撃 I看破 K回避\n1〜4 仲間　Tabロックオン　F OVL　矢印/右ドラッグでカメラ"
-	help.add_theme_font_size_override("font_size", 14)
-	help.add_theme_color_override("font_color", Color(0.9, 0.88, 0.82))
-	help.position = Vector2(52, 518)
-	menu.add_child(help)
-	(box.get_child(0) as Button).grab_focus()
-	var cr := Label.new(); cr.text = "音楽: HorrorPen, Matthew Pablo, Alexandr Zhelanov (CC BY 3.0), Kistol, cynicmusic / OpenGameArt.org"
-	cr.add_theme_font_size_override("font_size", 12); cr.modulate.a = 0.85
-	cr.position = Vector2(640, 694); menu.add_child(cr)
-	cr.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.14)); cr.add_theme_constant_override("outline_size", 5)
+	if sv != "": t.resume_name = POINTS[sv][0]
+	var c := ConfigFile.new()
+	t.cleared = c.load(SAVE) == OK and bool(c.get_value("ch1", "clear", false))
+	t.bare = "--bare" in OS.get_cmdline_user_args()
+	add_child(t)
+	t.chosen.connect(_chosen.bind(sv))
 	Bgm.play("title")
+
+func _chosen(w: String, sv: String) -> void:
+	if w == "story": _load_in(_village)
+	elif w == "resume": _load_in(_resume.bind(sv))
+	else: _load_in(_start.bind(int(w.trim_prefix("wave"))))
+
+# 幕を閉じてから場面を組み立てる。最初の重い数コマは幕の下に隠す
+func _load_in(go: Callable) -> void:
+	var r := Fx.wipe_in(self, 0.32, 60)
+	await get_tree().create_timer(0.36).timeout
+	var l := Label.new(); l.text = "読み込み中"; UiKit.use(l, UiKit.title_font(), 24); l.add_theme_color_override("font_color", Color(1.0, 0.95, 0.80))
+	l.set_anchors_preset(Control.PRESET_FULL_RECT); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	r.get_parent().add_child(l)
+	for i in 2: await get_tree().process_frame
+	go.call()
+	for i in 5: await get_tree().process_frame
+	l.queue_free(); Fx.wipe_out(r)
+
+# ブラウザで重い時は、立体の描く細かさを自動で下げる(文字と札はそのまま)
+var _q := 0
+var _fr := 0
+var _q_t := 0
+var _bad := 0
+var _last := 0
+func _process(_d: float) -> void:
+	if not OS.has_feature("web"): return
+	var now := Time.get_ticks_msec()
+	if now - _last > 1500 or (not village and not battle): _q_t = now; _fr = 0   # 読み込みや裏に回った時は数えない
+	_last = now; _fr += 1
+	if now - _q_t < 3000: return
+	var fps := _fr * 1000.0 / (now - _q_t); _q_t = now; _fr = 0
+	_bad = _bad + 1 if fps < 38.0 else 0
+	if _bad >= 2 and _q < 3: _q += 1; _bad = 0; print("[quality] %.0f fps -> %d" % [fps, _q]); _apply_q()
+
+func _apply_q() -> void:
+	# 1: 縁のなめらかさと影の細かさを下げる  2,3: 立体の描く大きさを下げる(少し粗く見えるので最後の手段)
+	var v := get_viewport()
+	if _q >= 1:
+		v.msaa_3d = Viewport.MSAA_DISABLED
+		RenderingServer.directional_shadow_atlas_set_size(1024, true)
+	if _q >= 2:
+		v.scaling_3d_scale = minf(1.0, 1080.0 / maxf(1.0, get_window().size.y)) * (0.77 if _q == 2 else 0.67)
 
 # ---------- 1章のつづき。場面の変わり目で自動で覚える(ブラウザでも残る)
 const SAVE := "user://hand_ch1.cfg"
@@ -74,7 +81,9 @@ func _saved() -> String:
 
 func _save(p: String) -> void:
 	if "--autoplay" in OS.get_cmdline_user_args(): return
-	var c := ConfigFile.new(); c.set_value("ch1", "at", p); c.save(SAVE)
+	var c := ConfigFile.new(); c.load(SAVE); c.set_value("ch1", "at", p)
+	if p == "": c.set_value("ch1", "clear", true)
+	c.save(SAVE)
 
 func _resume(p: String) -> void:
 	match p:

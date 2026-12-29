@@ -182,7 +182,7 @@ func _world() -> void:
 	sun.light_color = Color(1.0, 0.86, 0.68)
 	sun.light_energy = 0.95
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 45.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 32.0
 	add_child(sun)
 	if story and wave < 3 and enter == "":
 		_glade(env, sm, sun); return

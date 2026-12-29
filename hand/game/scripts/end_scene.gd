@@ -264,27 +264,54 @@ func run() -> void:
 	ren.hum.act("smile", raiga.hum, 0.0, 0.0, 0.06)
 	cut(c + Vector3(-0.2, 0.22, -2.2), c + Vector3(0, 0.18, 0.2), 42.0, Vector3(0.05, 0, -0.12))
 	if not await wait(1.6): return
-	# 10 夕日へ歩き出す。章の題
+	# 10 台地のはしへ。夕日へ向かう三人を、金の糸がつなぐ
+	var veil := _veil(); create_tween().tween_property(veil, "color:a", 1.0, 0.35)
+	if not await wait(0.4): return
 	_wrist.queue_free(); _wrist = null; _grip.clear(); _gold.light_energy = 0.0
-	var side := WEST.normalized().cross(Vector3.UP)
-	var st := Vector3(0.6, 0, 1.0)
-	for e in [[ren, 0.0, 0.0], [raiga, -1.0, 0.35], [lilica, 0.95, 0.15]]:
-		var b: Body = e[0]; b.hum.act_off(); b.position = st + side * e[1] - WEST.normalized() * e[2]; _look(b, b.position + WEST * 10.0); b.play("walk", [1.0, 0.96, 1.05][randi() % 3]); _follow.append(b)
-	raiga.hum.act("smile", ren.hum); lilica.hum.act("smile", ren.hum)
-	cut(st - WEST.normalized() * 3.6 + side * 0.5 + Vector3(0, 0.8, 0), st + WEST.normalized() * 6.0 + Vector3(0, 1.5, 0), 46.0, WEST.normalized() * 0.75 + Vector3(0, 0.22, 0), WEST.normalized() * 1.2 + Vector3(0, 0.16, 0))
-	if not await wait(2.2): return
+	for b in [ren, raiga, lilica]: b.hum._look.hands.clear()
+	var fort := battle.get_node_or_null("Fort"); if fort: fort.visible = false
+	_dusk()
+	var w := WEST.normalized(); var side := w.cross(Vector3.UP); var st := w * 20.5 + side * 2.6
+	for e in [[ren, 0.0, 0.0], [raiga, -1.05, 0.30], [lilica, 1.0, 0.12]]:
+		var b: Body = e[0]; b.hum.act_off(); b.position = st + side * e[1] - w * e[2]; _look(b, b.position + w * 10.0); b.play("walk", [1.0, 0.96, 1.05][_follow.size()]); _follow.append(b)
+	ren.hum.act("smile", raiga.hum); raiga.hum.act("smile", ren.hum); lilica.hum.act("smile", ren.hum)
+	_cord(raiga, ren); _cord(ren, lilica)
+	cut(st - w * 3.3 + side * 0.35 + Vector3(0, 0.75, 0), st + w * 6.0 + Vector3(0, 1.75, 0), 46.0, w * 0.70 + Vector3(0, 0.20, 0), w * 1.2 + Vector3(0, 0.20, 0))
+	create_tween().tween_property(veil, "color:a", 0.0, 0.6)
+	if not await wait(2.6): return
 	_title_card()
 	if not await wait(5.6): return
+	create_tween().tween_property(veil, "color:a", 1.0, 0.7)
+	if not await wait(0.75): return
 	_end()
+
+func _veil() -> ColorRect:
+	var cl := CanvasLayer.new(); cl.layer = 7; add_child(cl)
+	var r := ColorRect.new(); r.color = Color(0.05, 0.04, 0.12, 0.0); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; cl.add_child(r); return r
+
+func _dusk() -> void:   # 同じ空を、金色の夕焼けに
+	var env: Environment = (battle.find_children("*", "WorldEnvironment", false, false)[0] as WorldEnvironment).environment
+	var sm := env.sky.sky_material as ShaderMaterial
+	sm.set_shader_parameter("hor_col", Color(1.0, 0.66, 0.30)); sm.set_shader_parameter("mid_col", Color(0.62, 0.30, 0.36)); sm.set_shader_parameter("cloud_lit", Color(1.0, 0.86, 0.60)); sm.set_shader_parameter("cloud_dark", Color(0.46, 0.24, 0.40))
+	env.fog_light_color = Color(0.62, 0.36, 0.34)
+	_sun.light_color = Color(1.0, 0.76, 0.48); _sun.light_energy = 1.05; _sun.rotation = Basis.looking_at(Vector3(0.55, -0.34, 0.83).normalized()).get_euler()
+	_fill.light_energy = 0.10
+
+func _cord(a: Body, b: Body) -> void:   # 手から手へ、ゆるく垂れる金の糸
+	var c := LinkScene.Cord.new(); add_child(c); c.width = 0.006
+	c.pts = func(u: float) -> Vector3:
+		var p := a.hand_r.global_position; var q := b.hand_l.global_position
+		return p.lerp(q, u) + Vector3(0, -0.16 * 4.0 * u * (1.0 - u) + 0.012 * sin(u * 9.0 + _t * 3.0), 0)
+	create_tween().tween_property(c, "grow", 1.0, 1.2).set_trans(Tween.TRANS_SINE).set_delay(0.5)
 
 func _title_card() -> void:
 	var cl := CanvasLayer.new(); cl.layer = 6; add_child(cl)
 	var c := Control.new(); c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.modulate.a = 0.0; cl.add_child(c)
-	for l in [["第1章", 24, 205, Color(0.96, 0.82, 0.46)], ["差し出した手", 66, 238, Color(1, 0.98, 0.93)], ["2章へ続く", 20, 345, Color(1, 0.96, 0.88)]]:
+	for l in [["第1章", 24, 150, Color(0.96, 0.82, 0.46)], ["差し出した手", 66, 183, Color(1, 0.98, 0.93)], ["2章へ続く", 20, 290, Color(1, 0.96, 0.88)]]:
 		var t := Label.new(); t.text = l[0]; t.add_theme_font_override("font", UiKit.title_font()); t.add_theme_font_size_override("font_size", l[1]); t.add_theme_color_override("font_color", l[3])
 		t.add_theme_color_override("font_outline_color", Color(0.06, 0.05, 0.16)); t.add_theme_constant_override("outline_size", 10)
 		t.position = Vector2(0, l[2]); t.size = Vector2(1280, 40); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(t)
-	var ln := ColorRect.new(); ln.color = Color(0.96, 0.82, 0.46); ln.size = Vector2(0, 2); ln.position = Vector2(640, 334); c.add_child(ln)
+	var ln := ColorRect.new(); ln.color = Color(0.96, 0.82, 0.46); ln.size = Vector2(0, 2); ln.position = Vector2(640, 279); c.add_child(ln)
 	var tw := create_tween(); tw.tween_property(c, "modulate:a", 1.0, 1.0)
 	tw.parallel().tween_property(ln, "size:x", 380.0, 1.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(ln, "position:x", 450.0, 1.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
