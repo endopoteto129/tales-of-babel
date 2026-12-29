@@ -13,11 +13,15 @@ const WAVES := [
 const STORY_WAVES := [
 	{"foes": ["wolf"], "title": "裂け目から来たもの", "hint": "今のレンは素手。□で殴り、×で避けよう", "hp_k": 0.14, "atk_k": 0.6},
 	{"foes": ["soldier", "wolf"], "title": "剣で押し返す", "hint": "↑でライガの剣を借りる。剣の△でバリアを壊せ", "atk_k": 0.68},
+	{"foes": ["wolf", "wolf", "wolf"], "title": "森の群れ", "hint": "囲まれる前に動こう。ジャスト回避の後の□で、ライガと同時に反撃できる", "hp_k": 0.95, "atk_k": 0.6},
 	{"foes": ["mage", "wolf"], "title": "詠唱を止めろ", "hint": "紫の魔法陣は特殊詠唱。→でリリカの魔法を借り、△で止めよう", "hp_k": 0.85, "atk_k": 0.72},
-	{"foes": ["soldier", "mage"], "title": "剣と魔法を切り替えろ", "hint": "バリアは剣(↑)の△、詠唱は魔法(→)の△。相手に合わせて借りる力を替えよう", "hp_k": 0.85, "atk_k": 0.68},
+	{"foes": ["soldier", "mage"], "title": "剣と魔法を切り替えろ", "hint": "バリアは剣(↑)の△、詠唱は魔法(→)の△。相手に合わせて借りる力を替えよう", "hp_k": 0.85, "atk_k": 0.58},
 	{"foes": ["shadow"], "title": "砦の影", "hint": "1章のボス。剣と魔法を切り替えて崩そう", "hp_k": 0.42, "atk_k": 0.5},
 ]
 var story := false
+signal to_forest(part: int)      # 1章: 村はずれの戦いの後(0)と、森の群れの後(1)に森を歩く
+var _resumed := false            # 森から戻ってきた戦い(確認用の引数を見ない)
+var enter := ""                  # "lilica" = 砦に着いた場面から始める
 var unlocked: Array = ["raiga", "lilica", "bram", "sierra"]
 var ev_cam: Array = []          # イベント中のカメラ [位置, 注視点]
 var talk: TalkBox
@@ -51,6 +55,11 @@ var _nostop := false     # --nostop：ボットが看破しない(確認用)
 func _ready() -> void:
 	Fx.root = self
 	_inputs()
+	if "--story" in OS.get_cmdline_user_args(): story = true
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--wave=") and enter == "" and not _resumed: wave = int(a.split("=")[1]) - 1
+	for a in ["raiga", "lilica", "end"]:
+		if "--event=" + a in OS.get_cmdline_user_args() and a != "raiga" and not _resumed: wave = 3
 	_world()
 	cam = Camera3D.new()
 	cam.fov = 58.0
@@ -65,8 +74,6 @@ func _ready() -> void:
 	chat = ShortChat.new().setup(self)
 	add_child(chat)
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--wave="): wave = int(a.split("=")[1]) - 1
-		if a == "--story": story = true
 		if a.begins_with("--pitch="): cam_pitch = float(a.split("=")[1])
 		if a == "--autoplay": autoplay = true
 		if a == "--guard": force_guard = true
@@ -78,18 +85,22 @@ func _ready() -> void:
 	ren.bot = autoplay
 	talk = TalkBox.new(); talk.auto = autoplay; add_child(talk)
 	if story:
-		unlocked = [] if wave < 1 else (["raiga"] if wave < 2 else ["raiga", "lilica"])   # 確認用に途中の波から始めた時
+		unlocked = [] if wave < 1 else (["raiga"] if wave < 3 and enter == "" or enter == "lilica" else ["raiga", "lilica"])   # 確認用に途中の波から始めた時
 		ren.double_ok = false; ren.ovl_ok = false
 	ren.global_position = Vector3(0, 0, 6)
 	cam_yaw = 0.0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--look="): _look(a.split("=")[1]); return
+	if enter == "lilica":
+		_event_lilica.call_deferred(); return
+	if _resumed:
+		_start_wave(); return
 	if "--event=end" in OS.get_cmdline_user_args():   # 確認用：1章の結びから
-		story = true; wave = 5
+		story = true; wave = 6
 		_ending.call_deferred()
 		return
 	if "--event=lilica" in OS.get_cmdline_user_args():   # 確認用：リリカの場面から
-		story = true; wave = 1; unlocked = ["raiga"]
+		story = true; wave = 2; unlocked = ["raiga"]
 		_event_lilica.call_deferred()
 		return
 	if "--event=raiga" in OS.get_cmdline_user_args():   # 確認用：ライガの場面から
@@ -171,6 +182,8 @@ func _world() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 45.0
 	add_child(sun)
+	if story and wave < 3 and enter == "":
+		_glade(env, sm, sun); return
 	var g := MeshInstance3D.new()
 	var pm := CylinderMesh.new(); pm.top_radius = 34.0; pm.bottom_radius = 34.0; pm.height = 0.02; pm.radial_segments = 64
 	g.mesh = pm
@@ -180,7 +193,7 @@ func _world() -> void:
 	# 神殿の跡(柱、アーチ、草花)と、台地の下の雲の海、紺の山なみ
 	var t0 := Time.get_ticks_msec()
 	var kit := preload("res://scripts/village_kit.gd").new()
-	kit.ruins(self)
+	kit.ruins(self, story)
 	kit.hills(self, [[230.0, 14.0, 34.0, Color(0.30, 0.24, 0.44), 4.0], [180.0, 6.0, 26.0, Color(0.20, 0.17, 0.35), 5.0]], Color(0.70, 0.45, 0.48), -40.0)
 	kit.cloud_sea(self, Vector3(-0.55, 0.12, -0.83))
 	print("[stage] built in %d ms" % (Time.get_ticks_msec() - t0))
@@ -188,6 +201,24 @@ func _world() -> void:
 	var rim := MeshInstance3D.new(); var rc := CylinderMesh.new(); rc.top_radius = 34.0; rc.bottom_radius = 30.0; rc.height = 30.0; rc.radial_segments = 40
 	rim.mesh = rc; rim.material_override = _toon_mat(Color(0.33, 0.27, 0.33)); add_child(rim)
 	rim.position.y = -15.02
+
+# 1章の前半の舞台: 森の中の開けた場所。空は裂け目の後の赤紫のまま、木もれ日だけが金色
+func _glade(env: Environment, sm: ShaderMaterial, sun: DirectionalLight3D) -> void:
+	preload("res://scripts/forest.gd").mood(env, sm, sun)
+	var g := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(110, 110); g.mesh = pm
+	var gm := ShaderMaterial.new(); gm.shader = preload("res://shaders/hand_ground.gdshader")
+	gm.set_shader_parameter("plaza_r", -20.0); gm.set_shader_parameter("gold_k", 0.0); gm.set_shader_parameter("path_k", 1.0); gm.set_shader_parameter("path_w", 2.4)
+	gm.set_shader_parameter("grass_a", Color(0.20, 0.28, 0.15)); gm.set_shader_parameter("grass_b", Color(0.38, 0.44, 0.20))
+	g.material_override = gm; add_child(g)
+	var t0 := Time.get_ticks_msec()
+	preload("res://scripts/village_kit.gd").new().glade(self)
+	print("[stage] glade built in %d ms" % (Time.get_ticks_msec() - t0))
+
+var _locked_t := -9.0
+func locked_note() -> void:   # まだ仲間になっていない方向を押した時
+	if not story or frozen or _t - _locked_t < 2.5: return
+	_locked_t = _t
+	hud.notify("まだ、手を握っていない", Color(0.86, 0.86, 0.95))
 
 func _toon_mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -273,8 +304,8 @@ func on_foe_dead(f: Foe) -> void:
 		HitFeel.hit("kill", [])
 		if story and wave == 0:
 			get_tree().create_timer(2.2).timeout.connect(_event_raiga)
-		elif story and wave == 1:
-			get_tree().create_timer(2.2).timeout.connect(_event_lilica)
+		elif story and wave in [1, 2]:
+			get_tree().create_timer(2.2).timeout.connect(func() -> void: to_forest.emit(wave - 1))
 		else:
 			get_tree().create_timer(2.2).timeout.connect(_next_wave)
 		hud.notify("WAVE CLEAR", Color(1, 0.85, 0.4))
@@ -873,7 +904,7 @@ func _event_raiga() -> void:
 # ---------- イベント「白紙の魔導書」
 func _event_lilica() -> void:
 	_join_event("lilica", "idle", "normal", [["？？？", "……読めない。何度めくっても、白紙のまま……"],
-		["ライガ(霊)", "おい、そこの帽子。ぼーっとしてると食われるぞ"],
+		["ライガ", "おい、そこの帽子。ぼーっとしてると食われるぞ"],
 		["？？？", "わたしの魔導書、文字が消えちゃったの。これじゃ、何も唱えられない……"],
 		["レン", "じゃあ、一緒に読もう。手を貸して"]],
 		[["リリカ", "……文字が、戻ってくる。あなたの手を通ると、ちゃんと読める……！"],

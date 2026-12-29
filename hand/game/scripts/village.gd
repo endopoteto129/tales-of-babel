@@ -37,6 +37,8 @@ var _shots: Array = []
 var _quit_at := -1.0
 var _with = null      # 話している相手
 var well: MeshInstance3D
+var talk_d := 3.4     # 会話のカメラの距離
+var pace := 5.2
 var _scene := false   # イベントシーン中(カメラは場面の側が動かす)
 var _far: Array = []   # 遠くの山の材質(空が裂けたら暗くする)
 var obst: Array = [[Vector3.ZERO, 1.35, 1.75]]   # [中心, 当たりの半径, 背の高い物はカメラを止める半径]
@@ -57,13 +59,30 @@ func _ready() -> void:
 	for w in [player.weapon, player.weapon_l]:
 		if w: w.visible = false
 	player.position = Vector3(0, 0, 6)
-	for d in NPCS: _npc(d)
+	_cast()
 	cam = Camera3D.new(); cam.fov = 55; add_child(cam); HitFeel.camera = cam; HitFeel.base_fov = 55.0
 	_make_ui()
-	_say_hint("村のみんなと話そう(□ / J で話す)")
+	_opening()
 	for a in OS.get_cmdline_user_args():
 		if a == "--rift": _rift.call_deferred()   # 確認用：裂け目の場面から
 		if a.begins_with("--look="): _look(a.split("=")[1])
+
+# 森の場面(forest.gd)が差し替えるところ
+func _cast() -> void:
+	for d in NPCS: _npc(d)
+
+func _opening() -> void:
+	_say_hint("村のみんなと話そう(□ / J で話す)")
+
+func _limit(p: Vector3) -> Vector3:   # 歩ける範囲
+	return p.normalized() * 17.0 if Vector2(p.x, p.z).length() > 17.0 else p
+
+func _auto_dir() -> Vector3:   # テスト用：まだ話していない人へ歩く(長老は最後)
+	for n in npcs:
+		if not talked.has(n.d.id) and (not n.d.get("last", false) or talked.size() >= npcs.size() - 1):
+			var to: Vector3 = n.b.position - player.position; to.y = 0
+			return to.normalized() if to.length() > 1.6 else Vector3.ZERO
+	return Vector3.ZERO
 
 func _look(spec: String) -> void:   # 確認用：--look=x,y,z,見る先x,y,z;... の写真を撮って終わる
 	set_process(false)
@@ -102,7 +121,7 @@ func _world() -> void:
 	_sun.light_color = Color(1.0, 0.92, 0.78); _sun.light_energy = 0.85; _sun.shadow_enabled = true
 	_sun.directional_shadow_max_distance = 40.0
 	add_child(_sun)
-	var g := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(130, 130); g.mesh = pm
+	var g := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(130, 220); g.mesh = pm
 	var gm := ShaderMaterial.new(); gm.shader = preload("res://shaders/hand_ground.gdshader")
 	gm.set_shader_parameter("plaza_r", 7.5); gm.set_shader_parameter("gold_k", 0.0); gm.set_shader_parameter("path_k", 1.0)
 	gm.set_shader_parameter("grass_a", Color(0.33, 0.40, 0.18)); gm.set_shader_parameter("grass_b", Color(0.52, 0.53, 0.24))
@@ -309,28 +328,17 @@ func _nearest():
 
 func _move(delta: float, near) -> void:
 	var mv := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	if auto:   # まだ話していない人へ歩く(長老は最後)
-		var goal = null
-		for n in npcs:
-			if not talked.has(n.d.id) and (not n.d.get("last", false) or talked.size() >= npcs.size() - 1):
-				goal = n; break
-		if goal:
-			var to: Vector3 = goal.b.position - player.position; to.y = 0
-			if to.length() > 1.6:
-				var f := Vector3(sin(cam_yaw), 0, cos(cam_yaw))
-				var r := Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
-				mv = Vector2(to.normalized().dot(r), to.normalized().dot(f))
 	var f := Vector3(sin(cam_yaw), 0, cos(cam_yaw)); var r := Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
 	var dir := r * mv.x + f * mv.y
+	if auto: dir = _auto_dir()
 	if dir.length() > 0.05:
-		var sp := 5.2 * minf(1.0, dir.length())
+		var sp := pace * minf(1.0, dir.length())
 		var nxt := player.position + dir.normalized() * sp * delta
 		for o in obst + npcs.map(func(n): return [n.b.position, 0.6]):
 			var off: Vector3 = nxt - o[0]; off.y = 0
 			if off.length() < o[1]: nxt = o[0] + (off.normalized() * o[1]).rotated(Vector3.UP, 0.06)
 		nxt.y = 0
-		if Vector2(nxt.x, nxt.z).length() > 17.0: nxt = nxt.normalized() * 17.0
-		player.position = nxt
+		player.position = _limit(nxt)
 		player.rotation.y = lerp_angle(player.rotation.y, atan2(-dir.x, -dir.z), minf(1.0, delta * 10.0))
 
 func _camera(delta: float) -> void:
@@ -346,7 +354,7 @@ func _camera(delta: float) -> void:
 		var ax := (nb - player.position); ax.y = 0; ax = ax.normalized()
 		var side := ax.cross(Vector3.UP)
 		if side.dot(cam.position - mid) < 0: side = -side
-		want = mid + side * 3.4 - ax * 1.0 + Vector3(0, 0.25, 0)
+		want = mid + side * talk_d - ax * 1.0 + Vector3(0, 0.25, 0)
 		pivot = mid
 	cam.position = cam.position.lerp(want, minf(1.0, delta * 5.0)) if _t > 0.2 else want
 	cam.position = _clear(pivot, cam.position)
