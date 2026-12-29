@@ -81,12 +81,19 @@ func _hand(sk: Skeleton3D, s: String, h: Dictionary, w: float) -> void:
 		var pd := Vector3(dir.x, 0.0, dir.z).normalized() + Vector3(0, float(h.palm), 0)
 		var fd := _pos(sk, s + "MiddleProximal") - _pos(sk, s + "Hand")
 		_aim(sk, s + "Hand", fd, fd.lerp(pd.normalized() * fd.length(), w))
+	if h.has("shake"):   # 握手：親指を上へ向ける
+		var hp := _pos(sk, s + "Hand")
+		var ax := (_pos(sk, s + "MiddleProximal") - hp).normalized()
+		var th := _pos(sk, s + "IndexProximal") - _pos(sk, s + "LittleProximal"); th = th - ax * th.dot(ax)
+		var up := Vector3.UP - ax * ax.y
+		_turn(sk, s + "Hand", Quaternion.IDENTITY.slerp(Quaternion(ax, th.signed_angle_to(up, ax)), w))
 	if h.has("at"):   # 差し出す手は、握りこぶしを開く
 		for fg: String in ["Thumb", "Index", "Middle", "Ring", "Little"]:
 			for j: String in ["Metacarpal", "Proximal", "Intermediate", "Distal"]:
 				var b := sk.find_bone(s + fg + j)
 				if b >= 0:
-					var bend := 0.0 if fg == "Thumb" else {"Middle": 0.12, "Ring": 0.18, "Little": 0.24}.get(fg, 0.05)
+					var grip: float = h.get("shake", 0.0)   # 相手の手を包む曲げ
+					var bend: float = grip * 0.35 if fg == "Thumb" else {"Middle": 0.12, "Ring": 0.18, "Little": 0.24}.get(fg, 0.05) + (0.0 if fg == "Thumb" else grip)
 					sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b).slerp(sk.get_bone_rest(b).basis.get_rotation_quaternion() * Quaternion(Vector3.RIGHT, bend), w))
 
 func _turn(sk: Skeleton3D, bn: String, q: Quaternion) -> void:

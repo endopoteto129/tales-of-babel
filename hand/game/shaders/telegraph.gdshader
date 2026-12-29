@@ -8,7 +8,8 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, depth_test_dis
 
 uniform vec4 color : source_color = vec4(1.0, 0.2, 0.15, 1.0);
 uniform float fill = 0.0;
-uniform int shape = 0;   // 0=円 1=帯
+uniform int shape = 0;   // 0=円 1=帯 2=扇(uv の上が正面)
+uniform float half_ang = 1.2;   // 扇の片側の角度(ラジアン)
 uniform float alpha = 1.0;
 uniform vec2 band_size = vec2(4.0, 10.0); // 帯の幅と長さ(m)。角丸と線の太さをメートルで揃える
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
@@ -35,6 +36,16 @@ void fragment() {
 		float front = smoothstep(0.018, 0.012, abs(d - fill)) * 0.95;
 		float scan = 0.0; // 同心円が多すぎると読みにくいので、円は縁と前縁だけ
 		a = max(max(edge, FLOOR_A + inner + scan), front);
+		glow_e = max(edge, front);
+	} else if (shape == 2) {
+		vec2 p = (uv - 0.5) * 2.0;
+		float d = length(p);
+		if (d > 1.0) discard;
+		float side = (half_ang - abs(atan(p.x, -p.y))) * d;   // 横の縁までの近さ
+		if (side < 0.0) discard;
+		float edge = max(smoothstep(0.945, 0.952, d) * (1.0 - smoothstep(0.992, 1.0, d)), smoothstep(0.032, 0.026, side));
+		float front = smoothstep(0.018, 0.012, abs(d - fill)) * 0.95;
+		a = max(max(edge, FLOOR_A + step(d, fill) * 0.20), front);
 		glow_e = max(edge, front);
 	} else {
 		// 帯：角丸の矩形。芯の細い線＋外側の柔らかいハロー、中身はごく薄く、走る前縁で溜まりを見せる

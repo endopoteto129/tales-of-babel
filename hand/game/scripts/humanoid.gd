@@ -739,7 +739,7 @@ func _vrm_anim() -> void:
 		var free: bool = anim == "idle" or not CLIPS.has(anim)
 		var k := 1.0 - exp(-get_process_delta_time() * (12.0 if free else 30.0))
 		_carry.run_w = lerpf(_carry.run_w, 1.0 if free and run > 0.1 and _gait > 0 else 0.0, k)
-		_carry.idle_w = lerpf(_carry.idle_w, 1.0 if free and (run <= 0.1 or _gait == 0) and not stance and look.weapon == "sword" else 0.0, k)
+		_carry.idle_w = lerpf(_carry.idle_w, 1.0 if free and _look.hands.Right == null and (run <= 0.1 or _gait == 0) and not stance and look.weapon == "sword" else 0.0, k)
 		if _clip in GAITS:   # 右腕は左足と一緒に前へ出る
 			_carry.phase = TAU * (ap.current_animation_position / maxf(ap.current_animation_length, 0.1) - 0.25)
 	var c := ""

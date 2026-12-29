@@ -3,6 +3,17 @@ shader_type spatial;
 render_mode cull_disabled;
 instance uniform float flash : instance_index(0) = 0.0;
 instance uniform float power : instance_index(1) = 1.0;   // ひびの光の強さ
+instance uniform float see : instance_index(2) = 0.0;
+global uniform vec3 hero_pos;   // 操作キャラの胸
+// レンを隠すとき、レンの周りだけ丸く網目に抜く(体全体は透かさない)
+bool see_cut(vec3 v, mat4 view, mat4 proj, vec2 frag, float on) {
+	if (on < 0.01 || proj[3][3] > 0.5) return false;   // 影の描画では抜かない
+	vec3 p = (view * vec4(hero_pos, 1.0)).xyz;
+	float d = length(cross(normalize(v), p));
+	float nd = 1.0 - 0.85 * on * smoothstep(0.1, 0.5, v.z - p.z) * (1.0 - smoothstep(0.75, 1.15, d));
+	vec2 bp = mod(floor(frag), 2.0);
+	return nd < (bp.x == bp.y ? 0.125 : 0.625) + bp.y * 0.25;
+}
 varying float kind;
 varying vec3 base;
 void vertex() {
@@ -12,6 +23,7 @@ void vertex() {
 	VERTEX += vec3(sin(TIME * 2.1 + ph), 0.0, cos(TIME * 1.7 + ph)) * UV.y;
 }
 void fragment() {
+	if (see_cut(VERTEX, VIEW_MATRIX, PROJECTION_MATRIX, FRAGCOORD.xy, see)) discard;
 	vec3 b = pow(base, vec3(1.75)) * 1.12;
 	float up = 0.5 + 0.5 * normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
 	if (!FRONT_FACING) b *= vec3(0.42, 0.36, 0.52);

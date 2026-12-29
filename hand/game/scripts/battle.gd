@@ -593,22 +593,19 @@ func _deal(r: Ren, f: Foe, s: Dictionary, act: bool, dir: Vector3) -> void:
 		r.add_mystic(0.02)
 
 # ---------- 敵の攻撃
-func telegraph(f: Foe, _t2: float) -> void:
+func telegraph(f: Foe, wind: float, nm := "") -> void:
 	Se.play("warn", -14.0, 1.2)
-	f.label.text = "！"
+	var tx := "！" if nm == "" else nm
+	f.label.text = tx
 	f.label.modulate = Color(1, 0.86, 0.3)
 	var fid := f.get_instance_id()
-	get_tree().create_timer(0.7).timeout.connect(func() -> void:
+	get_tree().create_timer(wind).timeout.connect(func() -> void:
 		var g := instance_from_id(fid) as Foe
-		if g and g.label.text == "！": g.label.text = "")
+		if g and g.label.text == tx: g.label.text = "")
 
 func check_just(r: Ren) -> void:
 	for f in alive_foes():
-		var dist: float = f.global_position.distance_to(r.global_position)
-		var just := false
-		if f.state == "windup" and dist < f.d.reach + 2.4 and 0.86 - f.st_t < r.just_t + 0.08: just = true
-		if f.state == "strike" and dist < f.d.reach + 2.4 and f.st_t < 0.16: just = true
-		if just:
+		if f.time_to_hit() < r.just_t + 0.08 and f.threatens(r.global_position):
 			r.on_just()
 			hud.big_word("ジャスト！", "□で仲間と反撃" if r.mates.size() > 0 else "□で反撃")
 			chat.say("just"); Se.play("just", 0.0)
@@ -676,7 +673,7 @@ func _push_out() -> void:
 	if ren.state in ["mystic", "down"]: return
 	for f in alive_foes():
 		var o: Vector3 = ren.global_position - f.global_position; o.y = 0
-		var r: float = f.size * 0.42 + 0.3
+		var r: float = f.size * (0.52 if f.size < 1.6 else 0.80) + 0.3
 		if o.length() < r:
 			var to: Vector3 = f.global_position + (o.normalized() if o.length() > 0.05 else Vector3.BACK) * r
 			ren.global_position.x = to.x; ren.global_position.z = to.z
@@ -883,7 +880,7 @@ func _bot(delta: float) -> void:
 			b.action = true
 		elif dist > want_d + 0.8:
 			b.move = _world_to_stick(to.normalized())
-		elif tg.state == "windup" and tg.st_t > 0.6 and tg.bot_roll < 0.45:
+		elif tg.time_to_hit() < 0.26 and tg.bot_roll < 0.45:
 			b.dodge = true
 		elif ready:
 			b.action = true
