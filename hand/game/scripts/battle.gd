@@ -14,8 +14,8 @@ const STORY_WAVES := [
 	{"foes": ["wolf"], "title": "裂け目から来たもの", "hint": "今のレンは素手。□で殴り、×で避けよう", "hp_k": 0.14, "atk_k": 0.6},
 	{"foes": ["soldier", "wolf"], "title": "剣で押し返す", "hint": "R1+↑でライガの剣を借りる。剣の△でバリアを壊せ", "atk_k": 0.8},
 	{"foes": ["mage", "wolf"], "title": "詠唱を止めろ", "hint": "紫の魔法陣は特殊詠唱。R1+→でリリカの魔法を借り、△で止めよう"},
-	{"foes": ["soldier", "mage"], "title": "二人の手を同時に", "hint": "R1を押したまま↑と→を押して離すとダブルスタイル。バリアも詠唱も一度に崩せる"},
-	{"foes": ["boss"], "title": "砦の影", "hint": "1章のボス。剣・魔法・ダブルを使い分けよう", "hp_k": 0.55, "atk_k": 0.6, "name": "砦の影", "gimmicks": ["barrier", "chant"]},
+	{"foes": ["soldier", "mage"], "title": "剣と魔法を切り替えろ", "hint": "バリアは剣(R1+↑)の△、詠唱は魔法(R1+→)の△。相手に合わせて借りる力を替えよう"},
+	{"foes": ["boss"], "title": "砦の影", "hint": "1章のボス。剣と魔法を切り替えて崩そう", "hp_k": 0.42, "atk_k": 0.5, "name": "砦の影", "gimmicks": ["barrier", "chant"]},
 ]
 var story := false
 var unlocked: Array = ["raiga", "lilica", "bram", "sierra"]
@@ -259,8 +259,6 @@ func on_foe_dead(f: Foe) -> void:
 			get_tree().create_timer(2.2).timeout.connect(_event_raiga)
 		elif story and wave == 1:
 			get_tree().create_timer(2.2).timeout.connect(_event_lilica)
-		elif story and wave == 2:
-			get_tree().create_timer(2.2).timeout.connect(_event_double)
 		else:
 			get_tree().create_timer(2.2).timeout.connect(_next_wave)
 		hud.notify("WAVE CLEAR", Color(1, 0.85, 0.4))
@@ -743,7 +741,7 @@ func _thread(a: Vector3, b: Vector3) -> MeshInstance3D:
 	th.scale = Vector3(1, 0.01, 1)
 	return th
 
-# ---------- イベント「二人の手を同時に」(ダブルスタイル解放)
+# ---------- イベント「二人の手を同時に」(ダブルスタイル解放)。ユキさんの指示で1章からは外した(4人揃って、レンが自分のトリガーを自覚してから)。後の章で使う
 func _event_double() -> void:
 	print("[event] double at %.1f" % _t)
 	frozen = true
