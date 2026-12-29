@@ -8,6 +8,8 @@ var battle: Node
 var root: Control
 var hp_bar: ColorRect
 var ovl_bar: ColorRect
+var ovl_lbl: Label
+var _help_t := 0.0
 var myst_bar: ColorRect
 var myst_lbl: Label
 var chips: HBoxContainer
@@ -48,17 +50,17 @@ func setup(b: Node) -> void:
 	chips = HBoxContainer.new(); chips.position = Vector2(84, 10); chips.add_theme_constant_override("separation", 6); pl.add_child(chips)
 	hp_bar = _bar(pl, Vector2(14, 44), 340, 9, Color(0.39, 0.77, 0.53))
 	ovl_bar = _bar(pl, Vector2(14, 62), 340, 6, GOLD)
-	var ol := _label("OVL", 13, GOLD); ol.position = Vector2(358, 54); pl.add_child(ol)
+	ovl_lbl = _label("OVL", 13, GOLD); var ol := ovl_lbl; ol.position = Vector2(358, 54); pl.add_child(ol)
 	myst_bar = _bar(pl, Vector2(14, -14), 340, 7, Color(0.85, 0.22, 0.29))
 	myst_lbl = _label("秘奥義", 13, Color(1, 0.55, 0.6)); myst_lbl.position = Vector2(358, -22); pl.add_child(myst_lbl)
 	myst_bar.get_parent().visible = false; myst_lbl.visible = false
 	# 右上：ねらっている敵
-	ehp = _panel(Vector2(-420, 22), Vector2(392, 58), Control.PRESET_TOP_RIGHT)
+	ehp = _panel(Vector2(-348, 22), Vector2(320, 52), Control.PRESET_TOP_RIGHT)
 	ehp_name = _label("", 18, Color.WHITE); ehp_name.position = Vector2(14, 4); ehp.add_child(ehp_name)
-	ehp_bar = _bar(ehp, Vector2(14, 36), 360, 8, Color(0.88, 0.28, 0.36))
+	ehp_bar = _bar(ehp, Vector2(14, 34), 288, 7, Color(0.88, 0.28, 0.36))
 	# 中央上：技名
 	arte_box = Control.new()
-	arte_box.set_anchors_preset(Control.PRESET_CENTER_TOP); arte_box.position = Vector2(-210, 40)
+	arte_box.set_anchors_preset(Control.PRESET_CENTER_TOP); arte_box.position = Vector2(-210, 22)
 	root.add_child(arte_box)
 	var ab := Polygon2D.new(); ab.polygon = PackedVector2Array([Vector2(18, 0), Vector2(420, 0), Vector2(402, 50), Vector2(0, 50)]); ab.color = Color(0.05, 0.07, 0.19, 0.85); arte_box.add_child(ab)
 	arte_line = ColorRect.new(); arte_line.color = GOLD; arte_line.position = Vector2(0, 48); arte_line.size = Vector2(402, 3); arte_box.add_child(arte_line)
@@ -66,12 +68,12 @@ func setup(b: Node) -> void:
 	arte_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; arte_box.add_child(arte_lbl)
 	arte_box.modulate.a = 0.0
 	# 中央の大きな文字
-	center_lbl = _label("", 56, Color.WHITE, true)
-	center_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP); center_lbl.position = Vector2(-600, 150); center_lbl.size = Vector2(1200, 80)
+	center_lbl = _label("", 46, Color.WHITE, true)
+	center_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP); center_lbl.position = Vector2(-600, 84); center_lbl.size = Vector2(1200, 80)
 	center_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(center_lbl)
 	sub_lbl = _label("", 22, GOLD)
-	sub_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP); sub_lbl.position = Vector2(-600, 222); sub_lbl.size = Vector2(1200, 40)
+	sub_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP); sub_lbl.position = Vector2(-600, 148); sub_lbl.size = Vector2(1200, 40)
 	sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(sub_lbl)
 	_make_tiles()
@@ -190,6 +192,9 @@ func tick(delta: float) -> void:
 	hp_bar.color = Color(0.16, 0.30, 0.10).lerp(Color(0.80, 1.0, 0.35), 0.5 + 0.5 * sin(Time.get_ticks_msec() / 130.0)) if battle.cursed() else hp_col
 	curse_lbl.visible = battle.cursed()
 	_tick_tiles(r)
+	ovl_lbl.visible = r.ovl_ok; ovl_bar.get_parent().visible = r.ovl_ok   # まだ使えない力のゲージは出さない
+	_help_t -= delta
+	help.modulate.a = clampf(_help_t / 0.5, 0.0, 1.0)
 	ovl_bar.size.x = 340.0 * (r.ovl_t / 14.0 if r.ovl_t > 0.0 else r.ovl)
 	ovl_bar.color = GOLD.lerp(Color.WHITE, 0.5 + 0.5 * sin(Time.get_ticks_msec() / 80.0)) if r.ovl >= 1.0 and r.ovl_t <= 0.0 else GOLD
 	myst_bar.size.x = 340.0 * r.mystic
@@ -214,7 +219,7 @@ func tick(delta: float) -> void:
 	if tg:
 		var f := tg as Foe
 		ehp_name.text = f.d.name + ("　バリア" if f.barrier else "")
-		ehp_bar.size.x = 360.0 * f.hp / f.max_hp
+		ehp_bar.size.x = 288.0 * f.hp / f.max_hp
 		if battle.lock == f:
 			var p: Vector2 = battle.cam.unproject_position(f.center() + Vector3(0, f.size * 1.3, 0))
 			reticle.visible = not battle.cam.is_position_behind(f.center())
@@ -270,7 +275,7 @@ func cutin(list: Array, dur := 0.9, quick := false) -> void:
 		var who: String = list[i][0]
 		var line: String = list[i][1]
 		var w: float; var h: float; var pos: Vector2
-		if quick: w = 400; h = 170; pos = Vector2(vp.x - 424, 275)
+		if quick: w = 320; h = 136; pos = Vector2(vp.x - 344, 96)
 		elif n == 1: w = 640; h = 260; pos = Vector2(vp.x * 0.5 - 320, vp.y * 0.24)
 		elif n == 2: w = 540; h = 210; pos = Vector2(vp.x * 0.5 - 500 + i * 420, vp.y * 0.16 + i * 230)
 		else: w = 250; h = 330; pos = Vector2(vp.x * 0.5 - 2.0 * 262 + i * 262, vp.y * 0.2)
@@ -317,6 +322,20 @@ func wave_banner(n: int, total: int, title: String, hint: String) -> void:
 	big_word("WAVE %d / %d　%s" % [n, total, title], hint, GOLD)
 	_center_t = 3.6
 
+# 1章では「WAVE」を出さず、場面の題だけを短く見せる
+func story_banner(title: String, hint: String) -> void:
+	big_word(title, hint, GOLD)
+	_center_t = 3.0
+
+# 操作の手がかりは戦いの始めだけ。いま使える操作だけを書く
+func show_help() -> void:
+	var t := "□攻撃"
+	if not battle.unlocked.is_empty(): t += "  △看破"
+	t += "  ×回避  R3ロックオン"
+	if battle.ren.ovl_ok: t += "  L3+R3 OVL"
+	help.text = t
+	_help_t = 12.0
+
 func ovl_start() -> void:
 	big_word("OVER LINK", "4人とリンク！ □で超強力ラッシュ", GOLD)
 
@@ -344,7 +363,7 @@ func chant_lines(lines: Array) -> void:
 func mystic_name(n: String, col: Color) -> void:
 	big_word(n, "", col.lightened(0.4))
 	center_lbl.add_theme_font_size_override("font_size", 72)
-	get_tree().create_timer(1.4).timeout.connect(func(): center_lbl.add_theme_font_size_override("font_size", 56))
+	get_tree().create_timer(1.4).timeout.connect(func(): center_lbl.add_theme_font_size_override("font_size", 46))
 
 func finish() -> void:
 	big_word("体験版クリア！", "ありがとうございました。Escでタイトルへ", GOLD)

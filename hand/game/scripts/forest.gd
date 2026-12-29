@@ -22,8 +22,8 @@ static func mood(env: Environment, sky: ShaderMaterial, sun: DirectionalLight3D)
 	sky.set_shader_parameter("hor_col", Color(0.96, 0.70, 0.44)); sky.set_shader_parameter("cloud_lit", Color(0.95, 0.72, 0.60)); sky.set_shader_parameter("cloud_dark", Color(0.36, 0.30, 0.48))
 	sky.set_shader_parameter("crack_k", 0.0); sky.set_shader_parameter("red_k", 0.25)
 	env.ambient_light_color = Color(0.56, 0.60, 0.74); env.ambient_light_energy = 0.42
-	env.fog_enabled = true; env.fog_light_color = Color(0.52, 0.50, 0.42); env.fog_density = 0.016; env.fog_sky_affect = 0.35
-	sun.rotation_degrees = Vector3(-48, 52, 0); sun.light_color = Color(1.0, 0.86, 0.58); sun.light_energy = 0.95; sun.shadow_enabled = true
+	env.fog_enabled = true; env.fog_light_color = Color(0.52, 0.50, 0.42); env.fog_density = 0.011; env.fog_sky_affect = 0.35
+	sun.rotation_degrees = Vector3(-48, 52, 0); sun.light_color = Color(1.0, 0.91, 0.76); sun.light_energy = 0.95; sun.shadow_enabled = true
 
 func _world() -> void:
 	super._world()
