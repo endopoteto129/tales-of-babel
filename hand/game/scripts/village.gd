@@ -46,7 +46,9 @@ func _ready() -> void:
 		if a.begins_with("--quit="): _quit_at = float(a.split("=")[1])
 		if a.begins_with("--shots="): for x in a.split("=")[1].split(","): _shots.append(float(x))
 	_world()
+	var t0 := Time.get_ticks_msec()
 	_village()
+	print("[village] built in %d ms" % (Time.get_ticks_msec() - t0))
 	player = Humanoid.new()
 	add_child(player)
 	player.setup("ren")
@@ -57,6 +59,20 @@ func _ready() -> void:
 	cam = Camera3D.new(); cam.fov = 55; add_child(cam); HitFeel.camera = cam; HitFeel.base_fov = 55.0
 	_make_ui()
 	_say_hint("村のみんなと話そう(□ / J で話す)")
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--look="): _look(a.split("=")[1])
+
+func _look(spec: String) -> void:   # 確認用：--look=x,y,z,見る先x,y,z;... の写真を撮って終わる
+	set_process(false)
+	DirAccess.make_dir_recursive_absolute("/tmp/hand_shots")
+	var i := 0
+	for v in spec.split(";"):
+		var f := v.split_floats(",")
+		cam.look_at_from_position(Vector3(f[0], f[1], f[2]), Vector3(f[3], f[4], f[5]))
+		for k in 4: await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_jpg("/tmp/hand_shots/look_%d.jpg" % i, 0.9); i += 1
+	get_tree().quit()
 
 # ---------- 舞台：朝の村
 func _world() -> void:
@@ -68,89 +84,88 @@ func _world() -> void:
 	_sky.set_shader_parameter("hor_col", Color(0.98, 0.86, 0.66))
 	_sky.set_shader_parameter("cloud_lit", Color(1.0, 0.97, 0.9))
 	_sky.set_shader_parameter("cloud_dark", Color(0.62, 0.66, 0.82))
-	_sky.set_shader_parameter("sun_dir", Vector3(0.5, 0.35, -0.8))
+	_sky.set_shader_parameter("sun_dir", Vector3(0.6, 0.62, 0.55))
 	_sky.set_shader_parameter("crack_k", 0.0)
 	_sky.set_shader_parameter("red_k", 0.0)
 	sky.sky_material = _sky
 	_env.background_mode = Environment.BG_SKY; _env.sky = sky
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.72, 0.74, 0.86); _env.ambient_light_energy = 0.45
+	_env.ambient_light_color = Color(0.70, 0.70, 0.86); _env.ambient_light_energy = 0.42
 	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_env.fog_enabled = true; _env.fog_light_color = Color(0.70, 0.76, 0.90); _env.fog_density = 0.004; _env.fog_sky_affect = 0.1
 	_env.glow_enabled = true; _env.glow_intensity = 0.25
 	var we := WorldEnvironment.new(); we.environment = _env; add_child(we)
-	_sun = DirectionalLight3D.new(); _sun.rotation_degrees = Vector3(-40, -150, 0)
-	_sun.light_color = Color(1.0, 0.95, 0.85); _sun.light_energy = 1.0; _sun.shadow_enabled = true
+	_sun = DirectionalLight3D.new(); _sun.rotation_degrees = Vector3(-38, 48, 0)
+	_sun.light_color = Color(1.0, 0.92, 0.78); _sun.light_energy = 0.85; _sun.shadow_enabled = true
 	_sun.directional_shadow_max_distance = 40.0
 	add_child(_sun)
-	var g := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(90, 90); g.mesh = pm
+	var g := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(130, 130); g.mesh = pm
 	var gm := ShaderMaterial.new(); gm.shader = preload("res://shaders/hand_ground.gdshader")
-	gm.set_shader_parameter("plaza_r", 7.5); gm.set_shader_parameter("gold_k", 0.0)
-	gm.set_shader_parameter("grass_a", Color(0.30, 0.42, 0.18)); gm.set_shader_parameter("grass_b", Color(0.58, 0.62, 0.26))
+	gm.set_shader_parameter("plaza_r", 7.5); gm.set_shader_parameter("gold_k", 0.0); gm.set_shader_parameter("path_k", 1.0)
+	gm.set_shader_parameter("grass_a", Color(0.33, 0.40, 0.18)); gm.set_shader_parameter("grass_b", Color(0.52, 0.53, 0.24))
 	g.material_override = gm; add_child(g)
 
-func _tm(c: Color) -> StandardMaterial3D:
-	return Foe._tm(c)
-
-func _box(pos: Vector3, size: Vector3, m: Material, ry := 0.0) -> MeshInstance3D:
-	var b := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = size
-	b.mesh = bm; b.material_override = m; add_child(b); b.position = pos; b.rotation.y = ry
-	return b
-
-func _house(pos: Vector3, ry: float, w: float, d: float, h: float, roof: Color) -> void:
-	var root := Node3D.new(); add_child(root); root.position = pos; root.rotation.y = ry
-	var wall := _tm(Color(0.93, 0.86, 0.72)); var wood := _tm(Color(0.40, 0.27, 0.20)); var rm := _tm(roof)
-	var parts := [[Vector3(0, h * 0.5, 0), Vector3(w, h, d), wall],
-		[Vector3(0, 0.25, 0), Vector3(w + 0.2, 0.5, d + 0.2), _tm(Color(0.50, 0.46, 0.44))],
-		[Vector3(0, 1.0, d * 0.5 + 0.02), Vector3(1.0, 2.0, 0.08), wood],
-		[Vector3(w * 0.3, h * 0.6, d * 0.5 + 0.02), Vector3(0.8, 0.7, 0.06), _tm(Color(0.36, 0.50, 0.70))]]
-	for p in parts:
-		var b := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = p[1]; b.mesh = bm; b.material_override = p[2]
-		root.add_child(b); b.position = p[0]
-	for x in [-w * 0.5, w * 0.5]:   # 柱
-		var b := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.22, h, 0.22); b.mesh = bm; b.material_override = wood
-		root.add_child(b); b.position = Vector3(x, h * 0.5, d * 0.5)
-	var r := MeshInstance3D.new(); var pr := PrismMesh.new(); pr.size = Vector3(w + 0.9, h * 0.75, d + 0.9)
-	r.mesh = pr; r.material_override = rm; root.add_child(r); r.position = Vector3(0, h + h * 0.375, 0)
-
-func _tree(pos: Vector3, s: float) -> void:
-	var trunk := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.16 * s; c.bottom_radius = 0.24 * s; c.height = 1.6 * s
-	trunk.mesh = c; trunk.material_override = _tm(Color(0.36, 0.25, 0.20)); add_child(trunk); trunk.position = pos + Vector3(0, 0.8 * s, 0)
-	for k in 3:
-		var l := MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = (1.1 - k * 0.22) * s; sp.height = sp.radius * 1.7; sp.radial_segments = 10; sp.rings = 6
-		l.mesh = sp; l.material_override = _tm(Color(0.26, 0.44, 0.22).lerp(Color(0.48, 0.62, 0.28), k * 0.4)); add_child(l)
-		l.position = pos + Vector3(0.15 * k * s, (2.0 + k * 0.8) * s, -0.1 * k * s)
-
 func _village() -> void:
-	# 井戸
-	var stone := _tm(Color(0.56, 0.52, 0.50))
-	var w := MeshInstance3D.new(); var wc := CylinderMesh.new(); wc.top_radius = 0.9; wc.bottom_radius = 0.95; wc.height = 0.8; wc.radial_segments = 16
-	w.mesh = wc; w.material_override = stone; add_child(w); w.position = Vector3(0, 0.4, 0)
-	var wt := MeshInstance3D.new(); var wd := CylinderMesh.new(); wd.top_radius = 0.75; wd.bottom_radius = 0.75; wd.height = 0.02
-	wt.mesh = wd; wt.material_override = _tm(Color(0.16, 0.24, 0.36)); add_child(wt); wt.position = Vector3(0, 0.79, 0)
-	_box(Vector3(0, 1.9, 0), Vector3(2.2, 0.2, 0.6), _tm(Color(0.50, 0.20, 0.18)))
-	_box(Vector3(-0.85, 1.0, 0), Vector3(0.14, 1.9, 0.14), _tm(Color(0.40, 0.27, 0.20)))
-	_box(Vector3(0.85, 1.0, 0), Vector3(0.14, 1.9, 0.14), _tm(Color(0.40, 0.27, 0.20)))
-	# 家
-	var roofs := [Color(0.62, 0.16, 0.20), Color(0.22, 0.26, 0.48), Color(0.66, 0.40, 0.20), Color(0.30, 0.42, 0.30)]
-	var spots := [[Vector3(-9, 0, -4), 0.5], [Vector3(-8, 0, 7), 2.2], [Vector3(9, 0, -5), -0.6], [Vector3(9.5, 0, 6), -2.0], [Vector3(-3, 0, -14), 0.0], [Vector3(6, 0, -13), -0.2]]
+	var k := preload("res://scripts/village_kit.gd").new()
+	k.well(Vector3.ZERO)
+	# 家(扉は広場を向く)
+	var roofs := [Color(0.44, 0.13, 0.15), Color(0.22, 0.26, 0.42), Color(0.56, 0.33, 0.20), Color(0.26, 0.35, 0.31)]
+	var spots := [[Vector3(-9.6, 0, -4.4), 0.95, 4.6], [Vector3(-9, 0, 7.6), 2.3, 4.2], [Vector3(9.6, 0, -5.4), -0.85, 4.4], [Vector3(10, 0, 6.5), -2.2, 4.4], [Vector3(-3.6, 0, -14.5), 0.18, 4.8], [Vector3(5.6, 0, -14), -0.3, 4.2]]
+	var smokes := []
 	for i in spots.size():
-		obst.append([spots[i][0], 2.7])
-		_house(spots[i][0], spots[i][1], 4.2, 3.6, 2.6 + (i % 2) * 0.4, roofs[i % roofs.size()])
-	# 柵と木
+		obst.append([spots[i][0], 2.9])
+		var top: Vector3 = k.house(spots[i][0], spots[i][1], spots[i][2], 3.7, 2.7 + (i % 3) * 0.3, roofs[i % roofs.size()])
+		if i in [0, 2, 4]: smokes.append(top)
+	for f in [[Vector3(-13, 0, -14), 0.7], [Vector3(14.5, 0, -14), -0.7], [Vector3(-17.5, 0, 0.5), 1.4], [Vector3(17.5, 0, 0), -1.5], [Vector3(1.0, 0, -21), 0.0]]:
+		obst.append([f[0], 3.0]); k.house(f[0], f[1], 4.4, 3.8, 3.0, roofs[obst.size() % 4], true)
+	# オルドの鍛冶場
+	k.forge(Vector3(-9.0, 0, 1.7), PI * 0.5); obst.append([Vector3(-9.2, 0, 1.7), 1.7])
+	k.anvil(Vector3(-6.9, 0, 0.6), 0.5); obst.append([Vector3(-6.9, 0, 0.6), 0.45])
+	for p in [[Vector3(-7.3, 0, 3.9), 1.0], [Vector3(-6.7, 0, 4.6), 0.85], [Vector3(6.9, 0, -7.6), 1.0]]:
+		k.barrel(p[0], p[1]); obst.append([p[0], 0.45])
+	# ミナの畑と、暮らしの小物
+	k.garden(Vector3(8.6, 0, 0.6), PI * 0.5)
+	k.fence(Vector3(7.3, 0, -1.4), Vector3(7.3, 0, 2.6)); k.fence(Vector3(7.3, 0, 2.6), Vector3(10.2, 0, 2.6)); obst.append([Vector3(8.8, 0, 0.6), 1.9])
+	k.crate(Vector3(6.2, 0, -3.6), 0.4, 0.62, Color(0.90, 0.30, 0.20)); k.crate(Vector3(6.1, 0, -4.5), 0.1, 0.62, Color(0.96, 0.72, 0.28)); obst.append([Vector3(6.2, 0, -4.0), 0.8])
+	k.cart(Vector3(2.9, 0, -11.2), 0.5); obst.append([Vector3(2.9, 0, -11.2), 1.3])
+	k.sign_post(Vector3(3.0, 0, 9.2), 2.7)
+	k.laundry(Vector3(-7.6, 0, -9.6), Vector3(-6.0, 0, -12.2))
+	k.flags(Vector3(-7.6, 4.3, -5.2), Vector3(-2.8, 4.4, -12.4)); k.flags(Vector3(7.6, 4.2, -5.8), Vector3(5.0, 4.4, -12.0)); k.flags(Vector3(-2.2, 4.4, -12.4), Vector3(4.6, 4.4, -12.0))
+	k.fence(Vector3(-6, 0, 12), Vector3(-1.8, 0, 12.6)); k.fence(Vector3(1.8, 0, 12.6), Vector3(6.4, 0, 12))
+	k.fence(Vector3(-13, 0, 3), Vector3(-12.4, 0, 5)); k.fence(Vector3(13, 0, 3.4), Vector3(13, 0, -2))
+	for p in [Vector3(-11.8, 0, -2.0), Vector3(-6.6, 0, -6.2), Vector3(6.8, 0, -9.4), Vector3(12.4, 0, -3.4), Vector3(-0.6, 0, -13.6), Vector3(-6.6, 0, 9.2), Vector3(8.2, 0, 9.0), Vector3(-7.4, 0, -14.4)]: k.bush(p, 1.1)
+	for p in [Vector3(-5.2, 0, 11.0), Vector3(12.6, 0, 4.6), Vector3(9.6, 0, -9.6), Vector3(-11.0, 0, -8.4)]: k.rock(p, 1.0)
+	# 木
 	var rng := RandomNumberGenerator.new(); rng.seed = 3
-	for i in 22:
-		var a := TAU * i / 22.0
-		_tree(Vector3(cos(a), 0, sin(a)) * rng.randf_range(20, 26), rng.randf_range(0.9, 1.4))
-	var wood := _tm(Color(0.45, 0.32, 0.24))
-	for i in 10:
-		_box(Vector3(-4 + i * 0.9, 0.45, 11), Vector3(0.12, 0.9, 0.12), wood)
-	_box(Vector3(0.05, 0.7, 11), Vector3(9.2, 0.1, 0.08), wood)
-	# 樽と荷車の箱(鍛冶屋の前)
-	for p in [Vector3(-7.4, 0.4, 3.6), Vector3(-6.6, 0.4, 4.1)]:
-		var b := MeshInstance3D.new(); var bc := CylinderMesh.new(); bc.top_radius = 0.35; bc.bottom_radius = 0.35; bc.height = 0.8; bc.radial_segments = 12
-		b.mesh = bc; b.material_override = _tm(Color(0.52, 0.36, 0.24)); add_child(b); b.position = p
-	_box(Vector3(5.6, 0.3, -1.6), Vector3(0.8, 0.6, 0.6), _tm(Color(0.60, 0.44, 0.28)), 0.4)
+	for i in 26:
+		var a := TAU * i / 26.0
+		var p := Vector3(cos(a), 0, sin(a)) * rng.randf_range(21, 30)
+		if absf(p.x) < 2.6 and p.z > 0: continue
+		k.tree(p, rng.randf_range(1.0, 1.7), 0.75 if i % 7 == 3 else 0.0)
+	for t in [[Vector3(-13.2, 0, -8.6), 1.35], [Vector3(12.6, 0, -9.6), 1.25], [Vector3(-13.6, 0, 6.6), 1.2]]:
+		k.tree(t[0], t[1]); obst.append([t[0], 0.6])
+	var vm: MeshInstance3D = k.done(self)
+	print("[village] tris %d" % (vm.mesh.surface_get_array_len(0) / 3))
+	k.hills(self)
+	k.meadow(self, func(p: Vector3) -> bool:
+		if absf(p.x - sin(p.z * 0.35) * 0.6) < 1.7 and absf(p.z) > 7.0: return true   # 道
+		for o in obst:
+			if p.distance_to(o[0]) < o[1] - 0.2: return true
+		return false)
+	for s in smokes: _smoke(s)
+	var fire := OmniLight3D.new(); fire.light_color = Color(1.0, 0.55, 0.22); fire.light_energy = 1.6; fire.omni_range = 3.2
+	add_child(fire); fire.position = Vector3(-8.8, 1.5, 1.9)
+
+func _smoke(pos: Vector3) -> void:   # 朝の煮炊きの煙
+	var p := CPUParticles3D.new(); p.amount = 22; p.lifetime = 5.0; p.preprocess = 5.0
+	var sp := SphereMesh.new(); sp.radius = 0.24; sp.height = 0.42; sp.radial_segments = 10; sp.rings = 6; p.mesh = sp
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; p.material_override = m
+	p.direction = Vector3(0.35, 1, 0); p.spread = 9.0; p.initial_velocity_min = 0.55; p.initial_velocity_max = 0.8; p.gravity = Vector3(0.05, 0.02, 0)
+	var c := Curve.new(); c.add_point(Vector2(0, 0.8)); c.add_point(Vector2(1, 2.8)); p.scale_amount_curve = c
+	var g := Gradient.new(); g.set_color(0, Color(0.96, 0.94, 0.93, 0.3)); g.set_color(1, Color(0.92, 0.92, 0.97, 0.0)); p.color_ramp = g
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position = pos; add_child(p)
 
 func _npc(d: Dictionary) -> void:
 	var b := Body.new().setup_model(d.id)

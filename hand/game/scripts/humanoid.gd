@@ -321,7 +321,8 @@ func _setup_rigged(char_id: String) -> void:
 			m.set_shader_parameter("hair_deep", 0.9 if real_id in ["sierra", "elder"] else 1.3)
 		if char_id in ["ren", "john", "raiga"]:
 			m.set_shader_parameter("nose_z", Vector2(0.545, 0.655) if char_id in ["ren", "raiga"] else Vector2(0.40, 0.60))
-		m.set_shader_parameter("faces", load(_rpath + "_faces.png"))
+		var f3 := Face3D.has_shape(_rpath) or Face3D.SHARE.has(real_id)   # 立体の顔がある人は、顔の絵の束を読み込まない(1人あたり約90MBの節約)
+		if not f3: m.set_shader_parameter("faces", load(_rpath + "_faces.png"))
 		if ResourceLoader.exists(_rpath + "_iris.png"):   # 層に分けた顔
 			m.set_shader_parameter("layered", true)
 			m.set_shader_parameter("eye_v", EYE_V.get(char_id, 0.52))
@@ -329,14 +330,14 @@ func _setup_rigged(char_id: String) -> void:
 			m.set_shader_parameter("lash_tex", load(_rpath + "_lash.png"))
 			if ResourceLoader.exists(_rpath + "_fshade.png"):
 				m.set_shader_parameter("fshade", load(_rpath + "_fshade.png"))
-		var kit := ResourceLoader.exists(_rpath + "_eyei.png")   # 目だけ別の細かい絵
+		var kit := f3 or ResourceLoader.exists(_rpath + "_eyei.png")   # 目だけ別の細かい絵
 		if kit:
 			m.set_shader_parameter("eyekit", true)
 			m.set_shader_parameter("skin_tint", Vector3(1.0, 0.92, 0.885))
 			m.set_shader_parameter("eye_v", EYE_V.get(char_id, 0.52))
 			if ResourceLoader.exists(_rpath + "_fshade.png"):
 				m.set_shader_parameter("fshade", load(_rpath + "_fshade.png"))
-			for k: String in ["eyew", "eyel", "eyei"]:
+			for k: String in ([] if f3 else ["eyew", "eyel", "eyei"]):
 				m.set_shader_parameter(k, load(_rpath + "_" + k + ".png"))
 			if IRIS_AT.has(char_id):
 				m.set_shader_parameter("iris_at", IRIS_AT[char_id])
@@ -345,14 +346,14 @@ func _setup_rigged(char_id: String) -> void:
 		o.shader = preload("res://shaders/char_ink.gdshader")
 		o.set_shader_parameter("atlas", load(_rpath + "_atlas.png"))
 		o.set_shader_parameter("hair_tint", 0.2)
-		if ResourceLoader.exists(_rpath + "_eyei.png"):   # 線は細く、髪色に寄せる
+		if kit:   # 線は細く、髪色に寄せる
 			o.set_shader_parameter("hair_tint", 0.42)
 			o.set_shader_parameter("width", 0.0026)
 		m.next_pass = o
 		if kit:
 			m.set_shader_parameter("face_turn", 0.4)
 			o.set_shader_parameter("face_turn", 0.4)
-		if kit or ResourceLoader.exists(_rpath + "_lash.png"):
+		if not f3 and (kit or ResourceLoader.exists(_rpath + "_lash.png")):
 			var br := ShaderMaterial.new()
 			br.shader = preload("res://shaders/char_brow.gdshader")
 			br.set_shader_parameter("eye_v", EYE_V.get(char_id, 0.52))
@@ -366,7 +367,7 @@ func _setup_rigged(char_id: String) -> void:
 		mi.material_override = _rig_mats[_rpath]
 		mi.extra_cull_margin = 0.6
 		_face_mi = mi
-	if ResourceLoader.exists(_rpath + "_face.glb") or Face3D.SHARE.has(real_id):
+	if Face3D.has_shape(_rpath) or Face3D.SHARE.has(real_id):
 		face3d = Face3D.new()
 		sk.add_child(face3d)
 		face3d.setup(_rpath, null)
