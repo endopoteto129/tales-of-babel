@@ -162,14 +162,18 @@ def scarf():
     for k in range(7): u=k/7+.03; q.fold([(u,0),(u+.04,.5),(u+.02,1)],9,cs,1 if k%2 else -1)
     q.save(T+'scarfw.png')
     # 前に垂れる短い房（本人の右胸）
-    def ft(u,v):
-        z=768-150*v; x=-22-14*v+(u-.5)*(30-6*v); y=np.interp(z,[610,700,770],[48,58,62])+4+3*np.sin(u*3.1); return (x,y+6*v,z)
-    s=sheet('scarf_f',ft,10,16,'scarff','reddark',1.6,out=lambda V:V*np.array([1,0,1])); P+=s
+    def ft(u,v):   # 結び目で細く締まり、下へ広がりながら波打つ
+        w=(24+16*v)*(1-.25*np.exp(-(v/.12)**2)); a=.55*np.sin(v*2.4); k=(u-.5)*w; r=(3+5*v)*np.sin(u*9.4+v*2.5)
+        z=768-152*v-5*np.sin(u*3.14)*v; y0=np.interp(z,[610,700,770],[50,60,64])+8+5*np.sin(v*5)*v; return (-24-12*v+5*np.sin(v*4)+k*np.cos(a)-r*np.sin(a),y0+abs(k)*np.sin(a)*(1 if k>0 else .35)+r*np.cos(a),z)
+    s=sheet('scarf_f',ft,20,20,'scarff','reddark',1.6,out=lambda V:V*np.array([1,0,1])); P+=s
     q=Paint(s[0].grid,SCARF,(256,512)); cs=tones(SCARF,(.72,.52,1.18)); q.fold([(.5,0),(.45,.5),(.55,1)],7,cs,1); q.border(4,'b','#7a1420'); q.save(T+'scarff.png')
     # 左肩から背中へ流れる長い房
-    def bt(u,v):
-        z=np.interp(v,[0,.15,1],[782,770,500]); x=np.interp(v,[0,.15,.5,1],[34,46,52,58])+(u-.5)*np.interp(v,[0,1],[30,40]); y=np.interp(v,[0,.15,.4,1],[-36,-50,-58,-66])-4*np.sin(u*3.1); return (x,y,z)
-    s=sheet('scarf_b',bt,10,24,'scarfb','reddark',1.6,out=lambda V:V*np.array([1,0,1])); P+=s
+    def bt(u,v):   # 肩で束ねられ、背中の途中で半ばひねれて、裾が広がる
+        z=np.interp(v,[0,.15,1],[782,770,498])-9*np.sin(u*3.14)*v; w=np.interp(v,[0,.15,.5,1],[26,30,44,66]); a=-np.interp(v,[0,.2,.55,1],[0,.1,.62,.95])
+        k=(u-.5)*w; r=np.interp(v,[0,.2,1],[2,4,9.5])*np.sin(u*11+v*3.2)
+        x0=np.interp(v,[0,.15,.5,1],[34,46,50,50])+7*np.sin(v*5.2)*v; y0=np.interp(v,[0,.15,.4,1],[-38,-53,-68,-92])-9*np.sin(v*6.0)*v
+        return (x0+k*np.cos(a)-r*np.sin(a),y0+k*np.sin(a)+r*np.cos(a),z)
+    s=sheet('scarf_b',bt,24,34,'scarfb','reddark',1.6,out=lambda V:V*np.array([1,0,1])); P+=s
     q=Paint(s[0].grid,SCARF,(256,1024)); cs=tones(SCARF,(.72,.52,1.18)); q.fold([(.4,0),(.5,.5),(.45,1)],7,cs,-1); q.fold([(.7,.2),(.75,.6),(.7,1)],5,cs,1); q.border(4,'b','#7a1420'); q.save(T+'scarfb.png')
     return P
 def build():
