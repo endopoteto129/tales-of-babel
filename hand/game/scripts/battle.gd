@@ -726,14 +726,15 @@ func link_attack(r: Ren, tg: Foe) -> void:
 			_deal(r, f, s, false, -dir))
 	get_tree().create_timer(0.8, false).timeout.connect(r.spirits_home)
 
+var _guards := {}
 func auto_guard(r: Ren, who: String, from: Node3D) -> void:
 	_log("[guard] %s at %.1f" % [who, _t])
 	var m: Dictionary = Styles.MATE[who]
 	hud.cutin([[who, m.guard]], 0.8); Se.play("guard", -1.0); Se.play("cutin", -4.0)
 	_hold(0.8)
-	var g := Body.new().setup(m.col, m.col, true)
-	add_child(g)
-	g.ghost_dress(who, m.col)
+	var g: Body = _guards[who] if _guards.has(who) else Ren.make_spirit(who, m.col)   # 作るのは重いので使い回す
+	if not _guards.has(who): _guards[who] = g; add_child(g)
+	g.visible = true
 	var to := (from.global_position - r.global_position); to.y = 0
 	to = to.normalized()
 	g.global_position = r.global_position + to * 0.9
@@ -745,7 +746,7 @@ func auto_guard(r: Ren, who: String, from: Node3D) -> void:
 	HitFeel.hit("parry", [r.body])
 	var tw := g.create_tween()
 	tw.tween_interval(0.7)
-	tw.tween_callback(g.queue_free)
+	tw.tween_callback(g.hide)
 
 # カットインの間、画面を止める。庇う姿が見えてから止めるため、ごく短く待つ
 func _hold(sec: float) -> void:

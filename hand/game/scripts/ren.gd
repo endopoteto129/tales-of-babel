@@ -31,29 +31,27 @@ var just_atk_t := 0.0          # ジャスト回避の後、□で反撃でき�
 var _weapons := {}             # style -> Node3D
 var _spirits: Array = []
 var _spirit_cache := {}
-const SPIRIT_MODELS := ["raiga", "lilica", "bram", "sierra"]   # 本人の姿の霊。ほかはマネキン＋目印
 
 func _spirit(who: String, m: Dictionary) -> Body:
 	if _spirit_cache.has(who):
 		return _spirit_cache[who]
-	var g: Body
-	if who in SPIRIT_MODELS:
-		g = Body.new().setup_model(who)
-		var gm := ShaderMaterial.new()
-		gm.shader = preload("res://shaders/ghost_rim.gdshader")
-		gm.set_shader_parameter("col", m.col)
-		for mi in g.find_children("*", "MeshInstance3D", true, false):
-			(mi as MeshInstance3D).material_override = gm
-			(mi as MeshInstance3D).material_overlay = null
-			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(g)
-		_spirit_cache[who] = g
-	else:
-		g = Body.new().setup(m.col, m.col, true)
-		add_child(g)
-		g.ghost_dress(who, m.col)
-		_spirit_cache[who] = g
+	var g := make_spirit(who, m.col)
+	add_child(g)
+	_spirit_cache[who] = g
 	return g
+
+# 半透明に光る仲間の姿。オートガードでも使う
+static func make_spirit(who: String, col: Color) -> Body:
+	var g := Body.new().setup_model(who)
+	var gm := ShaderMaterial.new()
+	gm.shader = preload("res://shaders/ghost_rim.gdshader")
+	gm.set_shader_parameter("col", col)
+	for mi in g.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_override = gm
+		(mi as MeshInstance3D).material_overlay = null
+		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return g
+
 var cut := 1.0                 # いまの段の被ダメージ倍率
 var face_dir := Vector3.FORWARD
 var bot := false
@@ -152,7 +150,7 @@ func _apply_style(k: String, ms: Array) -> void:
 	for w in ms:
 		var g: Body = _spirit(w, Styles.MATE[w])
 		g.visible = true
-		g.scale = Vector3.ONE * (1.0 if w in SPIRIT_MODELS else 1.12)
+		g.scale = Vector3.ONE
 		_spirits.append(g)
 	spirits_home()
 	combo_i = 0
