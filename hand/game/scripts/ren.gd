@@ -81,31 +81,11 @@ func setup(b: Node) -> Ren:
 	var cap := CapsuleShape3D.new(); cap.radius = 0.35; cap.height = 1.7
 	col.shape = cap; col.position.y = 0.85
 	add_child(col)
-	_make_scarf()
 	_make_weapons()
 	_apply_style("fist", [])
 	return self
 
 # 赤いマフラー（レンの目印）
-func _make_scarf() -> void:
-	var b := BoneAttachment3D.new()
-	body.sk.add_child(b)
-	for n in ["Neck", "neck", "Spine2", "Chest"]:
-		if body.sk.find_bone(n) >= 0:
-			b.bone_name = n; break
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.76, 0.16, 0.22)
-	var ring := MeshInstance3D.new()
-	var tm := TorusMesh.new(); tm.inner_radius = 0.07; tm.outer_radius = 0.15
-	ring.mesh = tm; ring.material_override = m
-	b.add_child(ring)
-	ring.position = Vector3(0, 0.03, 0)
-	var tail := MeshInstance3D.new()
-	var bm := BoxMesh.new(); bm.size = Vector3(0.12, 0.55, 0.03)
-	tail.mesh = bm; tail.material_override = m
-	b.add_child(tail)
-	tail.position = Vector3(0.06, -0.18, 0.13)
-	tail.rotation_degrees = Vector3(-25, 0, 10)
-	tail.name = "ScarfTail"
 
 func _wmat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c
@@ -345,7 +325,7 @@ func _start_step(act: bool) -> void:
 			_face(face_dir)
 		# 近接は少し踏み込む
 		if step.kind == "melee" and to.length() > 1.6 and to.length() < 5.0:
-			velocity = face_dir * minf(to.length() - 1.4, 3.0) / 0.12
+			velocity = face_dir * clampf(to.length() - maxf(1.4, tg2.size + 0.1), 0.0, 3.0) / 0.12   # 大きな敵の体へは入り込まない
 	var spd := 1.0
 	if ovl_t > 0.0 and not act: spd = 1.6
 	_step_dur = step.dur / spd

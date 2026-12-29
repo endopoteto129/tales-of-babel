@@ -10,8 +10,15 @@ const KINDS := {
 	"treant": {"name": "再生する岩人形", "hp": 3000, "model": "golem", "scale": 0.8, "atk": 66, "reach": 2.8, "speed": 1.8, "size": 1.4, "gimmicks": ["regen"]},
 	"boss": {"name": "異界の守護獣", "hp": 12000, "model": "beast", "scale": 0.85, "atk": 85, "reach": 4.0, "speed": 2.8, "size": 2.6, "gimmicks": ["barrier", "chant", "curse", "regen"], "boss": true},
 	# 1章のボス。ノクス王の「黒い籠手」と同じ手を持つ、砦に残った影
-	"shadow": {"name": "砦の影", "hp": 12000, "model": "body", "scale": 1.9, "col": [Color(0.10, 0.09, 0.17), Color(0.06, 0.05, 0.11)], "atk": 85, "reach": 3.6, "speed": 2.8, "size": 1.9, "gimmicks": ["barrier", "chant"], "weapon": "sword", "boss": true},
+	"shadow": {"name": "砦の影", "hp": 12000, "model": "body", "scale": 1.9, "col": [Color(0.10, 0.09, 0.17), Color(0.06, 0.05, 0.11)], "atk": 85, "reach": 3.6, "speed": 2.8, "size": 1.9, "gimmicks": ["barrier", "chant"], "weapon": "sword", "boss": true, "moves": ["sweep", "cleave", "hand"]},
 }
+# 大技。wind=予兆の長さ、range=仕掛けてくる距離。床の印がそのまま当たる範囲
+const MOVES := {
+	"sweep": {"name": "薙ぎ払い", "wind": 0.95, "range": 5.0, "r": 5.0, "ang": 1.25, "atk": 1.0, "rec": 1.0},
+	"cleave": {"name": "兜割り", "wind": 1.15, "range": 8.5, "w": 2.6, "len": 10.0, "atk": 1.25, "rec": 1.25},
+	"hand": {"name": "拒む手", "wind": 1.35, "range": 13.0, "r": 2.7, "atk": 1.15, "rec": 1.0},
+}
+const TELE := preload("res://shaders/telegraph.gdshader")
 const GCOL := Styles.STOP_COL
 const CHANT_TIME := 6.8   # 特殊詠唱の長さ。スタイルを替えて止めに行ける長さにする
 const CURSE_WIND := 1.2
@@ -41,6 +48,12 @@ var _field: MeshInstance3D   # 特殊詠唱：場の全体に広がる陣
 var curse_on := false        # レンたちの魂を削っている
 var hitstop := false
 var flash := 0.0
+var move := ""           # いま出している大技
+var _mark: MeshInstance3D
+var _mark_m: ShaderMaterial
+var _aim := Vector3.ZERO  # 大技の中心
+var _last_move := ""
+var _fist: VoidHand       # 上から落ちてくる黒い手
 var label: Label3D
 var _label_y := 2.0
 
@@ -64,6 +77,10 @@ func setup(b: Node, k: String) -> Foe:
 	if "regen" in d.gimmicks:
 		regen_on = true
 	_make_marks()
+	if d.has("moves"): cd = 3.6   # 名乗りの文字が消えてから仕掛ける
+	if "hand" in d.get("moves", []):   # 戦いの途中で作ると一瞬止まるので、先に作っておく
+		_fist = VoidHand.new(); _fist.scale = Vector3.ONE * 3.6; _fist.visible = false; _fist.top_level = true
+		add_child(_fist)
 	return self
 
 # マネキンに鎧やローブを着せる(トゥーン＋輪郭線)
@@ -212,13 +229,16 @@ func _play(a: String) -> void:
 		cre.play(map.get(a, a))
 
 func _physics_process(delta: float) -> void:
+	if cre and battle and is_instance_valid(battle.ren): cre.see_through(battle.ren.global_position + Vector3(0, 1.0, 0), battle.ev_cam.is_empty(), delta)
 	if battle == null or battle.frozen or hitstop or state == "dead":
 		return
 	st_t += delta
 	weak_t = maxf(0.0, weak_t - delta)
 	if label.text != "ダウン": label.position.y = _label_y
 	flash = maxf(0.0, flash - delta * 4.0)
-	if body and body.mesh: body.mesh.set_instance_shader_parameter("flash", flash)
+	if body and body.mesh:
+		body.mesh.set_instance_shader_parameter("flash", flash)
+		body.mesh.set_instance_shader_parameter("see", 1.0 if battle.ev_cam.is_empty() else 0.0)
 	var ren: Ren = battle.ren
 	var to := ren.global_position - global_position; to.y = 0
 	var dist := to.length()
@@ -250,11 +270,20 @@ func _physics_process(delta: float) -> void:
 			var g := _ready_gimmick(dist)
 			if g != "":
 				_start_gimmick(g)
+			elif cd <= 0.0 and d.has("moves"):
+				_pick_move(dist, to)
 			elif cd <= 0.0 and dist < d.reach + 0.5:
 				state = "windup"; st_t = 0.0
 				bot_roll = randf()
 				_play("windup")
 				battle.telegraph(self, 0.7)
+		"windup" when move != "":
+			_wind_move(to, delta)
+		"strike" when move != "":
+			if st_t >= HIT_DELAY and not _hit_done:
+				_hit_done = true; _land_move()
+			if st_t > MOVES[move].rec:
+				state = "chase"; cd = randf_range(0.6, 1.2); move = ""
 		"windup":
 			_turn(to, delta * 0.5)
 			if st_t > 0.7:
@@ -315,6 +344,126 @@ func _strike_hit() -> void:
 	if to.length() < d.reach + 0.6 and (-global_basis.z).dot(to.normalized()) > -0.1:
 		battle.foe_hits_player(self, d.atk, false)
 
+# ---------- 大技：床の印を出して構え、溜まりきったら振る
+const HIT_DELAY := 0.16
+func _pick_move(dist: float, to: Vector3) -> void:
+	var can: Array = d.moves.filter(func(m): return dist < MOVES[m].range and m != _last_move)
+	if can.is_empty(): return
+	move = can.pick_random(); _last_move = move
+	for a in OS.get_cmdline_user_args():   # 確認用: --move=hand で同じ技だけを出す
+		if a.begins_with("--move="): move = a.split("=")[1]; _last_move = ""
+	var mv: Dictionary = MOVES[move]
+	state = "windup"; st_t = 0.0; bot_roll = randf(); _hit_done = false
+	_aim = battle.ren.global_position; _aim.y = 0
+	_mark = MeshInstance3D.new(); var q := QuadMesh.new()
+	q.size = Vector2(mv.w, mv.len) if mv.has("w") else Vector2.ONE * mv.r * 2.0
+	_mark.mesh = q; _mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _mark.top_level = true
+	_mark_m = ShaderMaterial.new(); _mark_m.shader = TELE; _mark.material_override = _mark_m
+	_mark_m.set_shader_parameter("shape", {"sweep": 2, "cleave": 1, "hand": 0}[move])
+	_mark_m.set_shader_parameter("half_ang", mv.get("ang", 1.0)); _mark_m.set_shader_parameter("band_size", q.size)
+	add_child(_mark); _put_mark()
+	match move:
+		"sweep": body.span("ual2/Zombie_Scratch", 0.0, 0.32, mv.wind * 0.6)
+		"cleave": body.span("ual1/Sword_Attack", 0.0, 0.27, mv.wind * 0.6)
+		"hand":
+			body.play("cast_hold"); Se.play("charge", -9.0, 0.7)
+			_fist.visible = true; _fist.pose([0.0, -0.05, 0.0, 0.05, -0.05], 1.1, 0.4); _fist.light_core(0.9, 0.8)
+	battle.telegraph(self, mv.wind, mv.name)
+	battle._log("[move] %s at %.1f" % [move, battle._t])
+
+# 向きが決まるまで(前半)は狙いを追い、後半は止める。見てから避けられるように
+func _wind_move(to: Vector3, delta: float) -> void:
+	var mv: Dictionary = MOVES[move]; var k: float = st_t / mv.wind
+	if k < 0.55:
+		_turn(to, delta)
+		if move == "hand": _aim = _aim.lerp(battle.ren.global_position * Vector3(1, 0, 1), minf(1.0, delta * 5.0))
+	_put_mark()
+	_mark_m.set_shader_parameter("fill", clampf((st_t) / (mv.wind + HIT_DELAY), 0.0, 1.0))
+	if move == "hand": _put_fist(0.10 * smoothstep(0.0, 0.5, k) - 0.10 * smoothstep(0.75, 1.0, k), smoothstep(0.0, 0.35, k))
+	if st_t < mv.wind: return
+	state = "strike"; st_t = 0.0
+	match move:
+		"sweep": body.span("ual2/Zombie_Scratch", 0.32, 0.95, 0.30, 0.03)
+		"cleave":
+			body.span("ual1/Sword_Attack", 0.27, 0.62, 0.20, 0.03)
+			var tw := create_tween()   # この動きは左へ流れて終わるので、体をひねって刃を印の向きへ合わせる
+			tw.tween_property(body, "rotation:y", -1.05, 0.17); tw.tween_interval(0.6); tw.tween_property(body, "rotation:y", 0.0, 0.35)
+		"hand":
+			body.play("ual1/Spell_Simple_Shoot")
+			create_tween().tween_method(_put_fist, 0.0, 1.0, HIT_DELAY).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	Se.play("swing1", -1.0, 0.7)
+
+func _fwd() -> Vector3:
+	var f := -global_basis.z; f.y = 0
+	return f.normalized()
+
+func _put_mark() -> void:
+	if _mark == null: return
+	var at := global_position; var yaw := global_rotation.y
+	if move == "cleave": at += _fwd() * (MOVES.cleave.len * 0.5 + 0.4); yaw += PI   # 帯は手前から奥へ溜まる
+	elif move == "hand": at = _aim; yaw = 0.0
+	_mark.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -PI / 2), Vector3(at.x, 0.07, at.z))
+
+# 黒い手の位置。k=0 で影の背中に立ち上がり、1 で狙った場所へ手のひらを叩きつける。up=0 は床の下
+func _put_fist(k: float, up := 1.0) -> void:
+	var f := _aim - global_position; f.y = 0
+	f = f.normalized() if f.length() > 0.1 else _fwd()
+	var side: Vector3 = f.cross(Vector3.UP) * float(battle._side)   # カメラから見えるよう、影の体の横から出す
+	var back := global_position - f * 1.2 + side * 2.3 + Vector3(0, 0.7, 0)
+	var hit := _aim - f * 1.6 + Vector3(0, 0.45, 0)
+	var a := k * PI * 0.5
+	var w := back.lerp(hit, k) + Vector3(0, sin(clampf(k, 0.0, 1.0) * PI) * 1.6 - (1.0 - up) * 7.0, 0)
+	_fist.place(w, (Vector3.UP * cos(a) + f * sin(a)).normalized(), (f * cos(a) - Vector3.UP * sin(a)).normalized(), Vector3(w.x, -5.0, w.z) - f * 5.0 * k)
+
+# 印の中にいるか(margin で少し広げる)
+func in_move(p: Vector3, margin := 0.0) -> bool:
+	var mv: Dictionary = MOVES[move]; var o := p - (_aim if move == "hand" else global_position); o.y = 0
+	match move:
+		"sweep": return o.length() < mv.r + margin and (o.length() < 1.2 or _fwd().angle_to(o) < mv.ang + margin * 0.3)
+		"cleave":
+			var z := o.dot(_fwd())
+			return z > -margin and z < mv.len + 0.4 + margin and absf(o.cross(_fwd()).y) < mv.w * 0.5 + margin
+	return o.length() < mv.r + margin
+
+# 攻撃が当たるまでの秒。構えていなければ大きな値
+func time_to_hit() -> float:
+	if state == "windup": return (MOVES[move].wind if move != "" else 0.7) + HIT_DELAY - st_t
+	if state == "strike" and st_t < HIT_DELAY: return HIT_DELAY - st_t
+	return 99.0
+
+func threatens(p: Vector3) -> bool:
+	if move != "": return in_move(p, 0.8)
+	return global_position.distance_to(p) < d.reach + 2.4
+
+func _land_move() -> void:
+	var mv: Dictionary = MOVES[move]; var f := _fwd(); var c: Color = Color(0.52, 0.22, 0.72)
+	if _mark: _mark.queue_free(); _mark = null
+	Se.play("hand_boom", -3.0, 1.15); HitFeel.add_trauma(0.45)
+	match move:
+		"sweep":
+			Fx.slash(Transform3D(global_basis.orthonormalized(), global_position + Vector3(0, 1.1, 0)).rotated_local(Vector3.RIGHT, 0.10), c, mv.r, mv.ang * 2.0, 0.0, 1.9, 0.34)
+			for i in 5: Fx.dust(global_position + f.rotated(Vector3.UP, lerpf(-1.0, 1.0, i / 4.0)) * mv.r * 0.8, 0.45)
+		"cleave":
+			Fx.slash(Transform3D(Basis(global_basis.orthonormalized().x, PI / 2) * Basis(f.cross(Vector3.UP), Vector3.UP, -f), global_position + Vector3(0, 1.4, 0)), c, 4.0, 2.4, PI / 2, 1.1, 0.26)
+			_shock(f, c)
+		"hand":
+			Fx.ring(_aim, VoidHand.VOID, mv.r * 2.6, 0.5); Fx.dust(_aim, 1.3); HitFeel.add_trauma(0.3)
+			var id := _fist
+			_fist.light_core(0.0, 0.5)
+			get_tree().create_timer(0.86, false).timeout.connect(func() -> void:
+				if is_instance_valid(id) and state != "windup": id.visible = false)
+			create_tween().tween_method(func(k: float) -> void: _put_fist(1.0, k), 1.0, 0.0, 0.4).set_delay(0.45).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
+	if in_move(battle.ren.global_position): battle.foe_hits_player(self, d.atk * mv.atk, false)
+
+# 地面を走る衝撃：手前から奥へ順に噴き上がる
+func _shock(f: Vector3, c: Color) -> void:
+	var at := global_position
+	for i in 6:
+		var p := at + f * (1.8 + i * 1.6)
+		get_tree().create_timer(0.03 * i, false).timeout.connect(func() -> void:
+			Fx.pillar(p, c, 0.9, 2.4, 0.35)
+			if i % 2 == 0: Fx.dust(p, 0.6))
+
 func _ready_gimmick(dist: float) -> String:
 	for g in g_cd:
 		if g_cd[g] > 0.0: continue
@@ -350,6 +499,9 @@ func clear_marks() -> void:
 	for c in [_circle, _field]:
 		if c and is_instance_valid(c): c.queue_free()
 	_circle = null; _field = null
+	if _mark and is_instance_valid(_mark): _mark.queue_free()
+	_mark = null; move = ""
+	if _fist: _fist.visible = false
 	if label: label.text = ""
 
 func _exit_tree() -> void:

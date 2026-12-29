@@ -130,6 +130,12 @@ func play(name: String, speed := 1.0, blend := 0.08) -> float:
 	_seg_end = -1.0 if _loop else seg[1]
 	return (seg[1] - seg[0]) / speed
 
+# クリップの a秒からb秒までを dur 秒かけて動かし、そこで止める(大技のため、構えと振りを別の速さにする)
+func span(c: String, a: float, b: float, dur: float, blend := 0.12) -> void:
+	clip = c; _loop = false
+	ap.play(c, blend, 1.0); ap.speed_scale = (b - a) / dur
+	ap.seek(a, true); _seg_end = b
+
 func _process(_d: float) -> void:
 	if _seg_end > 0.0 and ap.current_animation_position >= _seg_end:
 		ap.pause()

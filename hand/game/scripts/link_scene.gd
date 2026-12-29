@@ -23,13 +23,13 @@ var _fill: OmniLight3D   # 逆光で顔が沈まないよう、カメラ側か�
 class Cord extends MeshInstance3D:
 	var grow := 0.0
 	var pts: Callable      # u(0〜1) -> 世界座標
-	var width := 0.008
+	var width := 0.0034
 	func _init() -> void:
 		mesh = ImmediateMesh.new()
 		top_level = true
 		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = Color(1.0, 0.88, 0.5); m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.albedo_color = Color(1.0, 0.84, 0.42); m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		material_override = m
 	func _process(_d: float) -> void:
 		var im := mesh as ImmediateMesh
@@ -72,6 +72,7 @@ func setup(b: Node, who: String, pose: String, face: String) -> LinkScene:
 func _process(delta: float) -> void:
 	_servo(delta)
 	if not battle.ev_cam.is_empty(): battle.ev_cam[0] += _drift * delta
+	_drift *= exp(-delta * 0.4)   # 台詞を読む間に寄りすぎて、頭が切れないように
 	if not battle.ev_cam.is_empty(): _fill.global_position = battle.ev_cam[0] + Vector3(0, 0.4, 0)
 	_speak -= delta
 	if _speaker and _speak <= 0.0:
@@ -86,7 +87,7 @@ func cut(tag: String, pos: Vector3, at: Vector3, fov := 40.0, drift := Vector3.Z
 
 # 二人を横から
 func two_shot() -> void:
-	cut("two", Vector3(2.5, 1.25, 4.1), Vector3(0.0, 0.92, 3.4), 42.0, Vector3(-0.05, 0, -0.04))
+	cut("two", Vector3(2.75, 1.25, 4.15), Vector3(0.0, 0.92 if kneel else 1.06, 3.4), 42.0, Vector3(-0.05, 0, -0.04))
 
 # 話している人の顔へ寄る。相手の肩ごしから
 func close(h: Humanoid) -> void:
@@ -130,6 +131,7 @@ func _motes(at: Vector3, n: int) -> void:
 		tw.tween_callback(mi.queue_free)
 
 # 二人の手首を、つなぐ位置の両側へ運ぶ。腕の計算は少しずれるので、実際の手の位置を見ながら _process で寄せる
+var grip := 0.0          # 指で相手の手を包む強さ
 var _grip := {}          # 人 -> {bone, want, at}
 func _reach(h: Humanoid, want: Vector3) -> void:
 	if not _grip.has(h):
@@ -150,7 +152,7 @@ func _servo(delta: float) -> void:
 		var g: Dictionary = _grip[h]
 		var err: Vector3 = g.want - (g.bone as Node3D).global_position
 		g.at = g.want + ((g.at + err * minf(1.0, delta * 5.0)) - g.want).limit_length(0.35)
-		h._look.hands["Right"] = {"at": g.at, "reach": 0.99, "el": Vector3(0.4, -1.0, -0.2), "palm": 0.0}
+		h._look.hands["Right"] = {"at": g.at, "reach": 0.99, "el": Vector3(0.4, -1.0, -0.2), "palm": 0.0, "shake": grip}
 
 func _wait(s: float) -> void:
 	await get_tree().create_timer(s, false).timeout
@@ -158,6 +160,8 @@ func _wait(s: float) -> void:
 # 手をつなぐ。終わるまで待つ
 func join() -> Array:
 	var m := Vector3(0.03, 0.93 if kneel else 1.08, 3.60 if kneel else 3.57)
+	var who_l := pal_name == "リリカ"   # 腕が短いので、手と体を互いに近づける
+	if who_l: m = Vector3(0.03, 1.05, 3.50)
 	_m = m
 	if pal.weapon: pal.weapon.visible = false
 	# 1 レンが手を差し出す
@@ -170,11 +174,13 @@ func join() -> Array:
 	close(pal)
 	await _wait(1.1)
 	# 3 手元へ寄る。二人とも半歩近づき、相手の手が届く(腕の長さが足りないため)
-	create_tween().tween_property(ren, "global_position", REN_AT + Vector3(0, 0, -0.17 if kneel else -0.13), 0.3)
-	create_tween().tween_property(pal, "position", PAL_AT + Vector3(0, 0, -0.10 if kneel else 0.13), 0.3)
+	create_tween().tween_property(ren, "global_position", REN_AT + Vector3(0, 0, -0.17 if kneel else (-0.21 if who_l else -0.13)), 0.3)
+	create_tween().tween_property(pal, "position", PAL_AT + Vector3(0, 0, -0.10 if kneel else (0.15 if who_l else 0.13)), 0.3)
 	cut("hands", m + Vector3(0.78, 0.20, 0.22), m, 36.0, Vector3(-0.05, 0, -0.03))
 	_hold_at(m)
-	await _wait(0.55)
+	await _wait(0.45)
+	create_tween().tween_property(self, "grip", 0.62, 0.35).set_trans(Tween.TRANS_SINE)
+	await _wait(0.25)
 	# 4 触れた瞬間：金の粒と光の輪、腕を巻く二本の糸
 	battle._log("[sc_touch] at %.1f" % battle._t); Se.play("just", -3.0, 0.8); Se.play("link", -4.0)
 	HitFeel.add_trauma(0.25)
@@ -189,12 +195,13 @@ func join() -> Array:
 			var a := _m + Vector3(0.10, -0.06, 0.40); var b := _m + Vector3(-0.10, -0.06, -0.40); var mid := _m
 			var p := a.lerp(mid, u * 2.0) if u < 0.5 else mid.lerp(b, u * 2.0 - 1.0)
 			var ang: float = u * 15.0 + ph - battle._t * 2.2
-			return p + (Vector3.UP * sin(ang) + Vector3.RIGHT * cos(ang)) * (0.068 + 0.012 * sin(battle._t * 3.0 + ph))
+			return p + (Vector3.UP * sin(ang) + Vector3.RIGHT * cos(ang)) * (0.060 + 0.012 * sin(battle._t * 3.0 + ph))
 		create_tween().tween_property(c, "grow", 1.0, 1.0).set_trans(Tween.TRANS_SINE)
 		cords.append(c)
 	var lt := OmniLight3D.new(); lt.light_color = GOLD; lt.omni_range = 2.6; lt.light_energy = 0.0; add_child(lt); lt.global_position = m + Vector3(0.25, 0.1, 0)
-	create_tween().tween_property(lt, "light_energy", 0.2, 0.5)
+	create_tween().tween_property(lt, "light_energy", 0.05, 0.5)
 	await _wait(1.1)
+	for h in _grip: battle._log("[sc_grip] %s ずれ %.3f" % [h == me, (_grip[h].bone.global_position - _grip[h].want).length()])
 	# 5 膝をついていた相手は、手を引かれて立ち上がる
 	if kneel:
 		pal.play("idle")
