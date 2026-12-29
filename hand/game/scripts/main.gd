@@ -144,11 +144,16 @@ func _start(w: int, story := false, resumed := false, enter := "") -> void:
 		_title())
 
 func _unhandled_input(e: InputEvent) -> void:
-	if village and e.is_action_pressed("pause") and not village._scene and not village._busy:   # 村と森からもタイトルへ戻れる
-		village.queue_free(); village = null
-		_title(); return
-	if battle and e.is_action_pressed("pause") and battle.hud and battle.wave >= 0:
-		get_tree().paused = false
+	if not InputMap.has_action("pause") or not e.is_action_pressed("pause") or get_tree().paused: return
+	if village and (village._scene or village._busy) or battle and battle.get_children().any(func(n): return n is RiftScene): return   # 場面の間は、長押しのスキップに使う
+	if not village and not battle: return
+	get_viewport().set_input_as_handled()
+	var m := RestMenu.new()
+	var sv := _saved()
+	if village or battle.story: m.note = "次は「%s」から続けられます" % POINTS[sv][0] if sv != "" else "まだ途中の記録はありません。もどると最初からになります"
+	add_child(m)
+	m.leave.connect(func() -> void:
 		Engine.time_scale = 1.0
-		battle.queue_free(); battle = null
-		_title()
+		if village: village.queue_free(); village = null
+		if battle: battle.queue_free(); battle = null
+		_title())

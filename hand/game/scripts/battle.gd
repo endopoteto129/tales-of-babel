@@ -245,6 +245,7 @@ func _start_wave() -> void:
 		if is_instance_valid(f): f.queue_free()
 	foes.clear()
 	var w: Dictionary = _waves()[wave]
+	if w.foes[0] == "shadow": sky_mood(0.0)   # やり直した時に赤い空のままにしない
 	var n: int = w.foes.size()
 	for i in n:
 		var f := Foe.new()
@@ -298,6 +299,45 @@ func _shadow_intro(f: Foe) -> void:
 	HitFeel.add_trauma(0.6)
 	await get_tree().create_timer(1.1, false).timeout
 	ev_cam = []; frozen = false; hud.visible = true
+
+# 後半戦の始まり: 膝をつきかけた影が、空ごと赤く染めて立ち上がる
+func shadow_rage(f: Foe) -> void:
+	frozen = true; hud.visible = false; HitFeel.end_slow()
+	_log("[boss_rage] at %.1f" % _t)
+	for e in _moving:
+		if is_instance_valid(e[0]): e[0].queue_free()
+	_moving.clear()
+	ren.state = "move"; ren.velocity = Vector3.ZERO; ren.body.play("idle")
+	var at := f.global_position; var fw: Vector3 = ren.global_position - at; fw.y = 0; fw = fw.normalized() if fw.length() > 0.2 else Vector3.BACK
+	var side := fw.cross(Vector3.UP)
+	if fw.length() > 0.0 and ren.global_position.distance_to(at) < 7.0: ren.global_position = (at + fw * 7.0).limit_length(16.0)
+	f.look_at(at + fw); f.set_hitstop(false)
+	f.body.play("ual1/Crouch_Idle"); Se.play("down", -4.0, 0.7)
+	ev_cam = [at + fw * 4.4 + side * 1.7 + Vector3(0, 0.7, 0), at + Vector3(0, 1.4, 0)]
+	Bgm.play("", 0.0, 0.5)
+	await get_tree().create_timer(0.9, false).timeout
+	if not is_instance_valid(f): return
+	Se.play("hand_roar", -1.0, 0.8); Se.play("rift_crack", -4.0)
+	f.rage_glow(); f.body.play("cast_hold"); HitFeel.add_trauma(1.0)
+	Fx.ring(at, Color(1.0, 0.25, 0.36), 12.0, 0.7); Fx.ring(at, Foe.GCOL.chant, 7.0, 0.5); Fx.dust(at, 2.0)
+	create_tween().tween_method(sky_mood, 0.0, 1.0, 0.7)
+	ev_cam = [at + fw * 3.5 - side * 1.3 + Vector3(0, 0.8, 0), at + Vector3(0, 2.3, 0)]
+	create_tween().tween_method(func(k: float) -> void: if not ev_cam.is_empty(): ev_cam[0] = at + fw * k - side * 1.3 + Vector3(0, 0.8, 0), 3.5, 4.6, 1.2)
+	await get_tree().create_timer(1.3, false).timeout
+	if not is_instance_valid(f): return
+	f.body.play("idle"); ev_cam = []; frozen = false; hud.visible = true
+	Bgm.play("boss", -4.0, 0.3)
+	chat.say("rage")
+
+# 砦の空: 0=夕暮れ、1=赤黒い後半戦
+func sky_mood(k: float) -> void:
+	var env: Environment = (find_children("*", "WorldEnvironment", false, false)[0] as WorldEnvironment).environment
+	var sm := env.sky.sky_material as ShaderMaterial
+	sm.set_shader_parameter("cloud_lit", Color(0.98, 0.88, 0.70).lerp(Color(0.86, 0.34, 0.40), k))
+	sm.set_shader_parameter("cloud_dark", Color(0.30, 0.22, 0.42).lerp(Color(0.24, 0.08, 0.22), k))
+	sm.set_shader_parameter("hor_col", Color(0.95, 0.62, 0.36).lerp(Color(0.86, 0.22, 0.26), k))
+	sm.set_shader_parameter("mid_col", Color(0.22, 0.17, 0.36).lerp(Color(0.24, 0.07, 0.20), k))
+	env.fog_light_color = Color(0.30, 0.24, 0.38).lerp(Color(0.36, 0.14, 0.24), k)
 
 func on_foe_dead(f: Foe) -> void:
 	if lock == f: lock = null

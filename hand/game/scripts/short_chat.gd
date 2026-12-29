@@ -4,6 +4,9 @@ extends Node
 
 # 出来事 -> 会話の候補。会話は [話す人, 台詞] の列
 const TALKS := {
+	"rage": [
+		[["raiga", "まだ立つのかよ……！"], ["lilica", "さっきより速いわ。続けて来る！"], ["ren", "大丈夫。二人の手が、ここにある"]],
+	],
 	"start": [
 		[["raiga", "数だけは多いな。レン、遅れんなよ！"], ["ren", "うん、頼りにしてる！"]],
 		[["lilica", "魔導書、まだ白紙が多いんだけど……"], ["ren", "書いてあるページだけで十分だよ"]],
@@ -76,7 +79,7 @@ const TALKS := {
 		[["raiga", "ひびくらい味だろ、味"], ["lilica", "折れてから言いなさいよ"]],
 	],
 }
-const URGENT := ["barrier", "chant", "curse", "regen", "low", "blast"]
+const URGENT := ["rage", "barrier", "chant", "curse", "regen", "low", "blast"]
 
 var battle: Node
 var _lines: Array = []
