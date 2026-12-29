@@ -197,13 +197,46 @@ func spirits_home() -> void:
 # 霊の立つ所：レンの肩ごし。敵と重ならないよう、カメラから見て敵と反対の側
 func _spirit_at(i: int) -> Vector3:
 	if _spirits.size() > 2: return body.basis * Vector3([-0.85, 0.85, -1.65, 1.65][i], 0.10, [0.30, 0.30, 0.62, 0.62][i])
-	var side: float = -battle._side if _spirits.size() < 2 else (-1.0 if i == 0 else 1.0)
-	if _spirits.size() == 2 and state != "cheer" and (battle.lock or _solo):   # 狙う敵が画面の中心に来るので、仲間はその反対側に立つ
-		var second := i == 1 and not _solo
-		return body.basis * Vector3(-battle._side * (1.62 if second else 0.88), 0.14, 0.05 if second else 0.42)
-	return body.basis * Vector3(0.92 * side, 0.14, 0.42)
+	var side: float = -battle._side if _spirits.size() < 2 else (-1.0 if i == 0 else 1.0)   # ダブルは、一人が左、一人が右
+	# ロックオン中は狙う敵が画面の中心に来るので、敵の側に立つ一人は、敵に重ならない所まで離れる
+	var x := 1.85 if _spirits.size() == 2 and battle.lock and state != "cheer" and side == battle._side else 0.92
+	return body.basis * Vector3(x * side, 0.14, 0.42)
 var guarded := 0.0   # オートガードで仲間が庇っている間は、寄りそう霊を出さない
-var _solo := false   # ダブルの時に、片方だけが実体化している
+
+# ---------- アイテム：○を離した時に使う。押している間に十字キー左右で持ち替えたら、使わない
+var _item_hold := false
+var _item_turned := false
+var _item_cd := 0.0
+func _item_input(delta: float) -> void:
+	_item_cd = maxf(0.0, _item_cd - delta)
+	if bot: return
+	if Input.is_action_just_pressed("item"): _item_hold = true; _item_turned = false
+	if _item_hold:
+		for q in [["dpad_left", -1], ["dpad_right", 1]]:
+			if Input.is_action_just_pressed(q[0]): Items.turn(q[1]); _item_turned = true; Se.play("select", -8.0); battle.hud.item.bump()
+		if not Input.is_action_pressed("item"):
+			_item_hold = false
+			if not _item_turned: use_item()
+	battle.hud.item.held = _item_hold
+
+func use_item() -> void:
+	if state in ["mystic", "down", "cheer"] or _item_cd > 0.0 or battle._wave_clear: return
+	var it: Dictionary = Items.LIST[Items.sel]
+	if Items.stock[Items.sel] <= 0 or hp >= MAX_HP:
+		Se.play("cancel", -8.0); _item_cd = 0.3
+		Fx.number(global_position + Vector3(0, 2.0, 0), "HPは満タン" if hp >= MAX_HP else "もう残っていない", Color(0.9, 0.9, 1.0), 34); return
+	Items.stock[Items.sel] -= 1; _item_cd = 0.8
+	var v: float = roundf(MAX_HP * it.heal)
+	hp = minf(MAX_HP, hp + v)
+	battle.hud.item.bump(); Se.play("item", -3.0); Se.play("heal", -8.0)
+	Fx.number(global_position + Vector3(0, 2.0, 0), "+%d" % int(v), Color(0.55, 1.0, 0.65), 60)
+	Fx.rise_sparks(global_position, it.col.lightened(0.25), 14); Fx.ring(global_position + Vector3(0, 0.05, 0), Color(0.55, 1.0, 0.65), 2.4, 0.4)
+	battle._log("[item] %s at %.1f" % [it.name, battle._t])
+	var g := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.13; sm.height = 0.22; g.mesh = sm   # 口元へ放りこむ
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = it.col; g.material_override = m
+	add_child(g); g.position = body.basis * Vector3(0.35, 1.1, -0.35)
+	var tw := g.create_tween(); tw.tween_property(g, "position", body.basis * Vector3(0.1, 1.95, -0.3), 0.16).set_ease(Tween.EASE_OUT)
+	tw.tween_property(g, "position", Vector3(0, 1.5, 0), 0.12).set_ease(Tween.EASE_IN); tw.tween_callback(g.queue_free)
 
 # 霊が、カメラとレン・カメラと狙う敵の間に立っているか
 func _spirit_hides(g: Body) -> bool:
@@ -221,7 +254,6 @@ var _sp_t := 9.0
 func _spirit_act(act: bool) -> void:
 	var us := [] if ovl_t > 0.0 else Styles.users(style, step, act)
 	_sp_t = 0.0
-	_solo = us.size() < 2 and _spirits.size() == 2
 	for i in _spirits.size():
 		var g: Body = _spirits[i]; var st: String = Styles.MATE[mates[i]].style if i < mates.size() else ""
 		if g.top_level: continue
@@ -277,7 +309,8 @@ func _physics_process(delta: float) -> void:
 		ovl_t -= delta
 		if ovl_t <= 0.0:
 			_end_ovl()
-	if state != "cheer": _style_input()
+	_item_input(delta)
+	if state != "cheer" and not _item_hold: _style_input()
 	if ovl_ok and ovl >= 1.0 and ovl_t <= 0.0 and state in ["move", "attack"] and _ovl_pressed():
 		_start_ovl()
 	match state:

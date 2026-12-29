@@ -71,6 +71,27 @@ var _fist: VoidHand       # 上から落ちてくる黒い手
 var label: Label3D
 var _label_y := 2.0
 
+# いまねらっている相手。レンか、戦場に出ている仲間
+var foc: Node3D = null
+var foc_t := 0.0
+var _fist_side := 1.0
+func focus() -> Node3D:
+	if foc is Ally and foc.out(): return foc
+	return battle.ren
+func taunt(a: Ally) -> void:
+	if state in ["idle", "chase"] and randf() < 0.5: foc = a; foc_t = 5.0
+func _refocus() -> void:
+	foc_t = randf_range(2.5, 4.5); foc = null
+	var pool := [[battle.ren, 1.4 if d.get("boss", false) else 1.0]]
+	for a: Ally in battle.allies.values():
+		if a.out(): pool.append([a, a.d.wt * clampf(7.0 / maxf(global_position.distance_to(a.global_position), 1.0), 0.4, 1.6)])
+	var sum := 0.0
+	for q in pool: sum += q[1]
+	var x := randf() * sum
+	for q in pool:
+		x -= q[1]
+		if x <= 0.0: foc = q[0]; return
+
 func setup(b: Node, k: String) -> Foe:
 	battle = b; kind = k; d = KINDS[k]
 	max_hp = d.hp; hp = max_hp
@@ -272,8 +293,9 @@ func _physics_process(delta: float) -> void:
 	if body and body.mesh:
 		body.mesh.set_instance_shader_parameter("flash", flash)
 		body.mesh.set_instance_shader_parameter("see", 1.0 if battle.ev_cam.is_empty() else 0.0)
-	var ren: Ren = battle.ren
-	var to := ren.global_position - global_position; to.y = 0
+	foc_t -= delta
+	if state in ["idle", "chase"] and foc_t <= 0.0: _refocus()
+	var to := focus().global_position - global_position; to.y = 0
 	var dist := to.length()
 	# リジェネ
 	if "regen" in d.gimmicks:
@@ -402,10 +424,12 @@ var bot_roll := 1.0   # テスト用ボットが避けるかどうか(攻撃ご�
 var _lunge := Vector3.ZERO
 var _hit_done := true
 func _strike_hit() -> void:
-	var ren: Ren = battle.ren
-	var to := ren.global_position - global_position; to.y = 0
-	if to.length() < d.reach + 0.6 and (-global_basis.z).dot(to.normalized()) > -0.1:
-		battle.foe_hits_player(self, d.atk, false)
+	for w in [battle.ren] + battle.allies.values():
+		var to: Vector3 = w.global_position - global_position; to.y = 0
+		if to.length() < d.reach + 0.6 and (-global_basis.z).dot(to.normalized()) > (-0.1 if w == focus() else 0.55):
+			if w is Ally: w.take_hit(self)
+			else: battle.foe_hits_player(self, d.atk, false)
+	foc_t = minf(foc_t, 0.0)
 
 # ---------- 大技：床の印を出して構え、溜まりきったら振る
 # 振り始めてから当たるまでの秒
@@ -423,7 +447,13 @@ func _pick_move(dist: float, to: Vector3) -> void:
 		if a.begins_with("--move="): move = a.split("=")[1]; _last_move = ""
 	var mv: Dictionary = MOVES[move]
 	state = "windup"; st_t = 0.0; bot_roll = randf(); _hit_done = false
-	_aim = battle.ren.global_position; _aim.y = 0; _from = global_position
+	_fist_side = float(battle._side)
+	if move == "hand" and focus() != battle.ren:   # 仲間をねらう時は、腕がカメラとレンの間に立たない側から出す
+		var c: Vector3 = battle.cam.global_position; var r: Vector3 = battle.ren.global_position; c.y = 0; r.y = 0
+		var f := (focus().global_position - global_position).normalized(); var s := f.cross(Vector3.UP) * 2.3; var b0 := global_position - f * 1.2
+		var gap := func(p: Vector3) -> float: return p.distance_to(Geometry3D.get_closest_point_to_segment(p, c, r))
+		_fist_side = 1.0 if gap.call(b0 + s) > gap.call(b0 - s) else -1.0
+	_aim = focus().global_position; _aim.y = 0; _from = global_position
 	_mark = MeshInstance3D.new(); var q := QuadMesh.new()
 	q.size = Vector2(mv.w, mv.len) if mv.has("w") else Vector2.ONE * mv.r * 2.0
 	_mark.mesh = q; _mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _mark.top_level = true
@@ -449,7 +479,7 @@ func _wind_move(to: Vector3, delta: float) -> void:
 	var mv: Dictionary = MOVES[move]; var k: float = st_t / mv.wind
 	if k < 0.55:
 		_turn(to, delta)
-		if mv.kind == "spot": _aim = _aim.lerp(battle.ren.global_position * Vector3(1, 0, 1), minf(1.0, delta * 5.0))
+		if mv.kind == "spot": _aim = _aim.lerp(focus().global_position * Vector3(1, 0, 1), minf(1.0, delta * 5.0))
 	_from = global_position; _put_mark()
 	_mark_m.set_shader_parameter("fill", clampf((st_t) / (mv.wind + _hd()), 0.0, 1.0))
 	if move == "hand": _put_fist(0.10 * smoothstep(0.0, 0.5, k) - 0.10 * smoothstep(0.75, 1.0, k), smoothstep(0.0, 0.35, k))
@@ -492,7 +522,7 @@ func _put_mark() -> void:
 func _put_fist(k: float, up := 1.0) -> void:
 	var f := _aim - global_position; f.y = 0
 	f = f.normalized() if f.length() > 0.1 else _fwd()
-	var side: Vector3 = f.cross(Vector3.UP) * float(battle._side)   # カメラから見えるよう、影の体の横から出す
+	var side: Vector3 = f.cross(Vector3.UP) * _fist_side   # カメラから見えるよう、影の体の横から出す
 	var back := global_position - f * 1.2 + side * 2.3 + Vector3(0, 0.7, 0)
 	var hit := _aim - f * 1.6 + Vector3(0, 0.45, 0)
 	var a := k * PI * 0.5
@@ -558,6 +588,8 @@ func _land_move() -> void:
 			get_tree().create_timer(0.86, false).timeout.connect(func() -> void:
 				if is_instance_valid(id) and state != "windup": id.visible = false)
 			create_tween().tween_method(func(k: float) -> void: _put_fist(1.0, k), 1.0, 0.0, 0.4).set_delay(0.45).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
+	foc_t = minf(foc_t, 0.0)
+	for a: Ally in battle.allies.values(): if in_move(a.global_position): a.take_hit(self, big)
 	if in_move(battle.ren.global_position): battle.foe_hits_player(self, d.atk * mv.atk, mv.kind in ["spot", "ring"] and not big)
 
 # 地面を走る衝撃：手前から奥へ順に噴き上がる

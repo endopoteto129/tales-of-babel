@@ -28,6 +28,7 @@ var boss_name: Label
 var boss_bar: ColorRect
 var boss_lag: ColorRect
 var balls: StopBalls
+var item: ItemChip
 var _boss_of: Foe
 var _boss_wait := 0.0
 var _cut: Control
@@ -59,6 +60,7 @@ func setup(b: Node) -> void:
 	var pl := _panel(Vector2(28, -112), Vector2(380, 84), Control.PRESET_BOTTOM_LEFT)
 	var nm := _label("レン", 22, Color.WHITE, true); nm.position = Vector2(14, 6); pl.add_child(nm)
 	chips = HBoxContainer.new(); chips.position = Vector2(84, 10); chips.add_theme_constant_override("separation", 6); pl.add_child(chips)
+	item = ItemChip.new(); item.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); item.position = Vector2(28, -172); root.add_child(item)
 	hp_bar = _bar(pl, Vector2(14, 44), 340, 9, Color(0.39, 0.77, 0.53))
 	ovl_bar = _bar(pl, Vector2(14, 62), 340, 6, GOLD)
 	ovl_lbl = _label("OVL", 13, GOLD); var ol := ovl_lbl; ol.position = Vector2(358, 54); pl.add_child(ol)
@@ -104,9 +106,9 @@ func setup(b: Node) -> void:
 	root.add_child(sub_lbl)
 	_make_tiles()
 	_make_chat()
-	curse_lbl = _label("呪い：HPが減り続ける", 16, Color(0.80, 1.0, 0.35)); curse_lbl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); curse_lbl.position = Vector2(40, -140); curse_lbl.visible = false; root.add_child(curse_lbl)
+	curse_lbl = _label("呪い：HPが減り続ける", 16, Color(0.80, 1.0, 0.35)); curse_lbl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); curse_lbl.position = Vector2(262, -166); curse_lbl.visible = false; root.add_child(curse_lbl)
 	# 右下：操作の手がかり
-	help = _label("□攻撃  △看破  ×回避  R3ロックオン  L3+R3 OVL", 14, Color(0.85, 0.83, 0.78))
+	help = _label("□攻撃  △看破  ×回避  ○アイテム  R3ロックオン  L3+R3 OVL", 14, Color(0.85, 0.83, 0.78))
 	help.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	help.position = Vector2(-760, -34); help.size = Vector2(740, 24)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -383,7 +385,7 @@ func story_banner(title: String, hint: String) -> void:
 func show_help() -> void:
 	var t := "□攻撃"
 	if not battle.unlocked.is_empty(): t += "  △看破"
-	t += "  ×回避  R3ロックオン"
+	t += "  ×回避  ○アイテム（押しながら左右で持ち替え）  R3ロックオン"
 	if battle.ren.ovl_ok: t += "  L3+R3 OVL"
 	help.text = t
 	_help_t = 12.0
@@ -424,7 +426,7 @@ func quiet(on: bool) -> void:
 	_hid.clear()
 	if on:
 		_help_t = 0.0; help.modulate.a = 0.0
-		for c in [hp_bar.get_parent().get_parent(), ehp, boss_box] + tiles.values().map(func(t): return t.root):
+		for c in [hp_bar.get_parent().get_parent(), ehp, boss_box, item] + tiles.values().map(func(t): return t.root):
 			if c is CanvasItem and c != root: c.modulate.a = 0.0; _hid.append(c)
 
 # 体験版の結果。右に3つだけ
