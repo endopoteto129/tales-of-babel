@@ -784,8 +784,9 @@ func _deal(r: Ren, f: Foe, s: Dictionary, act: bool, dir: Vector3) -> void:
 	for b in _birds: if is_instance_valid(b): b.startle()
 	Fx.number(f.center(), str(int(got)), Color(1, 0.86, 0.45) if got > 60 else Color(1, 0.97, 0.9), 72 if got > 60 else 60)
 	Fx.sparks(f.center(), s.get("col", Color(1, 0.9, 0.6)), 8)
-	HitFeel.hit("heavy" if s.get("big", false) or got > 60 else "light", [f, r.body])
-	var hv := "_heavy" if s.get("big", false) or got > 60 else ""
+	var hvy: bool = s.get("big", false) or s.get("hv", false) or got > 60   # hv: 威力は低くても重い手応えの技
+	HitFeel.hit("heavy" if hvy else "light", [f, r.body])
+	var hv := "_heavy" if hvy else ""
 	_chain = _chain + 1 if _t - _chain_t < 1.3 else 0
 	_chain_t = _t
 	if _chain == 9 and chat: chat.say("combo")

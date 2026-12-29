@@ -602,11 +602,11 @@ func _end_ovl() -> void:
 
 func _ovl_combo() -> Array:
 	return [
-		{"n": "烈破掌", "clip": "jab", "dur": 0.2, "hits": [0.07], "dmg": 34, "kind": "melee", "r": 2.4, "ovl": true},
-		{"n": "", "clip": "cross", "dur": 0.2, "hits": [0.07], "dmg": 34, "kind": "melee", "r": 2.4, "ovl": true},
-		{"n": "", "clip": "jab", "dur": 0.2, "hits": [0.07], "dmg": 34, "kind": "melee", "r": 2.4, "ovl": true},
-		{"n": "", "clip": "cross", "dur": 0.2, "hits": [0.07], "dmg": 34, "kind": "melee", "r": 2.4, "ovl": true},
-		{"n": "獅子戦吼", "clip": "hook", "dur": 0.38, "hits": [0.16], "dmg": 90, "kind": "ring", "r": 3.2, "push": 3.0, "col": Color(1.0, 0.85, 0.4), "ovl": true},
+		{"n": "烈破掌", "clip": "jab", "dur": 0.2, "hits": [0.07], "dmg": 17, "kind": "melee", "r": 2.4, "ovl": true},
+		{"n": "", "clip": "cross", "dur": 0.2, "hits": [0.07], "dmg": 17, "kind": "melee", "r": 2.4, "ovl": true},
+		{"n": "", "clip": "jab", "dur": 0.2, "hits": [0.07], "dmg": 17, "kind": "melee", "r": 2.4, "ovl": true},
+		{"n": "", "clip": "cross", "dur": 0.2, "hits": [0.07], "dmg": 17, "kind": "melee", "r": 2.4, "ovl": true},
+		{"n": "獅子戦吼", "clip": "hook", "dur": 0.38, "hits": [0.16], "dmg": 45, "hv": true, "kind": "ring", "r": 3.2, "push": 3.0, "col": Color(1.0, 0.85, 0.4), "ovl": true},
 	]
 
 func add_mystic(v: float) -> void:
