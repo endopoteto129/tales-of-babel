@@ -39,6 +39,7 @@ var _with = null      # 話している相手
 var well: MeshInstance3D
 var talk_d := 3.4     # 会話のカメラの距離
 var pace := 5.2
+var talk_at = null    # 3人以上の会話で、カメラが見る相手の側の位置
 var _scene := false   # イベントシーン中(カメラは場面の側が動かす)
 var _far: Array = []   # 遠くの山の材質(空が裂けたら暗くする)
 var obst: Array = [[Vector3.ZERO, 1.35, 1.75]]   # [中心, 当たりの半径, 背の高い物はカメラを止める半径]
@@ -349,7 +350,7 @@ func _camera(delta: float) -> void:
 	var dir := Vector3(sin(cam_yaw) * cos(cam_pitch), -sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch))
 	var want := pivot + dir * 4.6
 	if _with != null and not _talk.is_empty():   # 二人を横から
-		var nb: Vector3 = _with.b.position
+		var nb: Vector3 = _with.b.position if talk_at == null else talk_at
 		var mid := (player.position + nb) * 0.5 + Vector3(0, 1.35, 0)
 		var ax := (nb - player.position); ax.y = 0; ax = ax.normalized()
 		var side := ax.cross(Vector3.UP)
@@ -361,6 +362,7 @@ func _camera(delta: float) -> void:
 	cam.look_at(pivot)
 	for n in npcs: n.b.get_child(n.b.get_child_count() - 1).visible = _talk.is_empty() and not _busy and n.b.position.distance_to(cam.position) > 4.2
 
+var walls: Array = []   # カメラが入れない四角(家)。Rect2 の x,y は x,z
 func _clear(from: Vector3, to: Vector3) -> Vector3:   # カメラが家や井戸の屋根に入らないよう、手前で止める
 	var d := Vector2(to.x - from.x, to.z - from.z); var ln := d.length()
 	if ln < 0.01: return to
@@ -371,6 +373,11 @@ func _clear(from: Vector3, to: Vector3) -> Vector3:   # カメラが家や井戸
 		var t := c.dot(u); var h := c.distance_to(u * t)
 		if t <= 0.0 or h >= r: continue
 		k = minf(k, maxf(t - sqrt(r * r - h * h), 0.9) / ln)
+	for i in 40:   # 家の中や壁の向こうに出ない
+		if walls.is_empty(): break
+		var f := (i + 1) / 40.0; var p := from.lerp(to, f)
+		if walls.any(func(w: Rect2) -> bool: return w.has_point(Vector2(p.x, p.z))):
+			k = minf(k, i / 40.0); break
 	return from.lerp(to, k)
 
 func _start_talk(n) -> void:

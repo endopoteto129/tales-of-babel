@@ -8,6 +8,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a == "--village":
 			_village(); return
+		if a == "--harbor":
+			_harbor(); return
 		if a == "--forest" or a == "--forest2":
 			_forest(1 if a == "--forest2" else 0); return
 		if a.begins_with("--wave=") or a == "--autoplay" or a == "--battle":
@@ -35,23 +37,24 @@ func _title() -> void:
 	s.add_theme_color_override("font_color", Color(0.94, 0.78, 0.37)); s.position = Vector2(52, 172); menu.add_child(s)
 	var box := VBoxContainer.new(); box.position = Vector2(52, 236); box.add_theme_constant_override("separation", 8)
 	menu.add_child(box)
-	var items := [["はじめから(全6戦)", 1], ["ボス戦から", 6], ["スタイルの練習(バリアの兵士)", 2], ["1章 試作：差し出した手", 0]]
+	var items := [["はじめから(全6戦)", 1], ["ボス戦から", 6], ["スタイルの練習(バリアの兵士)", 2], ["1章 試作：差し出した手", 0], ["2章 試作：霧の港町", -2]]
 	var sv := _saved()
 	if sv != "": items.append(["1章 つづきから：" + POINTS[sv][0], -1])
-	if sv != "": box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 5)
 	for it in items:
-		var b := Button.new(); b.text = it[0]; b.custom_minimum_size = Vector2(380, 48 if sv == "" else 42)
-		b.add_theme_font_size_override("font_size", 24)
-		if it[1] == -1: b.pressed.connect(_resume.bind(sv))
+		var b := Button.new(); b.text = it[0]; b.custom_minimum_size = Vector2(380, 42 if sv == "" else 35)
+		b.add_theme_font_size_override("font_size", 22)
+		if it[1] == -2: b.pressed.connect(_harbor)
+		elif it[1] == -1: b.pressed.connect(_resume.bind(sv))
 		elif it[1] == 0: b.pressed.connect(_village)
 		else: b.pressed.connect(_start.bind(it[1]))
 		b.focus_entered.connect(func() -> void: Se.play("select", -10.0)); b.pressed.connect(func() -> void: Se.play("confirm", -7.0))
 		box.add_child(b)
 	var help := Label.new()
-	help.text = "PS4コントローラー推奨\n□攻撃 △看破アクション ×回避(ジャスト回避の後に□で反撃)\n十字キー：仲間の力を借りる(押すとすぐ切り替え)\n　↑ライガ 剣　→リリカ 魔法　↓ブラム 盾　←シエラ 銃\nR3ロックオン(右スティックで切替)　L3+R3：OVL\n\nキーボード：WASD移動 J攻撃 I看破 K回避\n1〜4 仲間　Tabロックオン　F OVL　矢印/右ドラッグでカメラ"
-	help.add_theme_font_size_override("font_size", 16)
+	help.text = "PS4コントローラー推奨\n□攻撃 △看破アクション ×回避(ジャスト回避の後に□で反撃)\n十字キー：仲間の力を借りる(押すとすぐ切り替え)\n　↑ライガ 剣　→リリカ 魔法　↓ブラム 盾　←シエラ 銃\nR3ロックオン(右スティックで切替)　L3+R3：OVL\nキーボード：WASD移動 J攻撃 I看破 K回避\n1〜4 仲間　Tabロックオン　F OVL　矢印/右ドラッグでカメラ"
+	help.add_theme_font_size_override("font_size", 14)
 	help.add_theme_color_override("font_color", Color(0.9, 0.88, 0.82))
-	help.position = Vector2(52, 488)
+	help.position = Vector2(52, 518)
 	menu.add_child(help)
 	(box.get_child(0) as Button).grab_focus()
 	var cr := Label.new(); cr.text = "音楽: HorrorPen, Matthew Pablo, Alexandr Zhelanov (CC BY 3.0), Kistol, cynicmusic / OpenGameArt.org"
@@ -93,6 +96,15 @@ func _village() -> void:
 	village.to_battle.connect(func() -> void:
 		village.queue_free(); village = null
 		_start(1, true))
+
+func _harbor() -> void:   # 2章の試作
+	if menu: menu.queue_free(); menu = null
+	village = Node3D.new(); village.set_script(load("res://scripts/harbor.gd"))
+	add_child(village)
+	Bgm.play("ev_daily", -13.0)
+	village.to_battle.connect(func() -> void:
+		village.queue_free(); village = null
+		_title())
 
 func _forest(part: int) -> void:
 	if menu: menu.queue_free(); menu = null
