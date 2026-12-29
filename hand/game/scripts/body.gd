@@ -66,6 +66,7 @@ func setup_model(char_id: String) -> Body:
 	sk = hum.vrm.find_children("*", "Skeleton3D", true, false)[0]
 	hand_r = _attach("RightHand")
 	hand_l = _attach("LeftHand")
+	atk = AtkMod.new(); sk.add_child(atk); sk.move_child(atk, hum._look.get_index() + 1)   # 布のゆれより先に効かせる
 	play("idle")
 	return self
 
@@ -128,7 +129,47 @@ static func _mat(main: Color, sub: Color, ghost: bool) -> ShaderMaterial:
 	_mats[key] = m
 	return m
 
+# ---------- 技の動き（moves.gd）。止め絵の間も進んだ時間は、あとで少し速く動いて追いつく
+var atk: AtkMod
+var _mo: Dictionary = {}
+var _mt := 0.0
+var _mk := 1.0          # 進む速さ
+var _mi := -1           # いまの区間
+var _debt := 0.0
+var _stop := false
+var _ex := {"yaw": 0.0, "lean": 0.0, "side": 0.0, "y": 0.0, "z": 0.0, "spin": 0.0, "tip": 0.0, "low": 0.0, "wide": 0.0}
+func motion(m: String, dur: float) -> void:
+	_mo = Moves.T[m]; _mt = 0.0; _mk = Moves.length(m) / dur; _mi = -1; _debt = 0.0; _seg_end = -1.0; clip = "@" + m
+	_ex.spin = wrapf(_ex.spin, -180.0, 180.0)
+	_motion_tick(0.0001)
+
+func _motion_tick(d: float) -> void:
+	if _mo.is_empty():   # 終わったら、体のひねりを元へ戻す
+		var k := exp(-d * 16.0)
+		for c in _ex: _ex[c] = wrapf(_ex[c], -180.0, 180.0) * k if c == "spin" else _ex[c] * k
+		for s in atk.arms: atk.arms[s][0] *= k
+	else:
+		if _stop: _debt += d; ap.speed_scale = 0.02; return
+		var ad := d
+		if _debt > 0.0: var pay := minf(_debt, d * 0.8); _debt -= pay; ad += pay
+		_mt += ad * _mk
+		var segs: Array = _mo.seg; var i := 0
+		while i < segs.size() - 1 and _mt >= segs[i][1]: i += 1
+		var g: Array = segs[i]
+		if i != _mi:
+			if _mi < 0 or segs[_mi][2] != g[2]: ap.play(g[2], 0.06); ap.seek(g[3], true)
+			_mi = i
+		var u := pow(clampf((_mt - g[0]) / (g[1] - g[0]), 0.0, 1.0), float(g[5]))
+		if ap.current_animation != "": ap.speed_scale = clampf((lerpf(g[3], g[4], u) - ap.current_animation_position) / maxf(d, 0.004), -9.0, 9.0)
+		for c in _ex:
+			var v := Moves.ch(_mo, c, _mt)
+			_ex[c] = v if c == "spin" else lerpf(_ex[c], v, 1.0 - exp(-d * 60.0))
+		atk.arms.Right = Moves.arm(_mo, "r", _mt); atk.arms.Left = Moves.arm(_mo, "l", _mt)
+	atk.yaw = _ex.yaw; atk.lean = _ex.lean; atk.side = _ex.side; atk.low = _ex.low; atk.wide = _ex.wide
+	hum.position = Vector3(0, _ex.y, -_ex.z); hum.rotation = Vector3(deg_to_rad(-_ex.tip), deg_to_rad(_ex.spin), 0)
+
 func play(name: String, speed := 1.0, blend := 0.08) -> float:
+	_mo = {}
 	var c: String = CLIPS.get(name, name)
 	if not ap.has_animation(c):
 		return 0.0
@@ -147,17 +188,21 @@ func play(name: String, speed := 1.0, blend := 0.08) -> float:
 
 # クリップの a秒からb秒までを dur 秒かけて動かし、そこで止める(大技のため、構えと振りを別の速さにする)
 func span(c: String, a: float, b: float, dur: float, blend := 0.12) -> void:
-	clip = c; _loop = false
+	_mo = {}; clip = c; _loop = false
 	ap.play(c, blend, 1.0); ap.speed_scale = (b - a) / dur
 	ap.seek(a, true); _seg_end = b
 
 func _process(_d: float) -> void:
+	if atk and (not _mo.is_empty() or absf(_ex.yaw) + absf(_ex.lean) + absf(_ex.y) + absf(_ex.spin) + absf(_ex.z) + absf(_ex.side) + _ex.low + _ex.wide + atk.arms.Right[0] + atk.arms.Left[0] > 0.001): _motion_tick(_d)
 	if _seg_end > 0.0 and ap.current_animation_position >= _seg_end:
 		ap.pause()
 		_seg_end = -1.0
 
 func set_hitstop(on: bool) -> void:
-	ap.speed_scale = 0.02 if on else 1.0
+	if on and not _stop and _mo.is_empty(): _sp0 = ap.speed_scale
+	if on or _mo.is_empty(): ap.speed_scale = 0.02 if on else _sp0   # 止める前の速さへ戻す
+	_stop = on
+var _sp0 := 1.0
 
 # 仲間の霊の持ち物と目印（髪・帽子・武器）。半透明の光で描く
 static func ghost_mat(c: Color) -> StandardMaterial3D:

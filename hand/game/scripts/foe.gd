@@ -8,7 +8,7 @@ const KINDS := {
 	"mage": {"name": "詠唱する魔導師", "hp": 1800, "model": "body", "col": [Color(0.32, 0.2, 0.48), Color(0.22, 0.14, 0.34)], "atk": 44, "reach": 2.0, "speed": 2.0, "size": 1.0, "gimmicks": ["chant"], "keep": 7.0, "moves": ["lance", "nova"]},
 	"boar": {"name": "魂を喰う大狼", "hp": 2600, "model": "wolf", "scale": 1.7, "atk": 64, "reach": 2.8, "speed": 3.0, "size": 1.5, "gimmicks": ["curse"], "tint": Color(0.9, 0.6, 0.5)},
 	"treant": {"name": "再生する岩人形", "hp": 3000, "model": "golem", "scale": 0.8, "atk": 66, "reach": 2.8, "speed": 1.8, "size": 1.4, "gimmicks": ["regen"]},
-	"boss": {"name": "異界の守護獣", "hp": 12000, "model": "beast", "scale": 0.85, "atk": 85, "reach": 4.0, "speed": 2.8, "size": 2.6, "body_r": 3.1, "gimmicks": ["barrier", "chant", "curse", "regen"], "boss": true, "stops": 4, "far": ["charge", "leap"]},
+	"boss": {"name": "異界の守護獣", "hp": 12000, "model": "beast", "scale": 0.85, "atk": 85, "reach": 4.0, "speed": 2.8, "size": 2.6, "body_r": 3.1, "gimmicks": ["barrier", "chant", "curse", "regen"], "boss": true, "stops": 4, "far": ["charge", "leap"], "moves": ["claw", "stomp"], "rage": 0.5},
 	# 1章のボス。ノクス王の「黒い籠手」と同じ手を持つ、砦に残った影
 	"shadow": {"name": "砦の影", "hp": 12000, "model": "body", "scale": 1.9, "col": [Color(0.10, 0.09, 0.17), Color(0.06, 0.05, 0.11)], "atk": 85, "reach": 3.6, "speed": 2.8, "size": 1.9, "gimmicks": ["barrier", "chant"], "weapon": "sword", "boss": true, "moves": ["sweep", "cleave", "hand"], "rage": 0.5, "stops": 3, "far": ["dashcut", "leap"]},
 }
@@ -23,6 +23,11 @@ const MOVES := {
 	"charge": {"name": "突進", "kind": "band", "wind": 0.85, "range": 99.0, "w": 4.0, "len": 14.0, "atk": 1.1, "rec": 1.0, "dash": 12.0, "hit": 0.42},
 	"dashcut": {"name": "影走り", "kind": "band", "wind": 0.80, "range": 99.0, "w": 2.8, "len": 14.0, "atk": 1.05, "rec": 0.9, "dash": 12.0, "hit": 0.34},
 	"leap": {"name": "飛びかかり", "kind": "spot", "wind": 0.75, "range": 99.0, "r": 3.6, "atk": 1.15, "rec": 1.1, "hit": 0.55},
+	# 異界の守護獣。fang と howl は後半だけ
+	"claw": {"name": "大爪", "kind": "fan", "wind": 0.80, "range": 6.2, "r": 6.0, "ang": 1.10, "atk": 1.0, "rec": 0.8},
+	"stomp": {"name": "地ならし", "kind": "ring", "wind": 1.05, "range": 6.5, "r": 6.2, "atk": 1.1, "rec": 1.0},
+	"fang": {"name": "裂き走り", "kind": "band", "wind": 0.70, "range": 99.0, "w": 4.0, "len": 14.0, "atk": 1.0, "rec": 0.8, "dash": 12.0, "hit": 0.34},
+	"howl": {"name": "異界の咆哮", "kind": "ring", "wind": 1.25, "range": 99.0, "r": 7.6, "atk": 1.25, "rec": 1.2},
 	# 鎧の兵士
 	"swing": {"name": "なぎ斬り", "kind": "fan", "wind": 0.80, "range": 2.9, "r": 3.0, "ang": 1.15, "atk": 1.0, "rec": 0.9},
 	"rush": {"name": "踏み込み斬り", "kind": "band", "wind": 0.95, "range": 5.6, "w": 1.7, "len": 5.4, "atk": 1.1, "rec": 1.2, "dash": 2.6},
@@ -62,6 +67,8 @@ var weak_t := 0.0       # 止めた後、ダメージが増える秒
 var size := 1.0
 var rage := false       # 砦の影の後半戦
 var _combo := 0         # 後半: 続けて出す残りの技の数
+var _moves_n := 0       # ボス: 前に息をついてから出した技の数
+const TIRE := 4         # この数だけ攻めたら、息を切らして大きな隙を見せる
 var _dome: MeshInstance3D
 var _aura: MeshInstance3D
 var _circle: MeshInstance3D
@@ -285,6 +292,7 @@ func _play(a: String) -> void:
 	if body:
 		body.play({"idle": "idle", "walk": "run", "windup": "block", "attack": "sw_b" if d.has("weapon") else "cast", "hurt": "hurt", "down": "die", "cast": "cast_hold"}.get(a, "idle"))
 	elif cre:
+		if a == "hurt" and state == "tired": return   # 息切れの姿勢を崩さない(揺れと光で当たりを見せる)
 		var map := {"cast": "roar" if kind == "boss" else "idle", "down": "down" if kind in ["boss", "treant"] else "hurt"}
 		cre.play(map.get(a, a))
 
@@ -296,6 +304,10 @@ func _physics_process(delta: float) -> void:
 	st_t += delta
 	weak_t = maxf(0.0, weak_t - delta)
 	if label.text != "ダウン": label.position.y = _label_y
+	if cre and d.get("boss", false):   # 息切れの間は前脚を折って頭を下げ、肩で大きく息をする
+		var tk := 1.0 if state == "tired" else 0.0
+		cre.rotation.x = lerpf(cre.rotation.x, -0.15 * tk, minf(1.0, delta * 6.0))
+		cre.scale.y = lerpf(cre.scale.y, cre.scale.x * (1.0 - tk * (0.07 + 0.045 * sin(st_t * 8.4))), minf(1.0, delta * 8.0))
 	flash = maxf(0.0, flash - delta * 4.0)
 	label.pixel_size = 0.006 * clampf(battle.cam.global_position.distance_to(label.global_position) / 5.5, 0.25, 1.0)   # カメラの近くで文字が巨大にならないように
 	if body and body.mesh:
@@ -316,11 +328,16 @@ func _physics_process(delta: float) -> void:
 		_aura.scale = Vector3.ONE * (1.0 + 0.04 * sin(st_t * 6.0))
 	_dome.visible = barrier
 	_apart(delta)
-	if d.has("stops") and state not in ["stun", "chant", "curse_cast"]:   # 技を出している間も数える
+	if d.has("stops") and state not in ["stun", "chant", "curse_cast", "tired"]:   # 技を出している間も数える
 		pair_cd -= delta
 		var rd: float = global_position.distance_to(battle.ren.global_position) - body_r()
 		_far_t = _far_t + delta if rd > FAR else maxf(_far_t - delta, minf(_far_t, 0.0))
 	match state:
+		"tired":   # 攻め時: 肩で息をして動けない。受けるダメージも増える
+			weak_t = maxf(weak_t, 0.1)
+			if fmod(st_t, 0.75) < delta: Fx.dust(global_position + _fwd() * (body_r() + 0.5) + Vector3(0, 0.7 * minf(size, 1.6), 0), 0.45); if body: body.play("ual1/Crouch_Idle", 1.6, 0.2)
+			if st_t > (3.0 if rage else 2.6): state = "chase"; cd = 0.8; label.text = ""; _moves_n = 0
+		"idle", "chase" when _moves_n >= TIRE and d.has("stops") and need > 0 and _combo <= 0: _tire()
 		"idle", "chase" when need <= 0 and d.has("stops"): _go_down()   # 詠唱中に最後の球が割れていたら、詠唱が終わった所で倒れる
 		"idle", "chase":
 			for g in g_cd.keys():
@@ -460,9 +477,14 @@ func _pick_move(dist: float, to: Vector3) -> void:
 		if f != self and f.move != "": cd = 0.4; return
 	_begin_move(can.pick_random())
 
+func _tire() -> void:
+	state = "tired"; st_t = 0.0; _moves_n = 0; _play("tired")
+	label.text = "息切れ！"; label.modulate = Color(0.70, 0.92, 1.0)
+	Se.play("down", -9.0, 1.2); battle._log("[tired] %s at %.1f" % [kind, battle._t]); battle.chat.say("tired")
+
 func _begin_move(m: String) -> void:
-	move = m; _last_move = move
-	if rage and state != "strike": _combo = 1 if move in ["sweep", "cleave"] else 0
+	move = m; _last_move = move; _moves_n += 1
+	if rage and state != "strike": _combo = {"sweep": 1, "cleave": 1, "claw": 2, "fang": 1, "leap": 1}.get(move, 0)
 	for a in OS.get_cmdline_user_args():   # 確認用: --move=hand で同じ技だけを出す
 		if a.begins_with("--move="): move = a.split("=")[1]; _last_move = ""
 	var mv: Dictionary = MOVES[move]
@@ -488,7 +510,9 @@ func _begin_move(m: String) -> void:
 		"pounce":
 			_play("windup"); Se.play("roar", -12.0, 1.5)
 		"cleave", "rush", "quake": body.span("ual1/Sword_Attack", 0.0, 0.27, mv.wind * 0.6)
-		"charge": _play("windup"); Se.play("roar", -8.0, 1.0)
+		"charge", "fang": _play("windup"); Se.play("roar", -8.0, 1.0)
+		"claw", "stomp": _play("windup"); Se.play("roar", -11.0, 1.25)
+		"howl": _play("cast"); Se.play("hand_roar", -7.0, 1.2)
 		"dashcut": body.span("ual1/Sword_Attack", 0.0, 0.27, mv.wind * 0.6); Se.play("charge", -10.0, 1.2)
 		"leap":
 			if body: body.span("ual1/Sword_Attack", 0.0, 0.27, mv.wind * 0.6)
@@ -519,7 +543,10 @@ func _wind_move(to: Vector3, delta: float) -> void:
 			var hop := create_tween(); hop.tween_property(cre, "position:y", 0.75, _hd() * 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 			hop.tween_property(cre, "position:y", 0.0, _hd() * 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 			_dash(mv)
-		"charge": _play("attack"); _dash(mv)
+		"charge", "fang": _play("attack"); _dash(mv)
+		"claw", "howl": _play("attack")
+		"stomp":   # 前脚を持ち上げて踏みつける
+			_play("attack"); var up := create_tween(); up.tween_property(cre, "position:y", 1.1, _hd() * 0.6).set_ease(Tween.EASE_OUT); up.tween_property(cre, "position:y", 0.0, _hd() * 0.4).set_ease(Tween.EASE_IN)
 		"leap" when body == null: _play("attack"); _leap()
 		"cleave", "rush", "quake", "dashcut", "leap":
 			if move == "leap": _leap()
@@ -616,7 +643,17 @@ func _land_move() -> void:
 		"cleave":
 			Fx.slash(Transform3D(Basis(global_basis.orthonormalized().x, PI / 2) * Basis(f.cross(Vector3.UP), Vector3.UP, -f), global_position + Vector3(0, 1.4, 0)), c, 4.0, 2.4, PI / 2, 1.1, 0.26)
 			_shock(f, c)
-		"charge": Fx.ring(global_position + f * body_r(), Color(1.0, 0.75, 0.5), 5.0, 0.35); Fx.dust(global_position + f * body_r(), 1.5)
+		"claw":
+			for i in 3: Fx.slash(Transform3D(global_basis.orthonormalized(), global_position + Vector3(0, 0.7 + i * 0.55, 0)).rotated_local(Vector3.RIGHT, 0.12), Color(1.0, 0.30, 0.34), mv.r - i * 0.35, mv.ang * 2.0, 0.0, 0.75, 0.30)
+			for i in 4: Fx.dust(global_position + f.rotated(Vector3.UP, lerpf(-0.9, 0.9, i / 3.0)) * mv.r * 0.8, 0.5)
+		"stomp", "howl":
+			var hc := Color(1.0, 0.72, 0.42) if move == "stomp" else Color(1.0, 0.25, 0.36)
+			Fx.ring(global_position, hc, mv.r * 2.2, 0.45); Fx.ring(global_position, hc, mv.r * 1.3, 0.35); HitFeel.add_trauma(0.4)
+			for i in 10:
+				var a := TAU * i / 10.0; var q: Vector3 = global_position + Vector3(cos(a), 0, sin(a)) * float(mv.r) * (0.6 if i % 2 == 0 else 0.88)
+				if move == "howl": Fx.pillar(q, hc if i % 2 == 0 else c, 0.7, 3.0, 0.42)
+				elif i % 2 == 0: Fx.dust(q, 0.9)
+		"charge", "fang": Fx.ring(global_position + f * body_r(), Color(1.0, 0.75, 0.5), 5.0, 0.35); Fx.dust(global_position + f * body_r(), 1.5)
 		"dashcut":
 			Fx.slash(Transform3D(global_basis.orthonormalized(), global_position + Vector3(0, 1.3, 0) + f * 0.8).rotated_local(Vector3.RIGHT, 0.10), c, 4.2, 2.6, 0.0, 1.6, 0.30); Fx.dust(global_position + f, 1.0)
 		"leap": Fx.ring(_aim, Color(1.0, 0.45, 0.45), mv.r * 2.4, 0.45); Fx.dust(_aim, 1.6); HitFeel.add_trauma(0.35)
@@ -777,18 +814,21 @@ func _enrage() -> void:
 	if body and body.mesh: body.mesh.set_instance_shader_parameter("flash", 0.0)
 	clear_marks(); state = "chase"; st_t = 0.0; cd = 1.0; _combo = 0
 	pair_cd = maxf(pair_cd, 6.0)
-	d = d.duplicate(); d.speed = d.speed * 1.25; d.moves = ["sweep", "cleave", "hand", "quake"]
+	_moves_n = 0; regen_on = false
+	d = d.duplicate(); d.speed = d.speed * 1.25
+	if kind == "boss": d.moves = ["claw", "stomp", "howl"]; d.far = ["fang", "leap"]
+	else: d.moves = ["sweep", "cleave", "hand", "quake"]
 	battle.shadow_rage(self)
 
 func rage_glow() -> void:   # 体から立ちのぼる赤い火の粉と、足元の光
 	var p := CPUParticles3D.new(); p.amount = 44; p.lifetime = 1.5
 	var m := QuadMesh.new(); m.size = Vector2(0.09, 0.09); p.mesh = m
 	var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = Color(1.0, 0.24, 0.30); mt.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; p.material_override = mt
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; p.emission_box_extents = Vector3(0.8, 1.5, 0.6); p.position.y = 1.6
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; p.emission_box_extents = Vector3(0.8, 1.5, 0.6) if body else Vector3(1.6, 1.3, 2.0); p.position.y = 1.6
 	p.direction = Vector3.UP; p.spread = 14.0; p.gravity = Vector3.ZERO; p.initial_velocity_min = 0.8; p.initial_velocity_max = 2.4
 	var c := Curve.new(); c.add_point(Vector2(0, 0.1)); c.add_point(Vector2(0.25, 1.0)); c.add_point(Vector2(1, 0)); p.scale_amount_curve = c
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(p)
-	var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.20, 0.32); l.light_energy = 0.5; l.omni_range = 6.0; l.position = Vector3(0, 1.0, -1.4); add_child(l)
+	var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.20, 0.32); l.light_energy = 0.5; l.omni_range = 6.0; l.position = Vector3(0, 1.0, -1.4) if body else Vector3(0, 2.0, -3.2); add_child(l)
 
 func alive() -> bool:
 	return state != "dead" and is_instance_valid(self)

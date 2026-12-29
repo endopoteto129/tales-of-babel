@@ -116,7 +116,7 @@ func _physics_process(delta: float) -> void:
 			if foe and foe.alive(): _face(foe.global_position - global_position, delta * 10.0)
 			while _hits < d.clips.size() and st_t >= _hits * d.dur + d.hit:
 				_strike(); _hits += 1
-				if _hits < d.clips.size(): body.play(d.clips[_hits], 1.0)
+				if _hits < d.clips.size(): body.motion(Moves.BY_CLIP[d.clips[_hits]], d.dur)
 			if st_t > d.dur * d.clips.size() + 0.1: state = "move"; st_t = 0.0; cd = randf_range(d.cd[0], d.cd[1])
 		"hurt":
 			if st_t > 0.55: state = "move"; st_t = 0.0
@@ -151,7 +151,7 @@ func _move(delta: float) -> void:
 	var ok: bool = gap < d.reach + (4.0 if far else 0.8) and gap > (3.0 if far else -1.0)
 	if cd <= 0.0 and ok:
 		state = "attack"; st_t = 0.0; _hits = 0
-		body.play(d.clips[0], 1.0)
+		body.motion(Moves.BY_CLIP[d.clips[0]], d.dur)
 		if who == "lilica": Se.play("cast", -18.0, 1.2)
 		return
 	if v.length() > (1.6 if ok else 0.4):
