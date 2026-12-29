@@ -228,7 +228,9 @@ func _start_wave() -> void:
 	ren.hp = Ren.MAX_HP
 	if w.foes[0] == "shadow" and not _intro_done:   # やり直しの時は見せない
 		_intro_done = true
+		Bgm.play("", 0.0, 0.6)
 		await _shadow_intro(foes[0])
+	Bgm.play("boss" if w.foes[0] in ["shadow", "boss"] else "battle")
 	hud.wave_banner(wave + 1, _waves().size(), w.title, w.hint)
 	chat.wave_start()
 
@@ -280,6 +282,7 @@ func _waves() -> Array:
 func _next_wave() -> void:
 	wave += 1
 	if wave >= _waves().size():
+		Bgm.play("victory", -5.0, 0.3, true)
 		if story:
 			hud.big_word("1章 試作はここまで", "2章へ続く。Escでタイトルへ", Color(1, 0.85, 0.4))
 		else:
@@ -863,7 +866,7 @@ func _event_lilica() -> void:
 
 func _join_event(who: String, pose: String, face: String, pre: Array, post: Array, st: String, note: String) -> void:
 	print("[event] %s at %.1f" % [who, _t])
-	frozen = true
+	frozen = true; Bgm.play("ev_hope", -7.0)
 	ren.state = "move"; ren.velocity = Vector3.ZERO
 	ren._apply_style("fist", [])
 	hud.visible = false
