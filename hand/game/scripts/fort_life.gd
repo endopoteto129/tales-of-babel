@@ -47,7 +47,7 @@ func setup(poles: Array, fires: Array) -> FortLife:
 
 func _sparks(at: Vector3, ext: Vector3, n: int, up: float, life: float) -> void:   # ふわふわ昇る火の粉
 	var p := CPUParticles3D.new(); p.amount = n; p.lifetime = life; p.preprocess = life; p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; p.emission_box_extents = ext
-	var q := QuadMesh.new(); q.size = Vector2(0.055, 0.055); p.mesh = q; var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = Color(1.0, 0.62, 0.26); m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.disable_fog = true; p.material_override = m
+	var q := QuadMesh.new(); q.size = Vector2(0.055, 0.055); p.mesh = q; var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = Color(1.0, 0.62, 0.26); m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER; m.distance_fade_min_distance = 1.0; m.distance_fade_max_distance = 2.2; m.disable_fog = true; p.material_override = m
 	p.direction = Vector3(0.45, 1, 0.1); p.spread = 28.0; p.initial_velocity_min = up * 0.6; p.initial_velocity_max = up * 1.3; p.gravity = Vector3(0.10, 0.05, 0); p.angle_max = 360.0
 	var c := Curve.new(); c.add_point(Vector2(0, 0)); c.add_point(Vector2(0.15, 1)); c.add_point(Vector2(1, 0)); p.scale_amount_curve = c
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; p.position = at; add_child(p)

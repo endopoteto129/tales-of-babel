@@ -388,6 +388,11 @@ func _cheer() -> void:
 	var d := from - at; d.y = 0; d = d.normalized(); var side := d.cross(Vector3.UP)
 	var off := -side * 0.34 * _side * (1.0 if ren.mates.size() == 1 else 0.0)
 	var to := at + d * (3.3 if last else 2.0) + side * (0.0 if last else 0.32) + Vector3(0, 1.45, 0); var a0 := from - cam.global_basis.z * from.distance_to(at + Vector3(0, 1.3, 0)); var a1 := at + (side * -0.85 + Vector3(0, 1.18, 0) if last else off + Vector3(0, 1.26, 0))
+	ren.spirits_home()   # 同時攻撃で敵のそばにいた仲間も、レンの隣へ戻す
+	for g: Body in ren._spirits + _guards.values():   # 寄っていく途中に仲間が立っていたら、回りこまずに切り替える
+		var q := Geometry3D.get_closest_point_to_segment(g.global_position + Vector3(0, 1.3, 0), from, to)
+		if g.visible and q.distance_to(g.global_position + Vector3(0, 1.3, 0)) < 1.0:
+			from = to + d * 1.1 + Vector3(0, 0.12, 0); a0 = a1; break
 	create_tween().tween_method(func(k: float) -> void: if _wave_clear: ev_cam = [from.lerp(to, k) + d * -0.10 * k, a0.lerp(a1, k)], 0.0, 1.0, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 
 func _waves() -> Array:

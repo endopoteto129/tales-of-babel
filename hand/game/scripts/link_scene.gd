@@ -100,7 +100,7 @@ func two_shot() -> void:
 # 開いた魔導書を、読んでいる本人の肩の横から
 func book_shot() -> void:
 	var p := book.global_position if book.global_position.length() > 0.1 else PAL_AT + Vector3(0.03, 1.15, 0.40)
-	if not _grip.is_empty(): p = PAL_AT + Vector3(0.15, 1.16, 0.42); cut("book", p + Vector3(0.32, 0.54, 0.14), p, 32.0, Vector3(-0.03, -0.02, 0)); return
+	if not _grip.is_empty(): p = PAL_AT + Vector3(0.12, 1.12, 0.55); cut("book", p + Vector3(0.34, 0.54, 0.10), p, 32.0, Vector3(-0.03, -0.02, 0)); return
 	cut("book", p + Vector3(0.40, 0.46, -0.16), p + Vector3(-0.01, 0.02, 0.0), 38.0, Vector3(-0.03, -0.02, 0))
 
 func _book_to(o: Vector3, sec: float) -> void:   # 本を載せた左手を動かす(握手の時は脇へ下げる)
@@ -134,14 +134,15 @@ func on_line(who: String, text: String) -> void:
 	if book and _shot == 1: book_shot(); _turn_pages()
 	elif book and who == "ライガ": cut("raiga", Vector3(-1.05, 1.42, 2.55), Vector3(-0.50, 1.36, 4.4), 36.0, Vector3(0.03, 0, 0.04)); pal.act("surprise", me)
 	elif book and "戻ってくる" in text:
-		_book_to(Vector3(0.20, 1.12, 0.24), 0.01); book_shot(); create_tween().tween_property(book, "letters", 1.0, 2.2); _motes(book.global_position + Vector3(0, 0.05, 0), 14); Se.play("levelup", -14.0, 1.3)
+		_book_to(Vector3(0.17, 1.08, 0.38), 0.01); book_shot(); create_tween().tween_property(book, "letters", 1.0, 2.2); _motes(book.global_position + Vector3(0, 0.05, 0), 14); Se.play("levelup", -14.0, 1.3)
 	elif _speaker == null or _shot == 1: two_shot()
 	else: close(_speaker)
 	if _speaker == me: me.expr = "hurt" if kneel and _grip.is_empty() else "smile"
+	if _speaker == pal and book and pal_name in text: pal.act("smile", me); _book_to(Vector3(0.20, 1.02, 0.24), 0.01)   # 魔法を取り戻して、自信のある顔に
 	if _speaker == pal and kneel and _grip.is_empty(): pal.act("hurt", me, 0.0, -0.25, -0.35)
 	if _speaker:
 		_speaker.speaking = 1.0
-		_speak = 0.05 * text.length()
+		_speak = 0.05 * text.length() + 0.12 * text.count("…") + 0.2 * text.count("。")
 
 # 手から立ちのぼる金の粒
 func _motes(at: Vector3, n: int) -> void:
@@ -269,7 +270,7 @@ func merge(style: String, who: String) -> void:
 
 func after_line(who: String, text: String) -> void:
 	if who == "レン":
-		_speaker = me; me.speaking = 1.0; _speak = 0.05 * text.length(); me.expr = "smile" if "ありがとう" in text else "angry"
+		_speaker = me; me.speaking = 1.0; _speak = 0.05 * text.length() + 0.12 * text.count("…") + 0.2 * text.count("。"); me.expr = "smile" if "ありがとう" in text else "angry"
 
 func finish() -> void:
 	me.act_off()

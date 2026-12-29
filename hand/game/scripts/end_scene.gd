@@ -243,7 +243,7 @@ func run() -> void:
 	_wrist.material_override = battle._toon_mat(Color(1.0, 0.84, 0.74)); (_wrist.material_override.next_pass as StandardMaterial3D).grow_amount = 0.002
 	grab(ren, "Right", c + dirs[ren] * 0.065)
 	ren.hum.act("smile", lilica.hum, 0.0, 0.0, 0.06); raiga.hum.act("surprise", c); lilica.hum.act("surprise", c)
-	cut(c + Vector3(0.10, 0.30, -2.2), c + Vector3(0, 0.22, 0.3), 42.0, Vector3(0, 0, 0.10))
+	cut(c + Vector3(-0.34, 0.34, -2.2), c + Vector3(-0.03, 0.22, 0.3), 42.0, Vector3(0, 0, 0.10))
 	if not await wait(0.4): return
 	say("レン", "うん。……二人とも、一緒に来てくれる？")
 	if not await wait(2.2): return
