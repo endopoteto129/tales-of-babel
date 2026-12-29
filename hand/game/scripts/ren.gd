@@ -198,10 +198,11 @@ func spirits_home() -> void:
 func _spirit_at(i: int) -> Vector3:
 	if _spirits.size() > 2: return body.basis * Vector3([-0.85, 0.85, -1.65, 1.65][i], 0.10, [0.30, 0.30, 0.62, 0.62][i])
 	var side: float = -battle._side if _spirits.size() < 2 else (-1.0 if i == 0 else 1.0)
-	if _spirits.size() == 2 and (battle.lock or _solo):   # 狙う敵が画面の中心に来るので、仲間はその反対側に立つ
+	if _spirits.size() == 2 and state != "cheer" and (battle.lock or _solo):   # 狙う敵が画面の中心に来るので、仲間はその反対側に立つ
 		var second := i == 1 and not _solo
 		return body.basis * Vector3(-battle._side * (1.62 if second else 0.88), 0.14, 0.05 if second else 0.42)
 	return body.basis * Vector3(0.92 * side, 0.14, 0.42)
+var guarded := 0.0   # オートガードで仲間が庇っている間は、寄りそう霊を出さない
 var _solo := false   # ダブルの時に、片方だけが実体化している
 
 # 霊が、カメラとレン・カメラと狙う敵の間に立っているか
@@ -228,7 +229,7 @@ func _spirit_act(act: bool) -> void:
 		var clip: String = step.clip if us.size() < 2 or (st == "sword" and String(step.clip).begins_with("sw_")) else Styles.MATE_CLIP[st]
 		if _show.get(g, 0.0) <= 0.0: g.position = _spirit_at(i) * Vector3(0.35, 1, 0.35)   # レンの体から抜け出るように現れる
 		_show[g] = _step_dur + 0.10
-		g.visible = true
+		g.visible = guarded <= 0.0
 		g.play(clip, _clip_speed({"clip": clip, "dur": _step_dur}))
 var _show := {}   # 実体化している仲間 -> 残り秒
 
@@ -306,7 +307,8 @@ func _physics_process(delta: float) -> void:
 		# 技を出す間だけ実体になる。ふだんは姿を消し、レンのまわりの色の気配だけを残す
 		var on: bool = _show[g] > 0.0 or state == "cheer"
 		g.set_fade(move_toward(g.fade, (0.5 if state != "cheer" and _spirit_hides(g) else 1.0) if on else 0.0, delta * (12.0 if on else 6.0)))
-		g.visible = ovl_t <= 0.0 and g.fade > 0.01
+		g.visible = ovl_t <= 0.0 and guarded <= 0.0 and g.fade > 0.01
+	guarded = maxf(0.0, guarded - delta)
 	_aura_k = move_toward(_aura_k, 0.0 if state in ["cheer", "down", "mystic"] or mates.is_empty() else 1.0 if _link_t > 0.0 else 0.62, delta * 3.0)
 	if _aura: _aura.set_shader_parameter("power", _aura_k)
 	_link_t = maxf(0.0, _link_t - delta)

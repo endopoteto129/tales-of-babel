@@ -22,7 +22,14 @@ var _lag_seen := 0.0
 var ehp_name: Label
 var arte_box: Control
 var arte_lbl: Label
-var arte_line: ColorRect
+var arte_mark: Polygon2D
+var boss_box: Control
+var boss_name: Label
+var boss_bar: ColorRect
+var boss_lag: ColorRect
+var balls: StopBalls
+var _boss_of: Foe
+var _boss_wait := 0.0
 var _cut: Control
 var curse_lbl: Label
 var center_lbl: Label
@@ -64,22 +71,35 @@ func setup(b: Node) -> void:
 	ehp_bar = _bar(ehp, Vector2(14, 34), 288, 7, Color(0.88, 0.28, 0.36))
 	ehp_lag = ColorRect.new(); ehp_lag.color = Color(1.0, 0.90, 0.72); ehp_lag.size = Vector2(0, 7)   # 今減った分が白く残って、遅れて縮む
 	ehp_bar.get_parent().add_child(ehp_lag); ehp_bar.get_parent().move_child(ehp_lag, 0)
-	# 中央上：技名
+	# 中央上：ボスのHPと、ダウンまでに必要な看破の数
+	boss_box = Control.new(); boss_box.set_anchors_preset(Control.PRESET_CENTER_TOP); boss_box.position = Vector2(-270, 14); root.add_child(boss_box)
+	var bb := Polygon2D.new(); bb.polygon = PackedVector2Array([Vector2(-60, 0), Vector2(40, 0), Vector2(500, 0), Vector2(600, 0), Vector2(600, 50), Vector2(500, 50), Vector2(40, 50), Vector2(-60, 50)])
+	var bn := Color(NAVY, 0.72); var b0 := Color(NAVY, 0.0); bb.vertex_colors = PackedColorArray([b0, bn, bn, b0, b0, bn, bn, b0]); boss_box.add_child(bb)
+	boss_name = _label("", 20, Color.WHITE, true); boss_name.size = Vector2(540, 28); boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; boss_box.add_child(boss_name)
+	boss_bar = _bar(boss_box, Vector2(0, 33), 540, 9, Color(0.88, 0.28, 0.36))
+	boss_lag = ColorRect.new(); boss_lag.color = Color(1.0, 0.90, 0.72); boss_lag.size = Vector2(540, 9)
+	boss_bar.get_parent().add_child(boss_lag); boss_bar.get_parent().move_child(boss_lag, 0)
+	balls = StopBalls.new(); balls.position = Vector2(270, 60); boss_box.add_child(balls)
+	boss_box.visible = false
+	# 中央上：技名。両端が消える細い帯に、上下の線2本
 	arte_box = Control.new()
-	arte_box.set_anchors_preset(Control.PRESET_CENTER_TOP); arte_box.position = Vector2(-210, 22)
+	arte_box.set_anchors_preset(Control.PRESET_CENTER_TOP); arte_box.position = Vector2(-200, 118); arte_box.pivot_offset = Vector2(0, 14)
 	root.add_child(arte_box)
-	var ab := Polygon2D.new(); ab.polygon = PackedVector2Array([Vector2(18, 0), Vector2(420, 0), Vector2(402, 50), Vector2(0, 50)]); ab.color = Color(0.05, 0.07, 0.19, 0.85); arte_box.add_child(ab)
-	arte_line = ColorRect.new(); arte_line.color = GOLD; arte_line.position = Vector2(0, 48); arte_line.size = Vector2(402, 3); arte_box.add_child(arte_line)
-	arte_lbl = _label("", 30, Color.WHITE, true); arte_lbl.position = Vector2(0, 4); arte_lbl.size = Vector2(420, 44)
+	for q in [[0.0, 27.0, Color(0.05, 0.07, 0.19, 0.78), 60.0], [0.0, 1.5, Color(1.0, 0.97, 0.88, 0.95), 30.0], [25.5, 1.5, Color(1.0, 0.97, 0.88, 0.95), 30.0]]:
+		var ab := Polygon2D.new(); var y0: float = q[0]; var y1: float = q[0] + q[1]; var e: float = q[3]; var cc: Color = q[2]; var c0 := Color(cc, 0.0)
+		ab.polygon = PackedVector2Array([Vector2(0, y0), Vector2(e, y0), Vector2(400 - e, y0), Vector2(400, y0), Vector2(400, y1), Vector2(400 - e, y1), Vector2(e, y1), Vector2(0, y1)])
+		ab.vertex_colors = PackedColorArray([c0, cc, cc, c0, c0, cc, cc, c0]); arte_box.add_child(ab)
+	arte_lbl = _label("", 20, Color.WHITE, true); arte_lbl.position = Vector2(0, 0); arte_lbl.size = Vector2(400, 27); arte_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	arte_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; arte_box.add_child(arte_lbl)
+	arte_mark = Polygon2D.new(); arte_mark.polygon = PackedVector2Array([Vector2(0, -6), Vector2(6, 0), Vector2(0, 6), Vector2(-6, 0)]); arte_box.add_child(arte_mark)
 	arte_box.modulate.a = 0.0
 	# 中央の大きな文字
-	center_lbl = _label("", 46, Color.WHITE, true)
-	center_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP); center_lbl.position = Vector2(-600, 84); center_lbl.size = Vector2(1200, 80)
+	center_lbl = _label("", 40, Color.WHITE, true)
+	center_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP); center_lbl.position = Vector2(-600, 146); center_lbl.size = Vector2(1200, 80)
 	center_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(center_lbl)
 	sub_lbl = _label("", 22, GOLD)
-	sub_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP); sub_lbl.position = Vector2(-600, 148); sub_lbl.size = Vector2(1200, 40)
+	sub_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP); sub_lbl.position = Vector2(-600, 202); sub_lbl.size = Vector2(1200, 40)
 	sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(sub_lbl)
 	_make_tiles()
@@ -222,7 +242,8 @@ func tick(delta: float) -> void:
 				chips.add_child(_chip(Styles.JP[Styles.MATE[m].style], Styles.MATE[m].col))
 	# 敵
 	var tg: Node3D = battle.target_for(r)
-	ehp.visible = tg != null
+	ehp.visible = tg != null and not tg.d.get("boss", false)
+	_tick_boss()
 	reticle.visible = false
 	if tg:
 		var f := tg as Foe
@@ -235,7 +256,7 @@ func tick(delta: float) -> void:
 		if _lag_wait <= 0.0: ehp_lag.size.x = move_toward(ehp_lag.size.x, w, 220.0 * dt)
 		ehp_lag.size.x = maxf(ehp_lag.size.x, w)
 		if battle.lock == f:
-			var p: Vector2 = battle.cam.unproject_position(f.center() + Vector3(0, f.size * 1.3, 0))
+			var p: Vector2 = battle.cam.unproject_position(f.center() + Vector3(0, f.size * (0.3 if f.d.get("boss", false) else 1.3), 0))
 			reticle.visible = not battle.cam.is_position_behind(f.center())
 			reticle.position = p - Vector2(10, 20)
 	_arte_t -= delta
@@ -244,10 +265,27 @@ func tick(delta: float) -> void:
 	center_lbl.modulate.a = clampf(_center_t / 0.3, 0.0, 1.0)
 	sub_lbl.modulate.a = center_lbl.modulate.a
 
+func _tick_boss() -> void:
+	var b: Foe = null
+	for f: Foe in battle.alive_foes():
+		if f.d.get("boss", false): b = f
+	boss_box.visible = b != null
+	if b == null: _boss_of = null; return
+	var w := 540.0 * b.hp / b.max_hp
+	if _boss_of != b: _boss_of = b; boss_lag.size.x = w; boss_bar.size.x = w
+	boss_name.text = b.d.name + ("　バリア" if b.barrier else "")
+	if w < boss_bar.size.x - 0.5: _boss_wait = 0.45
+	boss_bar.size.x = w
+	var dt := get_process_delta_time(); _boss_wait -= dt
+	if _boss_wait <= 0.0: boss_lag.size.x = move_toward(boss_lag.size.x, w, 400.0 * dt)
+	boss_lag.size.x = maxf(boss_lag.size.x, w)
+	balls.put(b.need, b.d.get("stops", 0))
+
 func arte(n: String, col := Color.WHITE) -> void:
 	arte_lbl.text = n
 	arte_lbl.add_theme_color_override("font_color", col.lightened(0.45))
-	arte_line.color = GOLD if col == Color.WHITE else col
+	arte_mark.color = GOLD if col == Color.WHITE else col.lightened(0.2)
+	arte_mark.position = Vector2(200 - arte_lbl.get_theme_font("font").get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x * 0.5 - 17, 13.5)
 	_arte_t = 1.1
 	var tw := arte_box.create_tween()
 	arte_box.scale = Vector2(1.0, 0.3)
@@ -386,7 +424,7 @@ func quiet(on: bool) -> void:
 	_hid.clear()
 	if on:
 		_help_t = 0.0; help.modulate.a = 0.0
-		for c in [hp_bar.get_parent().get_parent(), ehp] + tiles.values().map(func(t): return t.root):
+		for c in [hp_bar.get_parent().get_parent(), ehp, boss_box] + tiles.values().map(func(t): return t.root):
 			if c is CanvasItem and c != root: c.modulate.a = 0.0; _hid.append(c)
 
 # 体験版の結果。右に3つだけ

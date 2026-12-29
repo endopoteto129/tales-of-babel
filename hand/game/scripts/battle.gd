@@ -7,7 +7,7 @@ const WAVES := [
 	{"foes": ["mage", "wolf", "wolf"], "title": "特殊詠唱", "hint": "紫の魔法陣は特殊詠唱。完成すると避けられない。魔法スタイル(→)の△で止めよう"},
 	{"foes": ["boar"], "title": "呪い", "hint": "緑の糸は魂を削る呪い。盾スタイル(↓)の△で断ち切れる。ギリギリで避けたら□で仲間と反撃"},
 	{"foes": ["treant", "wolf"], "title": "リジェネ", "hint": "青緑の光はリジェネ。銃スタイル(←)の△で止める。銃は撃つたびにHPが回復"},
-	{"foes": ["boss"], "title": "異界の守護獣", "hint": "十字キーで2人まで重ねられる。OVLが満タンならL3+R3、OVL中の△は全部まとめて看破", "ovl": 0.6},
+	{"foes": ["boss"], "title": "異界の守護獣", "hint": "HPバーの下の球の数だけ看破するとダウン。OVL(L3+R3)中の△は全部まとめて看破", "ovl": 0.6},
 ]
 # 1章の試作：素手の戦い → 「折れた剣と手」(ライガ加入) → 剣で押し返す
 const STORY_WAVES := [
@@ -16,7 +16,7 @@ const STORY_WAVES := [
 	{"foes": ["wolf", "wolf", "wolf"], "title": "森の群れ", "hint": "囲まれる前に動こう。ジャスト回避の後の□で、ライガと同時に反撃できる", "hp_k": 0.95, "atk_k": 0.6},
 	{"foes": ["mage", "wolf"], "title": "詠唱を止めろ", "hint": "紫の魔法陣は特殊詠唱。→でリリカの魔法を借り、△で止めよう", "hp_k": 0.85, "atk_k": 0.72},
 	{"foes": ["soldier", "mage"], "title": "剣と魔法を切り替えろ", "hint": "バリアは剣(↑)の△、詠唱は魔法(→)の△。相手に合わせて借りる力を替えよう", "hp_k": 0.85, "atk_k": 0.58},
-	{"foes": ["shadow"], "title": "砦の影", "hint": "1章のボス。剣と魔法を切り替えて崩そう", "hp_k": 0.42, "atk_k": 0.5},
+	{"foes": ["shadow"], "title": "砦の影", "hint": "HPバーの下の球の数だけ看破するとダウン。剣と魔法を切り替えて崩そう", "hp_k": 0.42, "atk_k": 0.5},
 ]
 var story := false
 signal to_forest(part: int)      # 1章: 村はずれの戦いの後(0)と、森の群れの後(1)に森を歩く
@@ -497,6 +497,7 @@ func _process(delta: float) -> void:
 		_shots.pop_front()
 		var img := get_viewport().get_texture().get_image()
 		img.save_jpg("/tmp/hand_shots/shot_%05.1f.jpg" % _t, 0.85)
+	if autoplay and lock == null and "--lock" in OS.get_cmdline_user_args(): _toggle_lock()
 	if _idle:
 		if ren.state == "move": _idle_t += delta
 		ren.bot_in = {"dodge": _idle_t > 1.5, "move": Vector2(1, 0) if _idle_t > 1.4 else Vector2.ZERO}
@@ -952,7 +953,8 @@ func auto_guard(r: Ren, who: String, from: Node3D) -> void:
 	g.rotation.y = atan2(-to.x, -to.z)
 	g.play("block")
 	g.set_fade(1.0)
-	for q: Body in r._spirits: if not q.top_level: q.visible = false   # 同じ姿が二人並ばないように、寄りそう霊は隠す
+	r.guarded = 0.72
+	for q: Body in r._spirits: if not q.top_level: q.visible = false; q.set_fade(0.0)   # 同じ姿が二人並ばないように、寄りそう霊は隠す
 	for n in get_tree().get_nodes_in_group("pillar"):   # 当たるはずだった光の柱は、庇う姿を隠すので消す
 		if n.global_position.distance_to(r.global_position + Vector3(0, n.global_position.y, 0)) < 4.0: n.queue_free()
 	GuardPlate.show(self, g.global_position + to * 0.62 + Vector3(0, 1.05, 0), to, m.col, 0.62)
@@ -966,8 +968,7 @@ func auto_guard(r: Ren, who: String, from: Node3D) -> void:
 	var tw := g.create_tween()
 	tw.tween_interval(0.7)
 	tw.tween_callback(func() -> void:
-		g.hide()
-		pass)
+		g.hide())
 
 # カットインの間、画面を止める。庇う姿が見えてから止めるため、ごく短く待つ
 func _hold(sec: float, shot := []) -> void:
@@ -1066,7 +1067,6 @@ func _bot(delta: float) -> void:
 	var tg := target_for(ren) as Foe
 	for f in alive_foes():
 		if f.state == "chant": tg = f; lock = f
-	if lock == null and "--lock" in OS.get_cmdline_user_args(): _toggle_lock()
 	if tg:
 		var to := tg.global_position - ren.global_position; to.y = 0
 		var need := ""
