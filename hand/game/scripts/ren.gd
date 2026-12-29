@@ -168,6 +168,17 @@ func _spirit_at(i: int) -> Vector3:
 	var side: float = -battle._side if _spirits.size() < 2 else (-1.0 if i == 0 else 1.0)
 	return body.basis * Vector3(0.92 * side, 0.14, 0.42)
 
+# 霊が、カメラとレン・カメラと狙う敵の間に立っているか
+func _spirit_hides(g: Body) -> bool:
+	var c: Vector3 = battle.cam.global_position; var p := g.global_position + Vector3(0, 1.0, 0)
+	var see := [global_position + Vector3(0, 1.0, 0)]
+	var tg := target() as Foe
+	if tg: see.append(tg.center())
+	for t: Vector3 in see:
+		var ray := t - c; var u := (p - c).dot(ray) / ray.length_squared()
+		if u > 0.0 and u < 0.92 and (c + ray * u).distance_to(p) < 0.55: return true
+	return false
+
 # レンと一緒に技を出す。前へ踏み込んで、すぐ戻る
 var _sp_t := 9.0
 func _spirit_act(clip: String, spd: float) -> void:
@@ -231,7 +242,7 @@ func _physics_process(delta: float) -> void:
 		g.position = g.position.lerp(at, minf(1.0, delta * 12.0))
 		g.rotation.y = lerp_angle(g.rotation.y, body.rotation.y, minf(1.0, delta * 14.0))
 		if _sp_t > 0.6 and g.clip != "ual1/Idle": g.play("idle", 1.0, 0.2)
-		g.set_fade(lerpf(g.fade, 1.0 if _sp_t < 0.6 or _link_t > 0.0 else 0.50, minf(1.0, delta * 8.0)))   # 技を出す時だけはっきり見せる
+		g.set_fade(lerpf(g.fade, 0.30 if _spirit_hides(g) else (1.0 if _sp_t < 0.6 or _link_t > 0.0 else 0.50), minf(1.0, delta * 8.0)))   # 技を出す時だけはっきり見せる
 	_link_t = maxf(0.0, _link_t - delta)
 
 func _ovl_pressed() -> bool:
