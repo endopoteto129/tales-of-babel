@@ -2,19 +2,19 @@
 extends Node3D
 
 const WAVES := [
-	{"foes": ["wolf", "wolf"], "title": "素手と、借りる力", "hint": "素手は弱いパンチだけ。R1を押しながら十字キーで仲間の力を借りよう"},
-	{"foes": ["soldier", "wolf"], "title": "バリア", "hint": "バリアには攻撃が通らない。剣スタイル(R1+↑)の△で壊せる"},
-	{"foes": ["mage", "wolf", "wolf"], "title": "特殊詠唱", "hint": "紫の魔法陣は特殊詠唱。魔法スタイル(R1+→)の△で止められる"},
-	{"foes": ["boar"], "title": "突進", "hint": "赤い帯は突進の予告。盾スタイル(R1+↓)の△で受け止める。ギリギリの回避でもOVLがたまる"},
-	{"foes": ["treant", "wolf"], "title": "リジェネ", "hint": "緑の光はリジェネ。銃スタイル(R1+←)の△で止める。銃は撃つたびにHPが回復"},
-	{"foes": ["boss"], "title": "異界の守護獣", "hint": "R1を押したまま十字キーを2つ押して離すとダブルスタイル。OVLが満タンならL3+R3", "ovl": 0.6},
+	{"foes": ["wolf", "wolf"], "title": "素手と、借りる力", "hint": "素手は弱いパンチだけ。十字キーを押すと、すぐ仲間の力に切り替わる"},
+	{"foes": ["soldier", "wolf"], "title": "バリア", "hint": "赤いバリアには攻撃が通らない。剣スタイル(↑)の△で壊せる"},
+	{"foes": ["mage", "wolf", "wolf"], "title": "特殊詠唱", "hint": "紫の魔法陣は特殊詠唱。完成すると避けられない。魔法スタイル(→)の△で止めよう"},
+	{"foes": ["boar"], "title": "呪い", "hint": "緑の糸は魂を削る呪い。盾スタイル(↓)の△で断ち切れる。ギリギリで避けたら□で仲間と反撃"},
+	{"foes": ["treant", "wolf"], "title": "リジェネ", "hint": "青緑の光はリジェネ。銃スタイル(←)の△で止める。銃は撃つたびにHPが回復"},
+	{"foes": ["boss"], "title": "異界の守護獣", "hint": "十字キーで2人まで重ねられる。OVLが満タンならL3+R3、OVL中の△は全部まとめて看破", "ovl": 0.6},
 ]
 # 1章の試作：素手の戦い → 「折れた剣と手」(ライガ加入) → 剣で押し返す
 const STORY_WAVES := [
 	{"foes": ["wolf"], "title": "裂け目から来たもの", "hint": "今のレンは素手。□で殴り、×で避けよう", "hp_k": 0.14, "atk_k": 0.6},
-	{"foes": ["soldier", "wolf"], "title": "剣で押し返す", "hint": "R1+↑でライガの剣を借りる。剣の△でバリアを壊せ", "atk_k": 0.8},
-	{"foes": ["mage", "wolf"], "title": "詠唱を止めろ", "hint": "紫の魔法陣は特殊詠唱。R1+→でリリカの魔法を借り、△で止めよう"},
-	{"foes": ["soldier", "mage"], "title": "剣と魔法を切り替えろ", "hint": "バリアは剣(R1+↑)の△、詠唱は魔法(R1+→)の△。相手に合わせて借りる力を替えよう"},
+	{"foes": ["soldier", "wolf"], "title": "剣で押し返す", "hint": "↑でライガの剣を借りる。剣の△でバリアを壊せ", "atk_k": 0.68},
+	{"foes": ["mage", "wolf"], "title": "詠唱を止めろ", "hint": "紫の魔法陣は特殊詠唱。→でリリカの魔法を借り、△で止めよう"},
+	{"foes": ["soldier", "mage"], "title": "剣と魔法を切り替えろ", "hint": "バリアは剣(↑)の△、詠唱は魔法(→)の△。相手に合わせて借りる力を替えよう"},
 	{"foes": ["boss"], "title": "砦の影", "hint": "1章のボス。剣と魔法を切り替えて崩そう", "hp_k": 0.42, "atk_k": 0.5, "name": "砦の影", "gimmicks": ["barrier", "chant"]},
 ]
 var story := false
@@ -23,6 +23,7 @@ var ev_cam: Array = []          # イベント中のカメラ [位置, 注視点
 var talk: TalkBox
 var ren: Ren
 var hud: Hud
+var chat: ShortChat
 var cam: Camera3D
 var cam_yaw := 0.0
 var cam_pitch := -0.24
@@ -42,6 +43,10 @@ var _mouse_drag := false
 var _shots: Array = []
 var _t := 0.0
 var _shot_mode := false
+var _snap := {}          # --snap：出来事ごとに最初の2回だけ写真を撮る(確認用)
+var _snap_on := false
+var _snapping := 0
+var _nostop := false     # --nostop：ボットが看破しない(確認用)
 
 func _ready() -> void:
 	Fx.root = self
@@ -57,12 +62,16 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.setup(self)
+	chat = ShortChat.new().setup(self)
+	add_child(chat)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--wave="): wave = int(a.split("=")[1]) - 1
 		if a == "--story": story = true
 		if a.begins_with("--pitch="): cam_pitch = float(a.split("=")[1])
 		if a == "--autoplay": autoplay = true
 		if a == "--guard": force_guard = true
+		if a == "--snap": _snap_on = true
+		if a == "--nostop": _nostop = true
 		if a.begins_with("--shots="): _shots = Array(a.split("=")[1].split(",")).map(func(s): return float(s)); _shot_mode = true
 		if a.begins_with("--quit="):
 			get_tree().create_timer(float(a.split("=")[1]), true, false, false).timeout.connect(get_tree().quit)
@@ -96,7 +105,6 @@ static func _inputs() -> void:
 	add.call("attack", [KEY_J], [JOY_BUTTON_X], [MOUSE_BUTTON_LEFT])
 	add.call("action", [KEY_I], [JOY_BUTTON_Y])
 	add.call("dodge", [KEY_K, KEY_SPACE], [JOY_BUTTON_A])
-	add.call("r1", [KEY_Q, KEY_SHIFT], [JOY_BUTTON_RIGHT_SHOULDER])
 	add.call("dpad_up", [KEY_1], [JOY_BUTTON_DPAD_UP])
 	add.call("dpad_right", [KEY_2], [JOY_BUTTON_DPAD_RIGHT])
 	add.call("dpad_down", [KEY_3], [JOY_BUTTON_DPAD_DOWN])
@@ -233,7 +241,7 @@ func _start_wave() -> void:
 		add_child(f)
 		f.setup(self, w.foes[i])
 		if w.has("hp_k"): f.max_hp *= w.hp_k; f.hp = f.max_hp
-		if w.has("atk_k"): f.d = f.d.duplicate(); f.d.atk = f.d.atk * w.atk_k
+		if w.has("atk_k"): f.d = f.d.duplicate(); f.d.atk = f.d.atk * w.atk_k; f.power = w.atk_k
 		if w.has("name"): f.d = f.d.duplicate(); f.d.name = w.name
 		if w.has("gimmicks"):   # 1章のボスは剣と魔法で崩せる仕掛けだけ
 			f.d = f.d.duplicate(); f.d.gimmicks = w.gimmicks
@@ -247,6 +255,7 @@ func _start_wave() -> void:
 	if w.has("ovl"): ren.ovl = maxf(ren.ovl, w.ovl)
 	ren.hp = Ren.MAX_HP
 	hud.wave_banner(wave + 1, _waves().size(), w.title, w.hint)
+	chat.wave_start()
 
 func on_foe_dead(f: Foe) -> void:
 	if lock == f: lock = null
@@ -262,6 +271,7 @@ func on_foe_dead(f: Foe) -> void:
 		else:
 			get_tree().create_timer(2.2).timeout.connect(_next_wave)
 		hud.notify("WAVE CLEAR", Color(1, 0.85, 0.4))
+		chat.say("clear")
 
 func _waves() -> Array:
 	return STORY_WAVES if story else WAVES
@@ -314,8 +324,9 @@ func _unhandled_input(e: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	# 確認用の撮影：撮る直前だけ描く（--fixed-fps と一緒に使う。GPUパーティクルを足したら外すこと）
-	if _shot_mode:
-		RenderingServer.render_loop_enabled = not _shots.is_empty() and _shots[0] - _t < 0.25
+	if _shot_mode or _snap_on:
+		# 写真を撮る直前だけ描く(--fixed-fps での確認専用)
+		RenderingServer.render_loop_enabled = _snapping > 0 or (not _shots.is_empty() and _shots[0] - _t < 0.25)
 	if not _shots.is_empty() and _t >= _shots[0]:
 		_shots.pop_front()
 		var img := get_viewport().get_texture().get_image()
@@ -367,6 +378,8 @@ func _process(delta: float) -> void:
 	cam.rotate_object_local(Vector3.FORWARD, HitFeel.roll)
 	RenderingServer.global_shader_parameter_set("hero_pos", ren.global_position)
 	hud.tick(delta)
+	chat.tick(delta)
+	_tick_curse_view()
 
 func _toggle_lock() -> void:
 	if lock:
@@ -389,6 +402,10 @@ func player_hit(r: Ren, s: Dictionary, idx: int, act: bool) -> void:
 	var col: Color = s.get("col", Color(1, 0.92, 0.7))
 	if s.get("ovl", false): col = Color(1.0, 0.85, 0.35)
 	var big: bool = s.get("big", false) or act
+	if act and idx == 0:
+		# OVLの△は場の全員を同時に看破。盾の△は、呪いをどこからでも断ち切る
+		if s.stops.size() > 2: _stop(r, alive_foes(), s.stops)
+		elif "curse" in s.stops: _stop(r, alive_foes(), ["curse"])
 	match s.kind:
 		"melee":
 			var xf := Transform3D(r.body.global_basis, origin + fwd * 0.6)
@@ -429,6 +446,10 @@ func _projectile(r: Ren, s: Dictionary, act: bool, from: Vector3, col: Color, bi
 			var sp := SphereMesh.new(); sp.radius = 0.32 * (1.6 if big else 1.0); sp.height = sp.radius * 2
 			p.mesh = sp
 			spd = 17.0
+		"disc":
+			var dc := CylinderMesh.new(); dc.top_radius = 0.55; dc.bottom_radius = 0.55; dc.height = 0.09
+			p.mesh = dc
+			spd = 24.0
 		_:
 			var cy := CylinderMesh.new(); cy.top_radius = 0.06; cy.bottom_radius = 0.06; cy.height = 1.1
 			p.mesh = cy
@@ -465,6 +486,7 @@ func _projectile(r: Ren, s: Dictionary, act: bool, from: Vector3, col: Color, bi
 var _moving: Array = []
 func _physics_process(delta: float) -> void:
 	if frozen: return
+	_tick_curse(delta)
 	for i in range(_moving.size() - 1, -1, -1):
 		var e: Array = _moving[i]
 		if not is_instance_valid(e[0]) or not e[1].call(delta):
@@ -473,35 +495,30 @@ func _physics_process(delta: float) -> void:
 
 # スタイルアクションは当たった場所の周り（半径5m）の敵すべてに効く
 func _act_area(r: Ren, s: Dictionary, at: Vector3) -> void:
-	var stops := Styles.stops(r.style)
+	_stop(r, alive_foes().filter(func(f): return f.global_position.distance_to(at) < 5.0 + f.size), s.stops)
+
+const STOP_WORD := {"barrier": "バリアブレイク！", "chant": "詠唱を止めた！", "curse": "呪いを断ち切った！", "regen": "再生を止めた！"}
+func _stop(r: Ren, list: Array, stops: Array) -> void:
 	var names := []
-	for f in alive_foes():
-		if f.global_position.distance_to(at) < 5.0 + f.size:
-			for n in f.try_stop(stops):
-				if not n in names: names.append(n)
-	if names.size() > 0:
-		print("[stop] %s by %s at %.1f" % [names, r.style, _t])
-		var txt := "＋".join(names.map(func(n): return Foe.GNAME[n]))
-		hud.big_word(("まとめて止めた！" if names.size() > 1 else {"barrier": "バリアブレイク！", "chant": "詠唱を止めた！", "charge": "突進を止めた！", "regen": "再生を止めた！"}[names[0]]), txt)
-		HitFeel.hit("crit", [r.body])
-		r.add_ovl(0.12 * names.size())
+	for f in list:
+		for n in f.try_stop(stops):
+			if not n in names: names.append(n)
+	if names.is_empty(): return
+	_log("[stop] %s by %s at %.1f" % [names, "OVL" if r.ovl_t > 0.0 else r.style, _t])
+	var many := names.size() > 1
+	hud.big_word("まとめて止めた！" if many else STOP_WORD[names[0]], "＋".join(names.map(func(n): return Foe.GNAME[n])) if many else "", Color(1, 0.85, 0.4) if many else Foe.GCOL[names[0]].lightened(0.3))
+	HitFeel.hit("crit", [r.body])
+	r.add_ovl(0.12 * names.size())
+	chat.say("stop_" + names[0])
 
 func _deal(r: Ren, f: Foe, s: Dictionary, act: bool, dir: Vector3) -> void:
 	var p := Styles.passive(r.style)
 	var v: float = s.dmg * (p.mag if s.get("mag", false) else p.phys) * randf_range(0.92, 1.08)
-	if act and r.state == "act":
-		# ろく当たり判定がないアクション（盾受けなど）もここで止める
-		var stops := Styles.stops(r.style)
-		var names: Array = f.try_stop(stops)
-		if names.size() > 0:
-			print("[stop2] %s by %s at %.1f" % [names, r.style, _t])
-			hud.big_word("まとめて止めた！" if names.size() > 1 else {"barrier": "バリアブレイク！", "chant": "詠唱を止めた！", "charge": "突進を止めた！", "regen": "再生を止めた！"}[names[0]], "＋".join(names.map(func(n): return Foe.GNAME[n])))
-			HitFeel.hit("crit", [r.body])
-			r.add_ovl(0.12 * names.size())
+	if act: _stop(r, [f], s.stops)
 	var got := f.hurt(v, dir, s.get("push", 0.0))
 	if got < 0.0:
-		Fx.number(f.center(), "はじかれた", Color(0.6, 0.9, 1.0), 56)
-		Fx.sparks(f.center(), Color(0.6, 0.9, 1.0), 6)
+		Fx.number(f.center(), "はじかれた", Foe.GCOL.barrier.lightened(0.3), 56)
+		Fx.sparks(f.center(), Foe.GCOL.barrier, 6)
 		return
 	Fx.number(f.center(), str(int(got)), Color(1, 0.86, 0.45) if got > 60 else Color(1, 0.97, 0.9), 72 if got > 60 else 60)
 	Fx.sparks(f.center(), s.get("col", Color(1, 0.9, 0.6)), 8)
@@ -516,8 +533,11 @@ func _deal(r: Ren, f: Foe, s: Dictionary, act: bool, dir: Vector3) -> void:
 # ---------- 敵の攻撃
 func telegraph(f: Foe, _t2: float) -> void:
 	f.label.text = "！"
-	f.label.modulate = Color(1, 0.3, 0.35)
-	get_tree().create_timer(0.7).timeout.connect(func(): if is_instance_valid(f) and f.label.text == "！": f.label.text = "")
+	f.label.modulate = Color(1, 0.86, 0.3)
+	var fid := f.get_instance_id()
+	get_tree().create_timer(0.7).timeout.connect(func() -> void:
+		var g := instance_from_id(fid) as Foe
+		if g and g.label.text == "！": g.label.text = "")
 
 func check_just(r: Ren) -> void:
 	for f in alive_foes():
@@ -525,11 +545,10 @@ func check_just(r: Ren) -> void:
 		var just := false
 		if f.state == "windup" and dist < f.d.reach + 2.4 and 0.86 - f.st_t < r.just_t + 0.08: just = true
 		if f.state == "strike" and dist < f.d.reach + 2.4 and f.st_t < 0.16: just = true
-		if f.state == "charge" and dist < f.size + 3.0: just = true
-		if f.state == "charge_wind" and f.st_t > 1.1 - r.just_t - 0.05 and dist < 8.0: just = true
 		if just:
 			r.on_just()
-			hud.big_word("ジャスト！", "OVLゲージ＋")
+			hud.big_word("ジャスト！", "□で仲間と反撃" if r.mates.size() > 0 else "□で反撃")
+			chat.say("just")
 			HitFeel.hit("perfect", [r.body])
 			return
 
@@ -543,21 +562,118 @@ func on_player_damaged(r: Ren, dmg: float) -> void:
 	Fx.number(r.global_position + Vector3(0, 1.8, 0), str(int(dmg)), Color(1, 0.45, 0.45), 54)
 	HitFeel.hit("heavy", [r.body])
 
+# 特殊詠唱の完成：場の全体に降る。回避もオートガードもできない
+const CHANT_DMG := 270.0
 func chant_blast(f: Foe) -> void:
-	Fx.pillar(f.global_position, Foe.GCOL.chant, 7.0, 7.0, 0.8)
-	Fx.ring(f.global_position, Foe.GCOL.chant, 14.0, 0.5)
-	if ren.global_position.distance_to(f.global_position) < 7.5:
-		ren.take_hit(110.0, f, true)
+	_log("[blast] at %.1f" % _t)
+	for i in 9:
+		var a := TAU * i / 8.0
+		var at := Vector3.ZERO if i == 8 else Vector3(cos(a), 0, sin(a)) * 9.0
+		Fx.pillar(at, Foe.GCOL.chant, 3.0, 12.0, 0.8)
+	Fx.ring(Vector3.ZERO, Foe.GCOL.chant, 34.0, 0.6)
+	Fx.flash_in(0.4, Color(0.85, 0.7, 1.0))
+	ren.take_hit(CHANT_DMG * f.power, f, true, true)
 	hud.notify("特殊詠唱が完成した！", Foe.GCOL.chant)
+	chat.say("blast")
 
 func notify_gimmick(f: Foe, g: String) -> void:
-	var tip: String = {"barrier": "剣の△で壊せる", "chant": "魔法の△で止められる", "charge": "盾の△で受け止められる", "regen": "銃の△で止められる"}[g]
+	var tip: String = {"barrier": "剣の△で壊せる", "chant": "魔法の△で止められる", "curse": "盾の△で断ち切れる", "regen": "銃の△で止められる"}[g]
 	hud.gimmick(Foe.GNAME[g], tip, Foe.GCOL[g])
+	chat.say(g)
+
+# 十字キーの札に出す、いま看破できるもの。なければ空
+func gimmick_now(g: String) -> String:
+	for f in alive_foes():
+		match g:
+			"barrier": if f.barrier: return "バリア"
+			"chant": if f.state == "chant": return "詠唱 %d%%" % int(f.st_t / Foe.CHANT_TIME * 100)
+			"curse": if f.curse_on or f.state == "curse_cast": return "呪い"
+			"regen": if f.regen_on: return "リジェネ"
+	return ""
+
+# ---------- 呪い：解くまで魂(HP)を削られ続ける。倒れはしない(残り1で止まる)
+const CURSE_DPS := 11.0
+var _curse_tick := 0.0
+var _tether: MeshInstance3D
+func curser() -> Foe:
+	for f in alive_foes():
+		if f.curse_on: return f
+	return null
+
+func cursed() -> bool:
+	return curser() != null
+
+func curse_begin(_f: Foe) -> void:
+	_log("[curse] at %.1f" % _t)
+	_curse_tick = 0.0
+	Fx.burst(ren.global_position + Vector3(0, 1.1, 0), Foe.GCOL.curse, 1.6)
+
+func _tick_curse(delta: float) -> void:
+	if not cursed() or ren.state in ["down", "mystic"]: return
+	ren.hp = maxf(1.0, ren.hp - CURSE_DPS * delta)
+	_curse_tick += delta
+	if _curse_tick >= 1.0:
+		_curse_tick -= 1.0
+		Fx.number(ren.global_position + Vector3(0, 1.9, 0), str(int(CURSE_DPS)), Foe.GCOL.curse, 40)
+		Fx.rise_sparks(ren.global_position, Foe.GCOL.curse, 5)
+
+# 敵とレンをつなぐ呪いの糸
+func _tick_curse_view() -> void:
+	var f := curser()
+	if _tether == null:
+		_tether = MeshInstance3D.new()
+		var cm := CylinderMesh.new(); cm.top_radius = 0.035; cm.bottom_radius = 0.035; cm.height = 1.0
+		_tether.mesh = cm
+		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color(Foe.GCOL.curse, 0.8)
+		_tether.material_override = m
+		_tether.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_tether)
+	_tether.visible = f != null
+	if f:
+		var a := ren.global_position + Vector3(0, 1.15, 0)
+		var v := f.center() - a
+		if v.length() < 0.1: return
+		var b := Basis(Quaternion(Vector3.UP, v.normalized()))
+		b.y *= v.length()
+		_tether.global_transform = Transform3D(b, a + v * 0.5)
+
+# ---------- ジャスト回避の後：リンク中の仲間が敵を囲んで同時に攻撃する
+func link_attack(r: Ren, tg: Foe) -> void:
+	_log("[link] %s at %.1f" % [r.mates, _t])
+	var tid := tg.get_instance_id()
+	var base := r.global_position - tg.global_position; base.y = 0
+	base = base.normalized() if base.length() > 0.1 else Vector3.BACK
+	for i in r.mates.size():
+		var who: String = r.mates[i]
+		var j: Dictionary = Styles.JUST_MATE[who]
+		var col: Color = Styles.MATE[who].col.lightened(0.25)
+		var g: Body = r._spirits[i]
+		var from := g.global_position
+		var dir := base.rotated(Vector3.UP, [1.5, -1.5, 2.6, -2.6][i])
+		g.top_level = true
+		g.visible = true
+		g.global_position = from
+		g.rotation = Vector3(0, atan2(dir.x, dir.z), 0)
+		g.play(j.clip, 1.3)
+		var tw := create_tween()
+		tw.tween_property(g, "global_position", tg.global_position + dir * (tg.size + (3.0 if j.far else 1.0)), 0.12)
+		tw.tween_interval(0.1 + 0.05 * i)
+		tw.tween_callback(func() -> void:
+			var f := instance_from_id(tid) as Foe
+			if f == null or not f.alive(): return
+			if j.far: Fx.streak(f.center(), col, -dir)
+			Fx.burst(f.center(), col, 1.4)
+			var s := {"dmg": j.dmg, "col": col, "big": true, "mag": j.get("mag", false)}
+			if j.has("heal"): s.heal = j.heal
+			_deal(r, f, s, false, -dir))
+	get_tree().create_timer(0.8, false).timeout.connect(r.spirits_home)
 
 func auto_guard(r: Ren, who: String, from: Node3D) -> void:
-	print("[guard] %s at %.1f" % [who, _t])
+	_log("[guard] %s at %.1f" % [who, _t])
 	var m: Dictionary = Styles.MATE[who]
 	hud.cutin([[who, m.guard]], 0.8)
+	_hold(0.8)
 	var g := Body.new().setup(m.col, m.col, true)
 	add_child(g)
 	g.ghost_dress(who, m.col)
@@ -568,25 +684,54 @@ func auto_guard(r: Ren, who: String, from: Node3D) -> void:
 	g.play("block")
 	Fx.burst(g.global_position + Vector3(0, 1.2, 0), m.col, 1.6)
 	Fx.number(r.global_position + Vector3(0, 2.2, 0), "GUARD 0", Color(1, 0.75, 0.8), 64)
-	hud.arte("オートガード", true)
+	hud.arte("オートガード", m.col)
 	HitFeel.hit("parry", [r.body])
 	var tw := g.create_tween()
 	tw.tween_interval(0.7)
 	tw.tween_callback(g.queue_free)
 
+# カットインの間、画面を止める。庇う姿が見えてから止めるため、ごく短く待つ
+func _hold(sec: float) -> void:
+	await get_tree().create_timer(0.08, true, false, true).timeout
+	get_tree().paused = true
+	# 止まっている間に押したボタンは覚えておき、動き出したらすぐ効かせる
+	var tm := get_tree().create_timer(sec, true, false, true)
+	while tm.time_left > 0.0:
+		await get_tree().process_frame
+		for a in ["dpad_up", "dpad_right", "dpad_down", "dpad_left", "attack", "action", "dodge"]:
+			if Input.is_action_just_pressed(a): ren.buf[a] = 0.3
+	get_tree().paused = false
+
+func _log(m: String) -> void:
+	print(m)
+	if not _snap_on: return
+	var tag := m.get_slice("]", 0).trim_prefix("[")
+	if tag == "stop": tag += "_" + m.get_slice('"', 1) + ("_ovl" if "by OVL" in m else "")
+	_snap[tag] = _snap.get(tag, 0) + 1
+	if _snap[tag] > 2: return
+	var n: int = _snap[tag]
+	_snapping += 1
+	RenderingServer.render_loop_enabled = true
+	for d in [[0.15, 0.15], [0.45, 0.3], [0.9, 0.45]]:
+		await get_tree().create_timer(d[1], true, false, true).timeout
+		get_viewport().get_texture().get_image().save_jpg("/tmp/hand_shots/%s%d_%.2f.jpg" % [tag, n, d[0]], 0.85)
+	_snapping -= 1
+
 # ---------- スタイル・OVL・秘奥義の演出
-func on_style(_k: String, ms: Array) -> void:
-	hud.cutin(ms.map(func(m): return [m, Styles.MATE[m].line]), 0.9)
+func on_style(m: String) -> void:
+	_log("[style] %s at %.1f" % [ren.mates, _t])
+	hud.cutin([[m, Styles.MATE[m].line]], 0.55, true)
 	Fx.burst(ren.global_position + Vector3(0, 1.1, 0), Color(0.95, 0.8, 0.4), 1.5)
 	HitFeel.slow_mo(0.35, 0.25)
 
 func on_ovl() -> void:
-	print("[ovl] at %.1f" % _t)
+	_log("[ovl] at %.1f" % _t)
 	hud.cutin(["raiga", "lilica", "bram", "sierra"].map(func(m): return [m, ""]), 1.2)
 	Fx.ring(ren.global_position, Color(1, 0.85, 0.4), 10.0, 0.5)
 	Fx.pillar(ren.global_position, Color(1, 0.85, 0.4), 1.5, 6.0, 0.7)
 	HitFeel.hit("crit", [ren.body])
 	hud.ovl_start()
+	chat.say("ovl")
 
 const MYSTIC := {
 	"lilica": {"name": "インディグネイション", "chant": ["天光満る所に我等あり", "黄泉の門開く所に汝あり", "出でよ、神の雷！"], "col": Color(0.85, 0.65, 1.0), "line": ["いくわよ、レン！", "ああ、一緒に！"]},
@@ -633,34 +778,39 @@ func start_mystic(r: Ren) -> void:
 
 # ---------- 自動で遊ぶ（確認用）
 var _bot_t := 0.0
-var _bot_r1 := 0
 func _bot(delta: float) -> void:
 	_bot_t -= delta
 	var b := {}
 	var tg := target_for(ren) as Foe
+	for f in alive_foes():
+		if f.state == "chant": tg = f; lock = f
 	if tg:
 		var to := tg.global_position - ren.global_position; to.y = 0
-		var want := "sword+magic"
-		if tg.barrier: want = "sword"
-		elif tg.state == "chant": want = "magic"
-		elif tg.state in ["charge_wind", "charge"]: want = "shield"
-		elif tg.regen_on and "regen" in tg.d.gimmicks: want = "gun"
-		if want != ren.style and ren.ovl_t <= 0.0 and _bot_r1 == 0 and _bot_t <= 0.0:
-			_bot_r1 = 1; _bot_t = 0.5
-			ren._pick.clear()
-			for s in want.split("+"):
-				if Styles.mate_of(s) in unlocked: ren._pick.append(Styles.mate_of(s))
-			if not ren.double_ok and ren._pick.size() > 1: ren._pick = [ren._pick[-1]] if ren.style == "sword" else [ren._pick[0]]
-			if not ren._pick.is_empty(): ren._commit()
-		_bot_r1 = 0
+		var need := ""
+		if tg.state == "chant": need = "magic"
+		elif cursed(): need = "shield"
+		elif tg.barrier: need = "sword"
+		elif tg.regen_on: need = "gun"
+		if _nostop or need != "" and Styles.mate_of(need) not in unlocked: need = ""
+		var has := Styles.parts(ren.style)
+		if _bot_t <= 0.0:
+			var want: Array = [need] if need != "" else ["sword", "magic"].slice(0, 2 if ren.double_ok else 1)
+			for s in want:
+				if s not in has:
+					ren.link(Styles.mate_of(s)); _bot_t = 0.5
+					break
+		var ready: bool = need != "" and need in Styles.parts(ren.style) or (ren.ovl_t > 0.0 and need != "")
 		var dist := to.length()
-		var want_d := 2.0 if not "magic" in ren.style and not "gun" in ren.style else 6.0
-		if dist > want_d + 0.8:
-			b.move = Vector2(to.x, to.z).normalized() * Vector2(1, 1)
+		var want_d := 6.0 if "magic" in has or "gun" in has else 2.0 + tg.size * 0.6
+		if ren.just_atk_t > 0.0:
+			b.attack = true
+		elif ready and need == "shield":
+			b.action = true
+		elif dist > want_d + 0.8:
 			b.move = _world_to_stick(to.normalized())
 		elif tg.state == "windup" and tg.st_t > 0.6 and tg.bot_roll < 0.45:
 			b.dodge = true
-		elif (tg.barrier or tg.state in ["chant", "charge_wind", "charge"] or (tg.regen_on and "regen" in tg.d.gimmicks)) and ren.style == want:
+		elif ready:
 			b.action = true
 		else:
 			b.attack = randf() < 0.5
@@ -680,7 +830,7 @@ func _event_raiga() -> void:
 		["レン", "置いていけないよ。俺は戦えないけど……手なら、貸せる"]],
 		[["ライガ", "……なんだ、これ。俺の力が、お前の手に流れてく……"],
 		["ライガ", "ハッ、面白え。使え、レン！ 俺の剣だ！"],
-		["レン", "うん……！ 借りるよ、ライガ！"]], "sword", "剣スタイル解放　R1+↑")
+		["レン", "うん……！ 借りるよ、ライガ！"]], "sword", "剣スタイル解放　↑")
 
 # ---------- イベント「白紙の魔導書」
 func _event_lilica() -> void:
@@ -690,7 +840,7 @@ func _event_lilica() -> void:
 		["レン", "じゃあ、一緒に読もう。手を貸して"]],
 		[["リリカ", "……文字が、戻ってくる。あなたの手を通ると、ちゃんと読める……！"],
 		["リリカ", "わたしはリリカ。詠唱なら任せて。……あっちの魔導師の詠唱も、止めてみせる"],
-		["レン", "ありがとう、リリカ。行こう！"]], "magic", "魔法スタイル解放　R1+→")
+		["レン", "ありがとう、リリカ。行こう！"]], "magic", "魔法スタイル解放　→")
 
 func _join_event(who: String, pose: String, face: String, pre: Array, post: Array, st: String, note: String) -> void:
 	print("[event] %s at %.1f" % [who, _t])
@@ -783,6 +933,6 @@ func _event_double() -> void:
 					["ライガ", "ハッ、まとめてぶった斬れ！"],
 					["レン", "行くよ、二人とも！"]], func() -> void:
 						ren.double_ok = true
-						hud.notify("ダブルスタイル解放　R1を押したまま↑と→、離して発動", Color(1, 0.85, 0.4))
+						hud.notify("ダブルスタイル解放　↑と→を続けて押すと2人分", Color(1, 0.85, 0.4))
 						ev_cam = []; frozen = false; hud.visible = true
 						_next_wave())))

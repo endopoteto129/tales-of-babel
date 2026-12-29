@@ -1,4 +1,4 @@
-# 主人公レン。素手では弱いパンチだけ。R1+十字キーで仲間の力を借りる
+# 主人公レン。素手では弱いパンチだけ。十字キーで仲間の力を借りる
 class_name Ren
 extends CharacterBody3D
 
@@ -26,8 +26,8 @@ var _step_dur := 0.0
 var act_cd := 0.0
 var invuln := 0.0
 var just_t := 0.0              # ジャスト回避の受付が残っている秒
-var _pick: Array = []          # R1 を押している間に選んだ向き
-var _r1 := false
+var buf := {}                  # 画面を止めている間に押されたボタン -> 効く残り秒
+var just_atk_t := 0.0          # ジャスト回避の後、□で反撃できる残り秒
 var _weapons := {}             # style -> Node3D
 var _spirits: Array = []
 var _spirit_cache := {}
@@ -52,6 +52,7 @@ func _spirit(who: String, m: Dictionary) -> Body:
 		g = Body.new().setup(m.col, m.col, true)
 		add_child(g)
 		g.ghost_dress(who, m.col)
+		_spirit_cache[who] = g
 	return g
 var cut := 1.0                 # いまの段の被ダメージ倍率
 var face_dir := Vector3.FORWARD
@@ -145,19 +146,27 @@ func _apply_style(k: String, ms: Array) -> void:
 	else:
 		_reparent(_weapons["gun"], body.hand_r)
 	if "sword" in ps and "shield" in ps: pass
-	for g in _spirits:
-		if g in _spirit_cache.values(): g.visible = false
-		else: g.queue_free()
+	for g in _spirit_cache.values():
+		g.visible = false
 	_spirits.clear()
-	for i in ms.size():
-		var m: Dictionary = Styles.MATE[ms[i]]
-		var g: Body = _spirit(ms[i], m)
+	for w in ms:
+		var g: Body = _spirit(w, Styles.MATE[w])
 		g.visible = true
-		g.position = Vector3(-1.15 + i * 2.3, 0.25, 0.5) if ms.size() > 1 else Vector3(0.9, 0.25, 0.6)
-		g.scale = Vector3.ONE * (1.0 if ms[i] in SPIRIT_MODELS else 1.12)
+		g.scale = Vector3.ONE * (1.0 if w in SPIRIT_MODELS else 1.12)
 		_spirits.append(g)
+	spirits_home()
 	combo_i = 0
 	style_changed.emit(k, ms)
+
+# 仲間の霊をレンのそばへ戻す
+func spirits_home() -> void:
+	for g in _spirit_cache.values():
+		g.top_level = false
+		g.rotation = Vector3.ZERO
+	for i in _spirits.size():
+		_spirits[i].position = Vector3(-1.15 + i * 2.3, 0.25, 0.5) if _spirits.size() > 1 else Vector3(0.9, 0.25, 0.6)
+		_spirits[i].play("idle")
+		if ovl_t > 0.0: _spirits[i].visible = false
 
 func _reparent(n: Node3D, to: Node3D) -> void:
 	if n.get_parent() != to:
@@ -167,11 +176,7 @@ func _reparent(n: Node3D, to: Node3D) -> void:
 # ---------- 入力
 func _in(a: String) -> bool:
 	if bot: return bot_in.get(a, false)
-	return Input.is_action_just_pressed(a)
-
-func _held(a: String) -> bool:
-	if bot: return bot_in.get(a + "_h", false)
-	return Input.is_action_pressed(a)
+	return buf.erase(a) or Input.is_action_just_pressed(a)
 
 func _move_vec() -> Vector2:
 	if bot: return bot_in.get("move", Vector2.ZERO)
@@ -184,6 +189,10 @@ func _physics_process(delta: float) -> void:
 	act_cd = maxf(0.0, act_cd - delta)
 	invuln = maxf(0.0, invuln - delta)
 	just_t = maxf(0.0, just_t - delta)
+	just_atk_t = maxf(0.0, just_atk_t - delta)
+	for a in buf.keys():
+		buf[a] -= delta
+		if buf[a] <= 0.0: buf.erase(a)
 	if ovl_t > 0.0:
 		ovl_t -= delta
 		if ovl_t <= 0.0:
@@ -207,6 +216,7 @@ func _physics_process(delta: float) -> void:
 	global_position.y = 0
 	for i in _spirits.size():
 		var g: Body = _spirits[i]
+		if g.top_level: continue   # リンクカウンターで攻撃中
 		g.position.y = 0.12 + sin(Time.get_ticks_msec() / 400.0 + i) * 0.06
 
 func _ovl_pressed() -> bool:
@@ -214,42 +224,27 @@ func _ovl_pressed() -> bool:
 	var l3 := Input.is_action_pressed("l3"); var r3 := Input.is_action_pressed("r3")
 	return (l3 and r3 and (Input.is_action_just_pressed("l3") or Input.is_action_just_pressed("r3"))) or Input.is_action_just_pressed("ovl_key")
 
-# R1 を押したまま十字キー → R1 を離すと決定
+# 十字キーを押した瞬間に、その仲間の力へ切り替わる
 func _style_input() -> void:
-	if ovl_t > 0.0 or state == "mystic":
-		return
-	var held := _held("r1")
-	if held:
-		for d in ["up", "right", "down", "left"]:
-			if _in("dpad_" + d):
-				var m: String = Styles.DIR[d]
-				if m not in battle.unlocked:
-					continue
-				if m in _pick:
-					continue
-				_pick.append(m)
-				if _pick.size() > (2 if double_ok else 1):
-					_pick.pop_front()
-				battle.hud.pick_preview(_pick)
-				if not double_ok:
-					_commit()
-	if _r1 and not held:
-		_commit()
-	_r1 = held
+	for d in Styles.DIR:
+		if _in("dpad_" + d): link(Styles.DIR[d])
 
-func _commit() -> void:
-	if _pick.is_empty():
-		battle.hud.pick_preview([])
-		return
-	var ss := _pick.map(func(m): return Styles.MATE[m].style)
-	var k := Styles.key(ss[0], ss[1] if ss.size() > 1 else "")
-	var ms := _pick.duplicate()
-	_pick.clear()
-	battle.hud.pick_preview([])
-	if k == style:
-		return
-	_apply_style(k, ms)
-	battle.on_style(k, ms)
+# mates は古い順。ダブル解放後は2人まで持ち、3人目を選ぶと古い側が押し出される
+func link(m: String) -> void:
+	if m not in battle.unlocked or ovl_t > 0.0 or state in ["mystic", "down"]: return
+	var fresh := not m in mates
+	var ms := mates.duplicate()
+	ms.erase(m); ms.append(m)
+	while ms.size() > (2 if double_ok else 1): ms.pop_front()
+	if ms == mates: return
+	var ss := ms.map(func(w): return Styles.MATE[w].style)
+	_apply_style(Styles.key(ss[0], ss[1] if ss.size() > 1 else ""), ms)
+	if fresh:
+		act_cd = 0.0   # 替えた直後から看破を出せる
+		battle.on_style(m)
+
+func _can_act() -> bool:
+	return act_cd <= 0.0 and (style != "fist" or ovl_t > 0.0)
 
 func _st_move(delta: float) -> void:
 	var mv := _move_vec()
@@ -264,8 +259,8 @@ func _st_move(delta: float) -> void:
 	_face(face_dir)
 	if st_t > 0.7: combo_i = 0
 	if _in("attack"):
-		_start_step(false)
-	elif _in("action") and style != "fist" and act_cd <= 0.0:
+		if not _start_just(): _start_step(false)
+	elif _in("action") and _can_act():
 		_start_step(true)
 	elif _in("dodge"):
 		_start_dodge(dir)
@@ -284,7 +279,11 @@ func _start_step(act: bool) -> void:
 	else:
 		cmb = Styles.STYLES[style].combo
 	if act:
-		step = Styles.STYLES[style].act
+		var over := ovl_t > 0.0
+		step = (Styles.OVL_ACT if over else Styles.STYLES[style].act).duplicate()
+		# 出した時点の看破を持たせる。弾が届く前にスタイルを替えても効き目は変わらない
+		step.stops = Styles.STOPS.values() if over else Styles.stops(style)
+		step.col = Color(1.0, 0.85, 0.4) if over else Styles.act_col(style)
 		state = "act"
 		act_cd = 1.0
 	else:
@@ -293,7 +292,10 @@ func _start_step(act: bool) -> void:
 		combo_i += 1
 		state = "attack"
 		var tg := target()
-		if step.has("far") and tg and tg.global_position.distance_to(global_position) > 4.2:
+		# ringは踏み込まないので、届かない距離なら遠距離の段に替える
+		var near: float = 4.2
+		if tg and step.kind == "ring": near = step.r + tg.size * 0.6
+		if step.has("far") and tg and tg.global_position.distance_to(global_position) > near:
 			step = step.far
 	st_t = 0.0
 	_hits_done = 0
@@ -313,9 +315,29 @@ func _start_step(act: bool) -> void:
 	_step_dur = step.dur / spd
 	body.play(step.clip, spd * _clip_speed(step))
 	if step.n != "":
-		battle.hud.arte(step.n, act)
-	if act:
-		battle.hud.arte(step.n, true)
+		battle.hud.arte(step.n, step.col if act else Color.WHITE)
+
+# ジャスト回避の後の□：敵の前へ踏み込み、リンク中の仲間と同時に攻撃する
+func _start_just() -> bool:
+	var tg := target() as Foe
+	if just_atk_t <= 0.0 or tg == null: return false
+	just_atk_t = 0.0
+	step = Styles.JUST
+	state = "attack"
+	st_t = 0.0; _hits_done = 0; queued = false; combo_i = 0
+	cut = 1.0
+	invuln = maxf(invuln, 0.9)
+	velocity = Vector3.ZERO
+	_step_dur = step.dur
+	var off := global_position - tg.global_position; off.y = 0
+	off = off.normalized() if off.length() > 0.1 else -face_dir
+	face_dir = -off
+	_face(face_dir)
+	create_tween().tween_property(self, "global_position", tg.global_position + off * (tg.size + 0.8), 0.1)
+	body.play("sw_c" if "sword" in Styles.parts(style) else step.clip, 1.2)
+	battle.hud.arte(step.n, step.col)
+	battle.link_attack(self, tg)
+	return true
 
 func _clip_speed(s: Dictionary) -> float:
 	var c: String = Body.CLIPS.get(s.clip, s.clip)
@@ -332,7 +354,7 @@ func _st_attack(delta: float) -> void:
 		_hits_done += 1
 	if state == "attack" and _in("attack"):
 		queued = true
-	if state == "attack" and _in("action") and style != "fist" and act_cd <= 0.0 and st_t > _step_dur * 0.5:
+	if state == "attack" and _in("action") and _can_act() and st_t > _step_dur * 0.5:
 		_start_step(true); return
 	if _in("dodge") and st_t > _step_dur * 0.35:
 		cut = 1.0
@@ -364,20 +386,24 @@ func _start_dodge(dir: Vector3) -> void:
 
 func _st_dodge(delta: float) -> void:
 	velocity = velocity.move_toward(Vector3.ZERO, 22 * delta)
+	if st_t > 0.12 and _in("attack") and _start_just():
+		return
 	if st_t > 0.5:
 		state = "move"
 
 func on_just() -> void:
 	just_t = 0.0
 	invuln = 0.9
+	just_atk_t = 1.3
 	add_ovl(0.18)
 
 # ---------- 被弾
-func take_hit(dmg: float, from: Node3D, mag := false) -> void:
-	if invuln > 0.0 or state in ["mystic", "down"]:
+# sure=true は回避もオートガードもできない攻撃(特殊詠唱)
+func take_hit(dmg: float, from: Node3D, mag := false, sure := false) -> void:
+	if state in ["mystic", "down"] or (invuln > 0.0 and not sure):
 		return
 	# オートガード：憑依中の仲間が確率で庇う
-	if mates.size() > 0 and ovl_t <= 0.0:
+	if mates.size() > 0 and ovl_t <= 0.0 and not sure:
 		var p := 0.2
 		if "shield" in Styles.parts(style): p = 0.35
 		if battle.force_guard or randf() < p:
@@ -419,8 +445,6 @@ func _start_ovl() -> void:
 	ovl_t = 14.0
 	mystic = 0.0
 	_apply_style("fist", ["raiga", "lilica", "bram", "sierra"])
-	for g in _spirits:
-		g.visible = false
 	battle.on_ovl()
 
 func _end_ovl() -> void:
