@@ -153,24 +153,33 @@ func _apply_style(k: String, ms: Array) -> void:
 	combo_i = 0
 	style_changed.emit(k, ms)
 
+func gather() -> void:   # 体験版の最後は、4人の仲間がそろって並ぶ
+	for w in ["raiga", "lilica", "bram", "sierra"]:
+		var g: Body = _spirit(w, Styles.MATE[w])
+		if not g in _spirits: _spirits.append(g); g.position = Vector3.ZERO
+		g.visible = true; g.scale = Vector3.ONE; g.top_level = false
+
 func cheer() -> void:   # 勝利の笑顔
-	state = "cheer"; st_t = 0.0; velocity = Vector3.ZERO; body.play("idle", 1.0, 0.25); _link_t = 3.0
+	state = "cheer"; st_t = 0.0; velocity = Vector3.ZERO; body.play("idle", 1.0, 0.25); _link_t = 3.0 if _spirits.size() < 3 else 9999.0
 	var c: Vector3 = battle.cam.global_position - global_position; c.y = 0; _face(c.normalized().rotated(Vector3.UP, 0.22 * battle._side))
 	body.hum.act("smile", battle.cam, 0.06); body.hum.gest("cheer")
 	for g: Body in _spirits: g.play("yes", 0.9, 0.2)
-	_put.clear()   # 剣と本はしまって、両手を空ける
-	for n in _weapons.values():
-		for w in (n if n is Array else [n]):
-			if w.visible: w.visible = false; _put.append(w)
+	put_away()
 	_glow = OmniLight3D.new(); _glow.light_color = Color(1.0, 0.90, 0.78); _glow.light_energy = 0.0; _glow.omni_range = 5.0; _glow.shadow_enabled = false; battle.add_child(_glow); _glow.global_position = global_position + c.normalized() * 2.4 + Vector3(0, 2.0, 0)
 	_glow.create_tween().tween_property(_glow, "light_energy", 1.3, 0.5)
 var _put := []
+func put_away() -> void:   # 剣と本はしまって、両手を空ける
+	for w in _weapons.values():
+		if w.visible: w.visible = false; _put.append(w)
+func take_out() -> void:
+	for w in _put: w.visible = true
+	_put.clear()
 var _glow: OmniLight3D
 
 func cheer_off() -> void:
 	if state != "cheer": return
 	state = "move"; body.hum.act_off(); body.hum.gest("")
-	for w in _put: w.visible = true
+	take_out()
 	if is_instance_valid(_glow): _glow.queue_free()
 
 # 仲間の霊をレンのそばへ戻す
@@ -185,6 +194,7 @@ func spirits_home() -> void:
 
 # 霊の立つ所：レンの肩ごし。敵と重ならないよう、カメラから見て敵と反対の側
 func _spirit_at(i: int) -> Vector3:
+	if _spirits.size() > 2: return body.basis * Vector3([-0.85, 0.85, -1.65, 1.65][i], 0.10, [0.30, 0.30, 0.62, 0.62][i])
 	var side: float = -battle._side if _spirits.size() < 2 else (-1.0 if i == 0 else 1.0)
 	return body.basis * Vector3(0.92 * side, 0.14, 0.42)
 
@@ -449,7 +459,7 @@ func on_just() -> void:
 # ---------- 被弾
 # sure=true は回避もオートガードもできない攻撃(特殊詠唱)
 func take_hit(dmg: float, from: Node3D, mag := false, sure := false) -> void:
-	if state in ["mystic", "down"] or (invuln > 0.0 and not sure):
+	if state in ["mystic", "down", "cheer"] or battle._wave_clear or (invuln > 0.0 and not sure):
 		return
 	# オートガード：憑依中の仲間が確率で庇う
 	if mates.size() > 0 and ovl_t <= 0.0 and not sure:

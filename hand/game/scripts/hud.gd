@@ -146,6 +146,8 @@ func chat_show(who: String, line: String) -> void:
 	chat_name.text = Styles.MATE[who].name if Styles.MATE.has(who) else "レン"
 	chat_name.add_theme_color_override("font_color", Styles.MATE[who].col.lightened(0.35) if Styles.MATE.has(who) else GOLD)
 	chat_text.text = line
+	var tw0 := chat_text.get_theme_font("font").get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x   # 長い台詞は、枠に収まるまで字を小さく
+	chat_text.add_theme_font_size_override("font_size", clampi(int(19.0 * 372.0 / maxf(tw0, 1.0)), 14, 19))
 	chat_box.create_tween().tween_property(chat_box, "modulate:a", 1.0, 0.12)
 
 func chat_hide() -> void:
@@ -377,6 +379,28 @@ func mystic_name(n: String, col: Color) -> void:
 	center_lbl.add_theme_font_size_override("font_size", 72)
 	get_tree().create_timer(1.4).timeout.connect(func(): center_lbl.add_theme_font_size_override("font_size", 46))
 
-func finish() -> void:
-	big_word("体験版クリア！", "ありがとうございました。Escでタイトルへ", GOLD)
-	_center_t = 999.0
+# 場面の間は、戦いの表示を隠す
+var _hid := []
+func quiet(on: bool) -> void:
+	for c in _hid: if is_instance_valid(c): c.modulate.a = 1.0
+	_hid.clear()
+	if on:
+		_help_t = 0.0; help.modulate.a = 0.0
+		for c in [hp_bar.get_parent().get_parent(), ehp] + tiles.values().map(func(t): return t.root):
+			if c is CanvasItem and c != root: c.modulate.a = 0.0; _hid.append(c)
+
+# 体験版の結果。右に3つだけ
+func finish(sec: float, hits: int, stops: int) -> void:
+	var b := Control.new(); b.set_anchors_preset(Control.PRESET_CENTER_RIGHT); b.position = Vector2(-500, -190); root.add_child(b)
+	var bg := Polygon2D.new(); bg.polygon = _slant(Vector2(440, 336)); bg.color = NAVY; b.add_child(bg)
+	var t := _label("体験版クリア", 40, GOLD, true); t.position = Vector2(58, 24); b.add_child(t)
+	var ln := ColorRect.new(); ln.color = GOLD; ln.position = Vector2(58, 84); ln.size = Vector2(326, 2); b.add_child(ln)
+	var rows := [["かかった時間", "%d:%02d" % [int(sec) / 60, int(sec) % 60]], ["看破した回数", str(stops)], ["受けた攻撃", str(hits)]]
+	for i in 3:
+		var a := _label(rows[i][0], 20, Color(0.86, 0.86, 0.95)); a.position = Vector2(58, 110 + i * 52); b.add_child(a)
+		var v := _label(rows[i][1], 30, Color.WHITE, true); v.position = Vector2(200, 100 + i * 52); v.size = Vector2(184, 40); v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; b.add_child(v)
+	var e := _label("遊んでくれてありがとう。Esc か OPTIONS で戻る", 15, Color(0.86, 0.86, 0.95)); e.position = Vector2(58, 284); b.add_child(e)
+	var x := b.position.x; b.modulate.a = 0.0
+	await get_tree().process_frame
+	x = b.position.x; b.position.x = x + 60
+	var tw := b.create_tween().set_parallel(); tw.tween_property(b, "modulate:a", 1.0, 0.35); tw.tween_property(b, "position:x", x, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)

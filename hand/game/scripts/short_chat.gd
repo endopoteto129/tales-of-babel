@@ -156,6 +156,8 @@ func _watch() -> void:   # 残り一体と、あと少しで倒せる時の声
 	if battle.foes.size() > 1 and not _said.has("last") and _quiet >= 5.0 and _t <= 0.0: _said["last"] = true; say("last")
 	elif al[0].hp < al[0].max_hp * 0.2 and not _said.has("foe_low") and _quiet >= 5.0 and _t <= 0.0: _said["foe_low"] = true; say("foe_low")
 
+func hush() -> void: _lines.clear(); _t = 0.0; battle.hud.chat_hide()
+
 func tick(delta: float) -> void:
 	if battle.frozen: return
 	var r: Ren = battle.ren
