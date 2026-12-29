@@ -185,10 +185,25 @@ func _line_up() -> void:   # 立ち止まって話す時の立ち位置
 	var to := raiga.position - player.position
 	player.rotation.y = atan2(-to.x, -to.z); raiga.rotation.y = atan2(to.x, to.z)
 
+# 歩く間は後ろ姿しか見えないので、話す人の顔を字幕の横に出す。立ち止まる会話では隠す
+var _pic: TextureRect
+func _show_line() -> void:
+	super._show_line()
+	_portrait(_talk[_talk_i][0] if _with == null else "")   # 調べた時の会話も後ろ姿なので、顔を出す
+const FACE := {"レン": ["ren", Color(0.70, 0.16, 0.22)], "ライガ": ["raiga", Color(0.70, 0.16, 0.18)], "リリカ": ["lilica", Color(0.42, 0.24, 0.62)]}
+func _portrait(who: String) -> void:
+	if _pic: _pic.queue_free(); _pic = null
+	if not FACE.has(who): return
+	var tex: Texture2D = load("res://assets/faces/face_%s.webp" % FACE[who][0])
+	_pic = UiKit.face_tile(tex, Vector2(128, 128), FACE[who][1]); UiKit.set_face(_pic, FACE[who][0], tex, FACE[who][1])
+	_dlg.add_child(_pic); _pic.position = Vector2(66, 562)
+	_pic.modulate.a = 0.0; create_tween().tween_property(_pic, "modulate:a", 1.0, 0.12)
+
 # 歩きながらの会話: 止まらず、台詞は自動で送る
 func _walk_show() -> void:
 	_with = null; _dlg.visible = true
 	var l: Array = _walk[0]
+	_portrait(l[0])
 	_name_l.text = l[0]; _text_l.text = l[1]; _text_l.visible_ratio = 0.0; Se.play("text", -16.0)
 	_walk_t = 1.2 + 0.075 * String(l[1]).length()
 	create_tween().tween_property(_text_l, "visible_ratio", 1.0, 0.02 * String(l[1]).length())
@@ -205,7 +220,7 @@ func _walk_tick(delta: float) -> void:
 	if _walk_t > 0.0: return
 	_walk.pop_front()
 	if _walk.is_empty():
-		_dlg.visible = false; player.look_target = null
+		_dlg.visible = false; player.look_target = null; _portrait("")
 		for n in npcs: n.b.hum.look_target = null
 	else: _walk_show()
 

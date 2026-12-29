@@ -4,8 +4,8 @@ extends Node3D
 
 const KINDS := {
 	"wolf": {"name": "ウルフ", "hp": 640, "model": "wolf", "atk": 38, "reach": 2.0, "speed": 4.6, "size": 0.8, "gimmicks": []},
-	"soldier": {"name": "鎧の兵士", "hp": 2200, "model": "body", "col": [Color(0.25, 0.28, 0.42), Color(0.18, 0.2, 0.3)], "atk": 58, "reach": 2.3, "speed": 2.8, "size": 1.0, "gimmicks": ["barrier"], "weapon": "sword"},
-	"mage": {"name": "詠唱する魔導師", "hp": 1800, "model": "body", "col": [Color(0.32, 0.2, 0.48), Color(0.22, 0.14, 0.34)], "atk": 44, "reach": 2.0, "speed": 2.0, "size": 1.0, "gimmicks": ["chant"], "keep": 7.0},
+	"soldier": {"name": "鎧の兵士", "hp": 2200, "model": "body", "col": [Color(0.25, 0.28, 0.42), Color(0.18, 0.2, 0.3)], "atk": 58, "reach": 2.3, "speed": 2.8, "size": 1.0, "gimmicks": ["barrier"], "weapon": "sword", "moves": ["swing", "rush"]},
+	"mage": {"name": "詠唱する魔導師", "hp": 1800, "model": "body", "col": [Color(0.32, 0.2, 0.48), Color(0.22, 0.14, 0.34)], "atk": 44, "reach": 2.0, "speed": 2.0, "size": 1.0, "gimmicks": ["chant"], "keep": 7.0, "moves": ["lance", "nova"]},
 	"boar": {"name": "魂を喰う大狼", "hp": 2600, "model": "wolf", "scale": 1.7, "atk": 64, "reach": 2.8, "speed": 3.0, "size": 1.5, "gimmicks": ["curse"], "tint": Color(0.9, 0.6, 0.5)},
 	"treant": {"name": "再生する岩人形", "hp": 3000, "model": "golem", "scale": 0.8, "atk": 66, "reach": 2.8, "speed": 1.8, "size": 1.4, "gimmicks": ["regen"]},
 	"boss": {"name": "異界の守護獣", "hp": 12000, "model": "beast", "scale": 0.85, "atk": 85, "reach": 4.0, "speed": 2.8, "size": 2.6, "gimmicks": ["barrier", "chant", "curse", "regen"], "boss": true},
@@ -13,10 +13,17 @@ const KINDS := {
 	"shadow": {"name": "砦の影", "hp": 12000, "model": "body", "scale": 1.9, "col": [Color(0.10, 0.09, 0.17), Color(0.06, 0.05, 0.11)], "atk": 85, "reach": 3.6, "speed": 2.8, "size": 1.9, "gimmicks": ["barrier", "chant"], "weapon": "sword", "boss": true, "moves": ["sweep", "cleave", "hand"]},
 }
 # 大技。wind=予兆の長さ、range=仕掛けてくる距離。床の印がそのまま当たる範囲
+# kind: fan=前の扇 / band=前へ伸びる帯 / spot=狙った場所の円 / ring=自分の周りの円
 const MOVES := {
-	"sweep": {"name": "薙ぎ払い", "wind": 0.95, "range": 5.0, "r": 5.0, "ang": 1.25, "atk": 1.0, "rec": 1.0},
-	"cleave": {"name": "兜割り", "wind": 1.15, "range": 8.5, "w": 2.6, "len": 10.0, "atk": 1.25, "rec": 1.25},
-	"hand": {"name": "拒む手", "wind": 1.35, "range": 13.0, "r": 2.7, "atk": 1.15, "rec": 1.0},
+	"sweep": {"name": "薙ぎ払い", "kind": "fan", "wind": 0.95, "range": 5.0, "r": 5.0, "ang": 1.25, "atk": 1.0, "rec": 1.0},
+	"cleave": {"name": "兜割り", "kind": "band", "wind": 1.15, "range": 8.5, "w": 2.6, "len": 10.0, "atk": 1.25, "rec": 1.25},
+	"hand": {"name": "拒む手", "kind": "spot", "wind": 1.35, "range": 13.0, "r": 2.7, "atk": 1.15, "rec": 1.0},
+	# 鎧の兵士
+	"swing": {"name": "なぎ斬り", "kind": "fan", "wind": 0.80, "range": 2.9, "r": 3.0, "ang": 1.15, "atk": 1.0, "rec": 0.9},
+	"rush": {"name": "踏み込み斬り", "kind": "band", "wind": 0.95, "range": 5.6, "w": 1.7, "len": 5.4, "atk": 1.1, "rec": 1.2, "dash": 2.6},
+	# 詠唱する魔導師
+	"lance": {"name": "影の槍", "kind": "spot", "wind": 1.15, "range": 13.0, "r": 1.7, "atk": 1.0, "rec": 1.0},
+	"nova": {"name": "闇の輪", "kind": "ring", "wind": 0.95, "range": 2.8, "r": 3.0, "atk": 1.0, "rec": 1.1},
 }
 const TELE := preload("res://shaders/telegraph.gdshader")
 const GCOL := Styles.STOP_COL
@@ -52,6 +59,7 @@ var move := ""           # いま出している大技
 var _mark: MeshInstance3D
 var _mark_m: ShaderMaterial
 var _aim := Vector3.ZERO  # 大技の中心
+var _from := Vector3.ZERO # 帯の根元。踏み込んでも、当たる範囲は動かさない
 var _last_move := ""
 var _fist: VoidHand       # 上から落ちてくる黒い手
 var label: Label3D
@@ -77,7 +85,7 @@ func setup(b: Node, k: String) -> Foe:
 	if "regen" in d.gimmicks:
 		regen_on = true
 	_make_marks()
-	if d.has("moves"): cd = 3.6   # 名乗りの文字が消えてから仕掛ける
+	if d.get("boss", false) and d.has("moves"): cd = 3.6   # 名乗りの文字が消えてから仕掛ける
 	if "hand" in d.get("moves", []):   # 戦いの途中で作ると一瞬止まるので、先に作っておく
 		_fist = VoidHand.new(); _fist.scale = Vector3.ONE * 3.6; _fist.visible = false; _fist.top_level = true
 		add_child(_fist)
@@ -283,7 +291,7 @@ func _physics_process(delta: float) -> void:
 			if st_t >= HIT_DELAY and not _hit_done:
 				_hit_done = true; _land_move()
 			if st_t > MOVES[move].rec:
-				state = "chase"; cd = randf_range(0.6, 1.2); move = ""
+				state = "chase"; cd = randf_range(0.6, 1.2) if d.get("boss", false) else randf_range(1.0, 2.0); move = ""
 		"windup":
 			_turn(to, delta * 0.5)
 			if st_t > 0.7:
@@ -347,24 +355,28 @@ func _strike_hit() -> void:
 # ---------- 大技：床の印を出して構え、溜まりきったら振る
 const HIT_DELAY := 0.16
 func _pick_move(dist: float, to: Vector3) -> void:
-	var can: Array = d.moves.filter(func(m): return dist < MOVES[m].range and m != _last_move)
+	var can: Array = d.moves.filter(func(m): return dist < MOVES[m].range and m != _last_move or not d.get("boss", false) and dist < MOVES[m].range)
 	if can.is_empty(): return
+	for f in battle.alive_foes():   # 大技は一度に一体だけ。印が重なって読めなくならないように
+		if f != self and f.move != "": cd = 0.4; return
 	move = can.pick_random(); _last_move = move
 	for a in OS.get_cmdline_user_args():   # 確認用: --move=hand で同じ技だけを出す
 		if a.begins_with("--move="): move = a.split("=")[1]; _last_move = ""
 	var mv: Dictionary = MOVES[move]
 	state = "windup"; st_t = 0.0; bot_roll = randf(); _hit_done = false
-	_aim = battle.ren.global_position; _aim.y = 0
+	_aim = battle.ren.global_position; _aim.y = 0; _from = global_position
 	_mark = MeshInstance3D.new(); var q := QuadMesh.new()
 	q.size = Vector2(mv.w, mv.len) if mv.has("w") else Vector2.ONE * mv.r * 2.0
 	_mark.mesh = q; _mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _mark.top_level = true
 	_mark_m = ShaderMaterial.new(); _mark_m.shader = TELE; _mark.material_override = _mark_m
-	_mark_m.set_shader_parameter("shape", {"sweep": 2, "cleave": 1, "hand": 0}[move])
+	_mark_m.set_shader_parameter("shape", {"fan": 2, "band": 1, "spot": 0, "ring": 0}[mv.kind])
 	_mark_m.set_shader_parameter("half_ang", mv.get("ang", 1.0)); _mark_m.set_shader_parameter("band_size", q.size)
 	add_child(_mark); _put_mark()
 	match move:
-		"sweep": body.span("ual2/Zombie_Scratch", 0.0, 0.32, mv.wind * 0.6)
-		"cleave": body.span("ual1/Sword_Attack", 0.0, 0.27, mv.wind * 0.6)
+		"sweep", "swing": body.span("ual2/Zombie_Scratch", 0.0, 0.32, mv.wind * 0.6)
+		"lance", "nova":
+			body.play("cast_hold"); Se.play("charge", -12.0, 1.1)
+		"cleave", "rush": body.span("ual1/Sword_Attack", 0.0, 0.27, mv.wind * 0.6)
 		"hand":
 			body.play("cast_hold"); Se.play("charge", -9.0, 0.7)
 			_fist.visible = true; _fist.pose([0.0, -0.05, 0.0, 0.05, -0.05], 1.1, 0.4); _fist.light_core(0.9, 0.8)
@@ -376,15 +388,18 @@ func _wind_move(to: Vector3, delta: float) -> void:
 	var mv: Dictionary = MOVES[move]; var k: float = st_t / mv.wind
 	if k < 0.55:
 		_turn(to, delta)
-		if move == "hand": _aim = _aim.lerp(battle.ren.global_position * Vector3(1, 0, 1), minf(1.0, delta * 5.0))
-	_put_mark()
+		if mv.kind == "spot": _aim = _aim.lerp(battle.ren.global_position * Vector3(1, 0, 1), minf(1.0, delta * 5.0))
+	_from = global_position; _put_mark()
 	_mark_m.set_shader_parameter("fill", clampf((st_t) / (mv.wind + HIT_DELAY), 0.0, 1.0))
 	if move == "hand": _put_fist(0.10 * smoothstep(0.0, 0.5, k) - 0.10 * smoothstep(0.75, 1.0, k), smoothstep(0.0, 0.35, k))
 	if st_t < mv.wind: return
 	state = "strike"; st_t = 0.0
 	match move:
-		"sweep": body.span("ual2/Zombie_Scratch", 0.32, 0.95, 0.30, 0.03)
-		"cleave":
+		"sweep", "swing": body.span("ual2/Zombie_Scratch", 0.32, 0.95, 0.30, 0.03)
+		"lance", "nova": body.play("ual1/Spell_Simple_Shoot")
+		"cleave", "rush":
+			if mv.has("dash"):   # 印の上を踏み込む
+				var go := create_tween(); go.tween_property(self, "global_position", (global_position + _fwd() * mv.dash).limit_length(16.5), HIT_DELAY).set_ease(Tween.EASE_OUT)
 			body.span("ual1/Sword_Attack", 0.27, 0.62, 0.20, 0.03)
 			var tw := create_tween()   # この動きは左へ流れて終わるので、体をひねって刃を印の向きへ合わせる
 			tw.tween_property(body, "rotation:y", -1.05, 0.17); tw.tween_interval(0.6); tw.tween_property(body, "rotation:y", 0.0, 0.35)
@@ -400,8 +415,9 @@ func _fwd() -> Vector3:
 func _put_mark() -> void:
 	if _mark == null: return
 	var at := global_position; var yaw := global_rotation.y
-	if move == "cleave": at += _fwd() * (MOVES.cleave.len * 0.5 + 0.4); yaw += PI   # 帯は手前から奥へ溜まる
-	elif move == "hand": at = _aim; yaw = 0.0
+	var mv: Dictionary = MOVES[move]
+	if mv.kind == "band": at = _from + _fwd() * (mv.len * 0.5 + 0.4); yaw += PI   # 帯は手前から奥へ溜まる
+	elif mv.kind == "spot": at = _aim; yaw = 0.0
 	_mark.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -PI / 2), Vector3(at.x, 0.07, at.z))
 
 # 黒い手の位置。k=0 で影の背中に立ち上がり、1 で狙った場所へ手のひらを叩きつける。up=0 は床の下
@@ -417,10 +433,10 @@ func _put_fist(k: float, up := 1.0) -> void:
 
 # 印の中にいるか(margin で少し広げる)
 func in_move(p: Vector3, margin := 0.0) -> bool:
-	var mv: Dictionary = MOVES[move]; var o := p - (_aim if move == "hand" else global_position); o.y = 0
-	match move:
-		"sweep": return o.length() < mv.r + margin and (o.length() < 1.2 or _fwd().angle_to(o) < mv.ang + margin * 0.3)
-		"cleave":
+	var mv: Dictionary = MOVES[move]; var o := p - (_aim if mv.kind == "spot" else (_from if mv.kind == "band" else global_position)); o.y = 0
+	match mv.kind:
+		"fan": return o.length() < mv.r + margin and (o.length() < 1.2 or _fwd().angle_to(o) < mv.ang + margin * 0.3)
+		"band":
 			var z := o.dot(_fwd())
 			return z > -margin and z < mv.len + 0.4 + margin and absf(o.cross(_fwd()).y) < mv.w * 0.5 + margin
 	return o.length() < mv.r + margin
@@ -438,11 +454,25 @@ func threatens(p: Vector3) -> bool:
 func _land_move() -> void:
 	var mv: Dictionary = MOVES[move]; var f := _fwd(); var c: Color = Color(0.52, 0.22, 0.72)
 	if _mark: _mark.queue_free(); _mark = null
-	Se.play("hand_boom", -3.0, 1.15); HitFeel.add_trauma(0.45)
+	var big: bool = d.get("boss", false)
+	if big: Se.play("hand_boom", -3.0, 1.15)
+	else: Se.play("explode" if mv.kind in ["spot", "ring"] else "slash", -5.0, 0.85)
+	HitFeel.add_trauma(0.45 if big else 0.18)
 	match move:
-		"sweep":
-			Fx.slash(Transform3D(global_basis.orthonormalized(), global_position + Vector3(0, 1.1, 0)).rotated_local(Vector3.RIGHT, 0.10), c, mv.r, mv.ang * 2.0, 0.0, 1.9, 0.34)
-			for i in 5: Fx.dust(global_position + f.rotated(Vector3.UP, lerpf(-1.0, 1.0, i / 4.0)) * mv.r * 0.8, 0.45)
+		"lance":
+			for i in 5:
+				var a := TAU * i / 5.0
+				Fx.pillar(_aim + Vector3(cos(a), 0, sin(a)) * mv.r * 0.55, GCOL.chant, 0.55, 2.6, 0.4)
+			Fx.pillar(_aim, GCOL.chant, 0.9, 4.2, 0.45); Fx.ring(_aim, GCOL.chant, mv.r * 2.4, 0.4)
+		"nova": Fx.ring(global_position, GCOL.chant, mv.r * 2.2, 0.45); Fx.burst(center(), GCOL.chant, 1.6); Fx.dust(global_position, 0.9)
+		"rush":
+			Fx.slash(Transform3D(Basis(f.cross(Vector3.UP), Vector3.UP, -f), global_position + Vector3(0, 1.2, 0)), Color(0.85, 0.30, 0.34), 2.3, 2.3, PI / 2, 0.6, 0.22)
+			Fx.dust(global_position + f * 1.8, 0.7)
+		"sweep", "swing":
+			if not big: c = Color(0.85, 0.30, 0.34)
+			Fx.slash(Transform3D(global_basis.orthonormalized(), global_position + Vector3(0, 1.1 * minf(size, 1.0), 0)).rotated_local(Vector3.RIGHT, 0.10), c, mv.r, mv.ang * 2.0, 0.0, 1.9 if big else 0.9, 0.34 if big else 0.24)
+			if big:
+				for i in 5: Fx.dust(global_position + f.rotated(Vector3.UP, lerpf(-1.0, 1.0, i / 4.0)) * mv.r * 0.8, 0.45)
 		"cleave":
 			Fx.slash(Transform3D(Basis(global_basis.orthonormalized().x, PI / 2) * Basis(f.cross(Vector3.UP), Vector3.UP, -f), global_position + Vector3(0, 1.4, 0)), c, 4.0, 2.4, PI / 2, 1.1, 0.26)
 			_shock(f, c)
@@ -453,7 +483,7 @@ func _land_move() -> void:
 			get_tree().create_timer(0.86, false).timeout.connect(func() -> void:
 				if is_instance_valid(id) and state != "windup": id.visible = false)
 			create_tween().tween_method(func(k: float) -> void: _put_fist(1.0, k), 1.0, 0.0, 0.4).set_delay(0.45).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
-	if in_move(battle.ren.global_position): battle.foe_hits_player(self, d.atk * mv.atk, false)
+	if in_move(battle.ren.global_position): battle.foe_hits_player(self, d.atk * mv.atk, mv.kind in ["spot", "ring"] and not big)
 
 # 地面を走る衝撃：手前から奥へ順に噴き上がる
 func _shock(f: Vector3, c: Color) -> void:
