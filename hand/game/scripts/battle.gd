@@ -82,6 +82,8 @@ func _ready() -> void:
 		ren.double_ok = false; ren.ovl_ok = false
 	ren.global_position = Vector3(0, 0, 6)
 	cam_yaw = 0.0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--look="): _look(a.split("=")[1]); return
 	if "--event=lilica" in OS.get_cmdline_user_args():   # 確認用：リリカの場面から
 		story = true; wave = 1; unlocked = ["raiga"]
 		_event_lilica.call_deferred()
@@ -125,6 +127,18 @@ static func _inputs() -> void:
 		var j := InputEventJoypadMotion.new(); j.axis = p[2]; j.axis_value = p[3]; InputMap.action_add_event(p[0], j)
 
 # ---------- 舞台：紺の夜空と金色の雲、崩れた石柱の輪
+func _look(spec: String) -> void:   # 確認用：--look=x,y,z,見る先x,y,z;... の写真を撮って終わる
+	set_process(false); set_physics_process(false); hud.visible = false
+	DirAccess.make_dir_recursive_absolute("/tmp/hand_shots")
+	var i := 0
+	for v in spec.split(";"):
+		var f := v.split_floats(",")
+		cam.look_at_from_position(Vector3(f[0], f[1], f[2]), Vector3(f[3], f[4], f[5]))
+		for k in 4: await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_jpg("/tmp/hand_shots/look_%d.jpg" % i, 0.9); i += 1
+	get_tree().quit()
+
 func _world() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
@@ -154,59 +168,18 @@ func _world() -> void:
 	sun.directional_shadow_max_distance = 45.0
 	add_child(sun)
 	var g := MeshInstance3D.new()
-	var pm := PlaneMesh.new(); pm.size = Vector2(68, 68)
+	var pm := CylinderMesh.new(); pm.top_radius = 34.0; pm.bottom_radius = 34.0; pm.height = 0.02; pm.radial_segments = 64
 	g.mesh = pm
 	var gm := ShaderMaterial.new(); gm.shader = preload("res://shaders/hand_ground.gdshader")
-	g.material_override = gm
+	g.material_override = gm; g.position.y = -0.01
 	add_child(g)
-	# 崩れた柱の輪(トゥーン＋輪郭線)
-	var stone := _toon_mat(Color(0.55, 0.47, 0.44))
-	var stone_d := _toon_mat(Color(0.40, 0.34, 0.36))
-	var rng := RandomNumberGenerator.new(); rng.seed = 7
-	for i in 12:
-		var a := TAU * (i + 0.5) / 12.0
-		var h := rng.randf_range(3.0, 8.0) if i % 3 else rng.randf_range(0.9, 2.2)
-		var pos := Vector3(cos(a) * 19.0, 0, sin(a) * 19.0)
-		_box(pos + Vector3(0, 0.3, 0), Vector3(2.0, 0.6, 2.0), stone_d, rng.randf() * 0.4)
-		var c := CylinderMesh.new(); c.top_radius = 0.62; c.bottom_radius = 0.7; c.height = h; c.radial_segments = 12
-		var p := MeshInstance3D.new(); p.mesh = c; p.material_override = stone
-		add_child(p)
-		p.position = pos + Vector3(0, 0.6 + h * 0.5, 0)
-		p.rotation.z = rng.randf_range(-0.05, 0.05)
-		if h > 5.0 and i % 2 == 0:
-			_box(pos + Vector3(0, 0.6 + h + 0.25, 0), Vector3(1.8, 0.5, 1.8), stone_d, a)
-		else:
-			# 折れた上半分が足元に転がっている
-			var q := MeshInstance3D.new(); var qc := CylinderMesh.new(); qc.top_radius = 0.6; qc.bottom_radius = 0.62; qc.height = rng.randf_range(1.5, 2.8); qc.radial_segments = 12
-			q.mesh = qc; q.material_override = stone
-			add_child(q)
-			q.position = pos + Vector3(cos(a + 0.6) * 1.6, 0.55, sin(a + 0.6) * 1.6)
-			q.rotation = Vector3(PI / 2, rng.randf() * TAU, 0)
-	# 遠景: 台地の崖と、崩れた水道橋のアーチ(紺のシルエット)
-	var far := StandardMaterial3D.new(); far.albedo_color = Color(0.17, 0.15, 0.30); far.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var far2 := StandardMaterial3D.new(); far2.albedo_color = Color(0.26, 0.21, 0.36); far2.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	for i in 10:
-		var a := TAU * i / 10.0 + 0.2
-		var m := MeshInstance3D.new()
-		var cy := CylinderMesh.new(); cy.top_radius = rng.randf_range(8, 16); cy.bottom_radius = cy.top_radius * 1.3; cy.height = rng.randf_range(8, 26); cy.radial_segments = 7
-		m.mesh = cy; m.material_override = far if i % 2 else far2
-		add_child(m)
-		var rr := rng.randf_range(120, 150)
-		m.position = Vector3(cos(a) * rr, cy.height * 0.5 - 8.0, sin(a) * rr)
-	for k in 2:
-		var base_a := 0.9 + k * 2.6
-		for j in 7:
-			var a := base_a + j * 0.075
-			var pos := Vector3(cos(a) * 75, 0, sin(a) * 75)
-			var pm2 := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(2.2, 18, 2.2)
-			pm2.mesh = bm; pm2.material_override = far2; add_child(pm2)
-			pm2.position = pos + Vector3(0, 4, 0)
-			if j < 6 and (j + k) % 4 != 3:
-				var top := MeshInstance3D.new(); var tb := BoxMesh.new(); tb.size = Vector3(2.2, 1.6, 6.2)
-				top.mesh = tb; top.material_override = far2; add_child(top)
-				var a2 := a + 0.0375
-				top.position = Vector3(cos(a2) * 75, 12.2, sin(a2) * 75)
-				top.rotation.y = -a2
+	# 神殿の跡(柱、アーチ、草花)と、台地の下の雲の海、紺の山なみ
+	var t0 := Time.get_ticks_msec()
+	var kit := preload("res://scripts/village_kit.gd").new()
+	kit.ruins(self)
+	kit.hills(self, [[230.0, 14.0, 34.0, Color(0.30, 0.24, 0.44), 4.0], [180.0, 6.0, 26.0, Color(0.20, 0.17, 0.35), 5.0]], Color(0.70, 0.45, 0.48), -40.0)
+	kit.cloud_sea(self, Vector3(-0.55, 0.12, -0.83))
+	print("[stage] built in %d ms" % (Time.get_ticks_msec() - t0))
 	# 台地のふち: 外は崖になって落ちる
 	var rim := MeshInstance3D.new(); var rc := CylinderMesh.new(); rc.top_radius = 34.0; rc.bottom_radius = 30.0; rc.height = 30.0; rc.radial_segments = 40
 	rim.mesh = rc; rim.material_override = _toon_mat(Color(0.33, 0.27, 0.33)); add_child(rim)
@@ -225,11 +198,6 @@ func _toon_mat(c: Color) -> StandardMaterial3D:
 	o.grow = true; o.grow_amount = 0.04
 	m.next_pass = o
 	return m
-
-func _box(pos: Vector3, size: Vector3, m: Material, ry := 0.0) -> void:
-	var b := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = size
-	b.mesh = bm; b.material_override = m; add_child(b)
-	b.position = pos; b.rotation.y = ry
 
 # ---------- 波
 func _start_wave() -> void:

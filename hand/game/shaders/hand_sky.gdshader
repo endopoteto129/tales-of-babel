@@ -46,7 +46,7 @@ void sky() {
 		col = mix(col, cc, c);
 		// 星
 		float st = step(0.997, h21(floor(d.xz / (y + 0.3) * 160.0))) * smoothstep(0.35, 0.7, y) * (1.0 - c);
-		col += vec3(st) * 0.8;
+		col += vec3(st) * 0.8 * (1.0 - smoothstep(0.12, 0.4, top_col.b));   // 昼の空には出さない
 	}
 	// 空のひび(ノクス王の門)
 	if (y > 0.25 && crack_k > 0.001) {

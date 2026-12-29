@@ -37,7 +37,8 @@ var _shots: Array = []
 var _quit_at := -1.0
 var _with = null      # 話している相手
 var _rift_cam := false
-var obst: Array = [[Vector3.ZERO, 1.35]]   # [中心, 半径] の当たり
+var _far: Array = []   # 遠くの山の材質(空が裂けたら暗くする)
+var obst: Array = [[Vector3.ZERO, 1.35, 1.75]]   # [中心, 当たりの半径, 背の高い物はカメラを止める半径]
 
 func _ready() -> void:
 	preload("res://scripts/battle.gd")._inputs()
@@ -113,13 +114,13 @@ func _village() -> void:
 	var spots := [[Vector3(-9.6, 0, -4.4), 0.95, 4.6], [Vector3(-9, 0, 7.6), 2.3, 4.2], [Vector3(9.6, 0, -5.4), -0.85, 4.4], [Vector3(10, 0, 6.5), -2.2, 4.4], [Vector3(-3.6, 0, -14.5), 0.18, 4.8], [Vector3(5.6, 0, -14), -0.3, 4.2]]
 	var smokes := []
 	for i in spots.size():
-		obst.append([spots[i][0], 2.9])
+		obst.append([spots[i][0], 2.9, 2.8])
 		var top: Vector3 = k.house(spots[i][0], spots[i][1], spots[i][2], 3.7, 2.7 + (i % 3) * 0.3, roofs[i % roofs.size()])
 		if i in [0, 2, 4]: smokes.append(top)
 	for f in [[Vector3(-13, 0, -14), 0.7], [Vector3(14.5, 0, -14), -0.7], [Vector3(-17.5, 0, 0.5), 1.4], [Vector3(17.5, 0, 0), -1.5], [Vector3(1.0, 0, -21), 0.0]]:
-		obst.append([f[0], 3.0]); k.house(f[0], f[1], 4.4, 3.8, 3.0, roofs[obst.size() % 4], true)
+		obst.append([f[0], 3.0, 2.8]); k.house(f[0], f[1], 4.4, 3.8, 3.0, roofs[obst.size() % 4], true)
 	# オルドの鍛冶場
-	k.forge(Vector3(-9.0, 0, 1.7), PI * 0.5); obst.append([Vector3(-9.2, 0, 1.7), 1.7])
+	k.forge(Vector3(-9.0, 0, 1.7), PI * 0.5); obst.append([Vector3(-9.2, 0, 1.7), 1.7, 1.9])
 	k.anvil(Vector3(-6.9, 0, 0.6), 0.5); obst.append([Vector3(-6.9, 0, 0.6), 0.45])
 	for p in [[Vector3(-7.3, 0, 3.9), 1.0], [Vector3(-6.7, 0, 4.6), 0.85], [Vector3(6.9, 0, -7.6), 1.0]]:
 		k.barrel(p[0], p[1]); obst.append([p[0], 0.45])
@@ -143,10 +144,10 @@ func _village() -> void:
 		if absf(p.x) < 2.6 and p.z > 0: continue
 		k.tree(p, rng.randf_range(1.0, 1.7), 0.75 if i % 7 == 3 else 0.0)
 	for t in [[Vector3(-13.2, 0, -8.6), 1.35], [Vector3(12.6, 0, -9.6), 1.25], [Vector3(-13.6, 0, 6.6), 1.2]]:
-		k.tree(t[0], t[1]); obst.append([t[0], 0.6])
+		k.tree(t[0], t[1]); obst.append([t[0], 0.6, 1.6])
 	var vm: MeshInstance3D = k.done(self)
 	print("[village] tris %d" % (vm.mesh.surface_get_array_len(0) / 3))
-	k.hills(self)
+	_far = k.hills(self)
 	k.meadow(self, func(p: Vector3) -> bool:
 		if absf(p.x - sin(p.z * 0.35) * 0.6) < 1.7 and absf(p.z) > 7.0: return true   # 道
 		for o in obst:
@@ -257,7 +258,7 @@ func _process(delta: float) -> void:
 		if near and (_pressed("attack") or (auto and near.b.position.distance_to(player.position) < 1.9)):
 			_start_talk(near)
 	_prompt.visible = near != null and _talk.is_empty() and not _busy
-	if near: _prompt.position = near.b.position + Vector3(0, 2.6 * float(near.d.scale), 0)
+	if near: _prompt.position = near.b.position + Vector3(0, 2.3 * float(near.d.scale), 0)
 	_camera(delta)
 
 func _pressed(a: String) -> bool:
@@ -315,8 +316,21 @@ func _camera(delta: float) -> void:
 		want = mid + side * 3.4 - ax * 1.0 + Vector3(0, 0.25, 0)
 		pivot = mid
 	cam.position = cam.position.lerp(want, minf(1.0, delta * 5.0)) if _t > 0.2 else want
+	if not _rift_cam: cam.position = _clear(pivot, cam.position)
 	cam.look_at(pivot)
 	for n in npcs: n.b.get_child(n.b.get_child_count() - 1).visible = _talk.is_empty() and not _busy and n.b.position.distance_to(cam.position) > 4.2
+
+func _clear(from: Vector3, to: Vector3) -> Vector3:   # カメラが家や井戸の屋根に入らないよう、手前で止める
+	var d := Vector2(to.x - from.x, to.z - from.z); var ln := d.length()
+	if ln < 0.01: return to
+	var u := d / ln; var k := 1.0
+	for o in obst:
+		if o.size() < 3: continue   # 低い物は気にしない
+		var c := Vector2(o[0].x - from.x, o[0].z - from.z); var r: float = o[2]
+		var t := c.dot(u); var h := c.distance_to(u * t)
+		if t <= 0.0 or h >= r: continue
+		k = minf(k, maxf(t - sqrt(r * r - h * h), 0.9) / ln)
+	return from.lerp(to, k)
 
 func _start_talk(n) -> void:
 	var b: Body = n.b
@@ -346,8 +360,10 @@ func _rift() -> void:
 		_sky.set_shader_parameter("mid_col", Color(0.56, 0.68, 0.88).lerp(Color(0.30, 0.16, 0.34), k))
 		_sky.set_shader_parameter("hor_col", Color(0.98, 0.86, 0.66).lerp(Color(0.95, 0.40, 0.30), k))
 		_sky.set_shader_parameter("cloud_dark", Color(0.62, 0.66, 0.82).lerp(Color(0.30, 0.22, 0.42), k))
-		_sun.light_color = Color(1.0, 0.95, 0.85).lerp(Color(0.95, 0.66, 0.70), k); _sun.light_energy = 1.0 - 0.3 * k
-		_env.ambient_light_color = Color(0.72, 0.74, 0.86).lerp(Color(0.50, 0.44, 0.66), k)
+		_sun.light_color = Color(1.0, 0.92, 0.78).lerp(Color(0.86, 0.50, 0.62), k); _sun.light_energy = 0.85 - 0.45 * k
+		_env.ambient_light_color = Color(0.70, 0.70, 0.86).lerp(Color(0.46, 0.38, 0.66), k)
+		_env.fog_light_color = Color(0.70, 0.76, 0.90).lerp(Color(0.40, 0.26, 0.42), k)
+		for m in _far: m.albedo_color = Color.WHITE.lerp(Color(0.42, 0.30, 0.50), k)
 		HitFeel.add_trauma(0.015 * k), 0.0, 1.0, 2.4)
 	tw.tween_callback(func() -> void:
 		talk([["長老", "裂け目じゃ……！ 皆、家の中へ！"], ["ミナ", "レン兄ちゃん……！ 空から、何か来る！"], ["レン", "ミナ、こっちだ！ 俺の後ろに！"]], func() -> void: to_battle.emit()))
