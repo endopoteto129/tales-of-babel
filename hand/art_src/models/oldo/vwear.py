@@ -15,16 +15,23 @@ def leg(m,col):
     P=[p for p in BW.leg(m)]; q,cs,sv=paint(P,'pants',col); q.crush(q.toward((0,1,0),.45),.10,4,.30,.16,10,cs,21); q.bunch(.62,.97,11,10,cs,24); sv(); return P
 def boots(m,col,dk):
     a=(J.NAVY_,J.GOLD,J.ORG,J.CRM); J.NAVY_,J.GOLD,J.ORG,J.CRM=col,dk,dk,dk; P=J.boots(m); J.NAVY_,J.GOLD,J.ORG,J.CRM=a; return [p for p in P if not p.name.startswith(('knee','instep','buckle'))]
+ARM=1.   # 腕の太さと手の大きさの倍率（長老は細くする）
+def skirtW(p,W,t):
+    """裾を骨の列の間の角度でなめらかに混ぜる。近い列だけで決めると、前の真ん中で左右の段差が出る"""
+    V=p.v; sk=[c for c in t.CH if c[0].startswith('Skirt')]; an=lambda q:np.arctan2(q[...,0],q[...,1]); A=an(np.array([c[2][1] for c in sk],float)); th=an(V); o=np.argsort(A); a=A[o]; e=np.r_[a[-1]-2*np.pi,a,a[0]+2*np.pi]; D=np.zeros((len(sk),len(V)))
+    for j,i in enumerate(o):
+        l,c,r=e[j],e[j+1],e[j+2]; d=(th-c+np.pi)%(2*np.pi)-np.pi; D[i]=np.where(d<0,np.clip(1+d/(c-l),0,1),np.clip(1-d/(r-c),0,1))
+    D/=np.maximum(D.sum(0),1e-6); zs=[-q[2] for q in sk[0][2]]; t.chainW(V,sk,W,DT=(D,[np.interp(-V[:,2],zs,range(len(zs)))]*len(sk)))
 def arm(m,col,wide=0.,bare=True,glove='glove'):
     S,E,Wr=[np.array(BW.SH[k])*[m,1,1] for k in ('S','E','Wr')]; d=U(E-S); e=U(Wr-E); k=lambda t:E+e*t; L=np.linalg.norm(Wr-E); P=[]
     pts=[(*(S-d*22+np.array([-m*14,0,-6])),10,18),(*(S-d*6+np.array([0,0,-4])),30,38),(*(S+d*20),38,45),(*(S+d*60),37,42),(*(S+d*96),34,38)]
     pts+=[(*(E-e*4),35,39),(*k(8),37,41),(*k(20),35,38),(*k(22),27,30)] if bare else [(*(E),35,40),(*k(40),34+wide*.4,38+wide*.4),(*k(84),34+wide,38+wide),(*k(L-14),36+wide*1.3,40+wide*1.3)]
-    s=tube('sleeve%d'%m,pts,'sleeve%d'%m,28,34,wob=lambda u,v:.03*np.sin(v*26+np.sin(u*6.28)*2)*np.clip((v-.4)/.2,0,1),cap=False); P+=s; q,cs,sv=paint(s,'sleeve%d'%m,col); q.crush(q.toward((0,1,0),.7),.66,4,.32,.16,8,cs,28+m); q.crush(q.toward((-m,.3,-.5),.4),.35,4,.32,.3,9,cs,25+m)
+    pts=[(*q[:3],q[3]*ARM,q[4]*ARM) for q in pts]; s=tube('sleeve%d'%m,pts,'sleeve%d'%m,28,34,wob=lambda u,v:.03*np.sin(v*26+np.sin(u*6.28)*2)*np.clip((v-.4)/.2,0,1),cap=False); P+=s; q,cs,sv=paint(s,'sleeve%d'%m,col); q.crush(q.toward((0,1,0),.7),.66,4,.32,.16,8,cs,28+m); q.crush(q.toward((-m,.3,-.5),.4),.35,4,.32,.3,9,cs,25+m)
     if not bare:   # 袖口の内側：腕まで閉じる裏地。ないと中の輪郭線が黒い穴に見える
-        q.border(9,'b','#c9a35a'); r=wide*1.3; li=tube('cuffi%d'%m,[(*k(L-15),35+r,39+r),(*k(L-19),33+r,37+r),(*k(L-34),17,19)],'lining',28,6,cap=False)
+        q.border(9,'b','#c9a35a'); r=wide*1.3; li=tube('cuffi%d'%m,[(*k(L-15),(35+r)*ARM,(39+r)*ARM),(*k(L-19),(33+r)*ARM,(37+r)*ARM),(*k(L-34),17*ARM,19*ARM)],'lining',28,6,cap=False)
         for p in li: p.f=[f[::-1] for f in p.f]; p.n=-p.n; P.append(p)   # tube は面を外へ向けるので裏返す
-    sv(); P+=tube('fore%d'%m,[(*k(6),29,32),(*k(30),30.5,33.5),(*k(60),27,29.5),(*k(90),21,23),(*k(L+2),17,19)],'skin',22,16)
-    g=RB.glove(m,Wr,e); K=1.2; h=HAND[m]; f=lambda q:Wr+(q-Wr)*K; HAND[m]=dict(h,fing=[[f(q) for q in r] for r in h['fing']],thumb=[f(q) for q in h['thumb']])
+    sv(); P+=tube('fore%d'%m,[(*k(6),29*ARM,32*ARM),(*k(30),30.5*ARM,33.5*ARM),(*k(60),27*ARM,29.5*ARM),(*k(90),21*ARM,23*ARM),(*k(L+2),17*ARM,19*ARM)],'skin',22,16)
+    g=RB.glove(m,Wr,e); K=1.2*(ARM*.5+.5); h=HAND[m]; f=lambda q:Wr+(q-Wr)*K; HAND[m]=dict(h,fing=[[f(q) for q in r] for r in h['fing']],thumb=[f(q) for q in h['thumb']])
     for p in g:
         if p.name.startswith(('hand','glove')): p.v=f(p.v); p.mat=glove; P.append(p)
     if glove=='glove': P+=tube('cuffg%d'%m,[(*k(L-38),24,26),(*k(L-34),27,29.5),(*k(L-14),23,25),(*k(L+2),18.5,21)],'glove',20,8)
