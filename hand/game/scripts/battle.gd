@@ -98,6 +98,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():   # 確認用: 攻撃せずに立つ。--idle=raiga,lilica でつないだまま、1.5秒ごとに回避する
 		if a.begins_with("--idle"):
 			_idle = true
+			if "--edge" in OS.get_cmdline_user_args(): get_tree().create_timer(2.0, false).timeout.connect(func() -> void: ren.global_position = Vector3(3, 0, 15))   # 舞台の端のカメラを見る
 			var ms := Array(a.trim_prefix("--idle").trim_prefix("=").split(",", false))
 			get_tree().create_timer(0.3, false).timeout.connect(func():
 				if ms.size() > 0: ren._apply_style(Styles.key(Styles.MATE[ms[0]].style, Styles.MATE[ms[1]].style if ms.size() > 1 else ""), ms))
@@ -298,6 +299,7 @@ func _start_wave() -> void:
 		f.setup(self, w.foes[i])
 		if w.has("hp_k"): f.max_hp *= w.hp_k; f.hp = f.max_hp
 		if "--frail" in OS.get_cmdline_user_args(): f.max_hp *= 0.08; f.hp = f.max_hp   # 確認用: すぐ倒れる
+		if story and f.d.has("stops"): f.chant_len = 9.0   # 1章は一人ずつしか憑依できない。△を二回使って両方止められる長さ
 		if w.has("atk_k"): f.d = f.d.duplicate(); f.d.atk = f.d.atk * w.atk_k; f.power = w.atk_k
 		if w.has("name"): f.d = f.d.duplicate(); f.d.name = w.name
 		if w.has("gimmicks"):   # 1章のボスは剣と魔法で崩せる仕掛けだけ
@@ -563,12 +565,10 @@ func _process(delta: float) -> void:
 	_cam_extra = lerpf(_cam_extra, ex, minf(1.0, delta * 2.0))
 	var want_pos := pivot + dir * (cam_dist + _cam_extra + 1.1 * _lift)
 	want_pos.y = maxf(want_pos.y, 0.4)
-	# 柱の輪より外に出そうなら、内側に寄せて上から見下ろす
-	var hz := Vector2(want_pos.x, want_pos.z)
-	if hz.length() > 17.0:
-		want_pos.y += (hz.length() - 17.0) * 0.7
-		hz = hz.limit_length(17.0)
-		want_pos.x = hz.x; want_pos.z = hz.y
+	# 舞台の端でも、カメラの高さと向きは変えない。柱の輪の外に出た時は、手前の柱を写さない(near で切る)
+	var hz := Vector2(want_pos.x, want_pos.z).limit_length(19.8)
+	want_pos.x = hz.x; want_pos.z = hz.y
+	cam.near = lerpf(0.05, maxf(0.05, cam.global_position.distance_to(ren.global_position) * 0.74), smoothstep(16.6, 17.4, Vector2(cam.global_position.x, cam.global_position.z).length())) if ev_cam.is_empty() else 0.05
 	cam.global_position = cam.global_position.lerp(want_pos, minf(1.0, delta * 10.0)) if _t > 0.2 else want_pos
 	var aim := pivot
 	if lock and is_instance_valid(lock) and lock.alive():   # 狙う敵を画面の中心近くに置く。ただしレンが画面の端から出ない角度まで
@@ -847,12 +847,18 @@ func notify_gimmick(f: Foe, g: String) -> void:
 	hud.gimmick(Foe.GNAME[g], tip, Foe.GCOL[g]); Se.play("charge" if g == "chant" else "cast", -5.0, 0.8)
 	chat.say(g)
 
+func notify_pair(f: Foe, gs: Array) -> void:   # ボスが二つ以上を同時に始めた
+	_log("[pair] %s at %.1f" % [gs, _t])
+	var can := gs.map(func(g): return Styles.JP[Styles.STOPS.find_key(g)])
+	hud.big_word("＋".join(gs.map(func(g): return Foe.GNAME[g])), "%sの△で同時に看破" % "・".join(can) if ren.double_ok else "先に詠唱を止めるか、壁を壊すか", Foe.GCOL[gs[1]].lightened(0.3))
+	Se.play("charge", -5.0, 0.8); chat.say(gs[1])
+
 # 十字キーの札に出す、いま看破できるもの。なければ空
 func gimmick_now(g: String) -> String:
 	for f in alive_foes():
 		match g:
 			"barrier": if f.barrier: return "バリア"
-			"chant": if f.state == "chant": return "詠唱 %d%%" % int(f.st_t / Foe.CHANT_TIME * 100)
+			"chant": if f.state == "chant": return "詠唱 %d%%" % int(f.st_t / f.chant_len * 100)
 			"curse": if f.curse_on or f.state == "curse_cast": return "呪い"
 			"regen": if f.regen_on: return "リジェネ"
 	return ""
@@ -930,21 +936,20 @@ func link_attack(r: Ren, tg: Foe) -> void:
 		var ct := create_tween(); ct.tween_method(func(k: float) -> void: mine[0] = c0.lerp(c1, k); mine[1] = a0.lerp(a1, k), 0.0, 1.0, 0.13).set_ease(Tween.EASE_OUT)
 		ct.tween_interval(0.62); ct.tween_callback(func() -> void: if is_same(ev_cam, mine): ev_cam = [])
 	Fx.ring(tg.global_position + Vector3(0, 0.06, 0), Color(1.0, 0.86, 0.45), 6.0 + tg.size * 2.0, 0.45)
+	r.guarded = 0.85   # 本人が立っている間、光の姿は出さない
 	for i in r.mates.size():
 		var who: String = r.mates[i]
 		var j: Dictionary = Styles.JUST_MATE[who]
 		var col: Color = Styles.MATE[who].col.lightened(0.25)
-		var g: Body = r._spirits[i]
-		var from := g.global_position
+		var al: Ally = allies[who]; var g: Body = al.body   # この瞬間だけ、光ではなく本人が立つ
+		al.stand(r._spirits[i].global_position); r._show[r._spirits[i]] = 0.0
+		var from := al.global_position
 		var dir := base.rotated(Vector3.UP, [1.5, -1.5, 2.6, -2.6][i])
-		g.top_level = true
-		g.visible = true
-		g.global_position = from
-		g.rotation = Vector3(0, atan2(dir.x, dir.z), 0)
-		g.play(j.clip, 1.3); g.set_fade(1.0)
+		al.rotation = Vector3(0, atan2(dir.x, dir.z), 0)
+		g.play(j.clip, 1.3)
 		Blade.dash(from + Vector3(0, 1.0, 0), tg.global_position + dir * (tg.size + (3.0 if j.far else 1.0)) + Vector3(0, 1.0, 0), Styles.MATE[who].col)
 		var tw := create_tween()
-		tw.tween_property(g, "global_position", tg.global_position + dir * (tg.size + (3.0 if j.far else 1.0)), 0.12)
+		tw.tween_property(al, "global_position", tg.global_position + dir * (tg.size + (3.0 if j.far else 1.0)), 0.12)
 		tw.tween_interval(0.1 + 0.05 * i)
 		tw.tween_callback(func() -> void:
 			var f := instance_from_id(tid) as Foe
@@ -956,19 +961,27 @@ func link_attack(r: Ren, tg: Foe) -> void:
 			var s := {"dmg": j.dmg, "col": col, "big": true, "mag": j.get("mag", false)}
 			if j.has("heal"): s.heal = j.heal
 			_deal(r, f, s, false, -dir))
-	get_tree().create_timer(0.8, false).timeout.connect(r.spirits_home)
+	var team := r.mates.duplicate()
+	get_tree().create_timer(0.85, false).timeout.connect(func() -> void:
+		for w in team: if allies[w].state == "link": allies[w].go_in())
 
 var _guards := {}
 func auto_guard(r: Ren, who: String, from: Node3D) -> void:
 	_log("[guard] %s at %.1f" % [who, _t])
 	var m: Dictionary = Styles.MATE[who]
-	var sec := 0.75 if not _guards.has(who) else 0.5   # 二度目からは短く
+	var sec := 1.2 if not _guards.has(who) else 0.95
 	hud.cutin([[who, m.guard]], sec, true); Se.play("guard", -1.0); Se.play("cutin", -4.0)
 	var g: Body = _guards[who] if _guards.has(who) else Ren.make_spirit(who, m.col)   # 作るのは重いので使い回す
 	if not _guards.has(who): _guards[who] = g; add_child(g)
 	g.visible = true
 	var to := (from.global_position - r.global_position); to.y = 0
 	to = to.normalized()
+	var fo := from as Foe   # 大きな敵の体に、庇う仲間とカメラが埋まらないよう、盾の前まで押し戻す
+	if fo and fo.alive():
+		var gap: float = fo.body_r() + 2.1
+		if fo.global_position.distance_to(r.global_position) < gap:
+			var fp := (r.global_position + to * gap).limit_length(15.5); fp.y = 0
+			fo.global_position = fp
 	g.global_position = r.global_position + to * 0.9
 	g.rotation.y = atan2(-to.x, -to.z)
 	g.play("block")
@@ -1105,12 +1118,12 @@ func _bot(delta: float) -> void:
 					break
 		var ready: bool = need != "" and need in Styles.parts(ren.style) or (ren.ovl_t > 0.0 and need != "")
 		var dist := to.length()
-		var want_d := 6.0 if "--far" in OS.get_cmdline_user_args() or "magic" in has or "gun" in has else 2.0 + tg.size * 0.6
+		var want_d := 10.0 if "--far" in OS.get_cmdline_user_args() else 6.0 if "magic" in has or "gun" in has else 2.0 + tg.size * 0.6
 		if ren.just_atk_t > 0.0:
 			b.attack = true
 		elif ready and need == "shield":
 			b.action = true
-		elif "--far" in OS.get_cmdline_user_args() and dist < 4.0:
+		elif "--far" in OS.get_cmdline_user_args() and dist < 8.0:
 			b.move = _world_to_stick(-to.normalized())
 		elif dist > want_d + 0.8:
 			b.move = _world_to_stick(to.normalized())

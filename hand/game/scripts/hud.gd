@@ -29,6 +29,7 @@ var boss_bar: ColorRect
 var boss_lag: ColorRect
 var balls: StopBalls
 var item: ItemChip
+var ring: ActRing
 var _boss_of: Foe
 var _boss_wait := 0.0
 var _cut: Control
@@ -60,6 +61,7 @@ func setup(b: Node) -> void:
 	var pl := _panel(Vector2(28, -112), Vector2(380, 84), Control.PRESET_BOTTOM_LEFT)
 	var nm := _label("レン", 22, Color.WHITE, true); nm.position = Vector2(14, 6); pl.add_child(nm)
 	chips = HBoxContainer.new(); chips.position = Vector2(84, 10); chips.add_theme_constant_override("separation", 6); pl.add_child(chips)
+	ring = ActRing.new(); ring.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); ring.position = Vector2(0, -146); root.add_child(ring)
 	item = ItemChip.new(); item.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); item.position = Vector2(28, -172); root.add_child(item)
 	hp_bar = _bar(pl, Vector2(14, 44), 340, 9, Color(0.39, 0.77, 0.53))
 	ovl_bar = _bar(pl, Vector2(14, 62), 340, 6, GOLD)
@@ -222,6 +224,7 @@ func tick(delta: float) -> void:
 	hp_bar.color = Color(0.16, 0.30, 0.10).lerp(Color(0.80, 1.0, 0.35), 0.5 + 0.5 * sin(Time.get_ticks_msec() / 130.0)) if battle.cursed() else hp_col
 	curse_lbl.visible = battle.cursed()
 	_tick_tiles(r)
+	ring.put(1.0 - r.act_cd / Ren.ACT_CD, Styles.act_col(r.style))
 	ovl_lbl.visible = r.ovl_ok; ovl_bar.get_parent().visible = r.ovl_ok   # まだ使えない力のゲージは出さない
 	_help_t -= delta
 	help.modulate.a = clampf(_help_t / 0.5, 0.0, 1.0)
@@ -426,7 +429,7 @@ func quiet(on: bool) -> void:
 	_hid.clear()
 	if on:
 		_help_t = 0.0; help.modulate.a = 0.0
-		for c in [hp_bar.get_parent().get_parent(), ehp, boss_box, item] + tiles.values().map(func(t): return t.root):
+		for c in [hp_bar.get_parent().get_parent(), ehp, boss_box, item, ring] + tiles.values().map(func(t): return t.root):
 			if c is CanvasItem and c != root: c.modulate.a = 0.0; _hid.append(c)
 
 # 体験版の結果。右に3つだけ

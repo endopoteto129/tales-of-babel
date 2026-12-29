@@ -23,6 +23,7 @@ var combo_i := 0
 var queued := false
 var _hits_done := 0
 var _step_dur := 0.0
+const ACT_CD := 5.0            # △は5秒に1回。一度に多く看破するほど得になる
 var act_cd := 0.0
 var invuln := 0.0
 var just_t := 0.0              # ジャスト回避の受付が残っている秒
@@ -324,7 +325,7 @@ func _physics_process(delta: float) -> void:
 			velocity = Vector3.ZERO
 	velocity.y = 0
 	move_and_slide()
-	var hp2 := Vector2(global_position.x, global_position.z).limit_length(16.5)   # 柱の輪の内側
+	var hp2 := Vector2(global_position.x, global_position.z).limit_length(15.5)   # 柱の輪の内側
 	global_position.x = hp2.x; global_position.z = hp2.y
 	global_position.y = 0
 	for i in _spirits.size():
@@ -368,11 +369,13 @@ func link(m: String) -> void:
 	var ss := ms.map(func(w): return Styles.MATE[w].style)
 	_apply_style(Styles.key(ss[0], ss[1] if ss.size() > 1 else ""), ms)
 	if fresh:
-		act_cd = 0.0   # 替えた直後から看破を出せる
 		battle.on_style(m)
 
 func _can_act() -> bool:
-	return act_cd <= 0.0 and (style != "fist" or ovl_t > 0.0)
+	if style == "fist" and ovl_t <= 0.0: return false
+	if act_cd <= 0.0: return true
+	battle.hud.ring.deny(); Se.play("cancel", -6.0, 0.8)   # まだ使えない時に押された
+	return false
 
 func _st_move(delta: float) -> void:
 	var mv := _move_vec()
@@ -413,7 +416,7 @@ func _start_step(act: bool) -> void:
 		step.stops = Styles.STOPS.values() if over else Styles.stops(style)
 		step.col = Color(1.0, 0.85, 0.4) if over else Styles.act_col(style)
 		state = "act"
-		act_cd = 1.0
+		act_cd = ACT_CD
 	else:
 		if combo_i >= cmb.size(): combo_i = 0
 		step = cmb[combo_i]
@@ -484,7 +487,7 @@ func _st_attack(delta: float) -> void:
 		_hits_done += 1
 	if state == "attack" and _in("attack"):
 		queued = true
-	if state == "attack" and _in("action") and _can_act() and st_t > _step_dur * 0.5:
+	if state == "attack" and st_t > _step_dur * 0.5 and _in("action") and _can_act():
 		_start_step(true); return
 	if _in("dodge") and st_t > _step_dur * 0.35:
 		cut = 1.0

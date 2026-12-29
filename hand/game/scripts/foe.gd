@@ -8,9 +8,9 @@ const KINDS := {
 	"mage": {"name": "詠唱する魔導師", "hp": 1800, "model": "body", "col": [Color(0.32, 0.2, 0.48), Color(0.22, 0.14, 0.34)], "atk": 44, "reach": 2.0, "speed": 2.0, "size": 1.0, "gimmicks": ["chant"], "keep": 7.0, "moves": ["lance", "nova"]},
 	"boar": {"name": "魂を喰う大狼", "hp": 2600, "model": "wolf", "scale": 1.7, "atk": 64, "reach": 2.8, "speed": 3.0, "size": 1.5, "gimmicks": ["curse"], "tint": Color(0.9, 0.6, 0.5)},
 	"treant": {"name": "再生する岩人形", "hp": 3000, "model": "golem", "scale": 0.8, "atk": 66, "reach": 2.8, "speed": 1.8, "size": 1.4, "gimmicks": ["regen"]},
-	"boss": {"name": "異界の守護獣", "hp": 12000, "model": "beast", "scale": 0.85, "atk": 85, "reach": 4.0, "speed": 2.8, "size": 2.6, "body_r": 3.1, "gimmicks": ["barrier", "chant", "curse", "regen"], "boss": true, "stops": 4},
+	"boss": {"name": "異界の守護獣", "hp": 12000, "model": "beast", "scale": 0.85, "atk": 85, "reach": 4.0, "speed": 2.8, "size": 2.6, "body_r": 3.1, "gimmicks": ["barrier", "chant", "curse", "regen"], "boss": true, "stops": 4, "far": ["charge", "leap"]},
 	# 1章のボス。ノクス王の「黒い籠手」と同じ手を持つ、砦に残った影
-	"shadow": {"name": "砦の影", "hp": 12000, "model": "body", "scale": 1.9, "col": [Color(0.10, 0.09, 0.17), Color(0.06, 0.05, 0.11)], "atk": 85, "reach": 3.6, "speed": 2.8, "size": 1.9, "gimmicks": ["barrier", "chant"], "weapon": "sword", "boss": true, "moves": ["sweep", "cleave", "hand"], "rage": 0.5, "stops": 3},
+	"shadow": {"name": "砦の影", "hp": 12000, "model": "body", "scale": 1.9, "col": [Color(0.10, 0.09, 0.17), Color(0.06, 0.05, 0.11)], "atk": 85, "reach": 3.6, "speed": 2.8, "size": 1.9, "gimmicks": ["barrier", "chant"], "weapon": "sword", "boss": true, "moves": ["sweep", "cleave", "hand"], "rage": 0.5, "stops": 3, "far": ["dashcut", "leap"]},
 }
 # 大技。wind=予兆の長さ、range=仕掛けてくる距離。床の印がそのまま当たる範囲
 # kind: fan=前の扇 / band=前へ伸びる帯 / spot=狙った場所の円 / ring=自分の周りの円
@@ -19,6 +19,10 @@ const MOVES := {
 	"cleave": {"name": "兜割り", "kind": "band", "wind": 1.15, "range": 8.5, "w": 2.6, "len": 10.0, "atk": 1.25, "rec": 1.25},
 	"hand": {"name": "拒む手", "kind": "spot", "wind": 1.35, "range": 13.0, "r": 2.7, "atk": 1.15, "rec": 1.0},
 	"quake": {"name": "影の大波", "kind": "ring", "wind": 1.30, "range": 6.5, "r": 5.6, "atk": 1.2, "rec": 1.25},   # 後半だけ
+	# ボスが離れた相手へ詰める技。dash は最大の距離で、相手の手前で止まる
+	"charge": {"name": "突進", "kind": "band", "wind": 0.85, "range": 99.0, "w": 4.0, "len": 14.0, "atk": 1.1, "rec": 1.0, "dash": 12.0, "hit": 0.42},
+	"dashcut": {"name": "影走り", "kind": "band", "wind": 0.80, "range": 99.0, "w": 2.8, "len": 14.0, "atk": 1.05, "rec": 0.9, "dash": 12.0, "hit": 0.34},
+	"leap": {"name": "飛びかかり", "kind": "spot", "wind": 0.75, "range": 99.0, "r": 3.6, "atk": 1.15, "rec": 1.1, "hit": 0.55},
 	# 鎧の兵士
 	"swing": {"name": "なぎ斬り", "kind": "fan", "wind": 0.80, "range": 2.9, "r": 3.0, "ang": 1.15, "atk": 1.0, "rec": 0.9},
 	"rush": {"name": "踏み込み斬り", "kind": "band", "wind": 0.95, "range": 5.6, "w": 1.7, "len": 5.4, "atk": 1.1, "rec": 1.2, "dash": 2.6},
@@ -49,6 +53,10 @@ var power := 1.0         # 波ごとの攻撃力の倍率(特殊詠唱にも掛�
 var barrier := false
 var regen_on := false
 var regen_off_t := 0.0
+var chant_len := CHANT_TIME
+var pair_cd := 3.0     # ボス：次に要看破の行動を重ねて始めるまでの秒
+var _far_t := -2.0      # ボス：レンに離れられている秒
+var _cast_n := 0
 var need := 0          # ボス：あと何回看破されるとダウンするか
 var weak_t := 0.0       # 止めた後、ダメージが増える秒
 var size := 1.0
@@ -109,7 +117,7 @@ func setup(b: Node, k: String) -> Foe:
 		cre.scale = Vector3.ONE * d.get("scale", 1.0)
 	for g in d.gimmicks:
 		g_cd[g] = {"barrier": 0.3, "chant": 3.5, "curse": 2.5}.get(g, 5.0) + randf_range(0.0, 1.5)
-	if "regen" in d.gimmicks:
+	if "regen" in d.gimmicks and not d.has("stops"):
 		regen_on = true
 	_make_marks()
 	if d.get("boss", false) and d.has("moves"): cd = 3.6   # 名乗りの文字が消えてから仕掛ける
@@ -301,13 +309,17 @@ func _physics_process(delta: float) -> void:
 	if "regen" in d.gimmicks:
 		if not regen_on:
 			regen_off_t -= delta
-			if regen_off_t <= 0.0: regen_on = true
+			if regen_off_t <= 0.0 and not d.has("stops"): regen_on = true   # ボスは、ほかの行動と重ねた時だけ
 		elif state != "stun":
 			hp = minf(max_hp, hp + max_hp * 0.012 * delta)
 		_aura.visible = regen_on
 		_aura.scale = Vector3.ONE * (1.0 + 0.04 * sin(st_t * 6.0))
 	_dome.visible = barrier
 	_apart(delta)
+	if d.has("stops") and state not in ["stun", "chant", "curse_cast"]:   # 技を出している間も数える
+		pair_cd -= delta
+		var rd: float = global_position.distance_to(battle.ren.global_position) - body_r()
+		_far_t = _far_t + delta if rd > FAR else maxf(_far_t - delta, minf(_far_t, 0.0))
 	match state:
 		"idle", "chase" when need <= 0 and d.has("stops"): _go_down()   # 詠唱中に最後の球が割れていたら、詠唱が終わった所で倒れる
 		"idle", "chase":
@@ -319,7 +331,7 @@ func _physics_process(delta: float) -> void:
 				if _orbit == 0.0: _orbit = 1.0 if get_index() % 2 == 0 else -1.0
 				var side := to.normalized().cross(Vector3.UP) * _orbit
 				global_position += (side * 1.5 - to.normalized() * clampf((ring - dist) * 1.6, -1.0, 1.8)) * delta
-				global_position = global_position.limit_length(16.5)
+				global_position = global_position.limit_length(15.5)
 				_play("walk"); _turn(to, delta)
 			elif keep > 0.0 and dist < keep - 1.0:
 				_move(-to.normalized(), d.speed * 0.8, delta)
@@ -331,9 +343,14 @@ func _physics_process(delta: float) -> void:
 				_play("idle")
 				_turn(to, delta)
 			cd -= delta
-			var g := _ready_gimmick(dist)
+			var g := "" if d.has("stops") else _ready_gimmick(dist)
 			if g != "":
 				_start_gimmick(g)
+			elif d.has("stops") and pair_cd <= 0.0:
+				_start_pair()
+			elif d.has("far") and _far_t > 0.7:   # 離れて撃たれ続けないよう、すぐ飛び込む
+				foc = battle.ren; foc_t = 4.0; _far_t = randf_range(-1.2, -0.4)
+				_begin_move(d.far.pick_random())
 			elif cd <= 0.0 and d.has("moves"):
 				_pick_move(dist, to)
 			elif cd <= 0.0 and dist < d.reach + 0.5:
@@ -363,7 +380,7 @@ func _physics_process(delta: float) -> void:
 			# 踏み込んでから当てる。離れていても少しなら追ってくる
 			if st_t < 0.16:
 				global_position += _lunge * delta
-				global_position = global_position.limit_length(16.5)
+				global_position = global_position.limit_length(15.5)
 			elif not _hit_done:
 				_hit_done = true
 				_strike_hit()
@@ -377,7 +394,7 @@ func _physics_process(delta: float) -> void:
 			if st_t > 0.75: state = "chase"; cd = maxf(cd, 0.5)
 		"chant":
 			_play("cast")
-			var p := st_t / CHANT_TIME
+			var p := st_t / chant_len
 			if _circle:
 				_circle.scale = Vector3.ONE * (1.0 + 0.05 * sin(st_t * 10.0))
 				_circle.rotation.y += delta * 1.5
@@ -398,7 +415,7 @@ func _physics_process(delta: float) -> void:
 func _move(dir: Vector3, spd: float, delta: float) -> void:
 	global_position += dir * spd * delta
 	_turn(dir, delta)
-	global_position = global_position.limit_length(16.5)
+	global_position = global_position.limit_length(15.5)
 
 # 敵どうしが重ならないように離れる。大技の間は動かない
 var _orbit := 0.0
@@ -441,7 +458,10 @@ func _pick_move(dist: float, to: Vector3) -> void:
 	if can.is_empty(): return
 	for f in battle.alive_foes():   # 大技は一度に一体だけ。印が重なって読めなくならないように
 		if f != self and f.move != "": cd = 0.4; return
-	move = can.pick_random(); _last_move = move
+	_begin_move(can.pick_random())
+
+func _begin_move(m: String) -> void:
+	move = m; _last_move = move
 	if rage and state != "strike": _combo = 1 if move in ["sweep", "cleave"] else 0
 	for a in OS.get_cmdline_user_args():   # 確認用: --move=hand で同じ技だけを出す
 		if a.begins_with("--move="): move = a.split("=")[1]; _last_move = ""
@@ -468,6 +488,12 @@ func _pick_move(dist: float, to: Vector3) -> void:
 		"pounce":
 			_play("windup"); Se.play("roar", -12.0, 1.5)
 		"cleave", "rush", "quake": body.span("ual1/Sword_Attack", 0.0, 0.27, mv.wind * 0.6)
+		"charge": _play("windup"); Se.play("roar", -8.0, 1.0)
+		"dashcut": body.span("ual1/Sword_Attack", 0.0, 0.27, mv.wind * 0.6); Se.play("charge", -10.0, 1.2)
+		"leap":
+			if body: body.span("ual1/Sword_Attack", 0.0, 0.27, mv.wind * 0.6)
+			else: _play("windup")
+			Se.play("roar" if cre else "charge", -8.0, 1.15)
 		"hand":
 			body.play("cast_hold"); Se.play("charge", -9.0, 0.7)
 			_fist.visible = true; _fist.pose([0.0, -0.05, 0.0, 0.05, -0.05], 1.1, 0.4); _fist.light_core(0.9, 0.8)
@@ -493,8 +519,11 @@ func _wind_move(to: Vector3, delta: float) -> void:
 			var hop := create_tween(); hop.tween_property(cre, "position:y", 0.75, _hd() * 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 			hop.tween_property(cre, "position:y", 0.0, _hd() * 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 			_dash(mv)
-		"cleave", "rush", "quake":
-			if mv.has("dash"): _dash(mv)
+		"charge": _play("attack"); _dash(mv)
+		"leap" when body == null: _play("attack"); _leap()
+		"cleave", "rush", "quake", "dashcut", "leap":
+			if move == "leap": _leap()
+			elif mv.has("dash"): _dash(mv)
 			body.span("ual1/Sword_Attack", 0.27, 0.62, 0.20, 0.03)
 			var tw := create_tween()   # この動きは左へ流れて終わるので、体をひねって刃を印の向きへ合わせる
 			tw.tween_property(body, "rotation:y", -1.05, 0.17); tw.tween_interval(0.6); tw.tween_property(body, "rotation:y", 0.0, 0.35)
@@ -503,8 +532,20 @@ func _wind_move(to: Vector3, delta: float) -> void:
 			create_tween().tween_method(_put_fist, 0.0, 1.0, _hd()).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	Se.play("swing1", -1.0, 0.7)
 
+func _leap() -> void:   # 大きく跳んで、狙った場所の手前に降りる
+	var o := _aim - global_position; o.y = 0
+	var n: Node3D = body if body else cre
+	create_tween().tween_property(self, "global_position", _aim - o.normalized() * minf(o.length(), body_r() * 0.75), _hd())
+	var hop := create_tween(); hop.tween_property(n, "position:y", 3.2, _hd() * 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	hop.tween_property(n, "position:y", 0.0, _hd() * 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	Fx.dust(global_position, 1.4)
+
 func _dash(mv: Dictionary) -> void:   # 印の上を踏み込む
-	create_tween().tween_property(self, "global_position", (global_position + _fwd() * mv.dash).limit_length(16.5), _hd()).set_ease(Tween.EASE_OUT)
+	var go: float = mv.dash
+	if d.has("far") and move in d.far:
+		go = clampf(global_position.distance_to(focus().global_position) - body_r() * 0.8, 2.0, go)
+		for i in 4: get_tree().create_timer(_hd() * i / 4.0, false).timeout.connect(func() -> void: Fx.dust(global_position, 1.0); Fx.streak(center(), Color(0.85, 0.40, 0.50), _fwd()))
+	create_tween().tween_property(self, "global_position", (global_position + _fwd() * go).limit_length(15.5), _hd()).set_ease(Tween.EASE_OUT)
 
 func _fwd() -> Vector3:
 	var f := -global_basis.z; f.y = 0
@@ -575,6 +616,10 @@ func _land_move() -> void:
 		"cleave":
 			Fx.slash(Transform3D(Basis(global_basis.orthonormalized().x, PI / 2) * Basis(f.cross(Vector3.UP), Vector3.UP, -f), global_position + Vector3(0, 1.4, 0)), c, 4.0, 2.4, PI / 2, 1.1, 0.26)
 			_shock(f, c)
+		"charge": Fx.ring(global_position + f * body_r(), Color(1.0, 0.75, 0.5), 5.0, 0.35); Fx.dust(global_position + f * body_r(), 1.5)
+		"dashcut":
+			Fx.slash(Transform3D(global_basis.orthonormalized(), global_position + Vector3(0, 1.3, 0) + f * 0.8).rotated_local(Vector3.RIGHT, 0.10), c, 4.2, 2.6, 0.0, 1.6, 0.30); Fx.dust(global_position + f, 1.0)
+		"leap": Fx.ring(_aim, Color(1.0, 0.45, 0.45), mv.r * 2.4, 0.45); Fx.dust(_aim, 1.6); HitFeel.add_trauma(0.35)
 		"quake":
 			var at := global_position; Fx.ring(at, Color(1.0, 0.25, 0.36), mv.r * 2.2, 0.5); Fx.ring(at, c, mv.r * 1.4, 0.4); HitFeel.add_trauma(0.4)
 			for i in 10:
@@ -609,6 +654,20 @@ func _ready_gimmick(dist: float) -> String:
 		if g == "curse" and not battle.cursed(): return g
 	return ""
 
+# ボスは、看破の要る行動を必ず二つ以上重ねる(バリアと詠唱、バリアと呪いなど)
+const FAR := 3.6   # レンが体の外からこれ以上離れたら、突進か飛びかかりで詰める
+func _start_pair() -> void:
+	var gs: Array = d.gimmicks
+	var casts := gs.filter(func(q): return q == "chant" or q == "curse" and not battle.cursed())
+	if casts.is_empty(): pair_cd = 2.0; return
+	var c: String = casts[_cast_n % casts.size()]; _cast_n += 1
+	var on := []
+	if "barrier" in gs: barrier = true; on.append("barrier")
+	_start_gimmick(c); on.append(c)
+	if "regen" in gs and (regen_on or on.size() < 2 or randf() < 0.4): regen_on = true; on.append("regen")
+	pair_cd = randf_range(8.0, 11.0)
+	battle.notify_pair(self, on)
+
 func _start_gimmick(g: String) -> void:
 	g_cd[g] = randf_range(9.0, 13.0)
 	match g:
@@ -620,14 +679,14 @@ func _start_gimmick(g: String) -> void:
 			state = "chant"; st_t = 0.0
 			_circle = Fx.circle(global_position, GCOL.chant, size * 6.0, 999.0)
 			_field = Fx.circle(Vector3.ZERO, GCOL.chant, 34.0, 999.0)
-			battle.notify_gimmick(self, g)
+			if not d.has("stops"): battle.notify_gimmick(self, g)
 		"curse":
 			state = "curse_cast"; st_t = 0.0
 			_play("windup")
 			_circle = Fx.circle(global_position, GCOL.curse, size * 4.0, 999.0)
 			label.text = "呪い"
 			label.modulate = GCOL.curse.lightened(0.5)
-			battle.notify_gimmick(self, g)
+			if not d.has("stops"): battle.notify_gimmick(self, g)
 		"regen":
 			pass
 
@@ -714,7 +773,7 @@ func _enrage() -> void:
 	rage = true; barrier = false; weak_t = 0.0; need = d.get("stops", 0); _dome.visible = false; flash = 0.0
 	if body and body.mesh: body.mesh.set_instance_shader_parameter("flash", 0.0)
 	clear_marks(); state = "chase"; st_t = 0.0; cd = 1.0; _combo = 0
-	for g in g_cd: g_cd[g] = maxf(g_cd[g], 9.0)
+	pair_cd = maxf(pair_cd, 6.0)
 	d = d.duplicate(); d.speed = d.speed * 1.25; d.moves = ["sweep", "cleave", "hand", "quake"]
 	battle.shadow_rage(self)
 
