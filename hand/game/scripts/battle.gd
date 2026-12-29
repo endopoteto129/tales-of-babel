@@ -36,6 +36,9 @@ const CAM_SIDE := 0.46      # 敵とレンが一直線に重ならないよう�
 var _side := 1.0
 var _lift := 0.0
 var _edge := 0.0
+var _idle := false
+var _idle_t := 0.0
+var _aim := Vector3.ZERO
 var _cam_extra := 0.0
 var lock: Foe = null
 var foes: Array = []
@@ -88,6 +91,12 @@ func _ready() -> void:
 		if a.begins_with("--quit="):
 			get_tree().create_timer(float(a.split("=")[1]), true, false, false).timeout.connect(get_tree().quit)
 	ren.bot = autoplay
+	for a in OS.get_cmdline_user_args():   # 確認用: 攻撃せずに立つ。--idle=raiga,lilica でつないだまま、1.5秒ごとに回避する
+		if a.begins_with("--idle"):
+			_idle = true
+			var ms := Array(a.trim_prefix("--idle").trim_prefix("=").split(",", false))
+			get_tree().create_timer(0.3, false).timeout.connect(func():
+				if ms.size() > 0: ren._apply_style(Styles.key(Styles.MATE[ms[0]].style, Styles.MATE[ms[1]].style if ms.size() > 1 else ""), ms))
 	talk = TalkBox.new(); talk.auto = autoplay; add_child(talk)
 	if story:
 		unlocked = [] if wave < 1 else (["raiga"] if wave < 3 and enter == "" or enter == "lilica" else ["raiga", "lilica"])   # 確認用に途中の波から始めた時
@@ -359,7 +368,9 @@ func sky_mood(k: float) -> void:
 	env.fog_light_color = Color(0.30, 0.24, 0.38).lerp(Color(0.36, 0.14, 0.24), k)
 
 func on_foe_dead(f: Foe) -> void:
-	if lock == f: lock = null
+	if lock == f:
+		lock = _next_lock(f)
+		if lock: _log("[lock] next %s at %.1f" % [lock.kind, _t])
 	ren.add_ovl(0.08)
 	if foes.all(func(x): return x == f or not is_instance_valid(x) or not x.alive()):
 		_wave_clear = true
@@ -446,7 +457,6 @@ func _fallen() -> void:
 	if g: g.queue_free()
 	hud.chat_hide(); hud.quiet(false); frozen = false
 	ren.take_out(); ren.state = "move"; ren.hp = Ren.MAX_HP; ren.global_position = Vector3(0, 0, 6); ren.body.play("idle", 1.0, 0.0)
-	for q: Body in ren._spirits: q.visible = true
 	_start_wave(); Fx.wipe_out(w)
 
 func alive_foes() -> Array:
@@ -487,7 +497,11 @@ func _process(delta: float) -> void:
 		_shots.pop_front()
 		var img := get_viewport().get_texture().get_image()
 		img.save_jpg("/tmp/hand_shots/shot_%05.1f.jpg" % _t, 0.85)
-	if autoplay: _bot(delta)
+	if _idle:
+		if ren.state == "move": _idle_t += delta
+		ren.bot_in = {"dodge": _idle_t > 1.5, "move": Vector2(1, 0) if _idle_t > 1.4 else Vector2.ZERO}
+		if ren.state == "dodge" and _idle_t > 1.5: _idle_t = 0.0; var p := ren.global_position; get_tree().create_timer(0.45, false).timeout.connect(func(): _log("[dodge] %.2f m" % p.distance_to(ren.global_position)))
+	elif autoplay: _bot(delta)
 	if _t > 2.4 and "--die" in OS.get_cmdline_user_args() and not _died and not alive_foes().is_empty(): _died = true; ren.invuln = 0.0; ren.hp = 1.0; ren.take_hit(50.0, alive_foes()[0], false, true)   # 確認用
 	# R3 = ロックオン。0.15秒以内に L3 も押されたら OVL
 	if Input.is_action_just_pressed("r3"): _r3_t = _t
@@ -503,8 +517,8 @@ func _process(delta: float) -> void:
 			_switch_lock(signf(look.x)); _flick = 0.35
 		_flick -= delta
 		var to := lock.global_position - ren.global_position
-		var want := atan2(-to.x, -to.z) + (CAM_SIDE + 0.40 * clampf((lock.size - 1.0) / 0.9, 0.0, 1.0)) * _side * clampf(4.0 / maxf(to.length(), 0.1), 0.35, 1.0)   # 大きな敵とは、横に並ぶくらいまで回りこむ
-		cam_yaw = lerp_angle(cam_yaw, want, minf(1.0, delta * 4.0))
+		var want := atan2(-to.x, -to.z) + ((CAM_SIDE + 0.40 * clampf((lock.size - 1.0) / 0.9, 0.0, 1.0)) if lock.d.model == "body" else CAM_SIDE) * _side * clampf(4.0 / maxf(to.length(), 0.1), 0.35, 1.0)   # 大きな人型とは、横に並ぶくらいまで回りこむ。獣は体が長く、回りこむとレンが隠れる
+		cam_yaw = lerp_angle(cam_yaw, want, minf(1.0, delta * 6.0))
 		cam_pitch = lerp(cam_pitch, -0.19, delta * 3.0)
 	else:
 		if lock: lock = null
@@ -537,8 +551,13 @@ func _process(delta: float) -> void:
 		want_pos.x = hz.x; want_pos.z = hz.y
 	cam.global_position = cam.global_position.lerp(want_pos, minf(1.0, delta * 10.0)) if _t > 0.2 else want_pos
 	var aim := pivot
-	if lock and is_instance_valid(lock): aim = pivot + ((lock.center() - pivot) * 0.38).limit_length(1.5)   # 遠い敵を狙っていても、レンが画面の外へ出ない
-	cam.look_at(aim - Vector3(0, 0.75 * _lift, 0))   # 見下ろす時は、レンを画面のまん中寄りに置く
+	if lock and is_instance_valid(lock) and lock.alive():   # 狙う敵を画面の中心近くに置く。ただしレンが画面の端から出ない角度まで
+		var lc := lock.center(); lc.y = clampf(lc.y, 0.9, 2.2)
+		var a := pivot - cam.global_position; var b := lc - cam.global_position
+		var ang := a.angle_to(b)
+		aim = cam.global_position + a.normalized().slerp(b.normalized(), minf(0.85, 0.42 / maxf(ang, 0.01))) * a.length() if ang > 0.01 else pivot
+	_aim = aim if _aim == Vector3.ZERO or _aim.distance_to(aim) > 9.0 else _aim.lerp(aim, minf(1.0, delta * 14.0))   # 狙いが替わる時も、なめらかに振る
+	cam.look_at(_aim - Vector3(0, 0.75 * _lift, 0))   # 見下ろす時は、レンを画面のまん中寄りに置く
 	if not ev_cam.is_empty():
 		cam.global_position = ev_cam[0]; cam.look_at(ev_cam[1])
 	cam.rotate_object_local(Vector3.FORWARD, HitFeel.roll)
@@ -561,6 +580,16 @@ func _toggle_lock() -> void:
 		if lock:   # いまカメラがいる側から写す
 			var to := lock.global_position - ren.global_position
 			_side = 1.0 if angle_difference(atan2(-to.x, -to.z), cam_yaw) >= 0.0 else -1.0
+
+# 倒した敵の、画面でいちばん近い隣(右スティックで切り替わるはずだった敵)
+func _next_lock(dead: Foe) -> Foe:
+	var right := cam.global_basis.x; var x0 := right.dot(dead.global_position - ren.global_position)
+	var best: Foe = null; var bd := INF
+	for f: Foe in alive_foes():
+		if f == dead: continue
+		var d := absf(right.dot(f.global_position - ren.global_position) - x0)
+		if d < bd: bd = d; best = f
+	return best
 
 func _switch_lock(side: float) -> void:
 	var l := alive_foes()
@@ -593,17 +622,17 @@ func player_hit(r: Ren, s: Dictionary, idx: int, act: bool) -> void:
 			var own := Blade.art(r, s, idx, fwd)
 			if not own: Fx.slash(xf.rotated_local(Vector3.RIGHT, 0.55).rotated_local(Vector3.FORWARD, tilt), col if sw else Color(1, 0.95, 0.85), rad if sw else rad * 0.55, 2.5, 0.0, 0.75 if sw else 0.35, 0.2)
 			for g: Body in r._spirits:   # 並んで技を出す仲間の軌跡
-				if g.visible and not g.top_level and sw: Fx.slash(Transform3D(g.global_basis, g.global_position + Vector3(0, 0.7, 0) + fwd * 0.5).rotated_local(Vector3.RIGHT, 0.55).rotated_local(Vector3.FORWARD, -tilt), Styles.MATE[r.mates[r._spirits.find(g)]].col.lightened(0.15), rad * 0.85, 2.1, 0.0, 0.5, 0.2)
+				if r.acting(g) and sw and r.mates[r._spirits.find(g)] == "raiga": Fx.slash(Transform3D(g.global_basis, g.global_position + Vector3(0, 0.7, 0) + fwd * 0.5).rotated_local(Vector3.RIGHT, 0.55).rotated_local(Vector3.FORWARD, -tilt), Styles.MATE[r.mates[r._spirits.find(g)]].col.lightened(0.15), rad * 0.85, 2.1, 0.0, 0.5, 0.2)
 			for f in alive_foes():
 				var to: Vector3 = f.global_position - r.global_position; to.y = 0
-				var reach: float = s.get("r", 2.0) + f.size * 0.6
+				var reach: float = s.get("r", 2.0) + maxf(f.size * 0.6, f.body_r() - 0.6)
 				if to.length() < reach and (to.length() < 1.2 or fwd.dot(to.normalized()) > 0.25):
 					_deal(r, f, s, act, to.normalized())
 		"ring":
 			Fx.ring(r.global_position, col, s.get("r", 3.0) * 2.0, 0.35)
 			for f in alive_foes():
 				var to: Vector3 = f.global_position - r.global_position; to.y = 0
-				if to.length() < s.get("r", 3.0) + f.size * 0.6:
+				if to.length() < s.get("r", 3.0) + maxf(f.size * 0.6, f.body_r() - 0.6):
 					_deal(r, f, s, act, to.normalized())
 		"bolt":
 			var tg := target_for(r) as Foe
@@ -938,7 +967,7 @@ func auto_guard(r: Ren, who: String, from: Node3D) -> void:
 	tw.tween_interval(0.7)
 	tw.tween_callback(func() -> void:
 		g.hide()
-		for q: Body in r._spirits: q.visible = r.ovl_t <= 0.0)
+		pass)
 
 # カットインの間、画面を止める。庇う姿が見えてから止めるため、ごく短く待つ
 func _hold(sec: float, shot := []) -> void:
@@ -1037,6 +1066,7 @@ func _bot(delta: float) -> void:
 	var tg := target_for(ren) as Foe
 	for f in alive_foes():
 		if f.state == "chant": tg = f; lock = f
+	if lock == null and "--lock" in OS.get_cmdline_user_args(): _toggle_lock()
 	if tg:
 		var to := tg.global_position - ren.global_position; to.y = 0
 		var need := ""

@@ -8,7 +8,7 @@ const KINDS := {
 	"mage": {"name": "詠唱する魔導師", "hp": 1800, "model": "body", "col": [Color(0.32, 0.2, 0.48), Color(0.22, 0.14, 0.34)], "atk": 44, "reach": 2.0, "speed": 2.0, "size": 1.0, "gimmicks": ["chant"], "keep": 7.0, "moves": ["lance", "nova"]},
 	"boar": {"name": "魂を喰う大狼", "hp": 2600, "model": "wolf", "scale": 1.7, "atk": 64, "reach": 2.8, "speed": 3.0, "size": 1.5, "gimmicks": ["curse"], "tint": Color(0.9, 0.6, 0.5)},
 	"treant": {"name": "再生する岩人形", "hp": 3000, "model": "golem", "scale": 0.8, "atk": 66, "reach": 2.8, "speed": 1.8, "size": 1.4, "gimmicks": ["regen"]},
-	"boss": {"name": "異界の守護獣", "hp": 12000, "model": "beast", "scale": 0.85, "atk": 85, "reach": 4.0, "speed": 2.8, "size": 2.6, "gimmicks": ["barrier", "chant", "curse", "regen"], "boss": true},
+	"boss": {"name": "異界の守護獣", "hp": 12000, "model": "beast", "scale": 0.85, "atk": 85, "reach": 4.0, "speed": 2.8, "size": 2.6, "body_r": 3.1, "gimmicks": ["barrier", "chant", "curse", "regen"], "boss": true},
 	# 1章のボス。ノクス王の「黒い籠手」と同じ手を持つ、砦に残った影
 	"shadow": {"name": "砦の影", "hp": 12000, "model": "body", "scale": 1.9, "col": [Color(0.10, 0.09, 0.17), Color(0.06, 0.05, 0.11)], "atk": 85, "reach": 3.6, "speed": 2.8, "size": 1.9, "gimmicks": ["barrier", "chant"], "weapon": "sword", "boss": true, "moves": ["sweep", "cleave", "hand"], "rage": 0.5},
 }

@@ -75,7 +75,7 @@ const STYLES := {
 		{"n": "ファイアボール", "clip": "cast", "dur": 0.55, "hits": [0.26], "dmg": 64, "kind": "orb", "col": Color(1.0, 0.55, 0.2), "mag": true},
 		{"n": "魔神剣", "clip": "sw_b", "dur": 0.42, "hits": [0.16], "dmg": 40, "kind": "wave", "col": Color(1.0, 0.45, 0.5)},
 		{"n": "ライトニング", "clip": "cast", "dur": 0.6, "hits": [0.3], "dmg": 90, "kind": "bolt", "col": Color(0.8, 0.6, 1.0), "mag": true},
-		{"n": "魔王炎撃波", "clip": "sw_big", "dur": 0.9, "hits": [0.36, 0.5], "dmg": 80, "kind": "wave", "col": Color(1.0, 0.5, 0.15), "big": true, "mag": true},
+		{"n": "魔王炎撃波", "clip": "sw_big", "dur": 0.9, "hits": [0.36, 0.5], "dmg": 80, "kind": "wave", "col": Color(1.0, 0.5, 0.15), "big": true, "mag": true, "duo": true},
 	], "act": {"n": "封魔断空", "clip": "sw_big", "dur": 0.8, "hits": [0.36], "dmg": 70, "kind": "wave", "col": Color(0.85, 0.6, 1.0), "big": true}},
 	"sword+shield": {"combo": [
 		{"n": "シールドバッシュ", "clip": "shield", "dur": 0.5, "hits": [0.2], "dmg": 30, "kind": "melee", "r": 2.2, "cut": 0.5, "far": SWORD_FAR},
@@ -119,6 +119,15 @@ static func key(a: String, b := "") -> String:
 
 static func parts(k: String) -> Array:
 	return k.split("+") if k != "fist" else []
+
+# この段で力を貸しているスタイル。△と合体技は全員、ふつうの段は使っている武器の持ち主だけ
+static func users(k: String, s: Dictionary, act: bool) -> Array:
+	var ps := parts(k)
+	if ps.size() < 2 or act or s.get("duo", false): return ps
+	var u := "magic" if s.get("mag", false) else "gun" if s.kind == "shot" else "sword" if String(s.clip).begins_with("sw_") else "shield"
+	return [u] if u in ps else ps
+# 仲間それぞれの、力を貸す時の動き
+const MATE_CLIP := {"sword": "sw_big", "magic": "cast", "shield": "shield", "gun": "shoot"}
 
 static func label(k: String) -> String:
 	if k == "fist": return "素手"
