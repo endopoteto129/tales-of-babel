@@ -17,6 +17,7 @@ var _speak := 0.0
 var _speaker: Humanoid
 var _shot := 0
 var _m := Vector3.ZERO    # つないだ手の位置
+var book: SpellBook
 var _fill: OmniLight3D   # 逆光で顔が沈まないよう、カメラ側から弱く当てる
 
 # 手と手をつなぐ光の糸：点の列をなめらかにつなぐ細い管を毎コマ作り直す
@@ -66,11 +67,18 @@ func setup(b: Node, who: String, pose: String, face: String) -> LinkScene:
 	ren.global_position = REN_AT
 	ren._face(Vector3.FORWARD); ren.body.play("idle")
 	me.act("normal", pal)
+	if who == "lilica":   # 白紙の魔導書を左手に載せている。ライガの霊はレンの後ろで見ている
+		book = SpellBook.new(); add_child(book)
+		var ba := BoneAttachment3D.new(); ba.bone_name = "LeftHand"; (pal._face_mi.get_parent() as Skeleton3D).add_child(ba); book.hand = ba
+		pal._look.hands["Left"] = {"at": PAL_AT + Vector3(0.10, 1.10, 0.34), "reach": 0.99, "el": Vector3(0.5, -1.0, -0.2), "palm": 0.1}
+		pal.act("hurt", PAL_AT + Vector3(0.02, 1.05, 0.40), 0.0, 0.15)
+		var g: Body = ren._spirit("raiga", Styles.MATE["raiga"]); g.visible = true; g.top_level = false; g.position = Vector3(-0.72, 0.05, 0.62); g.rotation = Vector3.ZERO; g.play("ual2/Idle_FoldArms"); g.set_fade(0.9)
 	_fill = OmniLight3D.new(); _fill.light_color = Color(1, 0.93, 0.85); _fill.light_energy = 0.13; _fill.omni_range = 5.0; add_child(_fill)
 	return self
 
 func _process(delta: float) -> void:
 	_servo(delta)
+	if book: book.look = pal.head_at()
 	if not battle.ev_cam.is_empty(): battle.ev_cam[0] += _drift * delta
 	_drift *= exp(-delta * 0.4)   # 台詞を読む間に寄りすぎて、頭が切れないように
 	if not battle.ev_cam.is_empty(): _fill.global_position = battle.ev_cam[0] + Vector3(0, 0.4, 0)
@@ -89,6 +97,23 @@ func cut(tag: String, pos: Vector3, at: Vector3, fov := 40.0, drift := Vector3.Z
 func two_shot() -> void:
 	cut("two", Vector3(2.75, 1.25, 4.15), Vector3(0.0, 0.92 if kneel else 1.06, 3.4), 42.0, Vector3(-0.05, 0, -0.04))
 
+# 開いた魔導書を、読んでいる本人の肩の横から
+func book_shot() -> void:
+	var p := book.global_position if book.global_position.length() > 0.1 else PAL_AT + Vector3(0.03, 1.15, 0.40)
+	if not _grip.is_empty(): p = PAL_AT + Vector3(0.15, 1.16, 0.42); cut("book", p + Vector3(0.32, 0.54, 0.14), p, 32.0, Vector3(-0.03, -0.02, 0)); return
+	cut("book", p + Vector3(0.40, 0.46, -0.16), p + Vector3(-0.01, 0.02, 0.0), 38.0, Vector3(-0.03, -0.02, 0))
+
+func _book_to(o: Vector3, sec: float) -> void:   # 本を載せた左手を動かす(握手の時は脇へ下げる)
+	var h: Dictionary = pal._look.hands["Left"]
+	create_tween().tween_method(func(v: Vector3) -> void: h.at = v, h.at, PAL_AT + o, sec).set_trans(Tween.TRANS_SINE)
+
+func _turn_pages() -> void:   # 何度めくっても白紙
+	for i in 3:
+		await _wait(0.5)
+		if not is_instance_valid(book): return
+		Se.play("page", -9.0)
+		create_tween().tween_property(book, "flip", 1.0, 0.42).from(0.0).set_trans(Tween.TRANS_SINE)
+
 # 話している人の顔へ寄る。相手の肩ごしから
 func close(h: Humanoid) -> void:
 	var o := pal if h == me else me
@@ -106,7 +131,11 @@ func on_line(who: String, text: String) -> void:
 	if _speaker: _speaker.speaking = 0.0
 	_speaker = me if who == "レン" else (pal if who in ["？？？", pal_name] else null)
 	_shot += 1
-	if _speaker == null or _shot == 1: two_shot()
+	if book and _shot == 1: book_shot(); _turn_pages()
+	elif book and who == "ライガ": cut("raiga", Vector3(-1.05, 1.42, 2.55), Vector3(-0.50, 1.36, 4.4), 36.0, Vector3(0.03, 0, 0.04)); pal.act("surprise", me)
+	elif book and "戻ってくる" in text:
+		_book_to(Vector3(0.20, 1.12, 0.24), 0.01); book_shot(); create_tween().tween_property(book, "letters", 1.0, 2.2); _motes(book.global_position + Vector3(0, 0.05, 0), 14); Se.play("levelup", -14.0, 1.3)
+	elif _speaker == null or _shot == 1: two_shot()
 	else: close(_speaker)
 	if _speaker == me: me.expr = "hurt" if kneel and _grip.is_empty() else "smile"
 	if _speaker == pal and kneel and _grip.is_empty(): pal.act("hurt", me, 0.0, -0.25, -0.35)
@@ -164,6 +193,7 @@ func join() -> Array:
 	if who_l: m = Vector3(0.03, 1.05, 3.50)
 	_m = m
 	if pal.weapon: pal.weapon.visible = false
+	if book: _book_to(Vector3(0.40, 0.84, 0.02), 0.6)
 	# 1 レンが手を差し出す
 	me.act("smile", pal, 0.0, 0.0, 0.42 if kneel else 0.06)
 	_reach(me, m + Vector3(0.025, 0, 0.075))
@@ -227,6 +257,7 @@ func merge(style: String, who: String) -> void:
 	Fx.flash_in(0.7, Color(1, 0.9, 0.6)); Se.play("levelup", -5.0)
 	HitFeel.add_trauma(0.4)
 	pal.visible = false
+	if book: book.visible = false; pal._look.hands["Left"] = null
 	for c in get_children():
 		if c is Cord or (c is OmniLight3D and c != _fill): c.queue_free()
 	_grip.clear()
@@ -238,7 +269,7 @@ func merge(style: String, who: String) -> void:
 
 func after_line(who: String, text: String) -> void:
 	if who == "レン":
-		_speaker = me; me.speaking = 1.0; _speak = 0.05 * text.length(); me.expr = "angry"
+		_speaker = me; me.speaking = 1.0; _speak = 0.05 * text.length(); me.expr = "smile" if "ありがとう" in text else "angry"
 
 func finish() -> void:
 	me.act_off()
