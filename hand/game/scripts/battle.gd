@@ -84,6 +84,10 @@ func _ready() -> void:
 	cam_yaw = 0.0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--look="): _look(a.split("=")[1]); return
+	if "--event=end" in OS.get_cmdline_user_args():   # 確認用：1章の結びから
+		story = true; wave = 5
+		_ending.call_deferred()
+		return
 	if "--event=lilica" in OS.get_cmdline_user_args():   # 確認用：リリカの場面から
 		story = true; wave = 1; unlocked = ["raiga"]
 		_event_lilica.call_deferred()
@@ -282,9 +286,9 @@ func _waves() -> Array:
 func _next_wave() -> void:
 	wave += 1
 	if wave >= _waves().size():
-		Bgm.play("victory", -5.0, 0.3, true)
+		if not story: Bgm.play("victory", -5.0, 0.3, true)
 		if story:
-			hud.big_word("1章 試作はここまで", "2章へ続く。Escでタイトルへ", Color(1, 0.85, 0.4))
+			_ending()
 		else:
 			hud.finish()
 		return
@@ -383,7 +387,7 @@ func _process(delta: float) -> void:
 	cam.rotate_object_local(Vector3.FORWARD, HitFeel.roll)
 	RenderingServer.global_shader_parameter_set("hero_pos", ren.global_position)
 	hud.tick(delta)
-	chat.tick(delta)
+	if chat: chat.tick(delta)
 	_tick_curse_view()
 
 func _toggle_lock() -> void:
@@ -843,6 +847,18 @@ func _world_to_stick(d: Vector3) -> Vector2:
 	var f := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
 	var r := Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
 	return Vector2(r.dot(d), -f.dot(d))
+
+# ---------- 1章の結び
+signal finished
+func _ending() -> void:
+	frozen = true
+	var w := Fx.wipe_in(self)
+	await get_tree().create_timer(0.4, true, false, true).timeout
+	w.get_parent().queue_free()   # 幕はこの後 EndScene が開ける
+	hud.visible = false; ren.visible = false; chat.queue_free(); chat = null
+	for f in foes: if is_instance_valid(f): f.queue_free()
+	foes.clear()
+	var sc := EndScene.new(); add_child(sc); sc.begin(self); sc.run()
 
 # ---------- イベント「折れた剣と手」
 func _event_raiga() -> void:

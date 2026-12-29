@@ -10,6 +10,9 @@ const MINA_AT := Vector3(2.4, 0, -1.2)
 const REN_FROM := Vector3(-1.4, 0, 5.2)
 const K := 8.0                                 # 手の大きさ(手首から指先まで約 9m)
 
+var r_at := RIFT_AT      # 続きの場面(EndScene)では別の場所に開く
+var r_n := RIFT_N
+var root_at := ROOT_AT
 var village: Node
 var cam: Camera3D
 var hand: VoidHand
@@ -52,13 +55,17 @@ func setup(v: Node) -> RiftScene:
 	mina.position = MINA_AT; _look(mina, Vector3(0, 0, -20))
 	elder.position = Vector3(-3.4, 0, -1.6); _look(elder, Vector3(0, 0, -20)); elder.play("idle")
 	oldo.position = Vector3(-5.2, 0, 1.0); _look(oldo, Vector3(0, 0, -20)); oldo.play("idle")
+	_stage()
+	return self
+
+func _stage() -> void:   # 裂け目、手、光、黒帯
 	# 裂け目
 	rift = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(46, 27); rift.mesh = q
 	rm.shader = preload("res://shaders/rift.gdshader"); rm.render_priority = -1; rift.material_override = rm
 	rift.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(rift)
-	rift.look_at_from_position(RIFT_AT, RIFT_AT - RIFT_N, Vector3.UP)
+	rift.look_at_from_position(r_at, r_at - r_n, Vector3.UP)
 	hand = VoidHand.new(); add_child(hand); hand.scale = Vector3.ONE * K; hand.visible = false
-	hand.set_clip(RIFT_N, RIFT_AT + RIFT_N * 0.05)
+	hand.set_clip(r_n, r_at + r_n * 0.05)
 	_red = OmniLight3D.new(); _red.light_color = Color(1.0, 0.22, 0.34); _red.omni_range = 60.0; _red.omni_attenuation = 0.6; _red.light_energy = 0.0; add_child(_red); _red.position = Vector3(1, 13, -17)
 	_gold = OmniLight3D.new(); _gold.light_color = Color(1.0, 0.80, 0.36); _gold.omni_range = 7.0; _gold.light_energy = 0.0; add_child(_gold)
 	_vio = OmniLight3D.new(); _vio.light_color = Color(0.70, 0.38, 1.0); _vio.omni_range = 7.0; _vio.light_energy = 0.0; add_child(_vio)
@@ -68,7 +75,6 @@ func setup(v: Node) -> RiftScene:
 		var r := ColorRect.new(); r.color = Color(0.012, 0.01, 0.025); r.anchor_right = 1.0; r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if i == 1: r.anchor_top = 1.0; r.anchor_bottom = 1.0
 		cl.add_child(r); _bars.append(r)
-	return self
 
 func _look(b: Node3D, at: Vector3) -> void:
 	var d := at - b.global_position
@@ -90,7 +96,7 @@ func _process(delta: float) -> void:
 	var j := Vector3(sin(_t * 47.0) + sin(_t * 29.0 + 1.0), sin(_t * 53.0 + 2.0) + sin(_t * 31.0), 0) * 0.5 * sh
 	cam.position = _cp + Vector3(j.x, j.y, 0) * 0.25
 	cam.look_at(a + j * 0.35)
-	if hand.visible: hand.place(_w.p, _w.f, _w.n, ROOT_AT)
+	if hand.visible: hand.place(_w.p, _w.f, _w.n, root_at)
 	_vio.light_energy = hand.core_mat.albedo_color.a * 0.55 if hand.visible else 0.0
 	_vio.position = hand.core.global_position + (_w.n as Vector3).normalized() * 0.6
 
@@ -130,7 +136,7 @@ func shards(n: int) -> void:   # 割れて降ってくる空のかけら
 	p.particle_flag_rotate_y = true; p.angle_min = -180; p.angle_max = 180; p.angular_velocity_min = -260; p.angular_velocity_max = 260
 	p.scale_amount_min = 0.25; p.scale_amount_max = 1.15
 	var g := Gradient.new(); g.set_color(0, Color(0.42, 0.58, 0.92)); g.set_color(1, Color(0.72, 0.30, 0.55)); p.color_initial_ramp = g
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; p.position = RIFT_AT + RIFT_N * 0.6; add_child(p); p.emitting = true
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; p.position = r_at + r_n * 0.6; add_child(p); p.emitting = true
 
 func motes(at: Vector3, col: Color, n: int, r: float, up: float, life := 1.6, size := 0.024) -> CPUParticles3D:   # 立ちのぼる光の粒
 	var p := CPUParticles3D.new(); p.amount = n; p.lifetime = life

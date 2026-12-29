@@ -72,6 +72,9 @@ func _start(w: int, story := false) -> void:
 	battle.set("wave", w - 1)
 	battle.set("story", story)
 	add_child(battle)
+	battle.finished.connect(func() -> void:
+		battle.queue_free(); battle = null
+		_title())
 
 func _unhandled_input(e: InputEvent) -> void:
 	if battle and e.is_action_pressed("pause") and battle.hud and battle.wave >= 0:
