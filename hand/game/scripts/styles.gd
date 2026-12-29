@@ -61,7 +61,7 @@ const STYLES := {
 		{"n": "", "clip": "hook", "dur": 0.5, "hits": [0.22], "dmg": 24, "kind": "melee", "r": 2.0, "cut": 0.5},
 		{"n": "獅子戦吼", "clip": "throw", "dur": 0.7, "hits": [0.34], "dmg": 48, "kind": "ring", "r": 3.0, "cut": 0.5, "push": 3.0, "col": Color(0.75, 0.95, 0.6), "far": SHIELD_FAR},
 	], "act": {"n": "盾受け", "clip": "shield_hold", "dur": 0.9, "hits": [0.2], "dmg": 10, "kind": "ring", "r": 3.5, "cut": 0.0, "col": Color(0.75, 0.95, 0.6), "big": true},
-		"passive": {"pdef": 0.75}},
+		"passive": {"pdef": 0.75, "armor": true}},
 	"gun": {"combo": [
 		{"n": "連射", "clip": "shoot", "dur": 0.3, "hits": [0.08], "dmg": 13, "kind": "shot", "heal": 4, "col": Color(0.5, 1.0, 0.92)},
 		{"n": "", "clip": "shoot", "dur": 0.3, "hits": [0.08], "dmg": 13, "kind": "shot", "heal": 4, "col": Color(0.5, 1.0, 0.92)},
@@ -145,11 +145,12 @@ static func act_col(k: String) -> Color:
 	return c.lerp(STOP_COL[st[1]], 0.5) if st.size() > 1 else c
 
 static func passive(k: String) -> Dictionary:
-	var p := {"phys": 1.0, "mag": 1.0, "pdef": 1.0, "mdef": 1.0, "dodge": 0.12}
+	var p := {"phys": 1.0, "mag": 1.0, "pdef": 1.0, "mdef": 1.0, "dodge": 0.12, "armor": false}
 	for s in parts(k):
 		var q: Dictionary = STYLES[s].get("passive", {})
 		for n in q:
-			if n == "dodge": p[n] = maxf(p[n], q[n])
+			if n == "armor": p[n] = true
+			elif n == "dodge": p[n] = maxf(p[n], q[n])
 			else: p[n] *= q[n]
 	return p
 
