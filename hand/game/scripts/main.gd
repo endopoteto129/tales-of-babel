@@ -50,7 +50,7 @@ func _title() -> void:
 	(box.get_child(0) as Button).grab_focus()
 	var cr := Label.new(); cr.text = "音楽: HorrorPen, Matthew Pablo, Alexandr Zhelanov (CC BY 3.0), Kistol, cynicmusic / OpenGameArt.org"
 	cr.add_theme_font_size_override("font_size", 12); cr.modulate.a = 0.85
-	cr.position = Vector2(560, 694); cr.size = Vector2(704, 18); cr.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; menu.add_child(cr)
+	cr.position = Vector2(640, 694); menu.add_child(cr)
 	cr.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.14)); cr.add_theme_constant_override("outline_size", 5)
 	Bgm.play("title")
 
