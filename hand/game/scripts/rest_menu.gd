@@ -35,6 +35,7 @@ func _slider(b: Button, k: String) -> void:
 	draw.call()
 	b.gui_input.connect(func(e: InputEvent) -> void:
 		var d := 0
+		if e is InputEventJoypadMotion and not (Input.is_action_just_pressed("ui_left") or Input.is_action_just_pressed("ui_right")): return   # スティックは倒した1回だけ
 		if e.is_action_pressed("ui_left", true): d = -1
 		elif e.is_action_pressed("ui_right", true): d = 1
 		elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: d = clampi(int(ceilf((e.position.x - 108.0) / 14.0)), 0, 10) - int(Vol.v[k])
@@ -58,6 +59,7 @@ func _show() -> void:
 
 func _input(e: InputEvent) -> void:
 	if _closing: return
+	TitleScreen.refocus(_col, e)
 	if _help:
 		if e.is_action_pressed("ui_cancel") or e.is_action_pressed("ui_accept") or e.is_action_pressed("pause") or (e is InputEventMouseButton and e.pressed):
 			get_viewport().set_input_as_handled(); _help.queue_free(); _help = null; _col.visible = true; (_col.get_child(1) as Button).grab_focus()

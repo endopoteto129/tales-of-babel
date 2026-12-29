@@ -132,6 +132,8 @@ func _ready() -> void:
 		return
 	_start_wave()
 
+var _result := false   # 体験版の結果を出している
+
 static func _inputs() -> void:
 	var add := func(n: String, keys: Array, pads: Array, mouse := []):
 		if InputMap.has_action(n): return
@@ -139,7 +141,7 @@ static func _inputs() -> void:
 		for k in keys:
 			var e := InputEventKey.new(); e.physical_keycode = k; InputMap.action_add_event(n, e)
 		for p in pads:
-			var e := InputEventJoypadButton.new(); e.button_index = p; InputMap.action_add_event(n, e)
+			var e := InputEventJoypadButton.new(); e.button_index = p; e.device = -1; InputMap.action_add_event(n, e)
 		for m in mouse:
 			var e := InputEventMouseButton.new(); e.button_index = m; InputMap.action_add_event(n, e)
 	add.call("attack", [KEY_J], [JOY_BUTTON_X], [MOUSE_BUTTON_LEFT])
@@ -159,7 +161,7 @@ static func _inputs() -> void:
 		if InputMap.has_action(p[0]): continue
 		InputMap.add_action(p[0], 0.2)
 		var e := InputEventKey.new(); e.physical_keycode = p[1]; InputMap.action_add_event(p[0], e)
-		var j := InputEventJoypadMotion.new(); j.axis = p[2]; j.axis_value = p[3]; InputMap.action_add_event(p[0], j)
+		var j := InputEventJoypadMotion.new(); j.axis = p[2]; j.axis_value = p[3]; j.device = -1; InputMap.action_add_event(p[0], j)
 
 # ---------- 舞台：紺の夜空と金色の雲、崩れた石柱の輪
 func _look(spec: String) -> void:   # 確認用：--look=x,y,z,見る先x,y,z;... の写真を撮って終わる
@@ -441,6 +443,8 @@ func _next_wave() -> void:
 			_ending()
 		else:
 			hud.finish(_t - _begun, hits_taken, stop_n)
+			await get_tree().create_timer(1.0).timeout
+			_result = true
 		return
 	_start_wave()
 
@@ -504,6 +508,8 @@ func target_for(_r: Node3D) -> Node3D:
 	return best
 
 func _unhandled_input(e: InputEvent) -> void:
+	if _result and e.is_action_pressed("ui_accept"):   # 体験版の結果: 決定でタイトルへ
+		_result = false; get_viewport().set_input_as_handled(); Se.play("confirm", -7.0); finished.emit(); return
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT:
 		_mouse_drag = e.pressed
 	if e is InputEventMouseMotion and _mouse_drag:
