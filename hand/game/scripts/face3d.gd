@@ -29,6 +29,35 @@ var rest := {}
 var _w := {}
 var _blend := {}
 
+static func has_shape(path: String) -> bool:
+	return FileAccess.file_exists(path + "_face.bin")
+
+# 顔の形(_face.bin)を組み立てる。表情は「動く頂点だけ」を持つので、元の glb の約1/10の大きさ
+# 作り方: hand/art_src/models/pack_faces.py
+static var _shapes := {}
+static func shape(path: String) -> ArrayMesh:
+	if _shapes.has(path): return _shapes[path]
+	var f := FileAccess.open(path, FileAccess.READ)
+	var raw_len := f.get_32()
+	var d: Dictionary = bytes_to_var(f.get_buffer(f.get_length() - 4).decompress(raw_len, FileAccess.COMPRESSION_DEFLATE))
+	var am := ArrayMesh.new()
+	am.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
+	for n: String in d.names: am.add_blend_shape(n)
+	for s: Dictionary in d.surfs:
+		var a := []; a.resize(Mesh.ARRAY_MAX)
+		var pos: PackedVector3Array = s.pos
+		a[Mesh.ARRAY_VERTEX] = pos; a[Mesh.ARRAY_NORMAL] = s.nrm; a[Mesh.ARRAY_TEX_UV] = s.uv; a[Mesh.ARRAY_INDEX] = s.idx
+		var bs: Array[Array] = []
+		for q: Array in s.moves:
+			var p := pos.duplicate(); var ix: PackedInt32Array = q[0]; var mv: PackedVector3Array = q[1]
+			for k in ix.size(): p[ix[k]] += mv[k]
+			var b := []; b.resize(Mesh.ARRAY_MAX); b[Mesh.ARRAY_VERTEX] = p; b[Mesh.ARRAY_NORMAL] = s.nrm
+			bs.append(b)
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, bs)
+		am.surface_set_name(am.get_surface_count() - 1, s.name)
+	_shapes[path] = am
+	return am
+
 func setup(path: String, overlay: Material) -> Face3D:
 	bone_name = "Head"
 	var who := path.get_file().trim_suffix("56")
@@ -36,19 +65,14 @@ func setup(path: String, overlay: Material) -> Face3D:
 	var shp := path
 	if SHARE.has(who):
 		shp = path.get_base_dir() + "/%s56" % SHARE[who][0]
-	var n: Node = (load(shp + "_face.glb") as PackedScene).instantiate()
-	mi = n if n is MeshInstance3D else n.find_children("*", "MeshInstance3D", true, false)[0]
-	mi.owner = null
-	if mi.get_parent():
-		mi.get_parent().remove_child(mi)
-	if n != mi:
-		n.free()
+	mi = MeshInstance3D.new()
+	mi.mesh = shape(shp + "_face.bin")
 	add_child(mi)
 	mi.transform = Transform3D.IDENTITY.scaled(Vector3.ONE * float(SHARE[who][1])) if SHARE.has(who) else Transform3D.IDENTITY
 	mi.extra_cull_margin = 0.3
 	mi.material_overlay = overlay
 	for i in mi.mesh.get_surface_count():
-		var k: String = mi.mesh.surface_get_material(i).resource_name
+		var k: String = (mi.mesh as ArrayMesh).surface_get_name(i)
 		var m := ShaderMaterial.new()
 		var p: int = PARTS[k]
 		m.shader = preload("res://shaders/char_face_line.gdshader") if p >= 4 else preload("res://shaders/char_face.gdshader")

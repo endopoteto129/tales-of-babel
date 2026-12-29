@@ -10,6 +10,7 @@ uniform vec3 joint : source_color = vec3(0.30, 0.25, 0.27);
 uniform vec3 gold : source_color = vec3(0.95, 0.72, 0.30);
 uniform float plaza_r = 16.0;
 uniform float gold_k = 1.0;
+uniform float path_k = 0.0;    // 村を南北に抜ける土の道
 varying vec3 wp;
 
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -41,6 +42,12 @@ void fragment() {
 	s = mix(joint, s, smoothstep(0.015, 0.04, edge));
 	// 欠けた石からは草がのぞく
 	float worn = step(0.82, id) * step(0.5, vn(p * 0.9)) + smoothstep(plaza_r - 3.0, plaza_r + 1.0, r + vn(p * 0.4) * 4.0);
+	if (path_k > 0.0) {
+		float pd = abs(p.x - sin(p.y * 0.35) * 0.6) + (vn(p * 1.3) - 0.5) * 0.9;
+		vec3 dirt = mix(vec3(0.44, 0.31, 0.19), vec3(0.53, 0.39, 0.24), step(0.5, vn(p * vec2(2.2, 0.7))));
+		dirt = mix(dirt, vec3(0.62, 0.52, 0.40), step(0.8, vn(p * 6.0)));
+		g = mix(g, dirt, (1.0 - smoothstep(1.35, 1.5, pd)) * path_k);
+	}
 	vec3 col = mix(s, g, clamp(worn, 0.0, 1.0));
 	// 金の線: 中心の円と、外周の輪
 	float gl = 1.0 - smoothstep(0.03, 0.08, abs(r - 4.0));
