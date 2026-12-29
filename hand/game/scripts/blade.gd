@@ -8,6 +8,9 @@ const HOT := Color(1.0, 0.56, 0.30)
 # 名前のある技なら自分で描いて true を返す(いつもの弧は出さない)
 static func art(r: Ren, s: Dictionary, idx: int, fwd: Vector3) -> bool:
 	var g := r.global_position; var rt := fwd.cross(Vector3.UP); var at := g + fwd * 1.0
+	if s.n == "" and s.clip in ["sw_a", "sw_b"]:   # いつもの一太刀: 前へふくらむ大きな弧。左右へ振り分ける
+		_sweep(g + fwd * 0.35 + Vector3(0, 1.1, 0), fwd, 1.0 if s.clip == "sw_a" else -1.0, 1.75)
+		return true
 	match s.n:
 		"虎牙破斬":
 			if idx == 0:   # 斬り上げ: 縦の大きな弧と、昇る火花
@@ -25,6 +28,15 @@ static func art(r: Ren, s: Dictionary, idx: int, fwd: Vector3) -> bool:
 				_vertical(g + fwd * 0.6 + Vector3(0, 1.2, 0), fwd, 1.0, 2.5); Fx.rise_sparks(at, RED, 9); HitFeel.add_trauma(0.15)
 			return true
 	return false
+
+static func _sweep(c: Vector3, fwd: Vector3, side: float, rad: float) -> void:
+	if not (Fx.root and is_instance_valid(Fx.root)): return
+	var cam := Fx.root.get_viewport().get_camera_3d(); if cam == null: return
+	var to := (cam.global_position - c).normalized(); var n := (to * 0.55 + Vector3.UP * 0.55 + fwd.cross(Vector3.UP) * 0.38 * side).normalized()
+	var u := (fwd - n * fwd.dot(n)).normalized(); var x := n.cross(-u) * side; var nn := n * side
+	for k in 2:
+		var b := Basis(x, nn, -u); var back := -to * (0.08 if k == 0 else 0.0)
+		Fx.slash(Transform3D(b, c - u * 0.35 + back), RED if k == 0 else Color(1.0, 0.90, 0.70), rad * (1.1 if k == 0 else 1.0), 2.7, 0.0, 0.62 if k == 0 else 0.36, 0.23 if k == 0 else 0.19)
 
 # カメラから面が見える向きに立てた、大きな三日月。up=1 で下から上、-1 で上から下
 static func _vertical(c: Vector3, fwd: Vector3, up: float, rad: float) -> void:
