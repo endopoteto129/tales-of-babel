@@ -255,6 +255,7 @@ func _line_up() -> void:   # 立ち止まって話す時の立ち位置
 # 歩く間は後ろ姿しか見えないので、話す人の顔を字幕の横に出す。立ち止まる会話では隠す
 var _pic: TextureRect
 func _show_line() -> void:
+	_typer.manual = true
 	super._show_line()
 	_portrait(_talk[_talk_i][0] if _with == null else "")   # 調べた時の会話も後ろ姿なので、顔を出す
 const FACE := {"レン": ["ren", Color(0.70, 0.16, 0.22)], "ライガ": ["raiga", Color(0.70, 0.16, 0.18)], "リリカ": ["lilica", Color(0.42, 0.24, 0.62)]}
@@ -271,9 +272,9 @@ func _walk_show() -> void:
 	_with = null; _dlg.visible = true
 	var l: Array = _walk[0]
 	_portrait(l[0])
-	_name_l.text = l[0]; _text_l.text = l[1]; _text_l.visible_ratio = 0.0; Se.play("text", -16.0)
-	_walk_t = 1.2 + 0.075 * String(l[1]).length()
-	create_tween().tween_property(_text_l, "visible_ratio", 1.0, 0.02 * String(l[1]).length())
+	_name_l.text = l[0]; Se.play("text", -16.0)
+	_typer.manual = false; _typer.start(l[1], 34.0, _hush)   # 送りの目印は出さない(自動で送るため)
+	_walk_t = _typer.dur + 1.0 + 0.035 * String(l[1]).length()
 	player.speaking = 1.0 if l[0] == "レン" else 0.0
 	if l[0] == "レン": player.look_target = raiga.hum
 	for n in npcs:   # 話している人を、ほかの人が見る
@@ -283,7 +284,6 @@ func _walk_show() -> void:
 
 func _walk_tick(delta: float) -> void:
 	_walk_t -= delta
-	if _walk_t < 0.8: _hush()
 	if _walk_t > 0.0: return
 	_walk.pop_front()
 	if _walk.is_empty():

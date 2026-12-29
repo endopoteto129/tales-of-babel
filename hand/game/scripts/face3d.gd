@@ -19,7 +19,8 @@ const REST := {   # 人物ごとの、ふだんの顔つき（表情 0 と 5 に
 	"sierra": {"face": {"bup": 0.2}, "mouth": {"smile": 0.6}, "brow": 0.85, "lift": 0.04},
 	"oldo": {"face": {"eangry": 0.2, "bangry": 0.3}, "mouth": {}, "brow": 1.0, "lift": 0.006},
 	"elder": {"face": {"bsad": 0.35, "blink": 0.25}, "mouth": {}, "brow": 1.0, "lift": 0.02},
-	"mina": {"face": {"bup": 0.35, "wide": 0.25}, "mouth": {"smile": 0.9}, "brow": 0.85, "lift": 0.04},
+	"mina": {"face": {"bup": 0.35, "wide": 0.25}, "mouth": {"smile": 0.9}, "brow": 0.85, "lift": 0.04,
+		"joy": {"wide": 0.45, "bup": 0.75, "bsad": 0.45}, "grin": {"smile": 1.0, "a": 0.62}},   # 子どもは目を大きく開けて笑う
 }
 const ALIAS := {"raiga": "ren", "lilica": "angie", "bram": "bram", "sierra": "sierra"}
 # 村人は顔の形を仲間と共用し、絵だけ替える（配信の容量を抑える）。[形の持ち主, 頭の大きさ]
@@ -36,8 +37,24 @@ static func has_shape(path: String) -> bool:
 # 顔の形(_face.bin)を組み立てる。表情は「動く頂点だけ」を持つので、元の glb の約1/10の大きさ
 # 作り方: hand/art_src/models/pack_faces.py
 static var _shapes := {}
-static func shape(path: String) -> ArrayMesh:
-	if _shapes.has(path): return _shapes[path]
+# 子どもの顔: 大人の顔の形を、目を大きく、鼻と口を小さく近く、あごを短く丸くゆがめる。まぶたや口の動きにも同じ形をかける
+static func _child(p: Vector3) -> Vector3:
+	var o := p
+	for s in [-1.0, 1.0]:
+		var c := Vector2(0.038 * s, 0.093)
+		var d := Vector2(p.x, p.y) - c
+		var w := 1.0 - smoothstep(0.020, 0.058, Vector2(d.x * 0.85, d.y).length())
+		w *= smoothstep(0.0, 0.022, p.x * s)   # 鼻すじで左右がつながるように
+		o.x += d.x * 0.14 * w; o.y += d.y * 0.46 * w
+	if p.y < 0.082:
+		o.y += (0.082 - p.y) * 0.15
+		o.x *= 1.0 + 0.10 * smoothstep(0.075, 0.02, p.y) * smoothstep(0.012, 0.045, absf(p.x))
+	o.z -= 0.005 * exp(-(p.x * p.x + (p.y - 0.062) * (p.y - 0.062)) / 0.00022)
+	return o
+
+static func shape(path: String, child := false) -> ArrayMesh:
+	var key := path + ("#c" if child else "")
+	if _shapes.has(key): return _shapes[key]
 	var f := FileAccess.open(path, FileAccess.READ)
 	var raw_len := f.get_32()
 	var d: Dictionary = bytes_to_var(f.get_buffer(f.get_length() - 4).decompress(raw_len, FileAccess.COMPRESSION_DEFLATE))
@@ -52,11 +69,21 @@ static func shape(path: String) -> ArrayMesh:
 		for q: Array in s.moves:
 			var p := pos.duplicate(); var ix: PackedInt32Array = q[0]; var mv: PackedVector3Array = q[1]
 			for k in ix.size(): p[ix[k]] += mv[k]
+			if child: for k in ix: p[k] = _child(p[k])
 			var b := []; b.resize(Mesh.ARRAY_MAX); b[Mesh.ARRAY_VERTEX] = p; b[Mesh.ARRAY_NORMAL] = s.nrm
 			bs.append(b)
+		if child:
+			var pc := pos.duplicate()
+			for k in pc.size(): pc[k] = _child(pc[k])
+			a[Mesh.ARRAY_VERTEX] = pc
+			for b: Array in bs:   # 動かない点も、同じ形にそろえる
+				var q: PackedVector3Array = b[Mesh.ARRAY_VERTEX]
+				for k in q.size():
+					if q[k] == pos[k]: q[k] = pc[k]
+				b[Mesh.ARRAY_VERTEX] = q
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, bs)
 		am.surface_set_name(am.get_surface_count() - 1, s.name)
-	_shapes[path] = am
+	_shapes[key] = am
 	return am
 
 func setup(path: String, overlay: Material) -> Face3D:
@@ -67,7 +94,7 @@ func setup(path: String, overlay: Material) -> Face3D:
 	if SHARE.has(who):
 		shp = path.get_base_dir() + "/%s56" % SHARE[who][0]
 	mi = MeshInstance3D.new()
-	mi.mesh = shape(shp + "_face.bin")
+	mi.mesh = shape(shp + "_face.bin", who == "mina")
 	add_child(mi)
 	mi.transform = Transform3D.IDENTITY.scaled(Vector3.ONE * float(SHARE[who][1])) if SHARE.has(who) else Transform3D.IDENTITY
 	mi.extra_cull_margin = 0.3
@@ -96,6 +123,9 @@ func tick(delta: float, f: int, mouth: int, gaze: Vector2) -> void:
 	var m := mouth if mouth >= 0 else f
 	var eyes: Dictionary = rest.get("face", {}) if f in [0, 5] else E.get(f, {})
 	var lips: Dictionary = rest["mouth"] if m <= 1 and rest.has("mouth") else M.get(m, {})
+	if f == 4 and rest.has("joy"):
+		eyes = rest.joy
+		if m == 4 or m <= 1: lips = rest.grin
 	if f == 2 and m <= 1: lips = {"mangry": 0.55, "msad": 0.45}   # 怒って黙っている時は口を結ぶ
 	for d: Dictionary in [eyes, lips]:
 		for k in d:

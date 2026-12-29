@@ -145,7 +145,7 @@ static func pillar(pos: Vector3, color: Color, radius := 1.0, height := 6.0, dur
 	var m := Toon.fx_mat(color, 3)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_add(mi)
+	_add(mi); mi.add_to_group("pillar")
 	mi.global_position = pos + Vector3(0, height * 0.5, 0)
 	mi.scale = Vector3(0.2, 1, 0.2)
 	var tw := mi.create_tween()

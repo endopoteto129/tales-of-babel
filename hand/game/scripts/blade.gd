@@ -90,3 +90,24 @@ static func wave_hit(f: Node3D, at: Vector3, dir: Vector3, col: Color, big: bool
 	var g := Vector3(f.global_position.x, 0, f.global_position.z)
 	Fx.pillar(g, col, 1.3 if big else 0.9, 3.4 if big else 2.4, 0.35); Fx.ring(g, col, 5.0 if big else 3.4, 0.3)
 	if big: Fx.dust(g, 1.2); Fx.streak(at, col, dir); HitFeel.add_trauma(0.25)
+
+# 走りぬけた跡: a から b へ残る色の帯
+static func dash(a: Vector3, b: Vector3, col: Color) -> void:
+	var ln := a.distance_to(b)
+	if ln < 0.3: return
+	var mi := MeshInstance3D.new(); mi.mesh = Fx._quad(Vector2(0.5, ln * 1.15)); var m := Toon.fx_mat(col, 9); mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; Fx._add(mi)
+	if not mi.is_inside_tree(): mi.free(); return
+	var cam := mi.get_viewport().get_camera_3d(); var p := (a + b) * 0.5; var d := (b - a) / ln; var n := (cam.global_position - p) if cam else Vector3.UP
+	n = (n - d * n.dot(d)).normalized(); mi.global_transform = Transform3D(Basis(d.cross(n), d, n), p)
+	var tw := mi.create_tween(); tw.tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 1.0, 0.0, 0.32); tw.tween_callback(mi.queue_free)
+
+# 敵の中心を斜めに走る、仲間の色の一撃
+static func cross(c: Vector3, dir: Vector3, col: Color, rad: float, i: int) -> void:
+	var cam := Fx.root.get_viewport().get_camera_3d() if Fx.root and is_instance_valid(Fx.root) else null
+	if cam == null: return
+	var n := (cam.global_position - c).normalized(); var x := cam.global_basis.x * (1.0 if i % 2 == 0 else -1.0)
+	var d := (x + Vector3(0, 0.55, 0)); d = (d - n * d.dot(n)).normalized()
+	for k in 2:
+		var mi := MeshInstance3D.new(); mi.mesh = Fx._quad(Vector2(0.62 if k == 0 else 0.26, rad * (2.0 if k == 0 else 1.75))); var m := Toon.fx_mat(col if k == 0 else Color(1.0, 0.97, 0.90), 9); mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; Fx._add(mi)
+		mi.global_transform = Transform3D(Basis(d.cross(n), d, n), c + n * (0.9 + 0.05 * k) * rad * 0.5); mi.scale = Vector3(1.0, 0.15, 1.0)
+		var tw := mi.create_tween(); tw.tween_property(mi, "scale", Vector3(1.0, 1.0, 1.0), 0.06); tw.tween_property(mi, "scale", Vector3(0.1, 1.15, 1.0), 0.24); tw.tween_callback(mi.queue_free)
