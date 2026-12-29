@@ -848,7 +848,7 @@ func notify_gimmick(f: Foe, g: String) -> void:
 	chat.say(g)
 
 func notify_pair(f: Foe, gs: Array) -> void:   # ボスが二つ以上を同時に始めた
-	_log("[pair] %s at %.1f" % [gs, _t])
+	_log("[pair] %s field=%s at %.1f" % [gs, stops_on(), _t])
 	var can := gs.map(func(g): return Styles.JP[Styles.STOPS.find_key(g)])
 	hud.big_word("＋".join(gs.map(func(g): return Foe.GNAME[g])), "%sの△で同時に看破" % "・".join(can) if ren.double_ok else "先に詠唱を止めるか、壁を壊すか", Foe.GCOL[gs[1]].lightened(0.3))
 	Se.play("charge", -5.0, 0.8); chat.say(gs[1])
@@ -871,6 +871,15 @@ func curser() -> Foe:
 	for f in alive_foes():
 		if f.curse_on: return f
 	return null
+
+func stops_on() -> Array:   # いま場に出ている、看破の要る行動
+	var on := []
+	for f in alive_foes():
+		if f.barrier: on.append("barrier")
+		if f.state == "chant": on.append("chant")
+		if f.curse_on or f.state == "curse_cast": on.append("curse")
+		if f.regen_on: on.append("regen")
+	return on
 
 func cursed() -> bool:
 	return curser() != null
@@ -936,20 +945,21 @@ func link_attack(r: Ren, tg: Foe) -> void:
 		var ct := create_tween(); ct.tween_method(func(k: float) -> void: mine[0] = c0.lerp(c1, k); mine[1] = a0.lerp(a1, k), 0.0, 1.0, 0.13).set_ease(Tween.EASE_OUT)
 		ct.tween_interval(0.62); ct.tween_callback(func() -> void: if is_same(ev_cam, mine): ev_cam = [])
 	Fx.ring(tg.global_position + Vector3(0, 0.06, 0), Color(1.0, 0.86, 0.45), 6.0 + tg.size * 2.0, 0.45)
-	r.guarded = 0.85   # 本人が立っている間、光の姿は出さない
 	for i in r.mates.size():
 		var who: String = r.mates[i]
 		var j: Dictionary = Styles.JUST_MATE[who]
 		var col: Color = Styles.MATE[who].col.lightened(0.25)
-		var al: Ally = allies[who]; var g: Body = al.body   # この瞬間だけ、光ではなく本人が立つ
-		al.stand(r._spirits[i].global_position); r._show[r._spirits[i]] = 0.0
-		var from := al.global_position
+		var g: Body = r._spirits[i]
+		var from := g.global_position
 		var dir := base.rotated(Vector3.UP, [1.5, -1.5, 2.6, -2.6][i])
-		al.rotation = Vector3(0, atan2(dir.x, dir.z), 0)
-		g.play(j.clip, 1.3)
+		g.top_level = true
+		g.visible = true
+		g.global_position = from
+		g.rotation = Vector3(0, atan2(dir.x, dir.z), 0)
+		g.play(j.clip, 1.3); g.set_fade(1.0)
 		Blade.dash(from + Vector3(0, 1.0, 0), tg.global_position + dir * (tg.size + (3.0 if j.far else 1.0)) + Vector3(0, 1.0, 0), Styles.MATE[who].col)
 		var tw := create_tween()
-		tw.tween_property(al, "global_position", tg.global_position + dir * (tg.size + (3.0 if j.far else 1.0)), 0.12)
+		tw.tween_property(g, "global_position", tg.global_position + dir * (tg.size + (3.0 if j.far else 1.0)), 0.12)
 		tw.tween_interval(0.1 + 0.05 * i)
 		tw.tween_callback(func() -> void:
 			var f := instance_from_id(tid) as Foe
@@ -961,9 +971,7 @@ func link_attack(r: Ren, tg: Foe) -> void:
 			var s := {"dmg": j.dmg, "col": col, "big": true, "mag": j.get("mag", false)}
 			if j.has("heal"): s.heal = j.heal
 			_deal(r, f, s, false, -dir))
-	var team := r.mates.duplicate()
-	get_tree().create_timer(0.85, false).timeout.connect(func() -> void:
-		for w in team: if allies[w].state == "link": allies[w].go_in())
+	get_tree().create_timer(0.8, false).timeout.connect(r.spirits_home)
 
 var _guards := {}
 func auto_guard(r: Ren, who: String, from: Node3D) -> void:

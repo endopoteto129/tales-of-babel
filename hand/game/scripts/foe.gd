@@ -309,7 +309,7 @@ func _physics_process(delta: float) -> void:
 	if "regen" in d.gimmicks:
 		if not regen_on:
 			regen_off_t -= delta
-			if regen_off_t <= 0.0 and not d.has("stops"): regen_on = true   # ボスは、ほかの行動と重ねた時だけ
+			if regen_off_t <= 0.0 and not d.has("stops") and battle.stops_on().size() < 2: regen_on = true   # ボスは、ほかの行動と重ねた時だけ
 		elif state != "stun":
 			hp = minf(max_hp, hp + max_hp * 0.012 * delta)
 		_aura.visible = regen_on
@@ -647,6 +647,7 @@ func _shock(f: Vector3, c: Color) -> void:
 			if i % 2 == 0: Fx.dust(p, 0.6))
 
 func _ready_gimmick(dist: float) -> String:
+	if battle.stops_on().size() >= 2: return ""   # 同時に出るのは、敵が何体いても二つまで
 	for g in g_cd:
 		if g_cd[g] > 0.0: continue
 		if g == "barrier" and not barrier: return g
@@ -656,15 +657,17 @@ func _ready_gimmick(dist: float) -> String:
 
 # ボスは、看破の要る行動を必ず二つ以上重ねる(バリアと詠唱、バリアと呪いなど)
 const FAR := 3.6   # レンが体の外からこれ以上離れたら、突進か飛びかかりで詰める
-func _start_pair() -> void:
-	var gs: Array = d.gimmicks
-	var casts := gs.filter(func(q): return q == "chant" or q == "curse" and not battle.cursed())
-	if casts.is_empty(): pair_cd = 2.0; return
+func _start_pair() -> void:   # 残っている分も合わせて、場の要看破はちょうど二つまで
+	var on: Array = battle.stops_on()
+	var casts: Array = d.gimmicks.filter(func(q): return q == "chant" or q == "curse" and not "curse" in on)
+	if on.size() >= 2 or casts.is_empty(): pair_cd = 1.5; return
 	var c: String = casts[_cast_n % casts.size()]; _cast_n += 1
-	var on := []
-	if "barrier" in gs: barrier = true; on.append("barrier")
+	if on.is_empty():
+		var o: String = "regen" if "regen" in d.gimmicks and _cast_n % 3 == 0 else "barrier"
+		if o == "barrier": barrier = true
+		else: regen_on = true
+		on.append(o)
 	_start_gimmick(c); on.append(c)
-	if "regen" in gs and (regen_on or on.size() < 2 or randf() < 0.4): regen_on = true; on.append("regen")
 	pair_cd = randf_range(8.0, 11.0)
 	battle.notify_pair(self, on)
 

@@ -54,7 +54,7 @@ func out() -> bool: return state in ["move", "attack", "hurt"]   # 敵に狙わ�
 
 # 憑依が外れた：レンの体から光になって飛び出し、敵のそばで実体になる
 func go_out() -> void:
-	if state in ["out", "move", "attack", "hurt", "rest", "link"]: return
+	if state in ["out", "move", "attack", "hurt", "rest"]: return
 	_pick()
 	_a = battle.ren.global_position + Vector3(0, 1.1, 0)
 	var p := _spot(); var v: Vector3 = p - battle.ren.global_position; v.y = 0
@@ -70,11 +70,6 @@ func go_in(quick := false) -> void:
 	_a = _orb.global_position if state == "out" else global_position + Vector3(0, 1.0, 0)
 	if body.visible: Fx.burst(_a, col.lightened(0.3), 0.9)
 	state = "in"; st_t = 0.0; body.visible = false; _orb.visible = true; _orb.global_position = _a
-
-# ジャスト回避の反撃：憑依したまま、その一瞬だけ本人の姿で現れる
-func stand(at: Vector3) -> void:
-	state = "link"; st_t = 0.0; visible = true; _orb.visible = false; body.visible = true; body.scale = Vector3.ONE
-	global_position = Vector3(at.x, 0, at.z); Fx.burst(at + Vector3(0, 1.1, 0), col.lightened(0.3), 1.0)
 
 func _safe(p: Vector3) -> Vector3:
 	p.y = 0
@@ -97,7 +92,7 @@ func _spot() -> Vector3:
 	return _safe(foe.global_position + to.rotated(Vector3.UP, d.side) * (foe.body_r() + d.reach))
 
 func _physics_process(delta: float) -> void:
-	if state in ["off", "link"] or battle.frozen: return
+	if state in ["off"] or battle.frozen: return
 	st_t += delta; invuln = maxf(0.0, invuln - delta); _heal_t -= delta
 	match state:
 		"out", "in":
