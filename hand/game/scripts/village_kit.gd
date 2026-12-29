@@ -331,9 +331,12 @@ func rock(pos: Vector3, s: float) -> void:
 	blob(Vector3(0, 0.2, 0), Vector3(0.6, 0.4, 0.5), Color(0.38, 0.35, 0.42), Color(0.66, 0.61, 0.57), 7, 0.16)
 
 # ---------- 遠くの山(輪郭だけの重なり)と、草、花
-static func hills(parent: Node3D) -> void:
+const VILLAGE_FAR := [[62.0, 3.5, 3.0, Color(0.36, 0.50, 0.32), 2.2], [92.0, 9.0, 9.0, Color(0.38, 0.51, 0.52), 3.0], [140.0, 17.0, 26.0, Color(0.46, 0.55, 0.72), 5.0], [190.0, 26.0, 44.0, Color(0.62, 0.67, 0.84), 6.0]]
+
+# layers: [半径, 高さ, 起伏, 色, 細かさ]。haze = 足元がとけこむ色、base = 下の端の高さ
+static func hills(parent: Node3D, layers := VILLAGE_FAR, haze := Color(0.93, 0.84, 0.74), base := -1.0) -> Array:
+	var mats := []
 	var nz := FastNoiseLite.new(); nz.seed = 5; nz.frequency = 1.0
-	var layers := [[62.0, 3.5, 3.0, Color(0.36, 0.50, 0.32), 2.2], [92.0, 9.0, 9.0, Color(0.38, 0.51, 0.52), 3.0], [140.0, 17.0, 26.0, Color(0.46, 0.55, 0.72), 5.0], [190.0, 26.0, 44.0, Color(0.62, 0.67, 0.84), 6.0]]
 	for l in layers:
 		var s := SurfaceTool.new(); s.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 		var N := 160
@@ -342,13 +345,112 @@ static func hills(parent: Node3D) -> void:
 			var q: float = l[4]
 			var y: float = l[1] + l[2] * (absf(nz.get_noise_3d(d.x * q, l[0], d.z * q)) * 1.3 + nz.get_noise_3d(d.x * q * 4.0, l[0], d.z * q * 4.0) * 0.25)
 			var c: Color = l[3]
-			s.set_color(c.lerp(Color(0.93, 0.84, 0.74), 0.4)); s.add_vertex(d * l[0] + Vector3(0, -1, 0))
+			s.set_color(c.lerp(haze, 0.4)); s.add_vertex(d * l[0] + Vector3(0, base, 0))
 			s.set_color(c); s.add_vertex(d * l[0] + Vector3(0, y, 0))
-		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.disable_fog = true
-		var mi := MeshInstance3D.new(); mi.mesh = s.commit(); mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(mi)
+		mats.append(_flat(parent, s.commit()))
+	return mats
+
+static func _flat(parent: Node3D, mesh: Mesh) -> StandardMaterial3D:   # 影のない平らな塗り(遠景用)
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.disable_fog = true
+	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(mi)
+	return m
+
+# 台地の下に広がる雲の海。もくもくした輪郭を何枚も重ねる。光る縁は太陽の側だけ明るい
+static func cloud_sea(parent: Node3D, sun_dir: Vector3) -> void:
+	var r := RandomNumberGenerator.new(); r.seed = 21
+	var sd := Vector2(sun_dir.x, sun_dir.z).normalized()
+	for l in [[150.0, 0.0, 13.0], [104.0, -4.5, 11.0], [66.0, -8.5, 7.5]]:
+		var rad: float = l[0]; var puffs := []
+		var n := int(TAU * rad / (l[2] * 1.15))
+		for i in n:   # 高い塊と低い切れ目を作る
+			var ca := TAU * i / n; var big := pow(0.5 + 0.5 * sin(ca * 5.0 + rad) * cos(ca * 3.0 - rad * 0.3), 1.6)
+			puffs.append([TAU * (i + r.randf_range(-0.35, 0.35)) / n, r.randf_range(0.6, 1.3) * l[2] / rad, r.randf_range(0.55, 1.0) * l[2] * (0.16 + big * 0.95)])
+		var N := 520; var tops := PackedFloat32Array(); tops.resize(N + 1)
+		for i in N + 1:
+			var a := TAU * i / N; var mid := int(float(i) / N * n); var top := 0.0
+			for w in range(mid - 3, mid + 4):   # 近くの雲だけ見る
+				var p: Array = puffs[posmod(w, n)]
+				var t: float = absf(wrapf(a - p[0], -PI, PI)) / p[1]
+				if t < 1.0: top = maxf(top, p[2] * sqrt(1.0 - t * t))
+			tops[i] = top
+		for pass_i in 2:   # 奥に明るい縁、手前に影の面
+			var s := SurfaceTool.new(); s.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+			for i in N + 1:
+				var a := TAU * i / N; var top := tops[i] if pass_i == 0 else minf(tops[i] * 0.93, tops[posmod(i + 5, N)] * 0.86)
+				var d := Vector3(cos(a), 0, sin(a)); var k := clampf(Vector2(d.x, d.z).dot(sd) * 0.5 + 0.5, 0.0, 1.0); k *= k
+				var lit := Color(0.55, 0.42, 0.60).lerp(Color(1.0, 0.80, 0.58), k); var dark := Color(0.29, 0.24, 0.44).lerp(Color(0.66, 0.42, 0.48), k)
+				var c := lit if pass_i == 0 else dark
+				var y: float = l[1] + top - (0.0 if pass_i == 0 else 0.12)
+				var q := rad - pass_i * 0.5
+				s.set_color(c.lerp(Color(0.24, 0.20, 0.40), 0.5)); s.add_vertex(d * q + Vector3(0, -40, 0))
+				s.set_color(c); s.add_vertex(d * q + Vector3(0, y, 0))
+			_flat(parent, s.commit())
+
+# 古い神殿の跡: 溝のある柱、折れて転がった胴、アーチ、がれき、台地のふちの岩
+func pillar(pos: Vector3, h: float, broken: bool) -> void:
+	at(pos, rng.randf() * 0.4)
+	var c := Color(0.60, 0.52, 0.49); var d := Color(0.44, 0.38, 0.41)
+	box(Vector3(0, 0.22, 0), Vector3(2.1, 0.44, 2.1), jit(d)); box(Vector3(0, 0.56, 0), Vector3(1.75, 0.26, 1.75), jit(c))
+	cyl(Vector3(0, 0.8, 0), 0.72, 0.84, 0.24, jit(d), 14)
+	var y := 0.9
+	while y < h:   # 石の胴を積む
+		var seg := minf(rng.randf_range(0.9, 1.3), h - y + 0.05); var k := 0.66 - 0.012 * y
+		cyl(Vector3(rng.randf_range(-0.03, 0.03), y + seg * 0.5, rng.randf_range(-0.03, 0.03)), k - 0.01, k, seg - 0.05, jit(c, 0.07), 12)
+		cyl(Vector3(0, y + seg - 0.02, 0), k - 0.06, k - 0.06, 0.07, d.darkened(0.25), 12)
+		for i in 12:
+			if (i + int(y * 3)) % 5 == 0: continue
+			var a := TAU * (i + 0.5) / 12.0
+			box(Vector3(cos(a) * (k - 0.02), y + seg * 0.5, sin(a) * (k - 0.02)), Vector3(0.05, seg - 0.12, 0.1), jit(c.lightened(0.08), 0.05), Vector3(0, -a, 0))
+		y += seg
+	if broken:
+		for i in 4: blob(Vector3(cos(i * 1.7) * 0.32, h + 0.02, sin(i * 1.7) * 0.32), Vector3(0.36, rng.randf_range(0.2, 0.55), 0.34), d, c, 6, 0.2)
+	else:
+		cyl(Vector3(0, h + 0.12, 0), 0.86, 0.62, 0.3, jit(c), 14)
+		box(Vector3(0, h + 0.42, 0), Vector3(1.9, 0.34, 1.9), jit(c)); box(Vector3(0, h + 0.68, 0), Vector3(2.15, 0.2, 2.15), jit(d))
+
+func drum(pos: Vector3, ry: float, ln: float) -> void:   # 転がった柱
+	at(pos, ry); var c := Color(0.58, 0.50, 0.48); var x := -ln * 0.5
+	while x < ln * 0.5:
+		var seg := minf(1.0, ln * 0.5 - x + 0.05); var off := rng.randf_range(-0.07, 0.07)
+		cyl(Vector3(x + seg * 0.5, 0.58, off), 0.6, 0.6, seg - 0.05, jit(c, 0.08), 12, Vector3(0, 0, PI * 0.5))
+		for s in [-1.0, 1.0]: cyl(Vector3(x + seg * 0.5 + s * (seg * 0.5 - 0.025), 0.58, off), 0.56, 0.56, 0.02, jit(c.lightened(0.05)), 12, Vector3(0, 0, -s * PI * 0.5))
+		x += seg
+
+func arch(pos: Vector3, ry: float, w: float, h: float, whole: bool) -> void:
+	at(pos, ry); var c := Color(0.55, 0.47, 0.47)
+	for s in [-1.0, 1.0]:
+		var hh := h if s < 0 or whole else h * 0.62
+		for i in int(hh / 0.62): box(Vector3(s * w * 0.5 + rng.randf_range(-0.03, 0.03), 0.31 + i * 0.62, 0), Vector3(1.5 - (i % 2) * 0.12, 0.6, 1.4), jit(c, 0.09))
+	var n := 11
+	for i in n:
+		if not whole and i > 5: break
+		var a := PI - PI * (i + 0.5) / n
+		box(Vector3(cos(a) * w * 0.5, h + sin(a) * w * 0.5, 0), Vector3(1.05, PI * w * 0.5 / n * 1.12, 1.3), jit(c.lightened(0.04), 0.09), Vector3(0, 0, a))
+
+func ruins(parent: Node3D) -> void:
+	for i in 12:
+		var a := TAU * (i + 0.5) / 12.0; var pos := Vector3(cos(a) * 19.0, 0, sin(a) * 19.0)
+		var stand := i % 3 != 0; var h := rng.randf_range(4.6, 7.2) if stand else rng.randf_range(1.6, 2.8)
+		pillar(pos, h, not stand or i % 2 == 1)
+		if not stand or i % 2 == 1: drum(Vector3(cos(a + 0.13) * 21.0, 0, sin(a + 0.13) * 21.0), rng.randf() * TAU, rng.randf_range(1.8, 3.6))
+		for k in 3: rock(Vector3(cos(a + rng.randf_range(-0.12, 0.12)) * rng.randf_range(17.6, 21.5), -0.05, sin(a + rng.randf_range(-0.12, 0.12)) * rng.randf_range(17.6, 21.5)), rng.randf_range(0.3, 0.75))
+	for q in [[0.25, true], [1.9, false], [3.3, true], [4.6, false]]:
+		arch(Vector3(cos(q[0]) * 27.5, 0, sin(q[0]) * 27.5), PI * 0.5 - q[0], 5.2, 5.0, q[1])
+	for i in 46:   # 台地のふちの岩
+		var a := TAU * i / 46.0
+		at(Vector3(cos(a) * rng.randf_range(32.4, 34.2), -0.3, sin(a) * rng.randf_range(32.4, 34.2)), rng.randf() * TAU)
+		blob(Vector3.ZERO, Vector3(rng.randf_range(1.6, 3.0), rng.randf_range(0.7, 1.9), rng.randf_range(1.6, 2.6)), Color(0.30, 0.25, 0.34), Color(0.60, 0.51, 0.45), 8, 0.2)
+	done(parent)
+	var free := func(_p: Vector3) -> bool: return false
+	_grass(parent, [Color(0.25, 0.26, 0.14), Color(0.46, 0.44, 0.19), Color(0.68, 0.56, 0.25)], 1900, 15.0, 32.0, free)
+	_flowers(parent, 170, 15.5, 31.0, free, [Color(1, 0.97, 0.92), Color(1, 0.97, 0.92), Color(1.0, 0.84, 0.55)])
 
 func meadow(parent: Node3D, blocked: Callable) -> void:
+	_grass(parent, [Color(0.34, 0.41, 0.19), Color(0.50, 0.56, 0.24), Color(0.70, 0.64, 0.32)], 2600, 7.0, 27.0, blocked)
+	_flowers(parent, 300, 7.6, 22.0, blocked, [Color(1, 1, 1), Color(1.0, 0.86, 0.5), Color(1.0, 0.66, 0.66), Color(0.76, 0.78, 1.0)])
+
+func _grass(parent: Node3D, cols: Array, n: int, r0: float, r1: float, blocked: Callable) -> void:
 	var s := SurfaceTool.new(); s.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for b in 7:   # 1株 = 7枚の葉
 		var a := b * 2.4; var o := Vector3(cos(a), 0, sin(a)) * 0.09 * (b % 3); var side := Vector3(-sin(a), 0, cos(a)) * 0.026
@@ -356,14 +458,16 @@ func meadow(parent: Node3D, blocked: Callable) -> void:
 		for v in [[o - side, 0.0], [o + side, 0.0], [tip, 1.0]]:
 			s.set_normal(Vector3.UP); s.set_color(Color(0.5, 0, 0)); s.set_uv(Vector2(0, v[1])); s.add_vertex(v[0])
 	var gm := ShaderMaterial.new(); gm.shader = preload("res://shaders/grass.gdshader"); gm.set_shader_parameter("wind", 0.07)
-	gm.set_shader_parameter("root_col", Color(0.34, 0.41, 0.19)); gm.set_shader_parameter("tip_col", Color(0.50, 0.56, 0.24)); gm.set_shader_parameter("tip_col2", Color(0.70, 0.64, 0.32))
-	_scatter(parent, s.commit(), gm, 2600, 7.0, 27.0, blocked, [])
+	gm.set_shader_parameter("root_col", cols[0]); gm.set_shader_parameter("tip_col", cols[1]); gm.set_shader_parameter("tip_col2", cols[2])
+	_scatter(parent, s.commit(), gm, n, r0, r1, blocked, [])
+
+func _flowers(parent: Node3D, n: int, r0: float, r1: float, blocked: Callable, cols: Array) -> void:
 	var k := (get_script() as GDScript).new()
 	k.beam(Vector3.ZERO, Vector3(0, 0.22, 0), 0.014, Color(0.36, 0.52, 0.24))
 	for i in 5: k.blob(Vector3(cos(i * TAU / 5) * 0.05, 0.225, sin(i * TAU / 5) * 0.05), Vector3(0.042, 0.018, 0.042), Color.WHITE, Color.WHITE, 5, 0.0)
 	k.blob(Vector3(0, 0.24, 0), Vector3(0.032, 0.025, 0.032), Color(0.95, 0.72, 0.25), Color(1.0, 0.82, 0.34), 5, 0.0)
 	var fm := StandardMaterial3D.new(); fm.vertex_color_use_as_albedo = true; fm.vertex_color_is_srgb = true; fm.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-	_scatter(parent, k.st.commit(), fm, 300, 7.6, 22.0, blocked, [Color(1, 1, 1), Color(1.0, 0.86, 0.5), Color(1.0, 0.66, 0.66), Color(0.76, 0.78, 1.0)])
+	_scatter(parent, k.st.commit(), fm, n, r0, r1, blocked, cols)
 
 func _scatter(parent: Node3D, mesh: Mesh, mat: Material, n: int, r0: float, r1: float, blocked: Callable, cols: Array) -> void:
 	var ts := []; var c := Vector3.ZERO
