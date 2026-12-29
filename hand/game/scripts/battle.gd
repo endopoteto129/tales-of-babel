@@ -76,6 +76,10 @@ func _ready() -> void:
 	HitFeel.base_fov = 58.0
 	ren = Ren.new().setup(self)
 	add_child(ren)
+	for w in Ally.D:   # 作るのは重いので、戦いの前に作っておく
+		if w in unlocked or not story: allies[w] = Ally.new().setup(self, w); add_child(allies[w])
+	ren.style_changed.connect(func(_k, _m): _sync_allies())
+	if not story or wave == 0 and not _resumed: Items.refill()
 	hud = Hud.new()
 	add_child(hud)
 	hud.setup(self)
@@ -140,6 +144,7 @@ static func _inputs() -> void:
 	add.call("attack", [KEY_J], [JOY_BUTTON_X], [MOUSE_BUTTON_LEFT])
 	add.call("action", [KEY_I], [JOY_BUTTON_Y])
 	add.call("dodge", [KEY_K, KEY_SPACE], [JOY_BUTTON_A])
+	add.call("item", [KEY_R], [JOY_BUTTON_B])
 	add.call("dpad_up", [KEY_1], [JOY_BUTTON_DPAD_UP])
 	add.call("dpad_right", [KEY_2], [JOY_BUTTON_DPAD_RIGHT])
 	add.call("dpad_down", [KEY_3], [JOY_BUTTON_DPAD_DOWN])
@@ -264,7 +269,20 @@ func _toon_mat(c: Color) -> StandardMaterial3D:
 	return m
 
 # ---------- 波
+var allies := {}          # 仲間 -> Ally。憑依していない間だけ戦場に出る
+var _fight := false
+func _sync_allies() -> void:
+	for w in unlocked:
+		if not allies.has(w): allies[w] = Ally.new().setup(self, w); add_child(allies[w])
+		var a: Ally = allies[w]
+		if w in ren.mates: a.go_in()
+		elif _fight and not "--solo" in OS.get_cmdline_user_args(): a.go_out()
+func _recall(quick: bool) -> void:   # 戦いの外では、全員レンの手へ戻る
+	_fight = false
+	for a: Ally in allies.values(): a.go_in(quick)
+
 func _start_wave() -> void:
+	Items.mark(); _recall(true)
 	ren.cheer_off(); ev_cam = []
 	_wave_clear = false
 	lock = null
@@ -302,6 +320,7 @@ func _start_wave() -> void:
 	else: hud.wave_banner(wave + 1, _waves().size(), w.title, w.hint)
 	hud.show_help()
 	chat.wave_start()
+	_fight = true; _sync_allies()
 
 # 章ボスの登場：地面の影から立ち上がり、目が光る
 var _intro_done := false
@@ -373,7 +392,7 @@ func on_foe_dead(f: Foe) -> void:
 		if lock: _log("[lock] next %s at %.1f" % [lock.kind, _t])
 	ren.add_ovl(0.08)
 	if foes.all(func(x): return x == f or not is_instance_valid(x) or not x.alive()):
-		_wave_clear = true
+		_wave_clear = true; _recall(false)
 		print("[wave] taken %d hits %d dmg" % [hits_taken, int(dmg_taken)]); print("[wave] clear %d at %.1f hp=%d" % [wave + 1, _t, ren.hp])
 		HitFeel.hit("kill", [])
 		var rest := 3.1
@@ -431,7 +450,7 @@ const FALLEN := {"raiga": "立て、レン。……ほら、手ぇ貸してや�
 func _fallen() -> void:
 	await get_tree().create_timer(0.9).timeout
 	if ren.state != "down": return
-	frozen = true; lock = null
+	frozen = true; lock = null; _recall(true); Items.rewind()
 	for e in _moving: if is_instance_valid(e[0]): e[0].queue_free()
 	_moving.clear()
 	for f in foes: if is_instance_valid(f): f.clear_marks(); f.visible = false   # 二人だけの場面にする
@@ -819,6 +838,7 @@ func chant_blast(f: Foe) -> void:
 	Fx.ring(Vector3.ZERO, Foe.GCOL.chant, 34.0, 0.6)
 	Fx.flash_in(0.4, Color(0.85, 0.7, 1.0))
 	ren.take_hit(CHANT_DMG * f.power, f, true, true)
+	for a: Ally in allies.values(): a.take_hit(f, true)
 	hud.notify("特殊詠唱が完成した！", Foe.GCOL.chant)
 	chat.say("blast")
 
@@ -1101,6 +1121,7 @@ func _bot(delta: float) -> void:
 		else:
 			b.attack = randf() < 0.5
 		if ren.ovl >= 1.0 and ren.ovl_t <= 0.0: b.ovl = true
+	if ren.hp < Ren.MAX_HP * 0.4 and randf() < delta * 1.5: ren.use_item()
 	ren.bot_in = b
 
 func _world_to_stick(d: Vector3) -> Vector2:
