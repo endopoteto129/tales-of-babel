@@ -6,6 +6,8 @@ var auto := false
 var _lines: Array = []
 var _i := 0
 var _cb: Callable
+var on_line := Callable()   # 台詞が変わるたびに (名前, 台詞) で呼ぶ。カメラと口の動き用
+signal finished
 var _root: Control
 var _name_l: Label
 var _text_l: Label
@@ -32,8 +34,14 @@ func talk(lines: Array, cb := Callable()) -> void:
 	_root.visible = true
 	_show()
 
+# 言い終わるまで待てる形
+func say(lines: Array) -> void:
+	talk(lines)
+	await finished
+
 func _show() -> void:
 	var l: Array = _lines[_i]
+	if on_line.is_valid(): on_line.call(l[0], l[1])
 	_name_l.text = l[0]; _text_l.text = l[1]
 	_name_l.visible = l[0] != ""
 	_text_l.visible_ratio = 0.0
@@ -51,6 +59,7 @@ func _process(delta: float) -> void:
 	_i += 1
 	if _i >= _lines.size():
 		_root.visible = false; _lines = []
+		finished.emit()
 		if _cb.is_valid(): _cb.call()
 	else:
 		_show()
