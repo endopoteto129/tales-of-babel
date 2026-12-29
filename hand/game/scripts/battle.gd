@@ -15,7 +15,7 @@ const STORY_WAVES := [
 	{"foes": ["soldier", "wolf"], "title": "剣で押し返す", "hint": "↑でライガの剣を借りる。剣の△でバリアを壊せ", "atk_k": 0.68},
 	{"foes": ["mage", "wolf"], "title": "詠唱を止めろ", "hint": "紫の魔法陣は特殊詠唱。→でリリカの魔法を借り、△で止めよう"},
 	{"foes": ["soldier", "mage"], "title": "剣と魔法を切り替えろ", "hint": "バリアは剣(↑)の△、詠唱は魔法(→)の△。相手に合わせて借りる力を替えよう"},
-	{"foes": ["boss"], "title": "砦の影", "hint": "1章のボス。剣と魔法を切り替えて崩そう", "hp_k": 0.42, "atk_k": 0.5, "name": "砦の影", "gimmicks": ["barrier", "chant"]},
+	{"foes": ["shadow"], "title": "砦の影", "hint": "1章のボス。剣と魔法を切り替えて崩そう", "hp_k": 0.42, "atk_k": 0.5},
 ]
 var story := false
 var unlocked: Array = ["raiga", "lilica", "bram", "sierra"]
@@ -78,7 +78,7 @@ func _ready() -> void:
 	ren.bot = autoplay
 	talk = TalkBox.new(); talk.auto = autoplay; add_child(talk)
 	if story:
-		unlocked = []
+		unlocked = [] if wave < 1 else (["raiga"] if wave < 2 else ["raiga", "lilica"])   # 確認用に途中の波から始めた時
 		ren.double_ok = false; ren.ovl_ok = false
 	ren.global_position = Vector3(0, 0, 6)
 	cam_yaw = 0.0
@@ -258,8 +258,37 @@ func _start_wave() -> void:
 		foes.append(f)
 	if w.has("ovl"): ren.ovl = maxf(ren.ovl, w.ovl)
 	ren.hp = Ren.MAX_HP
+	if w.foes[0] == "shadow" and not _intro_done:   # やり直しの時は見せない
+		_intro_done = true
+		await _shadow_intro(foes[0])
 	hud.wave_banner(wave + 1, _waves().size(), w.title, w.hint)
 	chat.wave_start()
+
+# 章ボスの登場：地面の影から立ち上がり、目が光る
+var _intro_done := false
+func _shadow_intro(f: Foe) -> void:
+	frozen = true; hud.visible = false
+	ren.state = "move"; ren.velocity = Vector3.ZERO
+	ren.global_position = Vector3(0, 0, 4.0); ren._face(Vector3.FORWARD); ren.body.play("idle")
+	var at := f.global_position
+	f.rotation.y = PI
+	f.body.position.y = -3.9
+	f.body.play("idle")
+	ev_cam = [at + Vector3(2.3, 0.7, 5.4), at + Vector3(0, 1.3, 0)]
+	_log("[boss_in] at %.1f" % _t)
+	Fx.circle(at, Foe.GCOL.barrier, 3.4, 2.2)
+	HitFeel.add_trauma(0.35)
+	var tw := create_tween()
+	tw.tween_property(f.body, "position:y", 0.0, 1.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_method(func(k: float): ev_cam[1] = at + Vector3(0, k, 0), 1.0, 2.2, 1.3)
+	await get_tree().create_timer(1.5, false).timeout
+	ev_cam = [at + Vector3(0.9, 2.75, 2.5), at + Vector3(0, 3.2, 0)]
+	_log("[boss_face] at %.1f" % _t)
+	f.body.play("block")
+	Fx.ring(at, Foe.GCOL.barrier, 7.0, 0.6)
+	HitFeel.add_trauma(0.6)
+	await get_tree().create_timer(1.1, false).timeout
+	ev_cam = []; frozen = false; hud.visible = true
 
 func on_foe_dead(f: Foe) -> void:
 	if lock == f: lock = null
@@ -491,6 +520,7 @@ var _moving: Array = []
 func _physics_process(delta: float) -> void:
 	if frozen: return
 	_tick_curse(delta)
+	_push_out()
 	for i in range(_moving.size() - 1, -1, -1):
 		var e: Array = _moving[i]
 		if not is_instance_valid(e[0]) or not e[1].call(delta):
@@ -611,6 +641,16 @@ func curse_begin(_f: Foe) -> void:
 	_log("[curse] at %.1f" % _t)
 	_curse_tick = 0.0
 	Fx.burst(ren.global_position + Vector3(0, 1.1, 0), Foe.GCOL.curse, 1.6)
+
+# レンが敵の体へめり込まないよう、足もとで押し出す
+func _push_out() -> void:
+	if ren.state in ["mystic", "down"]: return
+	for f in alive_foes():
+		var o: Vector3 = ren.global_position - f.global_position; o.y = 0
+		var r: float = f.size * 0.42 + 0.3
+		if o.length() < r:
+			var to: Vector3 = f.global_position + (o.normalized() if o.length() > 0.05 else Vector3.BACK) * r
+			ren.global_position.x = to.x; ren.global_position.z = to.z
 
 func _tick_curse(delta: float) -> void:
 	if not cursed() or ren.state in ["down", "mystic"]: return
