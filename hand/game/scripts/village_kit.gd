@@ -646,7 +646,7 @@ static func leaves(parent: Node3D, area: Vector3, n := 40) -> CPUParticles3D:
 	var s := SurfaceTool.new(); s.begin(Mesh.PRIMITIVE_TRIANGLES)   # 先のとがった葉。真ん中で少し折れている
 	for v in [[-0.075, 0.0, 0.0], [0.0, 0.036, 0.014], [0.0, 0.0, 0.0], [0.0, 0.036, 0.014], [0.075, 0.0, 0.0], [0.0, 0.0, 0.0], [-0.075, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, -0.036, 0.014], [0.0, -0.036, 0.014], [0.0, 0.0, 0.0], [0.075, 0.0, 0.0]]: s.add_vertex(Vector3(v[0], v[1], v[2]))
 	p.mesh = s.commit()
-	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER; m.distance_fade_min_distance = 1.0; m.distance_fade_max_distance = 2.2; m.vertex_color_use_as_albedo = true; m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	p.material_override = m
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; p.emission_box_extents = area
 	p.direction = Vector3(-1, -0.6, 0.2); p.spread = 25.0; p.initial_velocity_min = 0.3; p.initial_velocity_max = 0.8; p.gravity = Vector3(0, -0.08, 0)
