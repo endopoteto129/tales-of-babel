@@ -52,8 +52,20 @@ static func _child(p: Vector3) -> Vector3:
 	o.z -= 0.005 * exp(-(p.x * p.x + (p.y - 0.062) * (p.y - 0.062)) / 0.00022)
 	return o
 
-static func shape(path: String, child := false) -> ArrayMesh:
-	var key := path + ("#c" if child else "")
+# 老人の顔: まぶたが下がって目が細く、頬がこけ、鼻が長い
+static func _old(p: Vector3) -> Vector3:
+	var o := p
+	for s in [-1.0, 1.0]:
+		var d := Vector2(p.x - 0.038 * s, p.y - 0.090)
+		var w := (1.0 - smoothstep(0.018, 0.050, Vector2(d.x * 0.85, d.y).length())) * smoothstep(0.0, 0.022, p.x * s)
+		o.y += (-d.y * 0.34 - maxf(d.x * s, 0.0) * 0.16) * w
+		o.x -= d.x * 0.08 * w
+	o.x *= 1.0 - 0.07 * smoothstep(0.030, 0.050, absf(p.x)) * exp(-pow((p.y - 0.052) / 0.020, 2.0))
+	o.y -= 0.005 * exp(-(p.x * p.x + (p.y - 0.066) * (p.y - 0.066)) / 0.00020)
+	return o
+
+static func shape(path: String, warp := "") -> ArrayMesh:
+	var key := path + warp; var f_ := _child if warp == "mina" else _old
 	if _shapes.has(key): return _shapes[key]
 	var f := FileAccess.open(path, FileAccess.READ)
 	var raw_len := f.get_32()
@@ -69,12 +81,12 @@ static func shape(path: String, child := false) -> ArrayMesh:
 		for q: Array in s.moves:
 			var p := pos.duplicate(); var ix: PackedInt32Array = q[0]; var mv: PackedVector3Array = q[1]
 			for k in ix.size(): p[ix[k]] += mv[k]
-			if child: for k in ix: p[k] = _child(p[k])
+			if warp != "": for k in ix: p[k] = f_.call(p[k])
 			var b := []; b.resize(Mesh.ARRAY_MAX); b[Mesh.ARRAY_VERTEX] = p; b[Mesh.ARRAY_NORMAL] = s.nrm
 			bs.append(b)
-		if child:
+		if warp != "":
 			var pc := pos.duplicate()
-			for k in pc.size(): pc[k] = _child(pc[k])
+			for k in pc.size(): pc[k] = f_.call(pc[k])
 			a[Mesh.ARRAY_VERTEX] = pc
 			for b: Array in bs:   # 動かない点も、同じ形にそろえる
 				var q: PackedVector3Array = b[Mesh.ARRAY_VERTEX]
@@ -94,7 +106,7 @@ func setup(path: String, overlay: Material) -> Face3D:
 	if SHARE.has(who):
 		shp = path.get_base_dir() + "/%s56" % SHARE[who][0]
 	mi = MeshInstance3D.new()
-	mi.mesh = shape(shp + "_face.bin", who == "mina")
+	mi.mesh = shape(shp + "_face.bin", who if who in ["mina", "elder"] else "")
 	add_child(mi)
 	mi.transform = Transform3D.IDENTITY.scaled(Vector3.ONE * float(SHARE[who][1])) if SHARE.has(who) else Transform3D.IDENTITY
 	mi.extra_cull_margin = 0.3

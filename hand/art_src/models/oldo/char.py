@@ -13,7 +13,7 @@ def parts():
     jhead.draw(T+'face.png'); HB.cleantex(T+'hair.png','#4a3a34','#2f2523','#1c1517','#5f4c42','#85705f','#2a2020',tipd=.6,vary=(1.,1.07,.9,1.03)); H=V.head(T+'face.png','smith')
     for p in H: p.v=p.v*KH+HO; p.ol*=.8
     LIN='#c7b392'; LEA='#6a4630'; G=[('torso',V.shirt(LIN,'#8a6444'))]
-    s,q,sv=V.panel('apron',-1.25,1.25,556,300,14,LEA,3); 
+    s,q,sv=V.panel('apron',-1.25,1.25,556,300,22,LEA,3); 
     for u,v in ((.2,.75),(.7,.6),(.55,.9),(.35,.85)): q.poly([q.loc((u,v),(9*np.cos(a),6*np.sin(a))) for a in np.linspace(0,6.3,9)],'#4b2f22')
     q.poly([(.12,.18),(.40,.18),(.39,.46),(.13,.46)],'#7a543a'); q.line([(.12,.18),(.40,.18)],3,'#3a2620'); sv(); G.append(('cloth',s))
     def bib(u,v): z=742+(548-742)*v; h=np.interp(v,[0,.35,1],[46,60,74]); x=(2*u-1)*h; a=V.SW.thx(lambda t,k:V.torso(t,k,8),z,abs(x)); return V.torso(a*np.sign(x) if x else 0,z,8+3*v)
@@ -31,4 +31,6 @@ def specs(game=False):
     return M
 def base(out,Hinv,to):
     import nface; C=nface.CFG; C['brow']='#221a1a'; C['brow_shape']=[(6,129,6.),(14,132,11.),(32,136,12.),(50,138,9.),(68,133,1.5)]; C['iris']=dict(dark='#1a1612',mid='#4a3c30',light='#8a7660',glow='#e0d0b8',pup='#0c0a08'); C['skin']='#f7bd96'; C['paint']=C['paint']+[('#8a5a48',.35,24,99,10,2.5),('#8a5a48',.3,64,112,7,8)]; nface.build(out,Hinv,lambda q:to(np.asarray(q)*KH+HO))
-def weight(p,W,L,t): return BC.weight(p,W,L,t)
+def weight(p,W,L,t):
+    if p.grp=='cloth': V.skirtW(p,W,t); return True
+    return BC.weight(p,W,L,t)
