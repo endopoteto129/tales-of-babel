@@ -35,6 +35,7 @@ var cam_dist := 3.7
 const CAM_SIDE := 0.46      # 敵とレンが一直線に重ならないよう、少し斜め後ろから写す(ラジアン)
 var _side := 1.0
 var _lift := 0.0
+var _edge := 0.0
 var _cam_extra := 0.0
 var lock: Foe = null
 var foes: Array = []
@@ -502,7 +503,7 @@ func _process(delta: float) -> void:
 			_switch_lock(signf(look.x)); _flick = 0.35
 		_flick -= delta
 		var to := lock.global_position - ren.global_position
-		var want := atan2(-to.x, -to.z) + CAM_SIDE * _side * clampf(4.0 / maxf(to.length(), 0.1), 0.35, 1.0)
+		var want := atan2(-to.x, -to.z) + (CAM_SIDE + 0.40 * clampf((lock.size - 1.0) / 0.9, 0.0, 1.0)) * _side * clampf(4.0 / maxf(to.length(), 0.1), 0.35, 1.0)   # 大きな敵とは、横に並ぶくらいまで回りこむ
 		cam_yaw = lerp_angle(cam_yaw, want, minf(1.0, delta * 4.0))
 		cam_pitch = lerp(cam_pitch, -0.19, delta * 3.0)
 	else:
@@ -542,6 +543,12 @@ func _process(delta: float) -> void:
 		cam.global_position = ev_cam[0]; cam.look_at(ev_cam[1])
 	cam.rotate_object_local(Vector3.FORWARD, HitFeel.roll)
 	RenderingServer.global_shader_parameter_set("hero_pos", ren.global_position)
+	var big := 0.0   # 大きくて暗い敵のそばでは、レンの輪郭を明るくして見失わないようにする
+	if ev_cam.is_empty():
+		for f in alive_foes():
+			if f.size >= 1.4 and f.global_position.distance_to(ren.global_position) < 7.0: big = 1.0
+	_edge = move_toward(_edge, big, delta * 4.0)
+	((ren.body.hum._face_mi.material_override as ShaderMaterial).next_pass as ShaderMaterial).set_shader_parameter("edge", _edge)
 	hud.tick(delta)
 	if chat: chat.tick(delta)
 	_tick_curse_view()
