@@ -547,9 +547,7 @@ func take_hit(dmg: float, from: Node3D, mag := false, sure := false) -> void:
 		return
 	# オートガード：憑依中の仲間が確率で庇う
 	if mates.size() > 0 and ovl_t <= 0.0 and not sure:
-		var p := 0.2
-		if "shield" in Styles.parts(style): p = 0.35
-		if battle.force_guard or randf() < p:
+		if battle.force_guard or randf() < 0.2:
 			var who: String = mates[randi() % mates.size()]
 			battle.auto_guard(self, who, from)
 			invuln = 0.6
@@ -564,6 +562,11 @@ func take_hit(dmg: float, from: Node3D, mag := false, sure := false) -> void:
 		state = "down"
 		body.play("die")
 		battle.on_player_down()
+		return
+	# 盾のパッシブ：攻撃している間はスーパーアーマー。ダメージは受けるが、ひるまず技を続ける
+	if state in ["attack", "act"] and Styles.passive(style).armor:
+		battle._log("[armor] %s at %.1f" % [style, battle._t])
+		Fx.burst(global_position + Vector3(0, 1.1, 0), Styles.MATE.bram.col.lightened(0.45), 1.1); Se.play("guard", -9.0, 1.25)
 		return
 	if cut >= 0.99 and ovl_t <= 0.0:
 		state = "hurt"
