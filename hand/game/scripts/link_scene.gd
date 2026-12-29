@@ -176,7 +176,9 @@ func join() -> Array:
 	# 3 手元へ寄る。二人とも半歩近づき、相手の手が届く(腕の長さが足りないため)
 	create_tween().tween_property(ren, "global_position", REN_AT + Vector3(0, 0, -0.17 if kneel else (-0.21 if who_l else -0.13)), 0.3)
 	create_tween().tween_property(pal, "position", PAL_AT + Vector3(0, 0, -0.10 if kneel else (0.15 if who_l else 0.13)), 0.3)
-	cut("hands", m + Vector3(0.78, 0.20, 0.22), m, 36.0, Vector3(-0.05, 0, -0.03))
+	# リリカは前に垂れた髪が手を隠すので、腕が手前に来る反対側から見る
+	if who_l: cut("hands", m + Vector3(-0.72, 0.24, 0.10), m + Vector3(0, 0.03, 0), 36.0, Vector3(-0.04, 0, -0.03))
+	else: cut("hands", m + Vector3(0.78, 0.20, 0.22), m, 36.0, Vector3(-0.05, 0, -0.03))
 	_hold_at(m)
 	await _wait(0.45)
 	create_tween().tween_property(self, "grip", 0.62, 0.35).set_trans(Tween.TRANS_SINE)

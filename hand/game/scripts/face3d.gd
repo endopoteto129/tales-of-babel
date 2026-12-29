@@ -2,15 +2,16 @@ class_name Face3D
 extends BoneAttachment3D
 # 土台のある顔。まぶた・眉・口を本当に動かす。humanoid.gd から表情の番号と口の番号を受け取る
 const E := {   # 表情の番号（Humanoid.EXPR）-> 目と眉
-	0: {}, 1: {"blink": 1.0}, 2: {"eangry": 0.7, "bangry": 1.0}, 3: {"esad": 0.6, "bsad": 1.0, "blink": 0.45},
-	4: {"blink": 0.16, "bfun": 0.3, "bsad": 0.38, "bup": 0.35}, 5: {}, 6: {"wide": 0.8, "bup": 0.9}, 7: {"blink": 0.12, "bfun": 0.6},
+	0: {}, 1: {"blink": 1.0}, 2: {"eangry": 1.0, "bangry": 1.0, "wide": 0.25}, 3: {"esad": 0.40, "bsad": 1.0, "bup": 0.25},
+	4: {"blink": 0.16, "bfun": 0.3, "bsad": 0.38, "bup": 0.35}, 5: {}, 6: {"wide": 1.0, "bup": 1.0}, 7: {"blink": 0.20, "bfun": 0.7, "bangry": 0.25},
 }
 const M := {   # 口の番号 -> 口の形
 	0: {"smile": 0.45}, 1: {"smile": 0.45}, 2: {"a": 0.75, "mangry": 0.3}, 3: {"i": 0.8, "msad": 0.4}, 4: {"smile": 1.0, "a": 0.38},
-	5: {"a": 0.45, "smile": 0.2}, 6: {"o": 0.5}, 7: {"smile": 1.0},
+	5: {"a": 0.45, "smile": 0.2}, 6: {"o": 0.6}, 7: {"smile": 1.0, "grin": 0.12},
 }
 const REST := {   # 人物ごとの、ふだんの顔つき（表情 0 と 5 に足す）と眉の濃さ・髪越しの見え方
-	"ren": {"face": {"eangry": 0.3, "bangry": 0.45}, "mouth": {"msad": 0.15}, "brow": 0.95, "lift": 0.012},
+	"ren": {"face": {"bsad": 0.28, "bup": 0.30, "wide": 0.12}, "mouth": {"smile": 0.28}, "brow": 0.95, "lift": 0.012},   # 主人公はやわらかい顔
+	"raiga": {"face": {"eangry": 0.25, "bangry": 0.45}, "mouth": {"msad": 0.10}, "brow": 0.95, "lift": 0.012},
 	"john": {"face": {"eangry": 0.15, "bangry": 0.3}, "mouth": {"smile": 0.7}, "brow": 0.95, "lift": 0.006},
 	"angie": {"face": {"eangry": 0.2, "bangry": 0.25}, "mouth": {}, "brow": 0.85, "lift": 0.03},
 	"sona": {"face": {}, "mouth": {"smile": 0.4}, "brow": 0.8, "lift": 0.04},
@@ -61,7 +62,7 @@ static func shape(path: String) -> ArrayMesh:
 func setup(path: String, overlay: Material) -> Face3D:
 	bone_name = "Head"
 	var who := path.get_file().trim_suffix("56")
-	rest = REST.get(ALIAS.get(who, who), {})
+	rest = REST.get(who, REST.get(ALIAS.get(who, who), {}))
 	var shp := path
 	if SHARE.has(who):
 		shp = path.get_base_dir() + "/%s56" % SHARE[who][0]
@@ -95,6 +96,7 @@ func tick(delta: float, f: int, mouth: int, gaze: Vector2) -> void:
 	var m := mouth if mouth >= 0 else f
 	var eyes: Dictionary = rest.get("face", {}) if f in [0, 5] else E.get(f, {})
 	var lips: Dictionary = rest["mouth"] if m <= 1 and rest.has("mouth") else M.get(m, {})
+	if f == 2 and m <= 1: lips = {"mangry": 0.55, "msad": 0.45}   # 怒って黙っている時は口を結ぶ
 	for d: Dictionary in [eyes, lips]:
 		for k in d:
 			want[k] = d[k]

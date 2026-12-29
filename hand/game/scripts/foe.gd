@@ -224,8 +224,25 @@ func _sphere(c: Color, r: float) -> MeshInstance3D:
 	add_child(mi)
 	return mi
 
+var _shiver := 0.0        # 当たって止まっている間の小刻みな震え
+var _home = null
 func set_hitstop(on: bool) -> void:
 	hitstop = on
+	var n: Node3D = body if body else cre
+	if n == null: return
+	_set_anim_stop(on)
+	if on and _home == null: _home = n.position
+	elif not on and _home != null: n.position = _home; _home = null
+
+func _shake_body(delta: float) -> void:
+	var n: Node3D = body if body else cre
+	if n == null or _home == null: return
+	_shiver += delta
+	var k := (0.045 if not d.get("boss", false) else 0.02) * size
+	var side: Vector3 = battle.cam.global_basis.x if battle else Vector3.RIGHT
+	n.position = _home + global_basis.inverse() * (side * sin(_shiver * 95.0) * k)
+
+func _set_anim_stop(on: bool) -> void:
 	if body: body.set_hitstop(on)
 
 func center() -> Vector3:
@@ -240,6 +257,7 @@ func _play(a: String) -> void:
 
 func _physics_process(delta: float) -> void:
 	if cre and battle and is_instance_valid(battle.ren): cre.see_through(battle.ren.global_position + Vector3(0, 1.0, 0), battle.ev_cam.is_empty(), delta)
+	if hitstop: _shake_body(delta)
 	if battle == null or battle.frozen or hitstop or state == "dead":
 		return
 	st_t += delta
@@ -616,7 +634,12 @@ func hurt(v: float, from_dir: Vector3, push := 0.0) -> float:
 		_dome.visible = false; _aura.visible = false
 		_play("down")
 		var tw := create_tween()
-		tw.tween_interval(0.8)
+		if not d.get("boss", false):   # 最後の一撃で後ろへ飛ぶ
+			var away := Vector3(from_dir.x, 0, from_dir.z).normalized() * 1.7
+			tw.tween_property(self, "global_position", global_position + away, 0.42).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT).set_delay(0.06)
+			Fx.streak(center(), Color(1.0, 0.92, 0.72), from_dir); Fx.dust(global_position + away * 0.5, 1.2)
+			tw.tween_interval(0.35)
+		else: tw.tween_interval(0.8)
 		tw.tween_property(self, "scale", Vector3(1, 0.01, 1), 0.3)
 		tw.tween_callback(queue_free)
 		battle.on_foe_dead(self)
