@@ -42,6 +42,7 @@ var curse_on := false        # レンたちの魂を削っている
 var hitstop := false
 var flash := 0.0
 var label: Label3D
+var _label_y := 2.0
 
 func setup(b: Node, k: String) -> Foe:
 	battle = b; kind = k; d = KINDS[k]
@@ -52,11 +53,7 @@ func setup(b: Node, k: String) -> Foe:
 		body = Body.new().setup(c[0], c[1])
 		body.scale = Vector3.ONE * d.get("scale", 1.12)
 		add_child(body)
-		dress(body, k)
-		if d.has("weapon"):
-			var sw: Node3D = load("res://assets/weapons/sword56.glb").instantiate()
-			var h := Node3D.new(); body.hand_r.add_child(h); h.add_child(sw); h.rotation_degrees.z = -90
-			if k == "shadow": sw.scale *= Vector3(1.7, 1.25, 1.7)
+		arm(body, k)
 	else:
 		cre = Creature.new()
 		add_child(cre)
@@ -90,6 +87,14 @@ static func _part(parent: Node3D, mesh: Mesh, m: Material, pos: Vector3, rot := 
 	parent.add_child(mi)
 	mi.position = pos; mi.rotation_degrees = rot; mi.scale = sc
 	return mi
+
+static func arm(b: Body, k: String) -> void:   # 鎧や服と、手に持つ物
+	if FoeModel.has(k): FoeModel.wear(b, k); return   # 剣も形に入っている
+	dress(b, k)
+	if KINDS[k].has("weapon"):
+		var sw: Node3D = load("res://assets/weapons/sword56.glb").instantiate()
+		var h := Node3D.new(); b.hand_r.add_child(h); h.add_child(sw); h.rotation_degrees.z = -90
+		if k == "shadow": sw.scale *= Vector3(1.7, 1.25, 1.7)
 
 static func dress(b: Body, k: String) -> void:
 	var head := b.attach("Head"); var chest := b.attach("Chest"); var hips := b.attach("Hips")
@@ -171,7 +176,8 @@ func _make_marks() -> void:
 	label.no_depth_test = true
 	label.font_size = 52; label.outline_size = 18
 	label.pixel_size = 0.006
-	label.position.y = 2.2 * size + 0.6 if size < 1.6 else 1.6 * size + 0.3   # 大きい敵は画面の外や技名の下に出ないよう低め
+	_label_y = 2.0 * size + 0.45 if size < 1.6 else 1.6 * size + 0.3
+	label.position.y = _label_y   # 大きい敵は画面の外や技名の下に出ないよう低め
 	label.font = UiKit.title_font()
 	add_child(label)
 
@@ -210,7 +216,9 @@ func _physics_process(delta: float) -> void:
 		return
 	st_t += delta
 	weak_t = maxf(0.0, weak_t - delta)
+	if label.text != "ダウン": label.position.y = _label_y
 	flash = maxf(0.0, flash - delta * 4.0)
+	if body and body.mesh: body.mesh.set_instance_shader_parameter("flash", flash)
 	var ren: Ren = battle.ren
 	var to := ren.global_position - global_position; to.y = 0
 	var dist := to.length()
@@ -364,7 +372,7 @@ func try_stop(stops: Array) -> Array:
 		state = "stun"; st_t = 0.0
 		weak_t = 5.0
 		_play("down")
-		label.text = "ダウン"
+		label.text = "ダウン"; label.position.y = 1.35 * minf(size, 1.4)   # 倒れた体のすぐ上。画面上の大きな文字と重ねない
 		label.modulate = Color(1, 0.85, 0.4)
 	return done
 

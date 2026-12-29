@@ -31,6 +31,7 @@ var just_atk_t := 0.0          # ジャスト回避の後、□で反撃でき�
 var _weapons := {}             # style -> Node3D
 var _spirits: Array = []
 var _spirit_cache := {}
+var _link_t := 0.0             # つながった直後、霊をはっきり見せる残り秒
 
 func _spirit(who: String, m: Dictionary) -> Body:
 	if _spirit_cache.has(who):
@@ -43,13 +44,28 @@ func _spirit(who: String, m: Dictionary) -> Body:
 # 半透明に光る仲間の姿。オートガードでも使う
 static func make_spirit(who: String, col: Color) -> Body:
 	var g := Body.new().setup_model(who)
-	var gm := ShaderMaterial.new()
-	gm.shader = preload("res://shaders/ghost_rim.gdshader")
-	gm.set_shader_parameter("col", col)
-	for mi in g.find_children("*", "MeshInstance3D", true, false):
-		(mi as MeshInstance3D).material_override = gm
-		(mi as MeshInstance3D).material_overlay = null
-		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sh := preload("res://shaders/ghost_rim.gdshader")
+	if who == "raiga":   # 本人の剣も持たせる
+		var h := Node3D.new(); g.hand_r.add_child(h); h.rotation_degrees.z = 90
+		h.add_child(load("res://assets/weapons/sword56.glb").instantiate())
+	for mi: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.material_overlay = null
+		var face := g.hum.face3d != null and mi == g.hum.face3d.mi
+		if not face:
+			var gm := ShaderMaterial.new(); gm.shader = sh; gm.set_shader_parameter("col", col)
+			var o = mi.material_override
+			if o is ShaderMaterial and o.get_shader_parameter("atlas"):
+				gm.set_shader_parameter("tex", o.get_shader_parameter("atlas")); gm.set_shader_parameter("has_tex", true)
+			mi.material_override = gm; g.ghost_mats.append(gm)
+			continue
+		for i in mi.mesh.get_surface_count():   # 顔：肌、瞳、線を本人の絵のまま染める
+			var src := mi.get_surface_override_material(i) as ShaderMaterial
+			var gm := ShaderMaterial.new(); gm.shader = sh; gm.set_shader_parameter("col", col)
+			gm.set_shader_parameter("tex", src.get_shader_parameter("tex")); gm.set_shader_parameter("has_tex", true)
+			gm.set_shader_parameter("cut", int(src.get_shader_parameter("part")) >= 3)
+			gm.render_priority = src.render_priority
+			mi.set_surface_override_material(i, gm); g.ghost_mats.append(gm)
 	return g
 
 var cut := 1.0                 # いまの段の被ダメージ倍率
@@ -153,6 +169,7 @@ func _apply_style(k: String, ms: Array) -> void:
 		g.scale = Vector3.ONE
 		_spirits.append(g)
 	spirits_home()
+	_link_t = 1.0
 	combo_i = 0
 	style_changed.emit(k, ms)
 
@@ -162,9 +179,21 @@ func spirits_home() -> void:
 		g.top_level = false
 		g.rotation = Vector3.ZERO
 	for i in _spirits.size():
-		_spirits[i].position = Vector3(-1.15 + i * 2.3, 0.25, 0.5) if _spirits.size() > 1 else Vector3(0.9, 0.25, 0.6)
+		_spirits[i].position = _spirit_at(i)
 		_spirits[i].play("idle")
 		if ovl_t > 0.0: _spirits[i].visible = false
+
+# 霊の立つ所：レンの肩ごし。敵と重ならないよう、カメラから見て敵と反対の側
+func _spirit_at(i: int) -> Vector3:
+	var side: float = -battle._side if _spirits.size() < 2 else (-1.0 if i == 0 else 1.0)
+	return body.basis * Vector3(0.92 * side, 0.14, 0.42)
+
+# レンと一緒に技を出す。前へ踏み込んで、すぐ戻る
+var _sp_t := 9.0
+func _spirit_act(clip: String, spd: float) -> void:
+	_sp_t = 0.0
+	for g: Body in _spirits:
+		if not g.top_level: g.play(clip, spd)
 
 func _reparent(n: Node3D, to: Node3D) -> void:
 	if n.get_parent() != to:
@@ -215,7 +244,15 @@ func _physics_process(delta: float) -> void:
 	for i in _spirits.size():
 		var g: Body = _spirits[i]
 		if g.top_level: continue   # リンクカウンターで攻撃中
-		g.position.y = 0.12 + sin(Time.get_ticks_msec() / 400.0 + i) * 0.06
+		_sp_t += delta / _spirits.size()
+		var k := 0.0 if _sp_t > 0.5 else sin(PI * clampf(_sp_t / 0.5, 0.0, 1.0))
+		var at := _spirit_at(i) + body.basis * Vector3(0, 0, -0.75 * k)
+		at.y += sin(Time.get_ticks_msec() / 400.0 + i) * 0.05
+		g.position = g.position.lerp(at, minf(1.0, delta * 12.0))
+		g.rotation.y = lerp_angle(g.rotation.y, body.rotation.y, minf(1.0, delta * 14.0))
+		if _sp_t > 0.6 and g.clip != "ual1/Idle": g.play("idle", 1.0, 0.2)
+		g.set_fade(lerpf(g.fade, 1.0 if _sp_t < 0.6 or _link_t > 0.0 else 0.50, minf(1.0, delta * 8.0)))   # 技を出す時だけはっきり見せる
+	_link_t = maxf(0.0, _link_t - delta)
 
 func _ovl_pressed() -> bool:
 	if bot: return bot_in.get("ovl", false)
@@ -313,6 +350,7 @@ func _start_step(act: bool) -> void:
 	if ovl_t > 0.0 and not act: spd = 1.6
 	_step_dur = step.dur / spd
 	body.play(step.clip, spd * _clip_speed(step))
+	_spirit_act(step.clip, spd * _clip_speed(step))
 	if step.n != "":
 		battle.hud.arte(step.n, step.col if act else Color.WHITE)
 

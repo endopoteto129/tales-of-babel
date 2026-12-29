@@ -37,7 +37,7 @@ func _title() -> void:
 	s.add_theme_color_override("font_color", Color(0.94, 0.78, 0.37)); s.position = Vector2(52, 172); menu.add_child(s)
 	var box := VBoxContainer.new(); box.position = Vector2(52, 236); box.add_theme_constant_override("separation", 8)
 	menu.add_child(box)
-	var items := [["はじめから(全6戦)", 1], ["ボス戦から", 6], ["スタイルの練習(バリアの兵士)", 2], ["1章 試作：差し出した手", 0], ["2章 試作：霧の港町", -2]]
+	var items := [["はじめから(全6戦)", 1], ["ボス戦から", 6], ["スタイルの練習(バリアの兵士)", 2], ["1章 試作：差し出した手", 0]]
 	var sv := _saved()
 	if sv != "": items.append(["1章 つづきから：" + POINTS[sv][0], -1])
 	box.add_theme_constant_override("separation", 5)

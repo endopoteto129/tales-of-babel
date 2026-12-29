@@ -1,0 +1,48 @@
+// 敵の鎧と布。頂点色=地の色、UV.x=種類(0布 1金属 2光る 3毛 4塗りつぶし)、UV.y=風で揺れる幅(m)
+shader_type spatial;
+render_mode cull_disabled;
+instance uniform float flash : instance_index(0) = 0.0;
+instance uniform float power : instance_index(1) = 1.0;   // ひびの光の強さ
+varying float kind;
+varying vec3 base;
+void vertex() {
+	kind = UV.x;
+	base = COLOR.rgb;
+	float ph = dot(VERTEX.xz, vec2(5.0, 3.0));
+	VERTEX += vec3(sin(TIME * 2.1 + ph), 0.0, cos(TIME * 1.7 + ph)) * UV.y;
+}
+void fragment() {
+	vec3 b = pow(base, vec3(1.75)) * 1.12;
+	float up = 0.5 + 0.5 * normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
+	if (!FRONT_FACING) b *= vec3(0.42, 0.36, 0.52);
+	if (kind > 1.5 && kind < 2.5) {
+		float p = 0.85 + 0.15 * sin(TIME * 3.0);
+		ALBEDO = vec3(0.0); EMISSION = mix(b, vec3(1.0), 0.12) * 1.6 * p * power;
+	} else if (kind > 3.5) {
+		ALBEDO = vec3(0.0); EMISSION = b;
+	} else {
+		ALBEDO = b * mix(vec3(0.80, 0.78, 0.92), vec3(1.05), up);
+		float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+		EMISSION = b * 0.10 + vec3(0.30, 0.24, 0.46) * smoothstep(0.35, 0.55, rim) * 0.35 * up;
+		if (kind > 0.5 && kind < 1.5) {   // 金属：空と地面の映り込みを、はっきりした帯で
+			vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+			EMISSION += b * (smoothstep(0.42, 0.50, r.y) * (1.0 - smoothstep(0.72, 0.80, r.y))) * 0.42;
+			ALBEDO *= 1.0 - 0.25 * (1.0 - smoothstep(-0.25, -0.15, r.y));
+		}
+	}
+	EMISSION += (b * 0.8 + vec3(0.30, 0.20, 0.26)) * smoothstep(0.35, 1.0, flash);
+	{
+		float e = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
+		EMISSION += vec3(0.42, 0.34, 0.62) * smoothstep(0.30, 0.42, e) * 0.30;   // 暗い背景でも形が分かる縁の光
+	}
+	ROUGHNESS = 1.0; SPECULAR = 0.0;
+}
+void light() {
+	float d = dot(NORMAL, LIGHT);
+	float lit = smoothstep(0.02, 0.10, d) * (LIGHT_IS_DIRECTIONAL ? smoothstep(0.35, 0.65, ATTENUATION) : ATTENUATION);
+	DIFFUSE_LIGHT += mix(LIGHT_IS_DIRECTIONAL ? vec3(0.34, 0.27, 0.42) : vec3(0.0), vec3(1.0), lit) * LIGHT_COLOR / PI;
+	if (kind > 0.5 && kind < 1.5) {
+		vec3 h = normalize(LIGHT + VIEW);
+		DIFFUSE_LIGHT += LIGHT_COLOR * smoothstep(0.955, 0.970, dot(NORMAL, h)) * lit * 0.55 / PI;
+	}
+}

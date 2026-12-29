@@ -612,7 +612,9 @@ func glade(parent: Node3D) -> void:
 	for i in 8: rock(Vector3(cos(i * 0.83) * 17.4, 0, sin(i * 0.83) * 17.4), rng.randf_range(0.6, 1.2))
 	done(parent)
 	var free := func(_p: Vector3) -> bool: return false
+	var path := func(p: Vector3) -> bool: return absf(p.x - sin(p.z * 0.35) * 0.6) < 2.9
 	_grass(parent, F_GRASS, 2400, 5.0, 24.0, free)
+	_grass(parent, F_GRASS, 1300, 2.5, 15.0, path)   # 戦う広場の中の草
 	_flowers(parent, 200, 7.0, 21.0, free, [Color(1, 1, 1), Color(0.80, 0.80, 1.0), Color(1.0, 0.86, 0.5)])
 	hills(parent, FOREST_FAR, Color(0.42, 0.40, 0.42))
 	shafts(parent, [[Vector3(-9, 0, -12), 1.5], [Vector3(-3, 0, -15), 1.0], [Vector3(8, 0, -13), 1.7], [Vector3(14, 0, -3), 1.2], [Vector3(-14, 0, 1), 1.4], [Vector3(-10, 0, 11), 1.5], [Vector3(6, 0, 14), 1.4]])

@@ -31,6 +31,13 @@ var _seg_end := -1.0
 var _loop := true
 
 var hum: Humanoid
+var ghost_mats: Array = []   # 仲間の霊の材質
+var fade := 1.0
+
+func set_fade(k: float) -> void:
+	if absf(k - fade) < 0.004: return
+	fade = k
+	for m: ShaderMaterial in ghost_mats: m.set_shader_parameter("fade", k)
 
 # 作り込んだモデル(バベルのレンを流用)。動きは同じUALクリップ
 func setup_model(char_id: String) -> Body:

@@ -248,7 +248,7 @@ func _show_line() -> void:
 	var tw := create_tween(); tw.tween_property(_text_l, "visible_ratio", 1.0, 0.02 * l[1].length())
 	for n in npcs:   # 話している人の口を動かし、互いに顔を見る
 		var hm: Humanoid = n.b.hum
-		hm.speaking = 1.0 if n.d.name == l[0] else 0.0
+		hm.speaking = 1.0 if String(n.d.name).ends_with(l[0]) else 0.0
 		hm.look_target = player if n == _with else null
 	player.speaking = 1.0 if l[0] == "レン" else 0.0
 	player.look_target = _with.b.hum if _with != null else null
@@ -314,7 +314,7 @@ func _process(delta: float) -> void:
 		if near and (_pressed("attack") or (auto and near.b.position.distance_to(player.position) < 1.9)):
 			_start_talk(near)
 	_prompt.visible = near != null and _talk.is_empty() and not _busy
-	if near: _prompt.position = near.b.position + Vector3(0, 2.3 * float(near.d.scale), 0)
+	if near: _prompt.position = near.b.position + Vector3(0, 2.42 * float(near.d.scale) + 0.12, 0)
 	if not _scene: _camera(delta)
 
 func _pressed(a: String) -> bool:
@@ -349,6 +349,9 @@ func _camera(delta: float) -> void:
 	var pivot := player.position + Vector3(0, 1.35, 0)
 	var dir := Vector3(sin(cam_yaw) * cos(cam_pitch), -sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch))
 	var want := pivot + dir * 4.6
+	if _with != null and not _talk.is_empty() and talk_at == null:
+		_talk_cam(); return
+	_shot_i = -1; cam.fov = lerpf(cam.fov, 55.0, minf(1.0, delta * 6.0))
 	if _with != null and not _talk.is_empty():   # 二人を横から
 		var nb: Vector3 = _with.b.position if talk_at == null else talk_at
 		var mid := (player.position + nb) * 0.5 + Vector3(0, 1.35, 0)
@@ -361,6 +364,33 @@ func _camera(delta: float) -> void:
 	cam.position = _clear(pivot, cam.position)
 	cam.look_at(pivot)
 	for n in npcs: n.b.get_child(n.b.get_child_count() - 1).visible = _talk.is_empty() and not _busy and n.b.position.distance_to(cam.position) > 4.2
+
+# 二人の会話：最初は二人、次からは話している人の顔を、相手の肩ごしに写す
+var _shot_i := -1
+var _cam_a: Array = []
+func _talk_cam() -> void:
+	var o: Humanoid = _with.b.hum
+	if _shot_i != _talk_i:
+		_shot_i = _talk_i
+		var who: String = _talk[_talk_i][0]
+		var ax: Vector3 = _with.b.position - player.position; ax.y = 0; ax = ax.normalized()
+		var side := ax.cross(Vector3.UP)
+		if _talk_i == 0: _cam_side = -1.0 if side.dot(cam.position - player.position) < 0 else 1.0
+		side *= _cam_side   # 同じ側から写し続ける(左右が入れ替わらない)
+		var hp: Vector3 = player.position + Vector3(0, 1.52, 0); var ho: Vector3 = _with.b.position + Vector3(0, 1.52 * float(_with.d.scale), 0)
+		if _talk_i == 0:
+			var mid := (hp + ho) * 0.5 - Vector3(0, 0.22, 0)
+			_cam_a = [mid + side * (1.15 + 0.5 * hp.distance_to(ho)) - ax * 0.5 + Vector3(0, 0.12, 0), mid, 42.0]
+		else:
+			var me := hp if who == "レン" else ho; var you := ho if who == "レン" else hp
+			var d := (you - me); d.y = 0; d = d.normalized()
+			var eye := me + d * 1.30 + side * 0.72 + Vector3(0, clampf((you.y - me.y) * 0.45, -0.25, 0.35), 0)
+			_cam_a = [eye, me + Vector3(0, -0.15, 0) + d * 0.08, 36.0]
+		cam.position = _clear(_cam_a[1], _cam_a[0]); cam.fov = _cam_a[2]
+	cam.position += (_cam_a[1] - cam.position).normalized() * get_process_delta_time() * 0.035   # ごくゆっくり寄る
+	cam.look_at(_cam_a[1])
+	for n in npcs: n.b.get_child(n.b.get_child_count() - 1).visible = false
+var _cam_side := 1.0
 
 var walls: Array = []   # カメラが入れない四角(家)。Rect2 の x,y は x,z
 func _clear(from: Vector3, to: Vector3) -> Vector3:   # カメラが家や井戸の屋根に入らないよう、手前で止める

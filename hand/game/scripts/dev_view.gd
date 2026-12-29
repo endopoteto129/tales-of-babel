@@ -18,12 +18,15 @@ func _ready() -> void:
 	var vs := _arg("views", "20:0.95:2.1,110:0.95:2.1,200:0.95:2.1,10:1.72:0.5").split(",")
 	var W := 1280 / vs.size() if vs.size() < 4 else 1280 / 4
 	var sheet := Image.create(W * mini(4, vs.size()), 720 * ((vs.size() + 3) / 4), false, Image.FORMAT_RGB8)
-	var b := Body.new().setup_model(_arg("who", "bram")); add_child(b)
+	var fk := _arg("foe", "")
+	var b := Body.new(); add_child(b)
+	if fk != "": b.setup(Color.WHITE, Color.WHITE); Foe.arm(b, fk)
+	else: b.setup_model(_arg("who", "bram"))
 	await get_tree().process_frame
 	var ex := _arg("expr", "")
 	if b.hum and ex != "": b.hum.expr = ex
-	if _arg("clip", "") != "" and b.hum and b.hum.ap:
-		b.hum.external_anim = true
+	if _arg("clip", "") != "":
+		if b.hum: b.hum.external_anim = true
 		b.play(_arg("clip", ""))
 	RenderingServer.render_loop_enabled = false   # 待つ間は描かない（--fixed-fps と併用）
 	for i in int(_arg("wait", "40")): await get_tree().process_frame

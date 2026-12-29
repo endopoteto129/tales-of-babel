@@ -30,8 +30,10 @@ var hud: Hud
 var chat: ShortChat
 var cam: Camera3D
 var cam_yaw := 0.0
-var cam_pitch := -0.24
-var cam_dist := 4.3
+var cam_pitch := -0.17
+var cam_dist := 3.7
+const CAM_SIDE := 0.46      # 敵とレンが一直線に重ならないよう、少し斜め後ろから写す(ラジアン)
+var _side := 1.0
 var _cam_extra := 0.0
 var lock: Foe = null
 var foes: Array = []
@@ -88,7 +90,7 @@ func _ready() -> void:
 		unlocked = [] if wave < 1 else (["raiga"] if wave < 3 and enter == "" or enter == "lilica" else ["raiga", "lilica"])   # 確認用に途中の波から始めた時
 		ren.double_ok = false; ren.ovl_ok = false
 	ren.global_position = Vector3(0, 0, 6)
-	cam_yaw = 0.0
+	cam_yaw = CAM_SIDE
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--look="): _look(a.split("=")[1]); return
 	if enter == "lilica":
@@ -266,7 +268,9 @@ func _start_wave() -> void:
 		Bgm.play("", 0.0, 0.6)
 		await _shadow_intro(foes[0])
 	Bgm.play("boss" if w.foes[0] in ["shadow", "boss"] else "battle")
-	hud.wave_banner(wave + 1, _waves().size(), w.title, w.hint)
+	if story: hud.story_banner(w.title, w.hint)
+	else: hud.wave_banner(wave + 1, _waves().size(), w.title, w.hint)
+	hud.show_help()
 	chat.wave_start()
 
 # 章ボスの登場：地面の影から立ち上がり、目が光る
@@ -287,9 +291,8 @@ func _shadow_intro(f: Foe) -> void:
 	tw.tween_property(f.body, "position:y", 0.0, 1.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_method(func(k: float): ev_cam[1] = at + Vector3(0, k, 0), 1.0, 2.2, 1.3)
 	await get_tree().create_timer(1.5, false).timeout
-	ev_cam = [at + Vector3(0.9, 2.75, 2.5), at + Vector3(0, 3.2, 0)]
+	ev_cam = [at + Vector3(-1.5, 2.3, 2.9), at + Vector3(0.1, 2.75, 0)]
 	_log("[boss_face] at %.1f" % _t)
-	f.body.play("block")
 	Fx.ring(at, Foe.GCOL.barrier, 7.0, 0.6)
 	HitFeel.add_trauma(0.6)
 	await get_tree().create_timer(1.1, false).timeout
@@ -386,9 +389,9 @@ func _process(delta: float) -> void:
 			_switch_lock(signf(look.x)); _flick = 0.35
 		_flick -= delta
 		var to := lock.global_position - ren.global_position
-		var want := atan2(-to.x, -to.z)
+		var want := atan2(-to.x, -to.z) + CAM_SIDE * _side * clampf(4.0 / maxf(to.length(), 0.1), 0.35, 1.0)
 		cam_yaw = lerp_angle(cam_yaw, want, minf(1.0, delta * 4.0))
-		cam_pitch = lerp(cam_pitch, -0.26, delta * 3.0)
+		cam_pitch = lerp(cam_pitch, -0.19, delta * 3.0)
 	else:
 		if lock: lock = null
 		cam_yaw -= look.x * delta * 2.6
@@ -411,7 +414,7 @@ func _process(delta: float) -> void:
 		want_pos.x = hz.x; want_pos.z = hz.y
 	cam.global_position = cam.global_position.lerp(want_pos, minf(1.0, delta * 10.0)) if _t > 0.2 else want_pos
 	var aim := pivot
-	if lock and is_instance_valid(lock): aim = pivot.lerp(lock.center(), 0.3)
+	if lock and is_instance_valid(lock): aim = pivot.lerp(lock.center(), 0.38)
 	cam.look_at(aim)
 	if not ev_cam.is_empty():
 		cam.global_position = ev_cam[0]; cam.look_at(ev_cam[1])
@@ -426,6 +429,9 @@ func _toggle_lock() -> void:
 		lock = null
 	else:
 		lock = target_for(ren) as Foe
+		if lock:   # いまカメラがいる側から写す
+			var to := lock.global_position - ren.global_position
+			_side = 1.0 if angle_difference(atan2(-to.x, -to.z), cam_yaw) >= 0.0 else -1.0
 
 func _switch_lock(side: float) -> void:
 	var l := alive_foes()
@@ -450,7 +456,14 @@ func player_hit(r: Ren, s: Dictionary, idx: int, act: bool) -> void:
 	match s.kind:
 		"melee":
 			var xf := Transform3D(r.body.global_basis, origin + fwd * 0.6)
-			Fx.slash(xf.rotated_local(Vector3.FORWARD, [0.4, -0.5, 0.2, -0.3, 0.6][idx % 5]), col if Styles.parts(r.style).has("sword") or s.get("ovl", false) else Color(1, 0.95, 0.85), s.get("r", 2.0) * 0.85, 2.2, 0.0, 0.5, 0.18)
+			var sw: bool = Styles.parts(r.style).has("sword") or s.get("ovl", false)
+			# 弧の面をカメラの側へ起こす。寝かせたままだと、低いカメラからは白い棒に見える
+			var tilt: float = [0.75, -0.85, 0.25, -1.15, 1.2][idx % 5]
+			var rad: float = s.get("r", 2.0) * 0.8
+			xf.origin.y -= rad * 0.28
+			Fx.slash(xf.rotated_local(Vector3.RIGHT, 0.55).rotated_local(Vector3.FORWARD, tilt), col if sw else Color(1, 0.95, 0.85), rad if sw else rad * 0.55, 2.5, 0.0, 0.75 if sw else 0.35, 0.2)
+			for g: Body in r._spirits:   # 並んで技を出す仲間の軌跡
+				if g.visible and not g.top_level and sw: Fx.slash(Transform3D(g.global_basis, g.global_position + Vector3(0, 0.7, 0) + fwd * 0.5).rotated_local(Vector3.RIGHT, 0.55).rotated_local(Vector3.FORWARD, -tilt), Styles.MATE[r.mates[r._spirits.find(g)]].col.lightened(0.15), rad * 0.85, 2.1, 0.0, 0.5, 0.2)
 			for f in alive_foes():
 				var to: Vector3 = f.global_position - r.global_position; to.y = 0
 				var reach: float = s.get("r", 2.0) + f.size * 0.6
@@ -554,13 +567,16 @@ func _stop(r: Ren, list: Array, stops: Array) -> void:
 	r.add_ovl(0.12 * names.size())
 	chat.say("stop_" + names[0])
 
+var _rep_t := -9.0
 func _deal(r: Ren, f: Foe, s: Dictionary, act: bool, dir: Vector3) -> void:
 	var p := Styles.passive(r.style)
 	var v: float = s.dmg * (p.mag if s.get("mag", false) else p.phys) * randf_range(0.92, 1.08)
 	if act: _stop(r, [f], s.stops)
 	var got := f.hurt(v, dir, s.get("push", 0.0))
 	if got < 0.0:
-		Fx.number(f.center(), "はじかれた", Foe.GCOL.barrier.lightened(0.3), 56)
+		if _t - _rep_t > 0.9:   # 連続で当てても文字が重ならないように
+			_rep_t = _t
+			Fx.number(f.center() + Vector3(0, 0.5, 0), "はじかれた", Foe.GCOL.barrier.lightened(0.3), 50)
 		Fx.sparks(f.center(), Foe.GCOL.barrier, 6)
 		Se.play("guard", -8.0, 1.3)
 		return
@@ -712,7 +728,7 @@ func link_attack(r: Ren, tg: Foe) -> void:
 		g.visible = true
 		g.global_position = from
 		g.rotation = Vector3(0, atan2(dir.x, dir.z), 0)
-		g.play(j.clip, 1.3)
+		g.play(j.clip, 1.3); g.set_fade(1.0)
 		var tw := create_tween()
 		tw.tween_property(g, "global_position", tg.global_position + dir * (tg.size + (3.0 if j.far else 1.0)), 0.12)
 		tw.tween_interval(0.1 + 0.05 * i)
@@ -853,6 +869,7 @@ func _bot(delta: float) -> void:
 		var has := Styles.parts(ren.style)
 		if _bot_t <= 0.0:
 			var want: Array = [need] if need != "" else ["sword", "magic"].slice(0, 2 if ren.double_ok else 1)
+			want = want.filter(func(s): return Styles.mate_of(s) in unlocked)
 			for s in want:
 				if s not in has:
 					ren.link(Styles.mate_of(s)); _bot_t = 0.5
