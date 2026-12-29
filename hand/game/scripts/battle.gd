@@ -46,6 +46,7 @@ var _r3_t := -1.0
 var _l3_t := -1.0
 var _flick := 0.0
 var _wave_clear := false
+var _died := false
 var _mouse_drag := false
 var _shots: Array = []
 var _t := 0.0
@@ -379,11 +380,14 @@ func on_foe_dead(f: Foe) -> void:
 # 勝った時: レンがカメラへ向き直って笑い、つながっている仲間と並ぶ
 func _cheer() -> void:
 	if ren.state == "down" or not _wave_clear: return
+	var last: bool = wave == _waves().size() - 1
+	if last: ren.gather()
 	ren.cheer()
+	if last: hud.quiet(true)
 	var from := cam.global_position; var at := ren.global_position
 	var d := from - at; d.y = 0; d = d.normalized(); var side := d.cross(Vector3.UP)
 	var off := -side * 0.34 * _side * (1.0 if ren.mates.size() == 1 else 0.0)
-	var to := at + d * 2.0 + side * 0.32 + Vector3(0, 1.45, 0); var a0 := from - cam.global_basis.z * from.distance_to(at + Vector3(0, 1.3, 0)); var a1 := at + off + Vector3(0, 1.26, 0)
+	var to := at + d * (3.3 if last else 2.0) + side * (0.0 if last else 0.32) + Vector3(0, 1.45, 0); var a0 := from - cam.global_basis.z * from.distance_to(at + Vector3(0, 1.3, 0)); var a1 := at + (side * -0.85 + Vector3(0, 1.18, 0) if last else off + Vector3(0, 1.26, 0))
 	create_tween().tween_method(func(k: float) -> void: if _wave_clear: ev_cam = [from.lerp(to, k) + d * -0.10 * k, a0.lerp(a1, k)], 0.0, 1.0, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 
 func _waves() -> Array:
@@ -396,17 +400,48 @@ func _next_wave() -> void:
 		if story:
 			_ending()
 		else:
-			hud.finish()
+			hud.finish(_t - _begun, hits_taken, stop_n)
 		return
 	_start_wave()
 
 func on_player_down() -> void:
 	Se.play("down", -4.0)
 	print("[down] wave %d at %.1f" % [wave + 1, _t])
-	hud.notify("やられた…　この波をやり直す", Color(1, 0.5, 0.5))
-	get_tree().create_timer(2.5).timeout.connect(func():
-		ren.state = "move"; ren.hp = Ren.MAX_HP; ren.global_position = Vector3(0, 0, 6)
-		_start_wave())
+	chat.hush(); _fallen()
+
+# 倒れたレンに、つながっている仲間が手を差し出す。手を取って、同じ戦いの始めから立ち直る
+const FALLEN := {"raiga": "立て、レン。……ほら、手ぇ貸してやる", "lilica": "まだ終わってないわ。ほら、掴まって", "bram": "大丈夫。僕が引っぱり上げます！", "sierra": "脈はある。……立てるわね、レン君？", "ren": "まだ……だ。この手は、まだ伸ばせる"}
+func _fallen() -> void:
+	await get_tree().create_timer(0.9).timeout
+	if ren.state != "down": return
+	frozen = true; lock = null
+	for e in _moving: if is_instance_valid(e[0]): e[0].queue_free()
+	_moving.clear()
+	for f in foes: if is_instance_valid(f): f.clear_marks(); f.visible = false   # 二人だけの場面にする
+	var who: String = ren.mates[0] if ren.mates.size() > 0 else ("raiga" if "raiga" in unlocked else "ren")
+	var at := ren.global_position; var fw := -ren.body.global_basis.z; var sd := fw.cross(Vector3.UP)
+	for g: Body in ren._spirits: g.visible = false
+	ren.put_away()
+	var g: Body = null
+	if who != "ren":
+		g = Ren.make_spirit(who, Styles.MATE[who].col); add_child(g)
+		g.global_position = at + sd * 0.78 - fw * 0.62; g.look_at(Vector3(at.x, 0, at.z) - fw * 0.75); g.set_fade(0.0)
+		g.play("ual1/Crouch_Idle", 0.7, 0.0); g.hum.act("smile", null, 0.10, -0.42, -0.15); g.hum.gest("reach", g.global_position + Vector3(0, 0.72, 0) - g.global_basis.z * 0.62); g.hum._look.hands["Right"].palm = 0.7
+		for q in g.hand_r.get_children(): if q is Node3D: q.visible = false   # 剣は置いて、空の手を出す
+		create_tween().tween_method(g.set_fade, 0.0, 1.0, 0.5)
+	ev_cam = [at - sd * 1.0 - fw * 2.35 + Vector3(0, 0.80, 0), at + sd * 0.38 - fw * 0.5 + Vector3(0, 0.42, 0)]
+	var c0: Vector3 = ev_cam[0]
+	create_tween().tween_method(func(k: float) -> void: if not ev_cam.is_empty(): ev_cam[0] = c0 + sd * 0.35 * k, 0.0, 1.0, 3.2)
+	hud.quiet(true); hud.chat_show(who, FALLEN[who])
+	await get_tree().create_timer(3.0).timeout
+	Se.play("link", -4.0)
+	var w := Fx.wipe_in(self)
+	await get_tree().create_timer(0.5).timeout
+	if g: g.queue_free()
+	hud.chat_hide(); hud.quiet(false); frozen = false
+	ren.take_out(); ren.state = "move"; ren.hp = Ren.MAX_HP; ren.global_position = Vector3(0, 0, 6); ren.body.play("idle", 1.0, 0.0)
+	for q: Body in ren._spirits: q.visible = true
+	_start_wave(); Fx.wipe_out(w)
 
 func alive_foes() -> Array:
 	return foes.filter(func(f): return is_instance_valid(f) and f.alive())
@@ -447,6 +482,7 @@ func _process(delta: float) -> void:
 		var img := get_viewport().get_texture().get_image()
 		img.save_jpg("/tmp/hand_shots/shot_%05.1f.jpg" % _t, 0.85)
 	if autoplay: _bot(delta)
+	if _t > 2.4 and "--die" in OS.get_cmdline_user_args() and not _died and not alive_foes().is_empty(): _died = true; ren.invuln = 0.0; ren.hp = 1.0; ren.take_hit(50.0, alive_foes()[0], false, true)   # 確認用
 	# R3 = ロックオン。0.15秒以内に L3 も押されたら OVL
 	if Input.is_action_just_pressed("r3"): _r3_t = _t
 	if Input.is_action_just_pressed("l3"): _l3_t = _t
@@ -658,7 +694,7 @@ func _stop(r: Ren, list: Array, stops: Array) -> void:
 	hud.big_word("まとめて止めた！" if many else STOP_WORD[names[0]], "＋".join(names.map(func(n): return Foe.GNAME[n])) if many else "", Color(1, 0.85, 0.4) if many else Foe.GCOL[names[0]].lightened(0.3))
 	Se.play("shatter", -2.0)
 	HitFeel.hit("crit", [r.body])
-	r.add_ovl(0.12 * names.size())
+	r.add_ovl(0.12 * names.size()); stop_n += names.size()
 	chat.say("stop_" + names[0])
 
 var _rep_t := -9.0
@@ -722,6 +758,8 @@ func foe_hits_player(f: Foe, dmg: float, mag: bool) -> void:
 
 var dmg_taken := 0.0
 var hits_taken := 0
+var stop_n := 0    # 看破した回数
+var _begun := 0.0
 func on_player_damaged(r: Ren, dmg: float) -> void:
 	dmg_taken += dmg; hits_taken += 1
 	Fx.number(r.global_position + Vector3(0, 1.8, 0), str(int(dmg)), Color(1, 0.45, 0.45), 54)
