@@ -36,10 +36,14 @@ func _title() -> void:
 	var box := VBoxContainer.new(); box.position = Vector2(52, 236); box.add_theme_constant_override("separation", 8)
 	menu.add_child(box)
 	var items := [["はじめから(全6戦)", 1], ["ボス戦から", 6], ["スタイルの練習(バリアの兵士)", 2], ["1章 試作：差し出した手", 0]]
+	var sv := _saved()
+	if sv != "": items.append(["1章 つづきから：" + POINTS[sv][0], -1])
+	if sv != "": box.add_theme_constant_override("separation", 6)
 	for it in items:
-		var b := Button.new(); b.text = it[0]; b.custom_minimum_size = Vector2(380, 48)
+		var b := Button.new(); b.text = it[0]; b.custom_minimum_size = Vector2(380, 48 if sv == "" else 42)
 		b.add_theme_font_size_override("font_size", 24)
-		if it[1] == 0: b.pressed.connect(_village)
+		if it[1] == -1: b.pressed.connect(_resume.bind(sv))
+		elif it[1] == 0: b.pressed.connect(_village)
 		else: b.pressed.connect(_start.bind(it[1]))
 		b.focus_entered.connect(func() -> void: Se.play("select", -10.0)); b.pressed.connect(func() -> void: Se.play("confirm", -7.0))
 		box.add_child(b)
@@ -56,6 +60,29 @@ func _title() -> void:
 	cr.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.14)); cr.add_theme_constant_override("outline_size", 5)
 	Bgm.play("title")
 
+# ---------- 1章のつづき。場面の変わり目で自動で覚える(ブラウザでも残る)
+const SAVE := "user://hand_ch1.cfg"
+const POINTS := {"forest0": ["森の入口"], "forest1": ["森の奥"], "fort": ["旧い砦"]}
+func _saved() -> String:
+	var c := ConfigFile.new()
+	if c.load(SAVE) != OK: return ""
+	var p := String(c.get_value("ch1", "at", ""))
+	return p if POINTS.has(p) else ""
+
+func _save(p: String) -> void:
+	if "--autoplay" in OS.get_cmdline_user_args(): return
+	var c := ConfigFile.new(); c.set_value("ch1", "at", p); c.save(SAVE)
+
+func _resume(p: String) -> void:
+	match p:
+		"forest0": _forest(0)
+		"forest1": _forest(1)
+		"fort": _fort()
+
+func _fort() -> void:
+	_save("fort")
+	_start(3, true, true, "lilica")
+
 var village: Node
 func _village() -> void:
 	if menu: menu.queue_free(); menu = null
@@ -68,6 +95,8 @@ func _village() -> void:
 		_start(1, true))
 
 func _forest(part: int) -> void:
+	if menu: menu.queue_free(); menu = null
+	_save("forest%d" % part)
 	if battle: battle.queue_free(); battle = null
 	if village: village.queue_free(); village = null
 	village = Node3D.new(); village.set_script(load("res://scripts/forest.gd"))
@@ -77,7 +106,7 @@ func _forest(part: int) -> void:
 	village.to_battle.connect(func() -> void:
 		village.queue_free(); village = null
 		if part == 0: _start(3, true, true)
-		else: _start(3, true, true, "lilica"))
+		else: _fort())
 
 func _start(w: int, story := false, resumed := false, enter := "") -> void:
 	if menu: menu.queue_free(); menu = null
@@ -89,10 +118,14 @@ func _start(w: int, story := false, resumed := false, enter := "") -> void:
 	add_child(battle)
 	battle.to_forest.connect(_forest)
 	battle.finished.connect(func() -> void:
+		if story: _save("")
 		battle.queue_free(); battle = null
 		_title())
 
 func _unhandled_input(e: InputEvent) -> void:
+	if village and e.is_action_pressed("pause") and not village._scene and not village._busy:   # 村と森からもタイトルへ戻れる
+		village.queue_free(); village = null
+		_title(); return
 	if battle and e.is_action_pressed("pause") and battle.hud and battle.wave >= 0:
 		get_tree().paused = false
 		Engine.time_scale = 1.0
