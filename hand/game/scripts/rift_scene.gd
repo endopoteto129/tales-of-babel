@@ -155,6 +155,7 @@ func palm_of(b: Body) -> Vector3: return b.hand_r.global_position
 
 # ---------- 本編
 func run() -> void:
+	Bgm.play("", 0.0, 0.7)   # 村の曲が途切れて、静かになる
 	Se.loop("rift_drone", -10.0)
 	# 1 静かな朝が止まる
 	cut(Vector3(-2.6, 1.05, 10.4), Vector3(0.4, 3.1, -6), 46.0, Vector3(0.10, 0.02, -0.55), Vector3(0, 0.75, 0), null, true)
