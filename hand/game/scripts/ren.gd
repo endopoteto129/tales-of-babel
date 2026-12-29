@@ -31,7 +31,7 @@ var just_atk_t := 0.0          # ジャスト回避の後、□で反撃でき�
 var _weapons := {}             # style -> Node3D
 var _spirits: Array = []
 var _spirit_cache := {}
-const SPIRIT_MODELS := ["raiga", "lilica"]   # モデルのある仲間は本人の姿の霊、ほかはマネキン＋目印
+const SPIRIT_MODELS := ["raiga", "lilica", "bram", "sierra"]   # 本人の姿の霊。ほかはマネキン＋目印
 
 func _spirit(who: String, m: Dictionary) -> Body:
 	if _spirit_cache.has(who):
