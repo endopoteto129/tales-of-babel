@@ -656,7 +656,10 @@ func hurt(v: float, from_dir: Vector3, push := 0.0) -> float:
 			Fx.streak(center(), Color(1.0, 0.92, 0.72), from_dir); Fx.dust(global_position + away * 0.5, 1.2)
 			tw.tween_interval(0.35)
 		else: tw.tween_interval(0.8)
-		tw.tween_property(self, "scale", Vector3(1, 0.01, 1), 0.3)
+		if kind == "shadow" and battle.story: battle.on_foe_dead(self); return v   # 砦の影は倒れたまま。結びの場面で膝をつく
+		var gd := 1.5 if d.get("boss", false) else 0.85
+		tw.tween_callback(func() -> void: FoeFade.play(self, size, gd))
+		tw.tween_interval(gd)
 		tw.tween_callback(queue_free)
 		battle.on_foe_dead(self)
 	elif state in ["idle", "chase"] and not d.get("boss", false) and kind != "treant":

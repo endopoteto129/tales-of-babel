@@ -254,6 +254,7 @@ func _toon_mat(c: Color) -> StandardMaterial3D:
 
 # ---------- 波
 func _start_wave() -> void:
+	ren.cheer_off(); ev_cam = []
 	_wave_clear = false
 	lock = null
 	for f in foes:
@@ -267,6 +268,7 @@ func _start_wave() -> void:
 		add_child(f)
 		f.setup(self, w.foes[i])
 		if w.has("hp_k"): f.max_hp *= w.hp_k; f.hp = f.max_hp
+		if "--frail" in OS.get_cmdline_user_args(): f.max_hp *= 0.08; f.hp = f.max_hp   # 確認用: すぐ倒れる
 		if w.has("atk_k"): f.d = f.d.duplicate(); f.d.atk = f.d.atk * w.atk_k; f.power = w.atk_k
 		if w.has("name"): f.d = f.d.duplicate(); f.d.name = w.name
 		if w.has("gimmicks"):   # 1章のボスは剣と魔法で崩せる仕掛けだけ
@@ -361,14 +363,28 @@ func on_foe_dead(f: Foe) -> void:
 		_wave_clear = true
 		print("[wave] taken %d hits %d dmg" % [hits_taken, int(dmg_taken)]); print("[wave] clear %d at %.1f hp=%d" % [wave + 1, _t, ren.hp])
 		HitFeel.hit("kill", [])
+		var rest := 3.1
+		if story and wave == _waves().size() - 1: rest = 2.9
+		else: get_tree().create_timer(0.75).timeout.connect(_cheer)
 		if story and wave == 0:
-			get_tree().create_timer(2.2).timeout.connect(_event_raiga)
+			get_tree().create_timer(rest - 0.4).timeout.connect(ren.cheer_off)   # 次の場面の前に手を下ろす
+			get_tree().create_timer(rest).timeout.connect(_event_raiga)
 		elif story and wave in [1, 2]:
-			get_tree().create_timer(2.2).timeout.connect(func() -> void: to_forest.emit(wave - 1))
+			get_tree().create_timer(rest).timeout.connect(func() -> void: to_forest.emit(wave - 1))
 		else:
-			get_tree().create_timer(2.2).timeout.connect(_next_wave)
-		hud.notify("WAVE CLEAR", Color(1, 0.85, 0.4))
+			get_tree().create_timer(rest).timeout.connect(_next_wave)
+		hud.notify("勝利" if story else "WAVE CLEAR", Color(1, 0.85, 0.4))
 		chat.say("clear")
+
+# 勝った時: レンがカメラへ向き直って笑い、つながっている仲間と並ぶ
+func _cheer() -> void:
+	if ren.state == "down" or not _wave_clear: return
+	ren.cheer()
+	var from := cam.global_position; var at := ren.global_position
+	var d := from - at; d.y = 0; d = d.normalized(); var side := d.cross(Vector3.UP)
+	var off := -side * 0.34 * _side * (1.0 if ren.mates.size() == 1 else 0.0)
+	var to := at + d * 2.0 + side * 0.32 + Vector3(0, 1.45, 0); var a0 := from - cam.global_basis.z * from.distance_to(at + Vector3(0, 1.3, 0)); var a1 := at + off + Vector3(0, 1.26, 0)
+	create_tween().tween_method(func(k: float) -> void: if _wave_clear: ev_cam = [from.lerp(to, k) + d * -0.10 * k, a0.lerp(a1, k)], 0.0, 1.0, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 
 func _waves() -> Array:
 	return STORY_WAVES if story else WAVES
@@ -670,6 +686,7 @@ func _deal(r: Ren, f: Foe, s: Dictionary, act: bool, dir: Vector3) -> void:
 	if _chain == 9 and chat: chat.say("combo")
 	var top := 1.0 + 0.028 * mini(_chain, 9)   # 続けて当てるほど、音が少しずつ高くなる
 	Se.play("explode" if s.get("mag", false) and hv != "" else ("hit_slash" if "sword" in Styles.parts(r.style) else "hit_punch") + hv, -3.0, top if hv == "" else 1.0, 0.02)
+	if r.style == "fist": StopFx._star(f.center() + (r.global_position - f.global_position).normalized() * 0.4 * f.size, 0.26 if s.get("clip", "") != "hook" else 0.42)
 	Fx.burst(f.center(), Color(1.0, 0.96, 0.84), 0.55 if hv == "" else 1.0, 0.12)
 	if hv != "":
 		Se.play("impact_big", -10.0, 1.15); Fx.streak(f.center(), s.get("col", Color(1, 0.9, 0.6)), dir)
@@ -1019,6 +1036,7 @@ func _event_lilica() -> void:
 		["レン", "ありがとう、リリカ。行こう！"]], "magic", "魔法スタイル解放　→")
 
 func _join_event(who: String, pose: String, face: String, pre: Array, post: Array, st: String, note: String) -> void:
+	ren.cheer_off(); ev_cam = []
 	print("[event] %s at %.1f" % [who, _t])
 	frozen = true; Bgm.play("ev_hope", -7.0)
 	ren.state = "move"; ren.velocity = Vector3.ZERO

@@ -12,6 +12,7 @@ bool see_cut(vec3 v, mat4 view, mat4 proj, vec2 frag, float on) {
 	vec2 bp = mod(floor(frag), 2.0);
 	return nd < (bp.x == bp.y ? 0.125 : 0.625) + bp.y * 0.25;
 }
+#include "res://shaders/gone.gdshaderinc"
 void vertex() {
 	float ph = dot(VERTEX.xz, vec2(5.0, 3.0));
 	VERTEX += vec3(sin(TIME * 2.1 + ph), 0.0, cos(TIME * 1.7 + ph)) * UV.y;
@@ -20,5 +21,6 @@ void vertex() {
 }
 void fragment() {
 	if (see_cut(VERTEX, VIEW_MATRIX, PROJECTION_MATRIX, FRAGCOORD.xy, see)) discard;
+	if (gone > 0.0 && gone_left((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz) < 0.03) discard;
 	ALBEDO = vec3(0.012, 0.007, 0.022);
 }

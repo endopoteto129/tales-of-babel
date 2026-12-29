@@ -153,6 +153,26 @@ func _apply_style(k: String, ms: Array) -> void:
 	combo_i = 0
 	style_changed.emit(k, ms)
 
+func cheer() -> void:   # 勝利の笑顔
+	state = "cheer"; st_t = 0.0; velocity = Vector3.ZERO; body.play("idle", 1.0, 0.25); _link_t = 3.0
+	var c: Vector3 = battle.cam.global_position - global_position; c.y = 0; _face(c.normalized().rotated(Vector3.UP, 0.22 * battle._side))
+	body.hum.act("smile", battle.cam, 0.06); body.hum.gest("cheer")
+	for g: Body in _spirits: g.play("yes", 0.9, 0.2)
+	_put.clear()   # 剣と本はしまって、両手を空ける
+	for n in _weapons.values():
+		for w in (n if n is Array else [n]):
+			if w.visible: w.visible = false; _put.append(w)
+	_glow = OmniLight3D.new(); _glow.light_color = Color(1.0, 0.90, 0.78); _glow.light_energy = 0.0; _glow.omni_range = 5.0; _glow.shadow_enabled = false; battle.add_child(_glow); _glow.global_position = global_position + c.normalized() * 2.4 + Vector3(0, 2.0, 0)
+	_glow.create_tween().tween_property(_glow, "light_energy", 1.3, 0.5)
+var _put := []
+var _glow: OmniLight3D
+
+func cheer_off() -> void:
+	if state != "cheer": return
+	state = "move"; body.hum.act_off(); body.hum.gest("")
+	for w in _put: w.visible = true
+	if is_instance_valid(_glow): _glow.queue_free()
+
 # 仲間の霊をレンのそばへ戻す
 func spirits_home() -> void:
 	for g in _spirit_cache.values():
@@ -215,7 +235,7 @@ func _physics_process(delta: float) -> void:
 		ovl_t -= delta
 		if ovl_t <= 0.0:
 			_end_ovl()
-	_style_input()
+	if state != "cheer": _style_input()
 	if ovl_ok and ovl >= 1.0 and ovl_t <= 0.0 and state in ["move", "attack"] and _ovl_pressed():
 		_start_ovl()
 	match state:
@@ -225,7 +245,7 @@ func _physics_process(delta: float) -> void:
 		"hurt":
 			velocity = velocity.move_toward(Vector3.ZERO, 20 * delta)
 			if st_t > 0.45: state = "move"
-		"mystic", "down":
+		"mystic", "down", "cheer":
 			velocity = Vector3.ZERO
 	velocity.y = 0
 	move_and_slide()
@@ -241,7 +261,7 @@ func _physics_process(delta: float) -> void:
 		at.y += sin(Time.get_ticks_msec() / 400.0 + i) * 0.05
 		g.position = g.position.lerp(at, minf(1.0, delta * 12.0))
 		g.rotation.y = lerp_angle(g.rotation.y, body.rotation.y, minf(1.0, delta * 14.0))
-		if _sp_t > 0.6 and g.clip != "ual1/Idle": g.play("idle", 1.0, 0.2)
+		if _sp_t > 0.6 and state != "cheer" and g.clip != "ual1/Idle": g.play("idle", 1.0, 0.2)
 		g.set_fade(lerpf(g.fade, 0.30 if _spirit_hides(g) else (1.0 if _sp_t < 0.6 or _link_t > 0.0 else 0.50), minf(1.0, delta * 8.0)))   # 技を出す時だけはっきり見せる
 	_link_t = maxf(0.0, _link_t - delta)
 
