@@ -9,6 +9,8 @@ const KINDS := {
 	"boar": {"name": "魂を喰う大狼", "hp": 2600, "model": "wolf", "scale": 1.7, "atk": 64, "reach": 2.8, "speed": 3.0, "size": 1.5, "gimmicks": ["curse"], "tint": Color(0.9, 0.6, 0.5)},
 	"treant": {"name": "再生する岩人形", "hp": 3000, "model": "golem", "scale": 0.8, "atk": 66, "reach": 2.8, "speed": 1.8, "size": 1.4, "gimmicks": ["regen"]},
 	"boss": {"name": "異界の守護獣", "hp": 12000, "model": "beast", "scale": 0.85, "atk": 85, "reach": 4.0, "speed": 2.8, "size": 2.6, "gimmicks": ["barrier", "chant", "curse", "regen"], "boss": true},
+	# 1章のボス。ノクス王の「黒い籠手」と同じ手を持つ、砦に残った影
+	"shadow": {"name": "砦の影", "hp": 12000, "model": "body", "scale": 1.9, "col": [Color(0.10, 0.09, 0.17), Color(0.06, 0.05, 0.11)], "atk": 85, "reach": 3.6, "speed": 2.8, "size": 1.9, "gimmicks": ["barrier", "chant"], "weapon": "sword", "boss": true},
 }
 const GCOL := Styles.STOP_COL
 const CHANT_TIME := 6.8   # 特殊詠唱の長さ。スタイルを替えて止めに行ける長さにする
@@ -48,12 +50,13 @@ func setup(b: Node, k: String) -> Foe:
 	if d.model == "body":
 		var c: Array = d.col
 		body = Body.new().setup(c[0], c[1])
-		body.scale = Vector3.ONE * 1.12
+		body.scale = Vector3.ONE * d.get("scale", 1.12)
 		add_child(body)
 		dress(body, k)
 		if d.has("weapon"):
 			var sw: Node3D = load("res://assets/weapons/sword56.glb").instantiate()
 			var h := Node3D.new(); body.hand_r.add_child(h); h.add_child(sw); h.rotation_degrees.z = -90
+			if k == "shadow": sw.scale *= Vector3(1.7, 1.25, 1.7)
 	else:
 		cre = Creature.new()
 		add_child(cre)
@@ -113,8 +116,53 @@ static func dress(b: Body, k: String) -> void:
 		_part(head, sp, shade, Vector3(0, 0.06, 0.07), Vector3.ZERO, Vector3(0.22, 0.24, 0.16))
 		_part(hips, cy, trim, Vector3(0, -0.05, 0), Vector3.ZERO, Vector3(0.36, 0.05, 0.3))
 
+	elif k == "shadow":
+		var iron := _tm(Color(0.17, 0.16, 0.27)); var black := _tm(Color(0.05, 0.04, 0.09)); var gold := _tm(Color(0.72, 0.54, 0.26))
+		var glow := StandardMaterial3D.new(); glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; glow.albedo_color = Color(1.0, 0.25, 0.36)
+		var horn := CylinderMesh.new(); horn.top_radius = 0.0; horn.bottom_radius = 0.5; horn.height = 1.0; horn.radial_segments = 8
+		# 兜：細い目の光、左右へ反る角、額の飾り
+		_part(head, sp, iron, Vector3(0, 0.1, 0.0), Vector3.ZERO, Vector3(0.27, 0.32, 0.3))
+		_part(head, horn, iron, Vector3(0, -0.02, 0.10), Vector3(195, 0, 0), Vector3(0.2, 0.2, 0.14))
+		_part(head, bx, black, Vector3(0, 0.1, 0.125), Vector3.ZERO, Vector3(0.21, 0.055, 0.07))
+		_part(head, horn, gold, Vector3(0, 0.28, 0.1), Vector3(-12, 0, 0), Vector3(0.05, 0.24, 0.05))
+		for x in [-1.0, 1.0]:
+			_part(head, bx, glow, Vector3(0.05 * x, 0.105, 0.162), Vector3(0, 0, 14 * x), Vector3(0.062, 0.016, 0.01))
+			_part(head, horn, black, Vector3(0.17 * x, 0.2, -0.02), Vector3(0, 0, -58 * x), Vector3(0.09, 0.2, 0.09))
+			_part(head, horn, black, Vector3(0.27 * x, 0.34, -0.03), Vector3(-6, 0, -14 * x), Vector3(0.065, 0.26, 0.065))
+		# 胴：胸当てと、割れ目からもれる赤い光
+		var plate := CylinderMesh.new(); plate.top_radius = 0.5; plate.bottom_radius = 0.34; plate.height = 1.0; plate.radial_segments = 8
+		_part(chest, plate, iron, Vector3(0, 0.05, 0.01), Vector3(0, 22.5, 0), Vector3(0.5, 0.4, 0.36))
+		_part(chest, plate, gold, Vector3(0, 0.24, 0.01), Vector3(0, 22.5, 0), Vector3(0.52, 0.035, 0.38))
+		_part(chest, bx, glow, Vector3(0, 0.09, 0.168), Vector3(14, 0, 45), Vector3(0.075, 0.075, 0.012))
+		_part(chest, bx, glow, Vector3(0.02, -0.04, 0.150), Vector3(0, 0, 12), Vector3(0.014, 0.16, 0.01))
+		_part(chest, bx, glow, Vector3(-0.08, 0.15, 0.176), Vector3(0, 0, 58), Vector3(0.012, 0.13, 0.01))
+		_part(hips, cy, gold, Vector3(0, -0.02, 0), Vector3.ZERO, Vector3(0.42, 0.05, 0.34))
+		# 腰の垂れと破れた外套：長さの違う帯
+		for i in 9:
+			var a := TAU * i / 9.0
+			_part(hips, horn, black if i % 2 == 0 else iron, Vector3(sin(a) * 0.2, -0.28 - 0.05 * (i % 3), cos(a) * 0.16), Vector3(180, rad_to_deg(a), 0), Vector3(0.22, 0.52 + 0.12 * (i % 3), 0.06))
+		for i in 5:
+			var x := (i - 2) * 0.11
+			_part(chest, horn, _tm(Color(0.42, 0.07, 0.13)) if i % 2 == 0 else black, Vector3(x, -0.28 - 0.06 * (i % 2), -0.2 - 0.02 * absf(i - 2)), Vector3(188, 0, x * -60), Vector3(0.19, 1.05 + 0.16 * (i % 2), 0.05))
+		for u in [[ua_l, 1.0], [ua_r, -1.0]]:
+			_part(u[0], sp, iron, Vector3(0, 0.03, 0), Vector3.ZERO, Vector3(0.26, 0.22, 0.26))
+			_part(u[0], horn, black, Vector3(0.09 * u[1], -0.08, 0), Vector3(0, 0, 150 * u[1]), Vector3(0.09, 0.26, 0.09))
+		# 左手：大きすぎる黒い籠手。王の「拒む手」のうつし
+		var la := b.attach("LeftLowerArm"); var hn := b.attach("LeftHand")
+		_part(la, cy, black, Vector3(0, 0.15, 0), Vector3.ZERO, Vector3(0.2, 0.26, 0.2))
+		_part(la, cy, gold, Vector3(0, 0.05, 0), Vector3.ZERO, Vector3(0.22, 0.03, 0.22))
+		_part(hn, sp, black, Vector3(0, 0.08, 0), Vector3.ZERO, Vector3(0.24, 0.26, 0.18))
+		_part(hn, sp, glow, Vector3(0, 0.08, 0), Vector3.ZERO, Vector3(0.10, 0.10, 0.19))
+		for i in 4:
+			_part(hn, horn, black, Vector3((i - 1.5) * 0.055, 0.25, 0.02), Vector3(18, 0, (1.5 - i) * 9), Vector3(0.055, 0.2, 0.055))
+		_part(b.attach("RightLowerArm"), cy, iron, Vector3(0, 0.13, 0), Vector3.ZERO, Vector3(0.15, 0.22, 0.15))
+		for l in ["LeftLowerLeg", "RightLowerLeg"]:
+			_part(b.attach(l), cy, iron, Vector3(0, 0.2, 0.01), Vector3.ZERO, Vector3(0.17, 0.34, 0.18))
+			_part(b.attach(l), horn, gold, Vector3(0, 0.02, 0.08), Vector3(20, 0, 0), Vector3(0.09, 0.16, 0.06))
+
 func _make_marks() -> void:
 	_dome = _sphere(GCOL.barrier, size * 1.5)
+	if size > 1.6: (_dome.material_override as StandardMaterial3D).albedo_color.a = 0.13   # 大きい敵では視界を赤く埋めない
 	_dome.visible = false
 	_aura = _sphere(GCOL.regen, size * 1.3)
 	_aura.visible = regen_on
@@ -123,7 +171,7 @@ func _make_marks() -> void:
 	label.no_depth_test = true
 	label.font_size = 52; label.outline_size = 18
 	label.pixel_size = 0.006
-	label.position.y = 2.2 * size + 0.6
+	label.position.y = 2.2 * size + 0.6 if size < 1.6 else 1.6 * size + 0.3   # 大きい敵は画面の外や技名の下に出ないよう低め
 	label.font = UiKit.title_font()
 	add_child(label)
 
