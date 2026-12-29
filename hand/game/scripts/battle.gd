@@ -14,6 +14,8 @@ const STORY_WAVES := [
 	{"foes": ["wolf"], "title": "裂け目から来たもの", "hint": "今のレンは素手。□で殴り、×で避けよう", "hp_k": 0.14, "atk_k": 0.6},
 	{"foes": ["soldier", "wolf"], "title": "剣で押し返す", "hint": "R1+↑でライガの剣を借りる。剣の△でバリアを壊せ", "atk_k": 0.8},
 	{"foes": ["mage", "wolf"], "title": "詠唱を止めろ", "hint": "紫の魔法陣は特殊詠唱。R1+→でリリカの魔法を借り、△で止めよう"},
+	{"foes": ["soldier", "mage"], "title": "二人の手を同時に", "hint": "R1を押したまま↑と→を押して離すとダブルスタイル。バリアも詠唱も一度に崩せる"},
+	{"foes": ["boss"], "title": "砦の影", "hint": "1章のボス。剣・魔法・ダブルを使い分けよう", "hp_k": 0.55, "atk_k": 0.6, "name": "砦の影", "gimmicks": ["barrier", "chant"]},
 ]
 var story := false
 var unlocked: Array = ["raiga", "lilica", "bram", "sierra"]
@@ -74,6 +76,10 @@ func _ready() -> void:
 	if "--event=lilica" in OS.get_cmdline_user_args():   # 確認用：リリカの場面から
 		story = true; wave = 1; unlocked = ["raiga"]
 		_event_lilica.call_deferred()
+		return
+	if "--event=double" in OS.get_cmdline_user_args():   # 確認用：ダブル解放の場面から
+		story = true; wave = 2; unlocked = ["raiga", "lilica"]
+		_event_double.call_deferred()
 		return
 	_start_wave()
 
@@ -228,6 +234,12 @@ func _start_wave() -> void:
 		f.setup(self, w.foes[i])
 		if w.has("hp_k"): f.max_hp *= w.hp_k; f.hp = f.max_hp
 		if w.has("atk_k"): f.d = f.d.duplicate(); f.d.atk = f.d.atk * w.atk_k
+		if w.has("name"): f.d = f.d.duplicate(); f.d.name = w.name
+		if w.has("gimmicks"):   # 1章のボスは剣と魔法で崩せる仕掛けだけ
+			f.d = f.d.duplicate(); f.d.gimmicks = w.gimmicks
+			f.regen_on = false
+			for g in f.g_cd.keys():
+				if g not in w.gimmicks: f.g_cd.erase(g)
 		var a := -0.6 + 1.2 * (float(i) / maxf(1, n - 1)) if n > 1 else 0.0
 		f.global_position = Vector3(sin(a) * 9.0, 0, -cos(a) * 9.0 + 2.0)
 		f.rotation.y = 0.0
@@ -247,6 +259,8 @@ func on_foe_dead(f: Foe) -> void:
 			get_tree().create_timer(2.2).timeout.connect(_event_raiga)
 		elif story and wave == 1:
 			get_tree().create_timer(2.2).timeout.connect(_event_lilica)
+		elif story and wave == 2:
+			get_tree().create_timer(2.2).timeout.connect(_event_double)
 		else:
 			get_tree().create_timer(2.2).timeout.connect(_next_wave)
 		hud.notify("WAVE CLEAR", Color(1, 0.85, 0.4))
@@ -258,7 +272,7 @@ func _next_wave() -> void:
 	wave += 1
 	if wave >= _waves().size():
 		if story:
-			hud.big_word("1章 試作はここまで", "次は「二人の手を同時に」(ダブルスタイル)。Escでタイトルへ", Color(1, 0.85, 0.4))
+			hud.big_word("1章 試作はここまで", "2章へ続く。Escでタイトルへ", Color(1, 0.85, 0.4))
 		else:
 			hud.finish()
 		return
@@ -698,18 +712,8 @@ func _join_event(who: String, pose: String, face: String, pre: Array, post: Arra
 			rg.play("idle"); rg.expr = "surprise"
 			ren.body.play("cast_hold")
 			ev_cam = [Vector3(-2.2, 1.35, 3.4), Vector3(0.15, 1.1, 3.35)]
-			var th := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.022; cm.bottom_radius = 0.022; cm.height = 1.0
-			th.mesh = cm
-			var gm := StandardMaterial3D.new(); gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			gm.albedo_color = Color(1, 0.85, 0.4); gm.emission_enabled = true; gm.emission = Color(1, 0.75, 0.3); gm.emission_energy_multiplier = 3.0
-			th.material_override = gm; add_child(th)
 			var fl := ren.global_position - rg.global_position; fl.y = 0
-			var a: Vector3 = ren.global_position + Vector3(0, 1.32, 0) - fl.normalized() * 0.62
-			var b: Vector3 = rg.global_position + Vector3(0, 1.05, 0) + fl.normalized() * 0.35
-			cm.height = a.distance_to(b)
-			th.global_transform = Transform3D(Basis.looking_at(b - a, Vector3.UP), (a + b) * 0.5)
-			th.rotate_object_local(Vector3.RIGHT, -PI / 2)
-			th.scale = Vector3(1, 0.01, 1)
+			var th := _thread(ren.global_position + Vector3(0, 1.32, 0) - fl.normalized() * 0.62, rg.global_position + Vector3(0, 1.05, 0) + fl.normalized() * 0.35)
 			var tw := create_tween()
 			tw.tween_property(th, "scale:y", 1.0, 0.6)
 			tw.tween_callback(func() -> void:
@@ -724,5 +728,63 @@ func _join_event(who: String, pose: String, face: String, pre: Array, post: Arra
 				talk.talk(post, func() -> void:
 						unlocked.append(who)
 						hud.notify(note, Color(1, 0.85, 0.4))
+						ev_cam = []; frozen = false; hud.visible = true
+						_next_wave())))
+
+# 金の糸(手と手をつなぐ光)。scale.y を 0→1 にすると伸びる
+func _thread(a: Vector3, b: Vector3) -> MeshInstance3D:
+	var th := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.022; cm.bottom_radius = 0.022
+	cm.height = a.distance_to(b); th.mesh = cm
+	var gm := StandardMaterial3D.new(); gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gm.albedo_color = Color(1, 0.85, 0.4); gm.emission_enabled = true; gm.emission = Color(1, 0.75, 0.3); gm.emission_energy_multiplier = 3.0
+	th.material_override = gm; add_child(th)
+	th.global_transform = Transform3D(Basis.looking_at(b - a, Vector3.UP), (a + b) * 0.5)
+	th.rotate_object_local(Vector3.RIGHT, -PI / 2)
+	th.scale = Vector3(1, 0.01, 1)
+	return th
+
+# ---------- イベント「二人の手を同時に」(ダブルスタイル解放)
+func _event_double() -> void:
+	print("[event] double at %.1f" % _t)
+	frozen = true
+	ren.state = "move"; ren.velocity = Vector3.ZERO
+	ren._apply_style("fist", [])
+	ren.global_position = Vector3(0, 0, 4.2)
+	ren._face(Vector3.FORWARD); ren.body.play("idle")
+	var pals: Array = []
+	for w in [["raiga", -1.5], ["lilica", 1.5]]:
+		var h := Humanoid.new(); add_child(h); h.setup(w[0])
+		if h.weapon_l: h.weapon_l.visible = false
+		if h.weapon and w[0] != "raiga": h.weapon.visible = false
+		h.position = Vector3(w[1], 0, 4.9); h.rotation.y = 0.0
+		pals.append(h)
+	hud.visible = false
+	ev_cam = [Vector3(0.4, 1.45, 0.9), Vector3(0, 1.15, 4.5)]
+	talk.talk([["レン", "(剣か、魔法か……片方の手を離したら、もう片方が届かない……)"],
+		["ライガ", "迷うな、レン。手は二本あるだろうが"],
+		["リリカ", "わたしの手も、離さないで。……両方、つかんで"],
+		["レン", "……うん。二人とも、来て！"]], func() -> void:
+			for h in pals: h.expr = "smile"
+			var ths: Array = []
+			for h in pals:
+				var side: float = signf(h.position.x)
+				ths.append(_thread(ren.global_position + Vector3(0.45 * side, 1.0, 0), h.global_position + Vector3(-0.4 * side, 1.0, 0)))
+			ev_cam = [Vector3(0, 1.2, 1.7), Vector3(0, 1.05, 4.6)]
+			var tw := create_tween().set_parallel(true)
+			for th in ths: tw.tween_property(th, "scale:y", 1.0, 0.7)
+			tw.chain().tween_callback(func() -> void:
+				HitFeel.add_trauma(0.7)
+				Fx.flash_in(0.8, Color(1, 0.9, 0.6)))
+			tw.chain().tween_interval(0.7)
+			tw.chain().tween_callback(func() -> void:
+				for th in ths: th.queue_free()
+				for h in pals: h.queue_free()
+				ren._apply_style(Styles.key("sword", "magic"), ["raiga", "lilica"])
+				ev_cam = [Vector3(2.2, 1.5, 6.8), Vector3(0, 1.1, 3.6)]
+				talk.talk([["リリカ", "剣に、言葉が乗ってる……！ 二人分の力が、ひとつに"],
+					["ライガ", "ハッ、まとめてぶった斬れ！"],
+					["レン", "行くよ、二人とも！"]], func() -> void:
+						ren.double_ok = true
+						hud.notify("ダブルスタイル解放　R1を押したまま↑と→、離して発動", Color(1, 0.85, 0.4))
 						ev_cam = []; frozen = false; hud.visible = true
 						_next_wave())))
