@@ -425,7 +425,7 @@ func finish(sec: float, hits: int, stops: int) -> void:
 	for i in 3:
 		var a := _label(rows[i][0], 20, Color(0.86, 0.86, 0.95)); a.position = Vector2(58, 110 + i * 52); b.add_child(a)
 		var v := _label(rows[i][1], 30, Color.WHITE, true); v.position = Vector2(200, 100 + i * 52); v.size = Vector2(184, 40); v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; b.add_child(v)
-	var e := _label("遊んでくれてありがとう。Esc か OPTIONS で戻る", 15, Color(0.86, 0.86, 0.95)); e.position = Vector2(58, 284); b.add_child(e)
+	var e := _label("遊んでくれてありがとう。×（Enter）でタイトルへ", 15, Color(0.86, 0.86, 0.95)); e.position = Vector2(58, 284); b.add_child(e)
 	var x := b.position.x; b.modulate.a = 0.0
 	await get_tree().process_frame
 	x = b.position.x; b.position.x = x + 60

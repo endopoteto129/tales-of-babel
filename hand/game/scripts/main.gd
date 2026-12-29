@@ -5,7 +5,7 @@ var menu: Control
 var battle: Node
 
 func _ready() -> void:
-	Vol.setup()
+	Vol.setup(); _menu_pad()
 	if OS.has_feature("web"): get_window().size_changed.connect(_apply_q)
 	for a in OS.get_cmdline_user_args():
 		if a == "--village":
@@ -17,6 +17,16 @@ func _ready() -> void:
 		if a.begins_with("--wave=") or a == "--autoplay" or a == "--battle":
 			_start(1); return
 	_title()
+
+# Godotの初めの設定では、決定と戻るにコントローラーのボタンがなく、方向も1台目だけ。
+# ×=決定、○=戻る、十字キーと左スティック=選ぶ。何台目でも受け付ける
+static func _menu_pad() -> void:
+	for p in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B], ["ui_left", JOY_BUTTON_DPAD_LEFT], ["ui_right", JOY_BUTTON_DPAD_RIGHT], ["ui_up", JOY_BUTTON_DPAD_UP], ["ui_down", JOY_BUTTON_DPAD_DOWN]]:
+		for e in InputMap.action_get_events(p[0]):
+			if e is InputEventJoypadButton or e is InputEventJoypadMotion: InputMap.action_erase_event(p[0], e)
+		var b := InputEventJoypadButton.new(); b.button_index = p[1]; b.device = -1; InputMap.action_add_event(p[0], b)
+	for p in [["ui_left", JOY_AXIS_LEFT_X, -1.0], ["ui_right", JOY_AXIS_LEFT_X, 1.0], ["ui_up", JOY_AXIS_LEFT_Y, -1.0], ["ui_down", JOY_AXIS_LEFT_Y, 1.0]]:
+		var m := InputEventJoypadMotion.new(); m.axis = p[1]; m.axis_value = p[2]; m.device = -1; InputMap.action_add_event(p[0], m)
 
 func _title() -> void:
 	var t := TitleScreen.new(); menu = t

@@ -123,7 +123,7 @@ static func help_page() -> Control:   # 途中のメニューからも使う
 		for r in (PAD if side == 0 else KEYS):
 			_put(c, r[0], Vector2(x, y), 200, 20, Color(1, 1, 1)); _put(c, r[1], Vector2(x + 210, y), 320, 20, Color(0.82, 0.81, 0.90)); y += 38.0
 	_put(c, "十字キーと数字：　↑ 1 ライガ（剣）　→ 2 リリカ（魔法）　↓ 3 ブラム（盾）　← 4 シエラ（銃）", Vector2(-560, 214), 1120, 18, Color(0.90, 0.88, 0.94), HORIZONTAL_ALIGNMENT_CENTER)
-	_put(c, "決定ボタンかクリックで戻る", Vector2(-560, 268), 1120, 15, Color(0.70, 0.69, 0.80), HORIZONTAL_ALIGNMENT_CENTER)
+	_put(c, "×・Enter・クリックで戻る", Vector2(-560, 268), 1120, 15, Color(0.70, 0.69, 0.80), HORIZONTAL_ALIGNMENT_CENTER)
 	return h
 
 static func _put(p: Control, s: String, at: Vector2, w: float, size: int, col: Color, al := HORIZONTAL_ALIGNMENT_LEFT, serif := false) -> void:
@@ -131,7 +131,18 @@ static func _put(p: Control, s: String, at: Vector2, w: float, size: int, col: C
 	if serif: l.add_theme_font_override("font", UiKit.title_font())
 	l.position = at; l.size = Vector2(w, 30); p.add_child(l)
 
+# どの項目も選ばれていない時にボタンやスティックを触ったら、選択を戻す
+static func refocus(box: Control, e: InputEvent) -> void:
+	if not (e is InputEventJoypadButton or e is InputEventJoypadMotion or e is InputEventKey) or not box.is_visible_in_tree(): return
+	var f := box.get_viewport().gui_get_focus_owner()
+	if f == null or not box.is_ancestor_of(f): (box.get_child(0) as Button).grab_focus()
+
 func _input(e: InputEvent) -> void:
+	if bare: return
+	refocus(_row, e)
+	if not _help and not _done and e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START:   # OPTIONSでも決定
+		var f := get_viewport().gui_get_focus_owner() as Button
+		if f: get_viewport().set_input_as_handled(); f.pressed.emit(); return
 	var back := e.is_action_pressed("ui_cancel")
 	if _help:
 		if back or e.is_action_pressed("ui_accept") or (e is InputEventMouseButton and e.pressed):
