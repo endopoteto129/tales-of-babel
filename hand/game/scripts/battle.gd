@@ -66,7 +66,7 @@ var _snapping := 0
 var _nostop := false     # --nostop：ボットが看破しない(確認用)
 
 func _ready() -> void:
-	Fx.root = self
+	Fx.root = self; process_priority = 10   # レンと敵が動いた後にカメラを合わせる
 	_inputs()
 	if "--story" in OS.get_cmdline_user_args(): story = true
 	for a in OS.get_cmdline_user_args():
@@ -170,7 +170,7 @@ static func _inputs() -> void:
 
 # ---------- 舞台：紺の夜空と金色の雲、崩れた石柱の輪
 func _look(spec: String) -> void:   # 確認用：--look=x,y,z,見る先x,y,z;... の写真を撮って終わる
-	set_process(false); set_physics_process(false); hud.visible = false
+	set_process(false); hud.visible = false
 	DirAccess.make_dir_recursive_absolute("/tmp/hand_shots")
 	var i := 0
 	for v in spec.split(";"):
@@ -526,6 +526,8 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	var stp := maxi(1, ceili(minf(delta, 0.1) * 60.0 - 0.05))   # 重い時も、速い弾が敵をすり抜けないように細かく進める
+	for i in stp: _tick(minf(delta, 0.1) / stp)
 	# 確認用の撮影：撮る直前だけ描く（--fixed-fps と一緒に使う。GPUパーティクルを足したら外すこと）
 	if _shot_mode or _snap_on:
 		# 写真を撮る直前だけ描く(--fixed-fps での確認専用)
@@ -747,7 +749,7 @@ func _projectile(r: Ren, s: Dictionary, act: bool, from: Vector3, col: Color, bi
 	_moving.append([p, cb])
 
 var _moving: Array = []
-func _physics_process(delta: float) -> void:
+func _tick(delta: float) -> void:   # 弾、呪い、敵とレンの押し合い
 	if frozen: return
 	_tick_curse(delta)
 	_push_out()

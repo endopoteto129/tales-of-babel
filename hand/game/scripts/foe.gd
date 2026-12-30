@@ -296,7 +296,8 @@ func _play(a: String) -> void:
 		var map := {"cast": "roar" if kind == "boss" else "idle", "down": "down" if kind in ["boss", "treant"] else "hurt"}
 		cre.play(map.get(a, a))
 
-func _physics_process(delta: float) -> void:
+func _process(delta: float) -> void:
+	delta = minf(delta, 0.1)   # 画面の更新ごとに動かす(60回/秒の固定だと、144Hzなどの画面でがたついて見える)
 	if cre and battle and is_instance_valid(battle.ren): cre.see_through(battle.ren.global_position + Vector3(0, 1.0, 0), battle.ev_cam.is_empty(), delta)
 	if hitstop: _shake_body(delta)
 	if battle == null or battle.frozen or hitstop or state == "dead":

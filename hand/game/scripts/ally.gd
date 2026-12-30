@@ -91,7 +91,8 @@ func _spot() -> Vector3:
 	to = to.normalized() if to.length() > 0.1 else Vector3.BACK
 	return _safe(foe.global_position + to.rotated(Vector3.UP, d.side) * (foe.body_r() + d.reach))
 
-func _physics_process(delta: float) -> void:
+func _process(delta: float) -> void:
+	delta = minf(delta, 0.1)   # 画面の更新ごとに動かす(60回/秒の固定だと、144Hzなどの画面でがたついて見える)
 	if state in ["off"] or battle.frozen: return
 	st_t += delta; invuln = maxf(0.0, invuln - delta); _heal_t -= delta
 	match state:

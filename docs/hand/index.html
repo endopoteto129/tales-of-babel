@@ -92,7 +92,7 @@ body {
 		</style>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
-<style>body,#status{background-color:#0d0d26 !important}#status-splash.fullsize--true{object-fit:cover}#status-progress{appearance:none;-webkit-appearance:none;bottom:15%;width:28%;height:3px;border:0;background:#ffffff22}#status-progress::-webkit-progress-bar{background:#ffffff22}#status-progress::-webkit-progress-value{background:#ffd16b}#status-progress::-moz-progress-bar{background:#ffd16b}#status::after{content:'読み込み中';position:absolute;bottom:9%;color:#e8e4f0;font:15px sans-serif;letter-spacing:.2em}</style>
+<script>(()=>{const G=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,a){if(/webgl/.test(t))a=Object.assign({},a,{powerPreference:'high-performance'});return G.call(this,t,a)};const R=window.requestAnimationFrame.bind(window);let n=1,l=0,d=[],k=0;const m=t=>{if(l)d.push(t-l);l=t;if(d.length<120)return R(m);d.sort((a,b)=>a-b);window.__hz=1000/d[60];n=Math.max(1,Math.round(window.__hz/70))};R(m);window.requestAnimationFrame=c=>{const f=t=>{if(++k%n)R(f);else c(t)};return R(f)}})()</script><style>body,#status{background-color:#0d0d26 !important}#status-splash.fullsize--true{object-fit:cover}#status-progress{appearance:none;-webkit-appearance:none;bottom:15%;width:28%;height:3px;border:0;background:#ffffff22}#status-progress::-webkit-progress-bar{background:#ffffff22}#status-progress::-webkit-progress-value{background:#ffd16b}#status-progress::-moz-progress-bar{background:#ffd16b}#status::after{content:'読み込み中';position:absolute;bottom:9%;color:#e8e4f0;font:15px sans-serif;letter-spacing:.2em}</style>
 	</head>
 	<body>
 		<canvas id="canvas">
@@ -111,7 +111,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":48917944,"index.wasm":38034280},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":48922688,"index.wasm":38034280},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
