@@ -300,7 +300,8 @@ func _move_vec() -> Vector2:
 	if bot: return bot_in.get("move", Vector2.ZERO)
 	return Input.get_vector("move_left", "move_right", "move_up", "move_down")
 
-func _physics_process(delta: float) -> void:
+func _process(delta: float) -> void:
+	delta = minf(delta, 0.1)   # 画面の更新ごとに動かす(60回/秒の固定だと、144Hzなどの画面でがたついて見える)
 	if battle == null or battle.frozen:
 		return
 	st_t += delta

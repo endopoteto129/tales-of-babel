@@ -3,6 +3,7 @@ class_name RestMenu
 extends CanvasLayer
 
 signal leave
+const M := preload("res://scripts/main.gd")
 var note := ""
 var _col: VBoxContainer
 var _help: Control
@@ -22,6 +23,9 @@ func _ready() -> void:
 		else: _slider(b, it[0])
 		b.focus_entered.connect(func() -> void: Se.play("select", -12.0))
 	TitleScreen._put(c, note, Vector2(-400, 150), 800, 15, Color(0.80, 0.79, 0.88), HORIZONTAL_ALIGNMENT_CENTER)
+	if OS.has_feature("web") and M.rate > 0.0:   # 重い時の手がかり。小さく1行だけ
+		var w := get_window().size; var k := get_viewport().scaling_3d_scale
+		TitleScreen._put(c, "%d fps　%s　%d×%d" % [roundi(M.rate), M.gpu(), int(w.x * k), int(w.y * k)], Vector2(-400, 186), 800, 12, Color(0.80, 0.79, 0.88, 0.75), HORIZONTAL_ALIGNMENT_CENTER)
 	(_col.get_child(0) as Button).grab_focus()
 
 # 音の大きさの行: 名前と10個の目盛り。左右で変える。目盛りを直接押してもよい

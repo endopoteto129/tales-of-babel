@@ -6,7 +6,8 @@ var battle: Node
 
 func _ready() -> void:
 	Vol.setup(); _menu_pad()
-	if OS.has_feature("web"): get_window().size_changed.connect(_apply_q)
+	if OS.has_feature("web"): get_window().size_changed.connect(_apply_q); _apply_q()
+	if "--warm" in OS.get_cmdline_user_args(): _load_in(_start.bind(1)); return   # 確認用: 本番と同じ読み込みから
 	for a in OS.get_cmdline_user_args():
 		if a == "--village":
 			_village(); return
@@ -53,11 +54,18 @@ func _load_in(go: Callable) -> void:
 	r.get_parent().add_child(l)
 	for i in 2: await get_tree().process_frame
 	go.call()
-	for i in 5: await get_tree().process_frame
+	for i in 2: await get_tree().process_frame
+	var cam := get_viewport().get_camera_3d()
+	if cam:   # 絵の部品を先に用意する。終わるまで戦いは始めない
+		get_tree().paused = true
+		await Warm.run(self, cam)
+		get_tree().paused = false
+	for i in 3: await get_tree().process_frame
 	l.queue_free(); Fx.wipe_out(r)
 
 # ブラウザで重い時は、立体の描く細かさを自動で下げる(文字と札はそのまま)
-var _q := 0
+static var _q := 0
+static var rate := 0.0   # いまの1秒あたりのコマ数。途中のメニューの隅に出す
 var _fr := 0
 var _q_t := 0
 var _bad := 0
@@ -65,21 +73,29 @@ var _last := 0
 func _process(_d: float) -> void:
 	if not OS.has_feature("web"): return
 	var now := Time.get_ticks_msec()
-	if now - _last > 1500 or (not village and not battle): _q_t = now; _fr = 0   # 読み込みや裏に回った時は数えない
+	if now - _last > 1500 or (not village and not battle) or get_tree().paused: _q_t = now; _fr = 0   # 読み込みや裏に回った時は数えない
 	_last = now; _fr += 1
-	if now - _q_t < 3000: return
-	var fps := _fr * 1000.0 / (now - _q_t); _q_t = now; _fr = 0
-	_bad = _bad + 1 if fps < 38.0 else 0
-	if _bad >= 2 and _q < 3: _q += 1; _bad = 0; print("[quality] %.0f fps -> %d" % [fps, _q]); _apply_q()
+	if now - _q_t < 2000: return
+	rate = _fr * 1000.0 / (now - _q_t); _q_t = now; _fr = 0
+	_bad = _bad + (2 if rate < 40.0 else 1) if rate < 54.0 else 0   # 60回を保てないと、ずっとかくついて見える
+	if _bad >= 2 and _q < 4: _q += 1; _bad = 0; print("[quality] %.0f fps -> %d" % [rate, _q]); _apply_q()
 
 func _apply_q() -> void:
-	# 1: 縁のなめらかさと影の細かさを下げる  2,3: 立体の描く大きさを下げる(少し粗く見えるので最後の手段)
-	var v := get_viewport()
+	# 0: 縦1200までで描く(高精細の画面では画素が多すぎる)  1: 縁のなめらかさと影の細かさを下げる  2〜4: 立体の描く大きさを下げる(少し粗く見えるので最後の手段)
+	var v := get_viewport(); var h := maxf(1.0, get_window().size.y)
+	v.scaling_3d_scale = minf(1.0, [1200.0, 1080.0, 864.0, 720.0, 600.0][_q] / h)
 	if _q >= 1:
 		v.msaa_3d = Viewport.MSAA_DISABLED
 		RenderingServer.directional_shadow_atlas_set_size(1024, true)
-	if _q >= 2:
-		v.scaling_3d_scale = minf(1.0, 1080.0 / maxf(1.0, get_window().size.y)) * (0.77 if _q == 2 else 0.67)
+	if _q >= 2: v.mesh_lod_threshold = 3.0
+
+# どのGPUで動いているか。ノートPCでは、ブラウザが省電力の方を使っていることがある
+static func gpu() -> String:
+	if not OS.has_feature("web"): return RenderingServer.get_video_adapter_name()
+	var g = JavaScriptBridge.eval("(()=>{const c=document.createElement('canvas').getContext('webgl');if(!c)return '';const e=c.getExtension('WEBGL_debug_renderer_info');const r=c.getParameter(e?e.UNMASKED_RENDERER_WEBGL:c.RENDERER);c.getExtension('WEBGL_lose_context')?.loseContext();return r})()", true)
+	var t := String(g) if g != null else ""
+	var p := t.trim_prefix("ANGLE (").split(", ")
+	return (p[1] if p.size() > 1 else t).split(" Direct3D")[0].split(" (0x")[0]
 
 # ---------- 1章のつづき。場面の変わり目で自動で覚える(ブラウザでも残る)
 const SAVE := "user://hand_ch1.cfg"
