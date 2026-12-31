@@ -100,7 +100,7 @@ def base():
     a=np.linspace(-180,180,73); s=np.linspace(0,1,26); q=np.abs(a); lim=np.interp(q,[0,20,34,50,62,88,108,116,122,135,180],[178,172,150,130,124,118,112,62,42,24,14]); P=np.zeros((26,73,3)); U=np.zeros((26,73,2))
     for j,t in enumerate(a):
         d=np.array([np.sin(np.radians(t)),np.cos(np.radians(t))])
-        for i,k in enumerate(s): z=258-(258-lim[j])*k**1.5; r=hull(d,z); p=np.array([*(d*r),z]); P[i,j]=p-hN(p)*np.interp(z,[20,60,115,150,235,262],[14,14,14,14,14,8]); U[i,j]=((1 if z<112 else 0)*.25+.02+.21*((j*3/72)%1),.3+.4*k)
+        for i,k in enumerate(s): z=258-(258-lim[j])*k**1.5; r=hull(d,z); p=np.array([*(d*r),z]); P[i,j]=p-hN(p)*np.interp(z,[20,60,115,150,235,262],[14,14,24,26,18,8]); U[i,j]=((1 if z<112 else 0)*.25+.125,.35)
     P[0]=P[0].mean(0); n,m=26,73; i=np.arange(n-1)[:,None]*m+np.arange(m-1)[None]; F_=np.concatenate([np.stack([i,i+m,i+m+1],-1).reshape(-1,3),np.stack([i,i+m+1,i+1],-1).reshape(-1,3)]); v=P.reshape(-1,3); c=np.cross(v[F_[:,1]]-v[F_[:,0]],v[F_[:,2]]-v[F_[:,0]])
     if (c*(v[F_].mean(1)-C0)).sum()<0: F_=F_[:,::-1]
     return dict(v=v,f=F_,uv=U.reshape(-1,2),ol=np.full(len(v),1.5))
@@ -129,7 +129,7 @@ def parts(fit=True):
 def neck(path='/tmp/r2/neck.png'):
     """首。あごの下の濃い影と、設定画と同じ形の影を絵で入れる"""
     n=64; a=np.linspace(0,2*np.pi,n+1); z=np.linspace(-70,60,40); H,W=512,1024; A=np.linspace(0,2*np.pi,W)[None]; Z=np.linspace(60,-70,H)[:,None]; X=40*np.sin(A); Y=2-(Z+10)*.12+41*np.cos(A); jaw=np.interp(np.abs(X),[0,4,14,22,33,41,60],[-2,-1,4,8,16,21,40]); fr=np.cos(A)>0; c=np.tile(np.array([250,201,150.]),(H,W,1)); sh=fr&((Z>jaw-46+np.where(X>0,X*.9,0))&(np.abs(X)<38.5)|(Y>7+(48-Z)*.36)&(np.abs(X)>30)); c[np.broadcast_to(sh,(H,W))]=(203,118,88); dk=(np.cos(A)>.62)&(Z>jaw-10); c[np.broadcast_to(dk,(H,W))]=(40,22,22); Image.fromarray(c.astype('uint8')).resize((W,H)).save(path)
-    V=np.array([(40*np.sin(t),2-(q+10)*.12+41*np.cos(t),q) for q in z for t in a]); U=np.array([(t/(2*np.pi),(60-q)/130) for q in z for t in a]); i=np.arange(39)[:,None]*(n+1)+np.arange(n)[None]; F=np.concatenate([np.stack([i,i+n+1,i+n+2],-1).reshape(-1,3),np.stack([i,i+n+2,i+1],-1).reshape(-1,3)]); c=np.cross(V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]]); F=F if (c*(V[F].mean(1)*[1,1,0])).sum()>0 else F[:,::-1]
+    th=lambda q:(lambda u:u*u*(3-2*u))(np.clip((q+14)/26,0,1)); V=np.array([(40*np.sin(t),2-(q+10)*.12+41*np.cos(t)+15*th(q)*max(np.cos(t),0)**2,q) for q in z for t in a]); U=np.array([(t/(2*np.pi),(60-q)/130) for q in z for t in a]); i=np.arange(39)[:,None]*(n+1)+np.arange(n)[None]; F=np.concatenate([np.stack([i,i+n+1,i+n+2],-1).reshape(-1,3),np.stack([i,i+n+2,i+1],-1).reshape(-1,3)]); c=np.cross(V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]]); F=F if (c*(V[F].mean(1)*[1,1,0])).sum()>0 else F[:,::-1]
     return dict(rid=2,v=V,f=F,uv=U,ol=2.6,tex=path,sh=(.93,.88,.86),th=-.2,soft=.05)
 def calm(q,v):
     """陰影は、束の丸みと頭全体の丸みを混ぜた向きで付ける（細かい角ばった影を出さない）"""
