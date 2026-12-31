@@ -43,13 +43,15 @@ class Scene:
             t.use(0); P['mode'].value=p.get('mode',0); P['ol'].value=0.; P['sh'].value=tuple(p.get('sh',(.8,.7,.75))); P['th'].value=p.get('th',0.); P['soft'].value=p.get('soft',.02); P['bias'].value=p.get('bias',0.)*.0008; va.render()
             if vo: P['mode'].value=1; P['ol'].value=1.; P['ink'].value=tuple(p.get('ink',s.ink)); vo.render()
         im=Image.frombytes('RGBA',(W,H),fb.read(components=4)).transpose(Image.FLIP_TOP_BOTTOM).convert('RGB'); return im.resize(res,Image.LANCZOS) if ss>1 else im
+def follow(yaw,l=(-.35,.75,.62)):   # カメラと一緒に回る光（後ろ姿も明るく見える）
+    a=np.radians(yaw); return (l[0]*np.cos(a)+l[1]*np.sin(a),l[1]*np.cos(a)-l[0]*np.sin(a),l[2])
 U=2.11
 import os; SHEET=os.path.dirname(os.path.abspath(__file__))+'/../../concept/02_ren.png'
 AT=dict(front=(275.,151.5,0),side=(648.,150.5,90),back=(978.,151.5,180))   # あご先の画素と向き。side の横の0は顎の前端（y=CHIN）
 CHIN=87.
 def sheet(view,box,res):
     """box=(横の中心,縦の中心,縦の範囲)、頭の単位。設定画の同じ範囲を切り出す"""
-    s=Image.open(SHEET).convert('RGB'); x0,y0,_=AT[view]; h=box[2]/U; w=h*res[0]/res[1]; cx=x0+box[0]/U; cy=y0-box[1]/U; return s.transform(res,Image.EXTENT,(cx-w/2,cy-h/2,cx+w/2,cy+h/2),Image.BICUBIC)
+    s=Image.open(SHEET).convert('RGB'); x0,y0,_=AT[view]; h=box[2]/U; w=h*res[0]/res[1]; cx=x0+box[0]/U; cy=y0-box[1]/U; return s.transform(res,Image.EXTENT,(cx-w/2,cy-h/2,cx+w/2,cy+h/2),Image.BICUBIC,fillcolor=(255,240,222))
 def cam(view,box):   # sheet と同じ範囲を写す shot の引数
     y=AT[view][2]; c={'front':(box[0],0,box[1]),'side':(0,CHIN+box[0],box[1]),'back':(-box[0],0,box[1])}[view]; return dict(yaw={'front':0,'side':-90,'back':180}[view],cx=c,h=box[2])
 def compare(S,out,views=(('front',(0,95,230)),('side',(-60,95,230)),('back',(0,95,230))),res=(560,560),roll=True):
