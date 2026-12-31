@@ -1,6 +1,6 @@
 # 顔の glb(3d/art_src/models/ren56/rig.py が書き出す <名前>56_face.glb)を、ゲーム用の小さな _face.bin にする
 # 使い方: python3 pack_faces.py 入力.glb 出力_face.bin   中身は Godot の var_to_bytes と同じ並び + deflate
-import json, struct, sys, zlib
+import json, os, struct, sys, zlib
 import numpy as np
 
 def pad(b): return b + b"\0" * (-len(b) % 4)
@@ -33,7 +33,9 @@ def main(src, dst):
         for t in p["targets"]:
             d = acc(t["POSITION"]); w = np.where(np.abs(d).max(1) > 2e-6)[0]; mv.append([w, r(d[w], 262144)])
         surfs.append({"name": j["materials"][p["material"]]["name"], "pos": r(acc(A["POSITION"]), 262144), "nrm": r(acc(A["NORMAL"]), 1024), "uv": r(acc(A["TEXCOORD_0"]), 16384), "idx": idx, "moves": mv})
-    raw = enc({"names": m["extras"]["targetNames"], "surfs": surfs})
+    d = {"names": m["extras"]["targetNames"], "surfs": surfs}; f = src.replace("_face.glb", "_fmap.npy")
+    if os.path.exists(f): d["map"] = np.load(f)   # 骨の座標 -> 頭の単位
+    raw = enc(d)
     z = zlib.compress(raw, 9); open(dst, "wb").write(struct.pack("<I", len(raw)) + z); print(dst, len(raw), len(z))
 
 main(*sys.argv[1:3])
