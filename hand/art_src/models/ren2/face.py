@@ -114,9 +114,7 @@ def scene(P,out,expr={},yaw=0):
     S=[]; o=dict(skin=0,mouth=1,white=2,iris=3,high=6,line=4,brow=7)
     for k,i in o.items():
         d=P[k]; v=d['v']+sum(w*d['m'][a] for a,w in expr.items()) if expr else d['v']; v=view_shift(k,v,yaw,d['uv']); q=dict(v=v,f=d['f'],uv=d['uv'],n=d.get('n'),tex=out+'_f%s.png'%k,order=i,sh=(.93,.72,.66),th=-.32,soft=.12)
-        if k=='skin':
-            import hair as H; q['proj']=H.proj(yaw,'over',(v,v,v),line=1.)
-        if k=='skin': a=np.abs(v[:,0]); q.update(ol=LINE*(1+.9*q['proj']['tight']*ss(66,72,a)*ss(34,24,v[:,1])),back=60*ss(52,40,a)*ss(8,20,v[:,2])*ss(66,58,v[:,2])*(v[:,1]>50)-.01*((a>68)*(v[:,1]<30)|(H.near(yaw)[2]>.9)))   # 口もとの線は奥へ下げ、頬の手前には出さない
+        if k=='skin': a=np.abs(v[:,0]); q.update(ol=LINE,back=60*ss(52,40,a)*ss(8,20,v[:,2])*ss(66,58,v[:,2])*(v[:,1]>50))   # 口もとの線は奥へ下げ、頬の手前には出さない
         elif k in ('mouth','white'): q.update(sh=(1,1,1))
         elif k=='iris': q.update(sh=(1,1,1),bias=.5)
         else: q.update(mode=2,bias=1.)

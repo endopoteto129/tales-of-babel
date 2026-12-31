@@ -1,7 +1,7 @@
 # 確認用。shots.py=設定画・模型・重ねた差の3段、shots.py angles=斜め、shots.py video 0〜3=一周動画のコマ（4つ同時に動かす）
 import view as V,face,hair,match as M,sys,os,numpy as np; from PIL import Image,ImageDraw,ImageFont
 o='/tmp/r2/s%d'%os.getpid(); H=o+'_hair.png'; hair.texture(H); P=face.shape(); face.paint(P,face.CFG,o); M.BYAW[0]=180+hair.BY
-def S(y,p=0): hair.PITCH[0]=p; return face.scene(P,o,{},y)+[hair.neck(o+'_neck.png',y)]+hair.scene(H,y)
+def S(y,p=0): return face.scene(P,o,{},y)+[hair.neck(o+'_neck.png')]+hair.scene(H,y)
 def F(n): import glob; return ImageFont.truetype([p for p in glob.glob('/usr/share/fonts/**/*.*t*',recursive=True) if 'CJK' in p or 'othic' in p][0],n)
 if 'video' in sys.argv:
     os.makedirs('/tmp/r2/f',exist_ok=True)
