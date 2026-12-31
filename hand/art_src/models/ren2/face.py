@@ -83,10 +83,10 @@ def paint(P,c,out):
     I=Image.open(out+'_fskin.png').convert('RGB'); a=np.asarray(I.resize((1024,1024)),float); pos,ok=B.posmap(P['skin']); x,y,z=np.moveaxis(pos,-1,0); e=K.ss(74,79,np.abs(x))*K.ss(16,10,y)   # 耳の内側：影の面と、ふちの線
     el=lambda cy,cz,ry,rz:np.hypot((y-cy)/ry,(z-cz)/rz); q=el(-12,89,11,18); a=a+(K.rgb('#cf7a52')-a)*(e*K.ss(1.02,.92,q)*1.)[...,None]; a=a+(K.rgb('#f3b98c')-a)*(e*K.ss(1.02,.9,el(-9,82,6,9)))[...,None]; a=a+(K.rgb('#7a3a28')-a)*(e*np.exp(-((q-1)/.10)**2)*K.ss(78,92,z))[...,None]
     s=P['skin']; E=np.sort(np.vstack([s['f'][:,[0,1]],s['f'][:,[1,2]],s['f'][:,[2,0]]]),1); _,ix,w=np.unique(np.round(s['v'],4),axis=0,return_index=True,return_inverse=True); E=np.sort(w.ravel()[E],1); u,n=np.unique(E,axis=0,return_counts=True); b=s['v'][ix][np.unique(u[n==1])]; b=b[(np.abs(b[:,0])<34)&(b[:,2]>28)&(b[:,2]<52)&(b[:,1]>60)]; hw=np.abs(b[:,0]).max()   # 口の合わせ目に沿う線
-    zs=np.array([b[np.abs(np.abs(b[:,0])-t)<3.,2].mean() for t in np.linspace(0,hw,9)]); ax=np.abs(x); zl=np.interp(ax,np.r_[np.linspace(0,hw,9),hw+4],np.r_[zs,zs[-1]+2.2])+1.3; hw+=4; m=np.exp(-((z-zl)/(.7+.9*K.ss(hw*.5,hw*.9,ax)))**2)*K.ss(hw+2,hw-1,ax)*(.6+.3*K.ss(hw*.45,hw,ax))*(y>40); a=a+(K.rgb('#6a2a1e')-a)*m[...,None]
+    zs=np.array([b[np.abs(np.abs(b[:,0])-t)<3.,2].mean() for t in np.linspace(0,hw,9)]); ax=np.abs(x); zl=np.interp(ax,np.r_[np.linspace(0,hw,9),hw+4],np.r_[zs,zs[-1]+2.2])+1.3; hw+=4; m=np.exp(-((z-zl)/(.7+.4*K.ss(hw*.5,hw*.9,ax)))**2)*K.ss(hw+2,hw-1,ax)*(.6+.3*K.ss(hw*.45,hw,ax))*(y>40); a=a+(K.rgb('#6a2a1e')-a)*m[...,None]
     t=K.ss(1.15,.8,np.hypot((x+1.6)/1.4,(z-66)/4.2))*(y>70)*.8; a=a+(K.rgb('#a8483a')-a)*t[...,None]   # 鼻先の縦の一筆
     Image.fromarray(a.clip(0,255).astype('uint8')).resize((2048,2048),Image.LANCZOS).save(out+'_fskin.png')
-    K.brow(P,c,out+'_fbrow.png'); full['brow']=P['brow']; P['mouth']['tex'].save(out+'_fmouth.png')
+    K.brow(P,c,out+'_fbrow.png'); full['brow']=P['brow']; t=np.asarray(P['mouth']['tex'].convert('RGB')).copy(); h=len(t)//2; t[h:]=K.rgb('#a4524a'); t[:h,h:]=K.rgb('#bf6c62'); Image.fromarray(t).save(out+'_fmouth.png')   # 口の中は平らな2色。奥の暗い色は、斜めから見ると端に黒い点で残る
 def scene(P,out,expr={},yaw=0):
     S=[]; o=dict(skin=0,mouth=1,eyeL=2,eyeR=3,lash=4,brow=7)
     for k,i in o.items():

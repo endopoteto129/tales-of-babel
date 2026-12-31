@@ -10,7 +10,7 @@ from scipy.interpolate import PchipInterpolator
 from skimage.measure import marching_cubes
 HS=2.01; HOFF=np.array([0,-8.,812.]); CX=11.5; T='/tmp/r2/t_'; K=2.11/HS
 I=interp; SKIN='#ffd9b4'; GOLDC='#e0a04e'; st=lambda a,b,x:(lambda q:q*q*(3-2*q))(np.clip((np.asarray(x,float)-a)/(b-a),0,1)); hx=lambda h:np.array([int(h[i:i+2],16) for i in (1,3,5)],float)
-REST=False; LOD=1.; BAKE=True   # REST=骨入れ用の、左右対称の基本姿勢で作る。LOD=面の細かさの倍率。BAKE=絵を描くか（絵は必ず立ち姿、細かさ1で描く）
+GAME=False; REST=False; LOD=1.; BAKE=True   # REST=骨入れ用の、左右対称の基本姿勢で作る。LOD=面の細かさの倍率。BAKE=絵を描くか（絵は必ず立ち姿、細かさ1で描く）
 _sheet=sheet; _n=lambda n,lo=4:max(int(round((n-1)*LOD))+1,min(n,lo))
 def sheet(name,fn,nu,nv,*a,**k): return _sheet(name,fn,_n(nu,7),_n(nv),*a,**k)
 def rec(rows,x):
@@ -96,6 +96,8 @@ def coat():
 def trim(G):
     """金の縁どりは端からの距離で引き直す（絵から写すと向きの境目で切れるため）"""
     def fix(L,P,n):
+        if GAME:   # ゲームではマフラーが動くので、背中に写った影（つながった大きな面と上の方）は消し、しわだけ残す
+            b=P[...,1]<-10; l,_=N.label((L==1)&b); z=np.bincount(l.ravel()); L=np.where(b&(L==1)&((P[...,2]>704)|(z[l]>6000)),0,L)
         H,W=L.shape; q=Paint(G,'#000000',(16,16),1); u=(np.arange(W)+.5)/W; v=(np.arange(H)+.5)/H; du=np.minimum(u,1-u)[None]*np.array([q.LU(a) for a in v])[:,None]; dv=(1-v)[:,None]*np.array([q.LV(a) for a in u])[None]; d=np.minimum(du,dv)
         L=np.where((L==3)|(L==4)|((abs(n[...,0])>.6)&(P[...,1]<18)),0,L); L[(d<13.2)&(d>6.8)]=1; L[(d<12.4)&(d>7.6)]=3; L[d<6.8]=np.where(L[d<6.8]==1,1,0); i=np.abs(u-.5)*q.LU(.5); L[:, (i<.55)]=np.where(L[:,(i<.55)]==3,3,1); return L
     return fix
@@ -236,6 +238,7 @@ def hand(m):
         P.extend(ribbon('mark',mv(np.array(p)),np.array(nn)*[1 if m<0 else -1,1,1],w,.7,'gold',.25))
     mark([(-14,495),(-3,487),(3,481),(14,476)],1.5); mark([(-14,495),(-12,488),(-3,481),(7,472)],1.5); mark([(9,498),(8,490),(3,481)],1.4); mark([(9,498),(12,490),(9,481),(7,472)],1.4)
     a=[((-120,530),(-97,530),-20,2),((-124,533),(-92,533),-28,6),((-124,528),(-92,528),-28.5,7),((-122.5,516),(-94,516),-25,8),((-123.5,509),(-93.5,509),-24,8),((-119,506),(-99,506),-18,4)]; a=a if m<0 else [((4-r[0],rz),(4-l[0],lz),y0,y1) for l,r,y0,y1 in a for lz,rz in [(l[1],r[1])]]
+    if REST: a=[((-111,531.5),(-106,531.5),-11.5,-6.5),((-119,531.5),(-98,531.5),-21,1)]+a[1:]   # 手首が曲がっても筒の中が見えないよう、口をふさぐ
     P+=loft('band%d'%m,a,'black',24,12,2.2,off=lambda a,v,o:(0,0,3.5*np.cos(a))); return P
 def build():
     G=[('neck',skins()),('torso',shirt()+lace()),('coat',coat()),('collar',collar()),('belts',belt()),('scarf',scarf())]
