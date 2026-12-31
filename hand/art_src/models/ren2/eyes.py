@@ -11,6 +11,7 @@ CORE=[(24,92),(26,103),(33,111),(43,114),(53,110),(62,100),(65,92),(60,85),(50,7
 COL=dict(base='#7a4128',lo='#c67a42',glow='#e0a05c',up='#33191a',pup='#1c0f10',rim='#2a1412',lash='#1a0f10',fold='#b0694c',shade='#b9a3b4')
 XR=(24,63); LOP=[(24.6,98),(26.6,92),(29.5,83.5),(34,79.2),(40,77.6),(47,78.6),(54,81.8),(59.5,87.2),(63,94)]   # 目の横の範囲と、下まぶたの線
 SHUT=(42,82.5); ARCH=(43,96); MID=(43,95); GRID=(8,78)   # 閉じた目の底、笑い目の頂点、目の中心、張り直す面の横の範囲
+FLICK=[]   # 目じりのはね（リリカなど。[(x,z,太さ)…] の並び）
 LOW=False   # ゲーム用に面を減らす
 def ss(a,b,x): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
 def curve(q,n=160,close=False):
@@ -22,7 +23,7 @@ def paint(out,n=1024):
     k=n/(BOX[1]-BOX[0]); h=int((BOX[3]-BOX[2])*k); ssn=3; px=lambda q:[((x-BOX[0])*k*ssn,(BOX[3]-z)*k*ssn) for x,z in q]
     def poly(q): m=Image.new('L',(n*ssn,h*ssn)); ImageDraw.Draw(m).polygon(px(q),fill=255); return np.asarray(m.resize((n,h),Image.LANCZOS),float)/255
     def stroke(Q): m=Image.new('L',(n*ssn,h*ssn)); d=ImageDraw.Draw(m); c,w=brush(Q); [d.ellipse([x-r,y-r,x+r,y+r],fill=255) for (x,y),r in zip(px(c),w*k*ssn/2)]; return np.asarray(m.resize((n,h),Image.LANCZOS),float)/255
-    X,Z=np.meshgrid(BOX[0]+(np.arange(n)+.5)/k,BOX[3]-(np.arange(h)+.5)/k); rgb=lambda s:np.array([int(s[i:i+2],16) for i in (1,3,5)],float); op=poly(curve(OPEN,300,True)); la=stroke(LASH); fo=stroke(FOLD); c,w=brush(LASH); up=np.interp(X,c[:180,0],c[:180,1])
+    X,Z=np.meshgrid(BOX[0]+(np.arange(n)+.5)/k,BOX[3]-(np.arange(h)+.5)/k); rgb=lambda s:np.array([int(s[i:i+2],16) for i in (1,3,5)],float); op=poly(curve(OPEN,300,True)); la=np.maximum.reduce([stroke(q) for q in [LASH]+FLICK]); fo=stroke(FOLD); c,w=brush(LASH); up=np.interp(X,c[:180,0],c[:180,1])
     for side,sg in (('L',1),('R',-1)):
         a=np.empty((h,n,3)); a[:]=rgb('#fffaf5'); mix=lambda a,q,t:a+(rgb(q)-a)*np.clip(t,0,1)[...,None]; a=mix(a,COL['shade'],.75*ss(9.5,3.5,up-Z))
         x=(X-IRIS[0])/IRIS[2]; y=(Z-IRIS[1])/IRIS[3]; r=np.hypot(x,y); i=np.empty_like(a); i[:]=rgb(COL['base']); i=mix(i,COL['lo'],ss(.0,-.75,y)); i=mix(i,COL['glow'],.75*np.exp(-(x/.5)**2-((y+.62)/.2)**2)); i=mix(i,COL['up'],ss(-.02,.42,y)); i=mix(i,COL['pup'],ss(.44,.38,np.hypot(x,(y-.02)/.95))); i=mix(i,COL['rim'],ss(.76,.90,r))

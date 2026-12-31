@@ -3,14 +3,14 @@ import numpy as np; from PIL import Image,ImageDraw; from scipy.interpolate impo
 rgb=lambda s:tuple(int(s[i:i+2],16) for i in (1,3,5))
 NAVY,NAVD,GOLD,GOLDD,RED,REDD,UND,UNDD='#3b3052','#2a2139','#f6b054','#c67c38','#a62e42','#6b1f33','#4c2b37','#2d1d2c'
 # つばの縁：方角（0=前、90=本人の左）-> x,y,z
-EDGE=[(0,0,268,234),(45,256,168,128),(90,366,-50,66),(135,254,-270,-6),(158,120,-346,6),(180,0,-376,48),(202,-126,-350,66),(225,-236,-280,72),(270,-360,-52,164),(315,-240,164,236)]
+EDGE=[(0,11,262,192),(27,109,215,138),(62,221,120,108),(93,350,-20,80),(135,262,-268,2),(158,126,-350,4),(180,0,-380,40),(202,-128,-350,36),(225,-240,-272,34),(262,-358,-50,150),(287,-297,92,226),(302,-240,150,246),(333,-130,264,276)]   # 本人の右前が高く、左前が低い（正面の絵の縁の線と、横の絵の手前と奥の縁から）
 RC=np.array([10.,-70.,238.]); RA,RB=106.,112.     # 帯の輪の中心と半径
 _n=np.array([.13,-.40,1.]); _n/=np.linalg.norm(_n); _x=np.cross([0,1.,0],_n); _x/=np.linalg.norm(_x); _y=np.cross(_n,_x)
 _e=np.array(EDGE+[(360,*EDGE[0][1:])],float); EC=CS(_e[:,0],_e[:,1:],bc_type='periodic')
 def ring(a,r=1.,up=0.): t=np.radians(a); return RC+_x*np.sin(t)*RA*r+_y*np.cos(t)*RB*r+_n*up
 def brim(a,s):
     """つばの表面。s=0 帯の下、1 縁"""
-    p=ring(a); q=EC(a%360); o=p+(q-p)*s; o[2]-=22*np.sin(np.pi*s)*(1-s*.55); return o
+    p=ring(a); q=EC(a%360); o=p+(q-p)*s; o[2]-=(8+14*(1-np.cos(np.radians(a)))/2)*np.sin(np.pi*s)*(1-s*.55); return o
 def grid(P,close=True,flip=None):
     n,m=P.shape[:2]; i=np.arange(n-1)[:,None]*m+np.arange(m-1)[None]; F=np.concatenate([np.stack([i,i+m,i+m+1],-1).reshape(-1,3),np.stack([i,i+m+1,i+1],-1).reshape(-1,3)]); return F
 def uvg(n,m): return np.stack(np.broadcast_arrays(np.linspace(0,1,m)[None],np.linspace(0,1,n)[:,None]),-1).reshape(-1,2)
@@ -67,12 +67,12 @@ def parts(o):
     for e,ww in ((np.array([226.,-98,266]),58),(np.array([100.,98,284]),50)):   # 輪は、結び目から丸くふくらむ形
         d=e-K; L=np.linalg.norm(d); d/=L; nn=np.cross(d,[0,0,1.]); nn/=np.linalg.norm(nn); nn=nn if nn@out>0 else -nn; S_=np.cross(nn,d); S_=S_ if S_[2]>0 else -S_; tt=np.linspace(0,1,26); hh=PI([0,.08,.3,.6,.82,.94,1],[8,14,34,ww,ww*.94,ww*.7,1.])(tt); th=PI([0,.08,.3,.6,.85,1],[7,9,16,20,14,1.])(tt); a=np.linspace(0,2*np.pi,29); c=K+d*(L*tt)[:,None]+nn*(12*np.sin(np.pi*tt))[:,None]-np.array([0,0,1.])*(7*tt**2)[:,None]
         V=c[:,None]+S_*(np.sin(a)[None]*hh[:,None])[...,None]+nn*(np.cos(a)[None]*th[:,None])[...,None]; v=V.reshape(-1,3); f=grid(V); cc=np.repeat(c,29,0); q=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]); f=f if (q*(v[f].mean(1)-cc[f[:,0]])).sum()>0 else f[:,::-1]; P.append(('loop',dict(v=v,f=f,uv=uvg(26,29),tex=o+'_hloop.png',ol=2.4,**red)))
-    for pa,ps,li,w0,w1 in (((60,55,51,48,47),(.10,.32,.56,.78,.95),(12,28,38,44,46),26,108),((68,90,108,122,130),(.10,.32,.60,.88,1.10),(12,20,26,26,14),24,108)):
-        q=np.array([brim(a,min(s,1.))+(np.array([out[0],out[1],0])*(max(s-1,0)*200)+np.array([0,0,-max(s-1,0)*420]))+np.array([0,0,l]) for a,s,l in zip(pa,ps,li)]); q[0]=K; c=CS(np.linspace(0,1,5),q)(np.linspace(0,1,30)); N=np.tile(np.array([.3,.85,.7] if pa[1]<74 else [.55,-.35,1.]),(30,1)); P.append(('tail',sweep(c,N,np.linspace(w0,w1,30),3.,o+'_htail.png',fork=w1*(.35 if pa[1]<74 else .55),**red)))
+    for pa,ps,li,w0,w1 in (((60,63,67,70,71),(.10,.35,.62,.88,1.085),(12,16,18,18,16),30,118),((68,90,108,118,124),(.10,.30,.52,.76,.97),(12,20,26,24,16),26,112)):
+        q=np.array([brim(a,min(s,1.))+(np.array([out[0],out[1],0])*(max(s-1,0)*200)+np.array([0,0,-max(s-1,0)*420]))+np.array([0,0,l]) for a,s,l in zip(pa,ps,li)]); q[0]=K; c=CS(np.linspace(0,1,5),q)(np.linspace(0,1,30)); N=np.tile(np.array([.75,.55,.8] if pa[1]<66 else [.55,-.35,1.]),(30,1)); P.append(('tail',sweep(c,N,np.linspace(w0,w1,30),3.,o+'_htail.png',fork=w1*(.35 if pa[1]<66 else .55),**red)))
     s=np.linspace(0,np.pi,9); t=np.linspace(0,2*np.pi,15); V=K+np.stack([np.sin(s)[:,None]*np.cos(t)[None]*13,np.sin(s)[:,None]*np.sin(t)[None]*13,np.cos(s)[:,None]*np.ones(15)[None]*17],-1); v=V.reshape(-1,3); P.append(('knot',dict(v=v,f=orient(v,grid(V),K),tex=rgb('#b8384a')+(255,),ol=2.2,**red)))
     # ゴーグル
     g=dict(sh=(.78,.56,.42)); G=[]
-    for c in (np.array([-105.,10,291]),np.array([-12.,64,304])): n=(c-RC)*[1,1,.0]; n/=np.linalg.norm(n); n=n*.55+np.array([-.36,.93,0])*.45; n=n+np.array([0,0,.42]); n/=np.linalg.norm(n); c=c+n*4; G.append((c,n)); P.append(('gog',torus(c,n,39,6.2,rgb('#e9a243')+(255,),squ=1.5,ol=2.2,**g))); P.append(('lens',disc(c-n*2,n,35,o+'_hlens.png',sh=(1,1,1)))); P.append(('gback',disc(c-n*9,-n,37,rgb('#6b4630')+(255,),dome=2.,sh=(1,1,1))))
+    for c in (np.array([-105.,10,296]),np.array([-12.,64,311])): n=(c-RC)*[1,1,.0]; n/=np.linalg.norm(n); n=n*.55+np.array([-.36,.93,0])*.45; n=n+np.array([0,0,.42]); n/=np.linalg.norm(n); c=c+n*4; G.append((c,n)); P.append(('gog',torus(c,n,39,6.2,rgb('#e9a243')+(255,),squ=1.5,ol=2.2,**g))); P.append(('lens',disc(c-n*2,n,35,o+'_hlens.png',sh=(1,1,1)))); P.append(('gback',disc(c-n*9,-n,37,rgb('#6b4630')+(255,),dome=2.,sh=(1,1,1))))
     (c0,n0),(c1,n1)=G; d=(c1-c0)/np.linalg.norm(c1-c0); b=np.linspace(0,1,8)[:,None]; p0,p1=c0+d*42,c1-d*42; c=p0*(1-b)+p1*b+(n0+n1)*2.5*np.sin(np.pi*b); P.append(('bridge',sweep(c,np.tile(n0+n1,(8,1)),np.full(8,9.),8.,rgb('#e9a243')+(255,),ol=2.,**g)))
     return P
 def scene(o): return [dict(p,rid=0,th=.0,soft=.03,ink=(.10,.06,.12),order=0) for _,p in parts(o)]
