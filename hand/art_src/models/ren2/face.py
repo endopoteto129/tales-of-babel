@@ -49,8 +49,8 @@ def ears(p):   # 設定画の耳：高さ 47〜104、張り出し 92
     p=p.copy(); a=np.abs(p[:,0]); e=ss(62,74,a)*ss(26,10,p[:,1]); s=np.sign(p[:,0]); t=np.stack([s*(74+(a-74)*1.2),(p[:,1]-12)*1.06+12,76+(p[:,2]-76)*np.where(p[:,2]<76,1.4,1.1)],1); return p+(t-p)*e[:,None]
 CFG=dict(id='ren',vrm='Base_Male.vrm',eye=(40.,97.),y=96.,yz=122.,local=[((0,37),(24,12),(.92,1.),('skin','mouth'))],warp=[soft,eyefwd,ears],ball=(92,120,190),round=.55,
   skin='#fecfa2',keep=[(0,41,24,7)],line_gain=1.2,paint=[('#b04a2e',.9,0,66,1.9,4.6),('#f7a07a',.16,48,62,20,11),('#f0a080',.18,42,114,24,7),('#e59880',.22,0,67,6,5),('#d9876a',.20,0,33.5,7,2.2)],
-  eyes=dict(up=[(24.5,97),(27,102),(31,106),(38,109.2),(46.5,108.8),(55,104.6),(61.5,97.4),(65,89.5)],lo=[(24.5,97),(26,88),(30,81.5),(37,78.4),(45,78.2),(53,80.8),(59.5,86),(65,89.5)],iris=(40.2,96.,11.6,16.),
-    wu=[(0,1.),(.15,2.4),(.45,4.4),(.8,6.2),(.93,6.4),(1,4.6)],wl=[(0,.25),(.4,.25),(.8,.3),(1,.5)],spu=[],spl=[],shade=6.5,reach=26.),
+  eyes=dict(up=[(25.5,100.5),(28,103.8),(33,106),(38,107.2),(44,107.3),(52.5,104),(59,96.8),(62.5,88.5)],lo=[(25.5,99),(27,89),(31,82.5),(37,79.8),(45,79.6),(53,81.4),(59,85),(62.5,88.5)],iris=(39.2,95.,11.,15.8),
+    wu=[(0,2.5),(.15,4.8),(.45,5.7),(.8,5.8),(.93,5.6),(1,3.2)],wl=[(0,.25),(.4,.25),(.8,.3),(1,.5)],spu=[],spl=[],shade=6.5,reach=26.),
   fold=('#b06a50',.75,9.4,1.),nose=('#c0603f',1.2,0.),side=('#e8b088',.18,52,78),ear=.6,under=('#e9b08c',6,20),shadow=(.90,.70,.60),ink=('#1a0f0e','#2a1412','#8a4a38'),thick=(13,7),brow='#2a1814',
   brow_shape=[(24,129.,2.),(31,131.6,2.8),(42,132.6,3.),(54,130.,2.6),(63,125.,1.4)],iris=dict(dark='#33160f',mid='#5a2c1c',light='#a8603c',glow='#c98250',pup='#160805'))
 def shape(c=CFG):
@@ -92,29 +92,31 @@ def paint(P,c,out):
     Image.fromarray(a.clip(0,255).astype('uint8')).resize((2048,2048),Image.LANCZOS).save(out+'_fskin.png')
     i,w,w2=c['ink']; ES.lines(P,c['eyes'],out+'_fline.png',i,w,w2); K.brow(P,c,out+'_fbrow.png')
     for k in ('mouth','white'): P[k]['tex'].save(out+'_f%s.png'%k)
-def view_shift(k,v,yaw):
+def view_shift(k,v,yaw,uv=None):
     """横と後ろの設定画にだけある形：横では瞳が細く前寄り、後ろでは右のほほが張り出す"""
     from hair import seen,BY; ws,wb=seen(yaw); v=v.copy()
     if ws>0:   # 横顔の設定画では、目の開きが正面より少し高い
         s=(v[:,0]<-14)&(v[:,1]>36)
         if k in ('iris','high'):
-            c=v[s].mean(0) if k=='iris' else np.array([-40,0,96.]); y1=v[s,1].max(); v[s,1]+=ws*(y1-v[s,1])*.35; v[s,2]+=ws*((v[s,2]-96)*-.12+2)
-        else: v[s,2]+=ws*7.5*np.exp(-((v[s,2]-94)/20)**2)*ss(14,26,-v[s,0])
-        if k in ('line','lash'): t=s&(v[:,2]>84); v[t,1]+=ws*.75*np.maximum(61-v[t,1],0)*ss(96,101,v[t,2]); z0=np.interp(v[t,1],[56,60,68,80,88],[108,110.5,115.5,119,114]); v[t,2]+=ws*(z0-v[t,2])*.6*ss(94,101,v[t,2])
+            c=v[s].mean(0) if k=='iris' else np.array([-40,0,96.]); y1=v[s,1].max(); v[s,1]+=ws*(y1-v[s,1])*.35; v[s,2]+=ws*((v[s,2]-96)*.02+3.5)
+        else: v[s,2]+=ws*np.interp(v[s,2],[68,80,95,107,118,136],[0,3,7,11.5,8,0])*ss(14,26,-v[s,0])
+        if k=='line' and uv is not None:   # 上まぶたの線は、設定画の横顔で測った曲線（前後,高さ,太さ）の上へ置く
+            t=np.nonzero((np.abs(uv[:,1]-.125)<.03)&(v[:,0]<0))[0]; q=v[t].reshape(-1,5,3); q=q if q[0,:,1].mean()<q[-1,:,1].mean() else q[::-1]; r=np.linspace(0,1,len(q))/.62; c=[PI([0,.28,.62,.86,1],w)(np.clip(r,0,1)) for w in ([57.5,67.6,78.6,86.4,89.],[103.8,111.6,115.9,113.4,109.4],[7.,6.4,6.2,5.2,3.])]; d=np.stack([np.gradient(c[0]),np.gradient(c[1])],1); d/=np.maximum(np.linalg.norm(d,axis=1,keepdims=True),1e-6); d[r>1]=d[r<=1][-1]
+            o=np.linspace(-.5,.5,5)[None]*c[2][:,None]; g=q.copy(); g[...,1]=c[0][:,None]-d[:,1:]*o; g[...,2]=c[1][:,None]+d[:,:1]*o; g[...,0]-=4; q+=ws*(g-q); m=q if v[t[:5],1].mean()<v[t[-5:],1].mean() else q[::-1]; v[t]=m.reshape(-1,3)
     wf=ss(40,8,abs((yaw+180)%360-180))
-    if k in ('iris','high'): v[:,0]+=1.3*wf
+    if k in ('iris','high'): v[:,0]+=.5*wf
     if k in ('skin','mouth') and ws>0: v[:,1]-=ws*6*np.exp(-((v[:,0]+22)/9)**2-((v[:,2]-39)/9)**2)*ss(30,50,v[:,1])   # 口の端は、横からは奥まで見える
     if k=='skin':
         wf=ss(40,8,abs((yaw+180)%360-180)); a=np.abs(v[:,0]); e=wf*ss(66,80,a)*ss(26,10,v[:,1]); v[:,2]-=6*e*ss(100,70,v[:,2]); v[:,0]+=np.sign(v[:,0])*4*e
-    if k=='skin' and wb>0: a=np.radians(180+BY); r=np.array([np.cos(a),-np.sin(a),0]); u=v@r; z=v[:,2]; v+=(wb*ss(30,55,u)*np.interp(z,[0,8,30,45,62,75],[0,9,12,11,4,0]))[:,None]*r
+    if k=='skin' and wb>0: a=np.radians(180+BY); r=np.array([np.cos(a),-np.sin(a),0]); u=v@r; z=v[:,2]; v+=(wb*ss(30,55,u)*np.interp(z,[0,8,18,30,45,62,75],[4,19,18.5,13.8,9.3,4,0]))[:,None]*r
     return v
 def scene(P,out,expr={},yaw=0):
     S=[]; o=dict(skin=0,mouth=1,white=2,iris=3,high=6,line=4,brow=7)
     for k,i in o.items():
-        d=P[k]; v=d['v']+sum(w*d['m'][a] for a,w in expr.items()) if expr else d['v']; v=view_shift(k,v,yaw); q=dict(v=v,f=d['f'],uv=d['uv'],n=d.get('n'),tex=out+'_f%s.png'%k,order=i,sh=(.93,.72,.66),th=-.32,soft=.12)
+        d=P[k]; v=d['v']+sum(w*d['m'][a] for a,w in expr.items()) if expr else d['v']; v=view_shift(k,v,yaw,d['uv']); q=dict(v=v,f=d['f'],uv=d['uv'],n=d.get('n'),tex=out+'_f%s.png'%k,order=i,sh=(.93,.72,.66),th=-.32,soft=.12)
         if k=='skin':
             import hair as H; q['proj']=H.proj(yaw,'over',(v,v,v),line=1.)
-        if k=='skin': a=np.abs(v[:,0]); q.update(ol=LINE*(1+.9*q['proj']['tight']*ss(66,72,a)*ss(34,24,v[:,1])),back=60*ss(52,40,a)*ss(8,20,v[:,2])*ss(66,58,v[:,2])*(v[:,1]>50)-.01*(a>68)*(v[:,1]<30))   # 口もとの線は奥へ下げ、頬の手前には出さない
+        if k=='skin': a=np.abs(v[:,0]); q.update(ol=LINE*(1+.9*q['proj']['tight']*ss(66,72,a)*ss(34,24,v[:,1])),back=60*ss(52,40,a)*ss(8,20,v[:,2])*ss(66,58,v[:,2])*(v[:,1]>50)-.01*((a>68)*(v[:,1]<30)|(H.near(yaw)[2]>.9)))   # 口もとの線は奥へ下げ、頬の手前には出さない
         elif k in ('mouth','white'): q.update(sh=(1,1,1))
         elif k=='iris': q.update(sh=(1,1,1),bias=.5)
         else: q.update(mode=2,bias=1.)
