@@ -51,7 +51,7 @@ var _hip_y := 1.0
 const VRMS := {"ren": "res://assets/models/ren.vrm", "angie": "res://assets/models/angie.vrm", "sona": "res://assets/models/sona.vrm", "john": "res://assets/models/john.vrm", "nine": "res://assets/models/nine.vrm"}
 # 設定画から直接作ったモデル（art_src/models/<id>56/rig.py で書き出し）。あればVRMより優先。--vroid で旧版に戻して比べられる
 const ALIAS := {"raiga": "ren", "lilica": "angie", "bram": "john", "sierra": "sona", "oldo": "john", "elder": "john", "mina": "sona"}
-const HAIR_RIM := {"bram": Vector3(0.62, 0.58, 0.62), "sierra": Vector3(1.0, 0.92, 0.8), "elder": Vector3(0.95, 0.9, 0.95), "oldo": Vector3(0.3, 0.22, 0.2), "mina": Vector3(1.0, 0.62, 0.36)}
+const HAIR_RIM := {"ren": Vector3(0.26, 0.11, 0.07), "bram": Vector3(0.62, 0.58, 0.62), "sierra": Vector3(1.0, 0.92, 0.8), "elder": Vector3(0.95, 0.9, 0.95), "oldo": Vector3(0.3, 0.22, 0.2), "mina": Vector3(1.0, 0.62, 0.36)}
 const RIGGED := {"ren": "res://assets/models/ren56", "raiga": "res://assets/models/raiga56", "lilica": "res://assets/models/lilica56", "bram": "res://assets/models/bram56", "sierra": "res://assets/models/sierra56", "oldo": "res://assets/models/oldo56", "elder": "res://assets/models/elder56", "mina": "res://assets/models/mina56", "sona": "res://assets/models/sona56", "angie": "res://assets/models/angie56",
 	"john": "res://assets/models/john56", "nine": "res://assets/models/nine56"}
 # ゲーム側の動き名 -> モーション集のクリップ（Quaternius Universal Animation Library, CC0）
@@ -313,12 +313,13 @@ func _setup_rigged(char_id: String) -> void:
 		m.shader = preload("res://shaders/char_toon.gdshader")
 		m.set_shader_parameter("atlas", load(_rpath + "_atlas.png"))
 		m.set_shader_parameter("edge_light", 0.55)
+		if real_id == "ren": m.set_shader_parameter("cloth_gain", 0.72); m.set_shader_parameter("edge_light", 0.32)   # 設定画の色をそのまま写した服なので、明るい場面で白茶けないよう抑える
 		m.set_shader_parameter("hair_deep", {"ren": 0.9, "john": 2.2}.get(char_id, 1.5))   # 黒髪は暗がりを浅くして房を見せる
 		m.set_shader_parameter("hair_gloss", {"ren": 0.5}.get(char_id, 0.4))
 		m.set_shader_parameter("hair_rim", {"angie": Vector3(1.0, 0.42, 0.38), "sona": Vector3(1.0, 0.76, 0.5), "ren": Vector3(0.17, 0.12, 0.16)}.get(char_id, Vector3(1.0, 0.62, 0.2)))
 		if HAIR_RIM.has(real_id):   # 縁の光を髪の色に寄せる
 			m.set_shader_parameter("hair_rim", HAIR_RIM[real_id])
-			m.set_shader_parameter("hair_deep", 0.9 if real_id in ["sierra", "elder"] else 1.3)
+			m.set_shader_parameter("hair_deep", 0.9 if real_id in ["ren", "sierra", "elder"] else 1.3)
 		if char_id in ["ren", "john", "raiga"]:
 			m.set_shader_parameter("nose_z", Vector2(0.545, 0.655) if char_id in ["ren", "raiga"] else Vector2(0.40, 0.60))
 		var f3 := Face3D.has_shape(_rpath) or Face3D.SHARE.has(real_id)   # 立体の顔がある人は、顔の絵の束を読み込まない(1人あたり約90MBの節約)

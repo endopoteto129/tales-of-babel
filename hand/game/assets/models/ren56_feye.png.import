@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://chp2ofafp1oqi"
-path="res://.godot/imported/ren56_fshade.png-241603f673621f8cba123020da2d5059.ctex"
+uid="uid://ci2l67fx7bk8i"
+path="res://.godot/imported/ren56_feye.png-4eb6f67de41781eb6e3bd043b10590ea.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/models/ren56_fshade.png"
-dest_files=["res://.godot/imported/ren56_fshade.png-241603f673621f8cba123020da2d5059.ctex"]
+source_file="res://assets/models/ren56_feye.png"
+dest_files=["res://.godot/imported/ren56_feye.png-4eb6f67de41781eb6e3bd043b10590ea.ctex"]
 
 [params]
 

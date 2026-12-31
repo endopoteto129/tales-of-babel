@@ -1,0 +1,59 @@
+# 目。顔の面と同じ丸みの面に、白目と瞳の絵、まつ毛の絵を重ねて貼る（どの向きでも形は同じ。すき間、段差、はみ出しが出ない）
+# 形は設定画の正面から測った（単位は頭。x=本人の左、あご先 z=0）
+import numpy as np; from PIL import Image,ImageDraw
+from scipy.interpolate import PchipInterpolator as PI, splprep, splev
+BOX=(12.,76.,68.,126.)     # 絵の範囲 x0,x1,z0,z1
+LASH=[(24.6,100.6,.6),(26.5,104.6,2.8),(31,109.0,4.6),(37,111.6,5.4),(43,111.9,5.6),(50,109.6,5.8),(56.5,105.0,6.2),(61.5,98.6,6.2),(63.0,94.2,4.8),(62.2,90.0,2.8),(60.6,86.0,.4)]   # まつ毛の中心線と太さ
+OPEN=[(26.2,101),(26.6,92),(29.5,83.5),(34,79.2),(40,77.6),(47,78.6),(54,81.8),(59.5,87.2),(62.4,93),(61,99),(56,105),(50,109.5),(43,112),(37,111.6),(31,109),(27.5,105)]   # 開いた目の形
+FOLD=[(24,113.6,.5),(29,117.4,1.1),(35,119.6,1.3),(42,120.2,1.1),(48,119.4,.4)]
+IRIS=(39.8,93.9,10.6,15.0); HI=(-2.6,8.0,2.9,3.6)
+CORE=[(24,92),(26,103),(33,111),(43,114),(53,110),(62,100),(65,92),(60,85),(50,78),(40,75.5),(30,79)]
+LOW=False   # ゲーム用に面を減らす
+def ss(a,b,x): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
+def curve(q,n=160,close=False):
+    q=np.array(q,float); q=np.vstack([q,q[:1]]) if close else q; t,_=splprep(q[:,:2].T,s=0,per=close); return np.array(splev(np.linspace(0,1,n),t)).T
+def brush(q,n=240):
+    q=np.array(q,float); t,u=splprep(q[:,:2].T,s=0); r=np.linspace(0,1,n); return np.array(splev(r,t)).T,np.maximum(PI(u,q[:,2])(r),.1)
+def paint(out,n=1024):
+    """左右それぞれの絵。光は左右とも画面の同じ側に入る"""
+    k=n/(BOX[1]-BOX[0]); h=int((BOX[3]-BOX[2])*k); ssn=3; px=lambda q:[((x-BOX[0])*k*ssn,(BOX[3]-z)*k*ssn) for x,z in q]
+    def poly(q): m=Image.new('L',(n*ssn,h*ssn)); ImageDraw.Draw(m).polygon(px(q),fill=255); return np.asarray(m.resize((n,h),Image.LANCZOS),float)/255
+    def stroke(Q): m=Image.new('L',(n*ssn,h*ssn)); d=ImageDraw.Draw(m); c,w=brush(Q); [d.ellipse([x-r,y-r,x+r,y+r],fill=255) for (x,y),r in zip(px(c),w*k*ssn/2)]; return np.asarray(m.resize((n,h),Image.LANCZOS),float)/255
+    X,Z=np.meshgrid(BOX[0]+(np.arange(n)+.5)/k,BOX[3]-(np.arange(h)+.5)/k); rgb=lambda s:np.array([int(s[i:i+2],16) for i in (1,3,5)],float); op=poly(curve(OPEN,300,True)); la=stroke(LASH); fo=stroke(FOLD); c,w=brush(LASH); up=np.interp(X,c[:180,0],c[:180,1])
+    for side,sg in (('L',1),('R',-1)):
+        a=np.empty((h,n,3)); a[:]=rgb('#fffaf5'); mix=lambda a,q,t:a+(rgb(q)-a)*np.clip(t,0,1)[...,None]; a=mix(a,'#b9a3b4',.75*ss(9.5,3.5,up-Z))
+        x=(X-IRIS[0])/IRIS[2]; y=(Z-IRIS[1])/IRIS[3]; r=np.hypot(x,y); i=np.empty_like(a); i[:]=rgb('#7a4128'); i=mix(i,'#c67a42',ss(.0,-.75,y)); i=mix(i,'#e0a05c',.75*np.exp(-(x/.5)**2-((y+.62)/.2)**2)); i=mix(i,'#33191a',ss(-.02,.42,y)); i=mix(i,'#1c0f10',ss(.44,.38,np.hypot(x,(y-.02)/.95))); i=mix(i,'#2a1412',ss(.76,.90,r))
+        a=a+(i-a)*np.clip((1-r)*IRIS[2]*k/2+.5,0,1)[...,None]; a=mix(a,'#ffffff',np.clip((1-np.hypot((X-IRIS[0]-sg*HI[0])/HI[2],(Z-IRIS[1]-HI[1])/HI[3]))*HI[2]*k/2+.5,0,1)); Image.fromarray(np.dstack([a,op*255]).clip(0,255).astype('uint8')).save(out+'_feye%s.png'%side)
+    # ゲーム用：白目（開いた形は透明度）と、瞳だけの絵。瞳は位置で貼るので、まぶたを閉じても、視線を動かしてもつぶれない
+    a=np.empty((h,n,3)); a[:]=rgb('#fffaf5'); a=mix(a,'#b9a3b4',.75*ss(9.5,3.5,up-Z)); Image.fromarray(np.dstack([a,op*255]).clip(0,255).astype('uint8')).resize((512,h//2),Image.LANCZOS).save(out+'_feye.png')
+    x,y=np.meshgrid((np.arange(384)+.5)/160-1.2,1.2-(np.arange(384)+.5)/160); r=np.hypot(x,y); i=np.empty((384,384,3)); i[:]=rgb('#7a4128'); i=mix(i,'#c67a42',ss(.0,-.75,y)); i=mix(i,'#e0a05c',.75*np.exp(-(x/.5)**2-((y+.62)/.2)**2)); i=mix(i,'#33191a',ss(-.02,.42,y)); i=mix(i,'#1c0f10',ss(.44,.38,np.hypot(x,(y-.02)/.95))); i=mix(i,'#2a1412',ss(.76,.90,r))
+    i=mix(i,'#ffffff',np.clip((1-np.hypot((x*IRIS[2]-HI[0])/HI[2],(y*IRIS[3]-HI[1])/HI[3]))*22+.5,0,1)); Image.fromarray(np.dstack([i,np.clip((1-r)*80+.5,0,1)*255]).clip(0,255).astype('uint8')).save(out+'_firis.png')
+    g=np.empty((h,n,3)); g[:]=rgb('#b0694c'); g=g+(rgb('#1a0f10')-g)*np.clip(la*4,0,1)[...,None]; Image.fromarray(np.dstack([g,np.maximum(la,fo*.8)*255]).clip(0,255).astype('uint8')).save(out+'_flash.png')
+def surface(v):
+    """目のまわりの、くぼみのない丸み y(|x|,z)"""
+    x=np.abs(v[:,0]); r=np.hypot((x-43)/26,(v[:,2]-95)/26); k=(r>.92)&(r<1.35)&(v[:,1]>25); F=lambda x,z:np.stack([np.ones_like(x),x,z,x*x,x*z,z*z],-1); q=np.linalg.lstsq(F(x[k],v[k,2]),v[k,1],rcond=None)[0]; c=43*np.ones(1)
+    G=PI([0,14,25,40,55,62,70,80,95],[84,83.4,82,77.5,66,58.5,48,33,10]); return lambda x,z:G(np.clip(np.abs(x),0,95))+F(np.full(np.shape(z),43.),np.asarray(z,float))@q-F(c,np.array([95.]))@q   # 左右の丸みは、設定画の横顔で見える目の前後に合わせる
+def inside(q,p):
+    a,b=q,np.roll(q,-1,0); x,z=p[:,:1],p[:,1:]; c=(a[None,:,1]>z)!=(b[None,:,1]>z); return ((c&(x<(b[None,:,0]-a[None,:,0])*(z-a[None,:,1])/np.where(a[:,1]==b[:,1],1e-9,b[:,1]-a[:,1])[None]+a[None,:,0])).sum(1)%2)==1
+def build(P,nrm):
+    """まぶたの穴をふさいで一枚の丸い面にし、目とまつ毛の面を重ねる"""
+    s=P['skin']; v=s['v'].copy(); x=np.abs(v[:,0]); S=surface(v); core=curve(CORE,120,True); c=core.mean(0); r=np.hypot((x-43)/26,(v[:,2]-95)/25); w=ss(1.3,.9,r)*(v[:,1]>25); v[:,1]+=(S(x,v[:,2])-v[:,1])*w; s['m']={k:m*(1-w[:,None]) if k in ('blink','joy','eangry','esad','wide') else m for k,m in s['m'].items()}
+    hit=(inside(core,np.stack([x,v[:,2]],1)))&(v[:,1]>25); f=s['f'][~hit[s['f']].any(1)]; big=c+(core-c)*1.28; gx,gz=np.meshgrid(np.linspace(8,78,57),np.linspace(62,126,53)); g=np.stack([gx.ravel(),gz.ravel()],1); n0=57; q=np.array([(i*n0+j,i*n0+j+1,(i+1)*n0+j+1) for i in range(52) for j in range(56)]+[(i*n0+j,(i+1)*n0+j+1,(i+1)*n0+j) for i in range(52) for j in range(56)]); ok=inside(big,g); q=q[ok[q].all(1)]; use=np.unique(q); mp=np.full(len(g),-1); mp[use]=np.arange(len(use)); q=mp[q]; g=g[use]
+    V=[v];F=[f];U=[s['uv']]; u=s['uv'][np.argmin(np.hypot(s['v'][:,0]-44,s['v'][:,2]-70)+(s['v'][:,1]<40)*99)]; o=len(v)
+    for sg in (1,-1):
+        p=np.stack([sg*g[:,0],S(g[:,0],g[:,1])-.5,g[:,1]],1); t=q; cr=np.cross(p[t[:,1]]-p[t[:,0]],p[t[:,2]]-p[t[:,0]])[:,1].sum(); V.append(p); F.append((t if cr>0 else t[:,::-1])+o); U.append(np.repeat(u[None],len(p),0)); o+=len(p)
+    N=len(np.vstack(V))-len(v); s.update(v=np.vstack(V),f=np.vstack(F),uv=np.vstack(U),m={k:np.vstack([m,np.zeros((N,3))]) for k,m in s['m'].items()})
+    lc,_=brush(LASH); up=lambda a:np.interp(a,lc[:150,0],lc[:150,1]); low=lambda a:82.5+.010*(a-42)**2; arch=lambda a:96-.022*(a-43)**2
+    n,m=(21,19) if LOW else (33,29); gx,gz=np.meshgrid(np.linspace(BOX[0],BOX[1],n),np.linspace(BOX[2],BOX[3],m)); gx,gz=gx.ravel(),gz.ravel(); T=np.array([t for i in range(m-1) for j in range(n-1) for a in (i*n+j,) for t in ((a,a+1,a+n+1),(a,a+n+1,a+n))]); uv=np.stack([(gx-BOX[0])/(BOX[1]-BOX[0]),(BOX[3]-gz)/(BOX[3]-BOX[2])],1); z={k:np.zeros((len(gx),3)) for k in s['m']}
+    def patch(sg,lift,mv):
+        p=np.stack([sg*gx,S(gx,gz)+lift,gz],1); e={k:a.copy() for k,a in z.items()}
+        for k,f in mv.items(): nz=f(gx,gz); e[k]=np.stack([gx*0,S(gx,nz)-S(gx,gz),nz-gz],1)
+        cr=np.cross(p[T[:,1]]-p[T[:,0]],p[T[:,2]]-p[T[:,0]])[:,1].sum(); return dict(v=p,f=T if cr>0 else T[:,::-1],uv=uv,m=e)
+    cl=lambda a:np.clip(a,24,63); LO=lambda a:np.interp(a,[24.6,26.6,29.5,34,40,47,54,59.5,63],[98,92,83.5,79.2,77.6,78.6,81.8,87.2,94])   # 下まぶた
+    lid=lambda U,L=LO:(lambda a,b:L(a)+(b-LO(a))*np.maximum(U(a)-L(a),.02)/np.maximum(up(a)-LO(a),4.))   # 上まぶた U と下まぶた L の間へ絵を縮める
+    UP=dict(blink=low,joy=arch,wide=lambda a:up(a)+2.6,eangry=lambda a:up(a)-13*ss(56,26,a)-2.,esad=lambda a:up(a)-11*ss(32,62,a)-1.5); DN=dict(wide=lambda a:LO(a)-1.,eangry=lambda a:LO(a)+2.5,esad=lambda a:LO(a)+1.)
+    shut=lambda t:lambda a,b:t(a)+(b-t(a))*.03
+    E={k:shut(f) if k in ('blink','joy') else lid(f,DN[k]) for k,f in UP.items()}; M={k:(lambda a,b,f=f:b+f(cl(a))-up(cl(a))) for k,f in UP.items()}
+    P['eyeL']=patch(1,.45,E); P['eyeR']=patch(-1,.45,E); A,B=patch(1,.9,M),patch(-1,.9,M); k=len(A['v']); P['lash']=dict(v=np.vstack([A['v'],B['v']]),f=np.vstack([A['f'],B['f']+k]),uv=np.vstack([uv,uv]),m={a:np.vstack([A['m'][a],B['m'][a]]) for a in s['m']})
+    for k in ('line','white','iris','high'): P.pop(k,None)
+    print('目の面の前後',[(a,round(float(S(np.array([a*1.]),np.array([95.]))[0]),1)) for a in (15,25,40,55,65)]); return P
