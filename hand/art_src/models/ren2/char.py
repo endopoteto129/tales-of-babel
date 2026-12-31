@@ -22,12 +22,20 @@ def head():
     global _F
     if _F is None:
         _F=F.shape()
-        for k in ('skin','mouth'):   # 口角を下げる動き。もとの形が笑っているので、への字まで動かす
-            v=_F[k]['v']; a=np.abs(v[:,0]); q=F.ss; d=np.zeros_like(v); d[:,2]=-(7.0*(np.minimum(a,25)/21)**2-2.6)*q(44,25,a)*np.exp(-((v[:,2]-37)/9)**2)*q(20,50,v[:,1]); _F[k]['m']['msad']=d
-        s=_F['skin']; t=s['v'][s['f']]; hid=(t[...,2]>205).all(1)|((t[...,1]<-28)&(t[...,2]>40)).all(1); s['f']=s['f'][~hid]; print('顔の面',{k:len(d['f']) for k,d in _F.items() if k!='hole' and 'f' in d})
+        s=_F['skin']; t=s['v'][s['f']]; hid=(t[...,2]>205).all(1)|((t[...,1]<-28)&(t[...,2]>40)).all(1); s['f']=s['f'][~hid]; print('顔の面',{k:len(d['f']) for k,d in _F.items() if isinstance(d,dict) and 'f' in d})
     return _F
+FACE=('skin','mouth','eyeL','eyeR','lash','brow','fx')
 def base(out,Hinv,to):
-    P=head(); F.paint(P,F.CFG,out); import basehead as B; B.write(out+'_face.glb',{k:P[k] for k in ('skin','mouth','eyeL','eyeR','lash','brow')},['skin','mouth','eyeL','eyeR','lash','brow'],Hinv,lambda q:to(TO(q)))
+    P=head(); F.paint(P,F.CFG,out); import basehead as B; Q={k:dict(P[k]) for k in FACE}
+    # 会話中は口だけ動くので、口(shout,roar,cry,smile)と、目と眉(x…)を別の名前に分ける
+    A=sorted({k for d in Q.values() for k in d['m']}); zero=lambda d:np.zeros_like(d['v'])
+    for n,d in Q.items():
+        m={k:d['m'].get(k,zero(d)) for k in A}
+        for a,x in (('shout','xangry'),('cry','xcry'),('smile','xsmile')): m[x]=zero(d) if n in ('skin','mouth') else m[a]
+        for a in ('shout','shoutl','roar','cry','smile'): m[a]=m[a] if n in ('skin','mouth') else zero(d)
+        d['m']=m
+    B.MORPH=dict.fromkeys(sorted({k for d in Q.values() for k in d['m']}))
+    B.write(out+'_face.glb',Q,list(FACE),Hinv,lambda q:to(TO(q)))
     # 骨の座標 -> 頭の単位（瞳と輪郭線のシェーダーが使う）
     g=lambda q:(to(TO(np.array([q],float)))@Hinv[:3,:3].T+Hinv[:3,3])[0]; c=g((0,0,0)); A=np.stack([g(np.eye(3)[k])-c for k in range(3)],1); R=np.linalg.inv(A); np.save(out+'_fmap.npy',np.vstack([R,(-R@c)[None]]))
 def parts():

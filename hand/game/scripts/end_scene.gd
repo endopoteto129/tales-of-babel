@@ -23,7 +23,7 @@ var _fill: OmniLight3D
 var _wrist: MeshInstance3D
 
 func begin(b: Node) -> void:
-	battle = b; cam = b.cam
+	battle = b; cam = b.cam; process_priority = 20   # battle.gd(10) がカメラを置いた後に、この場面のカメラで上書きする
 	b.ev_cam = [Vector3(0, 2, 9), Vector3.ZERO]
 	r_at = Vector3(0.0, 18.0, -40.0); r_n = Vector3(0, -0.28, 0.96).normalized(); root_at = r_at + Vector3(-5.0, -1.0, -14.0)
 	_stage()

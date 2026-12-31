@@ -8,7 +8,7 @@ REF=dict(front=('04_lilica.png',(258,130,150),dict(eR=(239.5,140),eL=(281,131),n
  smug=('04_lilica_v2.png',(1430,160,200),dict(eR=(1425,140),eL=(1476,144.5),n=(1478,153),m=(1463,171),c=(1476,206)),(-34,-16,0)),
  chant=('04_lilica.png',(1435,645,150),dict(eR=(1405,636),eL=(1463,636),n=(1436,652),m=(1435,671),c=(1435,694)),(0,3,0)))
 BOX=dict(smug2=('04_lilica_v2.png',(1445,150,150)),smug1=('04_lilica.png',(1452,125,150)),shock=('04_lilica_v2.png',(1450,418,150)),front=('04_lilica.png',(258,130,130)),chant=('04_lilica.png',(1435,645,130)),side=('04_lilica.png',(655,120,130)))
-EXP=dict(smug2=dict(blink=.36,bangry=.0,smile=.25),smug1=dict(blink=.36,bangry=.0,smile=.25),shock=dict(wide=1.,a=.6,o=.4,bangry=.1),chant=dict(blink=1.,o=.9,bangry=.6))   # その絵の表情に近い動き
+EXP=dict(smug2=dict(smug=1.),smug1=dict(smug=1.),shock=dict(shock=1.,f_blush=1.,f_tear=1.),chant=dict(blink=1.,chant=1.))   # その絵の表情
 def P3(I=(43.,94.4),tip=70.5,m=38): return dict(eL=(I[0],79,I[1]),eR=(-I[0],79,I[1]),n=(0,115,tip),m=(0,101,m),c=(0,86,0))
 def basis(y,p):
     a,b=np.radians(y),np.radians(p); fw=np.array([np.sin(a)*np.cos(b),np.cos(a)*np.cos(b),np.sin(b)]); rt=np.array([np.cos(a),-np.sin(a),0]); return rt,np.cross(rt,fw)*np.sign(np.cross(rt,fw)[2])

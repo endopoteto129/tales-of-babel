@@ -11,8 +11,19 @@ const M := {   # 口の番号 -> 口の形
 }
 const REST := {   # 人物ごとの、ふだんの顔つき（表情 0 と 5 に足す）と眉の濃さ・髪越しの見え方
 	"ren": {"face": {}, "mouth": {}, "brow": 0.95, "lift": 0.012, "gain": 0.69,
-		"E": {2: {"eangry": 1.0, "bangry": 1.0}, 3: {"esad": 0.9, "bsad": 1.0, "bup": 0.25}, 6: {"wide": 1.0, "bup": 1.0}},
-		"M": {2: {"a": 0.75, "msad": 0.6, "smile": -0.5}, 3: {"a": 0.22, "msad": 1.0, "smile": -0.6}, 20: {"msad": 0.95, "smile": -0.8}}},   # 設定画の顔つきが、もとの形に入っている
+		"E": {2: {"xangry": 1.0}, 3: {"esad": 0.75, "xcry": 0.12, "bsad": 0.85, "bup": 0.2}, 4: {"xsmile": 1.0}, 6: {"wide": 1.0, "bup": 1.0}, 7: {"blink": 0.12, "xsmile": 0.6},
+			8: {"xangry": 1.0}, 9: {"xcry": 1.0, "f_blush": 1.0, "f_tear": 1.0}, 10: {"xangry": 1.0}, 11: {"xangry": 1.0}},
+		"T": {   # 口：表情 -> 黙っている時(shut)、話す時の大小(a,b)、声を張る時の大小(A,B)。形は設定画からなぞったもの
+			0: {"shut": {}, "a": {"a": 0.8}, "b": {"e": 0.8}, "A": {"a": 1.0}, "B": {"e": 1.0}},
+			2: {"shut": {"msad": 0.6}, "a": {"mangry": 0.85}, "b": {"mangry": 0.5}, "A": {"roar": 0.7}, "B": {"mangry": 1.0}},
+			3: {"shut": {"msad": 0.85}, "a": {"mangry": 0.7}, "b": {"msad": 0.5, "e": 0.4}, "A": {"cry": 0.9}, "B": {"mangry": 0.8}},
+			4: {"shut": {"smile": 1.0}, "a": {"grin": 0.9}, "b": {"smile": 0.5, "e": 0.5}, "A": {"grin": 1.0}, "B": {"grin": 0.6}},
+			6: {"shut": {"o": 0.7}, "a": {"a": 0.8}, "b": {"o": 0.8}, "A": {"a": 1.0}, "B": {"o": 1.0}},
+			7: {"shut": {"smile": 0.8}, "a": {"grin": 0.7}, "b": {"smile": 0.5, "e": 0.4}, "A": {"grin": 1.0}, "B": {"grin": 0.5}},
+			8: {"shut": {"roar": 1.0}, "a": {"roar": 0.8}, "b": {"mangry": 1.0}, "A": {"roar": 1.0}, "B": {"roar": 0.8}},
+			9: {"shut": {"cry": 1.0}, "a": {"cry": 1.0}, "b": {"cry": 0.6}, "A": {"cry": 1.0}, "B": {"cry": 0.75}},
+			10: {"shut": {"shout": 1.0}, "a": {"shout": 1.0}, "b": {"shout": 0.85}, "A": {"shout": 1.0}, "B": {"shout": 0.9}},
+			11: {"shut": {"shoutl": 1.0}, "a": {"shoutl": 1.0}, "b": {"shoutl": 0.85}, "A": {"shoutl": 1.0}, "B": {"shoutl": 0.9}}}},
 	"raiga": {"face": {"eangry": 0.25, "bangry": 0.45}, "mouth": {"msad": 0.10}, "brow": 0.95, "lift": 0.012},
 	"john": {"face": {"eangry": 0.15, "bangry": 0.3}, "mouth": {"smile": 0.7}, "brow": 0.95, "lift": 0.006},
 	"angie": {"face": {"eangry": 0.2, "bangry": 0.25}, "mouth": {}, "brow": 0.85, "lift": 0.03},
@@ -27,11 +38,12 @@ const REST := {   # 人物ごとの、ふだんの顔つき（表情 0 と 5 に
 const ALIAS := {"raiga": "ren", "lilica": "angie", "bram": "bram", "sierra": "sierra"}
 # 村人は顔の形を仲間と共用し、絵だけ替える（配信の容量を抑える）。[形の持ち主, 頭の大きさ]
 const SHARE := {"oldo": ["bram", 1.0], "elder": ["bram", 1.0], "mina": ["sierra", 1.42]}
-const PARTS := {"skin": 0, "mouth": 1, "white": 2, "iris": 3, "line": 4, "lash": 4, "high": 5, "brow": 6, "eyeL": 7, "eyeR": 7}
+const PARTS := {"skin": 0, "mouth": 1, "white": 2, "iris": 3, "line": 4, "lash": 4, "high": 5, "brow": 6, "eyeL": 7, "eyeR": 7, "fx": 8}
 var mi: MeshInstance3D
 var rest := {}
 var _w := {}
 var _blend := {}
+var _fx: ShaderMaterial
 
 static func has_shape(path: String) -> bool:
 	return FileAccess.file_exists(path + "_face.bin")
@@ -126,9 +138,10 @@ func setup(path: String, overlay: Material) -> Face3D:
 		if p != 7: m.set_shader_parameter("tex", load(path + "_f" + k + ".png"))
 		if p == 7:
 			m.shader = preload("res://shaders/char_eye.gdshader"); m.set_shader_parameter("tex", load(path + "_feye.png")); m.set_shader_parameter("iris", load(path + "_firis.png")); m.set_shader_parameter("to_head", Projection(th))
+		if p == 8: m.shader = preload("res://shaders/char_face_fx.gdshader"); _fx = m
 		if k == "skin" and th != null:
 			var o := ShaderMaterial.new(); o.shader = preload("res://shaders/char_face_ink.gdshader"); o.set_shader_parameter("to_head", Projection(th)); m.next_pass = o
-		m.render_priority = {"eyeL": 1, "eyeR": 1, "line": 2, "lash": 3, "high": 1, "brow": 4}.get(k, 0)
+		m.render_priority = {"eyeL": 1, "eyeR": 1, "line": 2, "lash": 3, "high": 1, "brow": 4, "fx": 5}.get(k, 0)
 		if rest.has("gain") and p < 4: m.set_shader_parameter("gain", rest.gain)
 		if k == "high":
 			m.set_shader_parameter("glow", 0.5)
@@ -149,16 +162,27 @@ func tick(delta: float, f: int, mouth: int, gaze: Vector2) -> void:
 		eyes = rest.joy
 		if m == 4 or m <= 1: lips = rest.grin
 	if f == 2 and m <= 1: lips = {"mangry": 0.55, "msad": 0.45}   # 怒って黙っている時は口を結ぶ
+	var f0 := f
+	if f in [8, 10, 11]: f = 2   # 専用の形を持たない顔は、怒りと悲しみで代える
+	elif f == 9: f = 3
+	if f0 >= 8 and not rest.has("T"): eyes = E[f]; lips = M[2 if f == 2 else 3]
+	f = f0
 	if rest.has("E") and rest.E.has(f): eyes = rest.E[f]   # 笑みがもとの形に入っている顔は、怒りと悲しみを別に決める
-	if rest.has("M") and m in [5, 6]:   # 話している口。笑っていない時は、もとの笑みを引く
-		lips = lips.duplicate(); lips["smile"] = {4: 0.4, 7: 0.2, 2: -0.6, 3: -0.7}.get(f, -0.3); lips["msad"] = {2: 0.6, 3: 0.75}.get(f, 0.0)
-	elif rest.has("M"): lips = rest.M.get(20 if f == 2 and m <= 1 else (m if m > 1 else -1), lips)
+	if rest.has("T"): lips = rest.T.get(f, rest.T[0])[_say(f, mouth)]
 	for d: Dictionary in [eyes, lips]:
 		for k in d:
 			want[k] = d[k]
+	if _fx:
+		for k: String in ["blush", "tear"]:
+			_w[k] = lerpf(_w.get(k, 0.0), want.get("f_" + k, 0.0), 1.0 if delta <= 0.0 else 1.0 - exp(-6.0 * delta)); _fx.set_shader_parameter(k, _w[k])
 	for k: String in _blend:
 		var t: float = want.get(k, 0.0)
-		var fast := 26.0 if k in ["blink", "a", "i", "u", "e", "o"] else 12.0
+		var fast := 26.0 if k in ["blink", "a", "i", "u", "e", "o", "roar", "shout", "shoutl", "cry", "grin", "mangry"] else 12.0
 		_w[k] = t if delta <= 0.0 else lerpf(_w.get(k, 0.0), t, 1.0 - exp(-fast * delta))
 		mi.set_blend_shape_value(_blend[k], _w[k])
 	mi.set_instance_shader_parameter("gaze", gaze)
+
+# humanoid.gd の口の番号 -> T の欄。2=大きく 3=中くらい(声を張る)、5=ふつうに開く 6=小さく開く、それ以外は閉じた口
+func _say(f: int, mouth: int) -> String:
+	if mouth == 3 and f == 3: return "shut"
+	return {2: "A", 3: "B", 5: "a", 6: "b"}.get(mouth, "shut")

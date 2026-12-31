@@ -30,7 +30,7 @@ static func pt(i: int, r := R) -> Vector3:   # 0=レン。輪の中での位置�
 	return Vector3(sin(a) * r, 0, cos(a) * r)
 
 func setup(b: Node) -> OvlScene:
-	battle = b; ren = b.ren; return self
+	battle = b; ren = b.ren; process_priority = 5; return self   # レン(0)の後、カメラ(10)の前
 
 func run() -> void:
 	_fast = seen > 0; seen += 1
@@ -91,6 +91,7 @@ func _hold(i: int, j: int) -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	if not _power and not _end and ren._aura: ren._aura.set_shader_parameter("power", 0.0)
+	if not _end: ren.body.global_position = to_global(pt(0)); ren.body.look_at(global_position)   # 攻撃の踏み込み中に始めても、輪の中の位置からずれない
 	if not _end and ren.body.clip != Body.CLIPS.idle: ren.body.play("idle", 1.0, 0.0)
 	for k in _grip:
 		var g: Dictionary = _grip[k]; var b: Body = k[0]
