@@ -1,11 +1,18 @@
-# 確認用の画像と一周動画。設定画と並べる
-import view as V,face,hair,sys,subprocess,os; from PIL import Image
-o='/tmp/r2/s%d'%os.getpid(); H=o+'_hair.png'; hair.texture(H); P=face.shape(); face.paint(P,face.CFG,o); S=V.Scene(face.scene(P,o)+[hair.neck()]+hair.scene(H))
+# 確認用。shots.py=設定画・模型・重ねた差の3段、shots.py angles=斜め、shots.py video 0〜3=一周動画のコマ（4つ同時に動かす）
+import view as V,face,hair,match as M,sys,os,numpy as np; from PIL import Image,ImageDraw,ImageFont
+o='/tmp/r2/s%d'%os.getpid(); H=o+'_hair.png'; hair.texture(H); P=face.shape(); face.paint(P,face.CFG,o); M.BYAW[0]=180+hair.BY
+def S(y,p=0): hair.PITCH[0]=p; return face.scene(P,o,{},y)+[hair.neck(o+'_neck.png',y)]+hair.scene(H,y)
+def F(n): import glob; return ImageFont.truetype([p for p in glob.glob('/usr/share/fonts/**/*.*t*',recursive=True) if 'CJK' in p or 'othic' in p][0],n)
 if 'video' in sys.argv:
     os.makedirs('/tmp/r2/f',exist_ok=True)
-    for i in range(int(sys.argv[-1]),240,3): S.shot(i*1.5,0,(0,0,140),350,(1080,1080)).save('/tmp/r2/f/%03d.png'%i)
+    for i in range(int(sys.argv[-1]),200,4): y=i*1.8;  V.Scene(S(y)).shot(y,0,(0,0,140),360,(1080,1080),light=V.follow(y)).save('/tmp/r2/f/%03d.png'%i)
+elif 'angles' in sys.argv:
+    W=Image.new('RGB',(3200,1600)); [W.paste(V.Scene(S(y,p)).shot(y,p,(0,0,140),360,(800,800),light=V.follow(y)),(i%4*800,i//4*800)) for i,(y,p) in enumerate(((-30,0),(-60,0),(35,0),(65,0),(-30,25),(30,-20),(110,0),(180,0)))]; W.save('/tmp/r2/angles.jpg',quality=92)
 else:
-    R=(800,800); W=Image.new('RGB',(2400,1600)); B=(('front',(0,140,330)),('side',(-60,140,330)),('back',(0,140,330)))
-    for i,(v,b) in enumerate(B):
-        a=V.sheet(v,b,R); a=a.rotate(-4.6,Image.BICUBIC,center=(400,400+140*800/330),fillcolor=(255,240,222)) if i==0 else a; W.paste(a,(i*800,0)); W.paste(S.shot(**V.cam(v,b),res=R),(i*800,800))
-    W.save('/tmp/r2/pair.jpg',quality=92); W=Image.new('RGB',(2400,1600)); [W.paste(S.shot(y,p,(0,0,140),330,R),((i%3)*800,(i//3)*800)) for i,(y,p) in enumerate(((35,0),(-35,0),(75,0),(145,0),(20,30),(25,-20)))]; W.save('/tmp/r2/six.jpg',quality=92)
+    W=Image.new('RGB',(3240,3012),(255,240,222)); d=ImageDraw.Draw(W); z=140-(np.arange(1080)-540)/3
+    for i,(v,n) in enumerate((('front','正面'),('side','横'),('back','後ろ（設定画を左右反転）'))):
+        y=M.cam(v)['yaw']; G=S(y); q,A,B,ov=M.over(G,v); ov[(z<8)[:,None]&(A>0)&(B==0)]=255; print(v,q); k=(0,40,1080,984)   # あご先まで。首から下はマフラーで隠れる
+        for j,im in enumerate((M.art(v),V.Scene(G).shot(**M.cam(v),light=V.follow(y)),Image.fromarray(ov))): W.paste(im.crop(k),(i*1080,80+j*974))
+        d.text((i*1080+540,40),n,fill=(50,30,30),font=F(48),anchor='mm')
+    for j,n in enumerate(('設定画','3Dモデル','重ねた差　赤：設定画だけ　青：モデルだけ　橙・緑：線や塗りの違い')): d.text((24,100+j*974),n,fill=(50,30,30),font=F(40),stroke_width=4,stroke_fill=(255,255,255))
+    W.save('/tmp/r2/match.jpg',quality=92)

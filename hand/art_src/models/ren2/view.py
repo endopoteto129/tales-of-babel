@@ -3,13 +3,18 @@
 import numpy as np, moderngl
 from PIL import Image
 VS='''#version 330
-uniform mat3 R; uniform vec3 C; uniform vec2 S; uniform float ol; in vec3 p; in vec3 n; in vec2 uv; in vec4 col; in float w; out vec3 N; out vec2 T; out vec4 K; 
-void main(){ vec3 q=R*(p-C); vec3 m=R*n; q+=normalize(m+1e-6)*ol*w; N=m; T=uv; K=col; gl_Position=vec4(q.x*S.x,q.z*S.y,q.y*.0016+(ol>0.?.004+col.a*.0016:0.),1.); }'''
+uniform mat3 R; uniform vec3 C; uniform vec2 S; uniform float ol; uniform vec4 pk; uniform vec3 aw; in vec3 p; in vec3 n; in vec2 uv; in vec4 col; in float w; in vec3 a0; in vec3 a1; in vec3 a2; out vec3 A0; out vec3 A1; out vec3 A2; uniform float tight; out vec3 N; out vec2 T; out vec4 K; 
+void main(){ vec3 q=R*(p-C); vec3 m=R*n; vec3 ex=normalize(m+1e-6)*ol*w*(1.+pk.y*tight); q+=ex; N=m; vec3 e=vec3(ex.xz*pk.x,0.); A0=a0+e; A1=a1+e; A2=a2+e; T=uv; K=col; gl_Position=vec4(q.x*S.x,q.z*S.y,q.y*.0016+(ol>0.?.004+col.a*.0016:0.),1.); }'''
 FS='''#version 330
-uniform sampler2D tex; uniform int mode; uniform vec3 L; uniform vec3 ink; uniform vec3 sh; uniform float th; uniform float soft; uniform float bias; in vec3 N; in vec2 T; in vec4 K; out vec4 o;
-void main(){ if(mode==1){ if(gl_FrontFacing) discard; o=vec4(ink,1); return; }
- vec4 c=texture(tex,vec2(T.x,1.-T.y))*vec4(K.rgb,1); if(mode==2){ if(c.a<.02) discard; o=c; gl_FragDepth=gl_FragCoord.z-bias; return; } if(!gl_FrontFacing&&mode!=3) {o=vec4(c.rgb*sh*.8,1); gl_FragDepth=gl_FragCoord.z; return;}
- if(c.a<.4) discard; vec3 n=normalize(N); if(!gl_FrontFacing) n=-n; float l=smoothstep(th-soft,th+soft,dot(n,L)-K.a); o=vec4(c.rgb*mix(sh,vec3(1),l),1); gl_FragDepth=gl_FragCoord.z-bias; }'''
+uniform sampler2D tex; uniform int mode; uniform vec3 L; uniform vec3 ink; uniform vec3 sh; uniform float th; uniform float soft; uniform float bias; uniform vec3 aw; uniform sampler2D t0; uniform sampler2D t1; uniform sampler2D t2; in vec3 A0; in vec3 A1; in vec3 A2; uniform float tight; in vec3 N; in vec2 T; in vec4 K; out vec4 o;
+uniform vec4 pk; 
+void main(){ if(!gl_FrontFacing&&mode==0&&pk.z>9.) discard;
+ vec4 q0=texture(t0,A0.xy),q1=texture(t1,A1.xy),q2=texture(t2,A2.xy); vec4 q=aw.x>=max(aw.y,aw.z)?q0:aw.y>=aw.z?q1:q2; float w=max(aw.x,max(aw.y,aw.z)); float fc=aw.x>=max(aw.y,aw.z)?A0.z:aw.y>=aw.z?A1.z:A2.z; fc=max(smoothstep(.25,.55,fc),tight);
+ if(pk.z>.5&&tight>.5&&q.a<.5) discard;   // 設定画で髪のない所は切り抜く
+ if(mode==1){ if(gl_FrontFacing||(K.a<-.001&&tight>.5&&q.a<.5)) discard; o=vec4(tight>.5&&(pk.z>.5||pk.w>.5&&q.a>.5)?q.rgb:ink,1); gl_FragDepth=gl_FragCoord.z; return; }
+ vec4 c=texture(tex,vec2(T.x,1.-T.y))*vec4(K.rgb,1); if(mode==2){ if(c.a<.02) discard; o=c; gl_FragDepth=gl_FragCoord.z-bias; return; }
+ float l=1.; vec3 n=normalize(N); if(!gl_FrontFacing) n=-n; l=smoothstep(th-soft,th+soft,dot(n,L)-K.a); vec3 s=mix(sh,vec3(1),l); if(!gl_FrontFacing&&mode!=3) s=sh*.8;
+ if(c.a<.4) discard; o=vec4(mix(c.rgb*s,q.rgb,(pk.z>.5?(tight>.5?step(.5,q.a):smoothstep(.7,.9,q.a)):q.a)*fc*smoothstep(.2,.8,w)),1); gl_FragDepth=gl_FragCoord.z-bias; }'''
 _c=None
 def ctx():
     global _c
@@ -30,7 +35,7 @@ class Scene:
             v=np.asarray(p['v'],float); f=np.asarray(p['f'],int); n=p.get('n'); n=normals(v,f) if n is None else n; g=normals(v,f); uv=p.get('uv'); uv=np.zeros((len(v),2)) if uv is None else uv; k=np.ones((len(v),4)); k[:,3]=0
             if p.get('col') is not None: k[:,:3]=p['col']
             if p.get('ao') is not None: k[:,3]=p['ao']
-            w=np.broadcast_to(np.asarray(p.get('ol',0.),float),(len(v),)); mk=lambda nn:c.vertex_array(c.P,[(c.buffer(np.hstack([v,nn,uv,k,w[:,None]]).astype('f4').tobytes()),'3f 3f 2f 4f 1f','p','n','uv','col','w')],c.buffer(f.astype('i4').tobytes()),skip_errors=True)
+            pj=p.get('proj'); au=np.hstack(pj['uv']) if pj else np.zeros((len(v),9)); w=np.broadcast_to(np.asarray(p.get('ol',0.),float),(len(v),)); mk=lambda nn:c.vertex_array(c.P,[(c.buffer(np.hstack([v,nn,uv,k,w[:,None],au]).astype('f4').tobytes()),'3f 3f 2f 4f 1f 3f 3f 3f','p','n','uv','col','w','a0','a1','a2')],c.buffer(f.astype('i4').tobytes()),skip_errors=True)
             va=mk(n); k[:,3]=p.get('back',0.)   # back=線だけを奥へ下げる量
             s.P.append((p,va,mk(g) if w.max()>0 else None,tex(c,p.get('tex',(200,200,200)))))
     def shot(s,yaw=0,pitch=0,cx=(0,0,100),h=360,res=(700,700),light=(-.35,.75,.62),bg=(1,.94,.87),ss=2):
@@ -41,7 +46,9 @@ class Scene:
         R=np.stack([rt,-fw,up]); P=c.P; P['R'].write(R.T.astype('f4').tobytes()); P['C'].value=tuple(map(float,cx)); P['S'].value=(2/h*H/W,2/h); L=np.array([light[0]*rt[0],light[0]*rt[1],0])*0+rt*light[0]*-1*0
         L=np.array(light,float); L/=np.linalg.norm(L); P['L'].value=tuple((R@L*0+ (R@L)).tolist()); c.front_face='cw'; c.enable(moderngl.DEPTH_TEST); c.disable(moderngl.CULL_FACE); c.enable(moderngl.BLEND); c.blend_func=moderngl.SRC_ALPHA,moderngl.ONE_MINUS_SRC_ALPHA
         for p,va,vo,t in s.P:
-            t.use(0); P['mode'].value=p.get('mode',0); P['ol'].value=0.; P['sh'].value=tuple(p.get('sh',(.8,.7,.75))); P['th'].value=p.get('th',0.); P['soft'].value=p.get('soft',.02); P['bias'].value=p.get('bias',0.)*.0008; va.render()
+            pj=p.get('proj'); P['tight'].value=float(pj['tight']) if pj else 0.; P['aw'].value=tuple(pj['w']) if pj else (0,0,0); P['pk'].value=(1/pj['h'],pj.get('wide',0.),pj.get('cut',0.),pj.get('line',0.)) if pj else (0,0,0,0)
+            if pj: [tex(c,g).use(i+1) for i,g in enumerate(pj['img'])]
+            t.use(0); [P.get('t%d'%i,None).__setattr__('value',i+1) for i in range(3)]; P['mode'].value=p.get('mode',0); P['ol'].value=0.; P['sh'].value=tuple(p.get('sh',(.8,.7,.75))); P['th'].value=p.get('th',0.); P['soft'].value=p.get('soft',.02); P['bias'].value=p.get('bias',0.)*.0008; va.render()
             if vo: P['mode'].value=1; P['ol'].value=1.; P['ink'].value=tuple(p.get('ink',s.ink)); vo.render()
         im=Image.frombytes('RGBA',(W,H),fb.read(components=4)).transpose(Image.FLIP_TOP_BOTTOM).convert('RGB'); return im.resize(res,Image.LANCZOS) if ss>1 else im
 def follow(yaw,l=(-.35,.75,.62)):   # カメラと一緒に回る光（後ろ姿も明るく見える）
