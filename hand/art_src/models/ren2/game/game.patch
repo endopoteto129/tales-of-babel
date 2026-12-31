@@ -1,6 +1,8 @@
+diff --git a/hand/game/scripts/face3d.gd b/hand/game/scripts/face3d.gd
+index 75378d8..795c121 100644
 --- a/hand/game/scripts/face3d.gd
 +++ b/hand/game/scripts/face3d.gd
-@@ -10,7 +10,9 @@
+@@ -10,7 +10,9 @@ const M := {   # 口の番号 -> 口の形
  	5: {"a": 0.45, "smile": 0.2}, 6: {"o": 0.6}, 7: {"smile": 1.0, "grin": 0.12},
  }
  const REST := {   # 人物ごとの、ふだんの顔つき（表情 0 と 5 に足す）と眉の濃さ・髪越しの見え方
@@ -11,7 +13,7 @@
  	"raiga": {"face": {"eangry": 0.25, "bangry": 0.45}, "mouth": {"msad": 0.10}, "brow": 0.95, "lift": 0.012},
  	"john": {"face": {"eangry": 0.15, "bangry": 0.3}, "mouth": {"smile": 0.7}, "brow": 0.95, "lift": 0.006},
  	"angie": {"face": {"eangry": 0.2, "bangry": 0.25}, "mouth": {}, "brow": 0.85, "lift": 0.03},
-@@ -25,7 +27,7 @@
+@@ -25,7 +27,7 @@ const REST := {   # 人物ごとの、ふだんの顔つき（表情 0 と 5 に
  const ALIAS := {"raiga": "ren", "lilica": "angie", "bram": "bram", "sierra": "sierra"}
  # 村人は顔の形を仲間と共用し、絵だけ替える（配信の容量を抑える）。[形の持ち主, 頭の大きさ]
  const SHARE := {"oldo": ["bram", 1.0], "elder": ["bram", 1.0], "mina": ["sierra", 1.42]}
@@ -20,7 +22,7 @@
  var mi: MeshInstance3D
  var rest := {}
  var _w := {}
-@@ -95,6 +97,8 @@
+@@ -95,6 +97,8 @@ static func shape(path: String, warp := "") -> ArrayMesh:
  				b[Mesh.ARRAY_VERTEX] = q
  		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, bs)
  		am.surface_set_name(am.get_surface_count() - 1, s.name)
@@ -29,7 +31,7 @@
  	_shapes[key] = am
  	return am
  
-@@ -112,14 +116,20 @@
+@@ -112,14 +116,20 @@ func setup(path: String, overlay: Material) -> Face3D:
  	mi.extra_cull_margin = 0.3
  	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # 影は髪と体の形で足りる
  	mi.material_overlay = overlay
@@ -52,7 +54,7 @@
  		if k == "high":
  			m.set_shader_parameter("glow", 0.5)
  		if k == "brow":
-@@ -139,6 +149,10 @@
+@@ -139,6 +149,10 @@ func tick(delta: float, f: int, mouth: int, gaze: Vector2) -> void:
  		eyes = rest.joy
  		if m == 4 or m <= 1: lips = rest.grin
  	if f == 2 and m <= 1: lips = {"mangry": 0.55, "msad": 0.45}   # 怒って黙っている時は口を結ぶ
@@ -63,20 +65,11 @@
  	for d: Dictionary in [eyes, lips]:
  		for k in d:
  			want[k] = d[k]
---- a/hand/game/scripts/warm.gd
-+++ b/hand/game/scripts/warm.gd
-@@ -4,7 +4,7 @@
- class_name Warm
- extends RefCounted
- 
--const S := ["additive", "aura", "char_face", "char_face_line", "char_ink", "char_toon", "dome", "fireball", "flame", "flash_overlay", "foe_ink", "foe_toon", "fx_graphic",
-+const S := ["additive", "aura", "char_eye", "char_face", "char_face_ink", "char_face_line", "char_ink", "char_toon", "dome", "fireball", "flame", "flash_overlay", "foe_ink", "foe_toon", "fx_graphic",
- 	"ghost_rim", "hand_body", "hand_ink", "ovl_back", "shard", "telegraph"]
- const UI := ["cutin", "ui_slant", "ui_circle", "wipe"]
- const M := [
+diff --git a/hand/game/scripts/humanoid.gd b/hand/game/scripts/humanoid.gd
+index 6f26609..f54b459 100644
 --- a/hand/game/scripts/humanoid.gd
 +++ b/hand/game/scripts/humanoid.gd
-@@ -51,7 +51,7 @@
+@@ -51,7 +51,7 @@ var _hip_y := 1.0
  const VRMS := {"ren": "res://assets/models/ren.vrm", "angie": "res://assets/models/angie.vrm", "sona": "res://assets/models/sona.vrm", "john": "res://assets/models/john.vrm", "nine": "res://assets/models/nine.vrm"}
  # 設定画から直接作ったモデル（art_src/models/<id>56/rig.py で書き出し）。あればVRMより優先。--vroid で旧版に戻して比べられる
  const ALIAS := {"raiga": "ren", "lilica": "angie", "bram": "john", "sierra": "sona", "oldo": "john", "elder": "john", "mina": "sona"}
@@ -85,7 +78,7 @@
  const RIGGED := {"ren": "res://assets/models/ren56", "raiga": "res://assets/models/raiga56", "lilica": "res://assets/models/lilica56", "bram": "res://assets/models/bram56", "sierra": "res://assets/models/sierra56", "oldo": "res://assets/models/oldo56", "elder": "res://assets/models/elder56", "mina": "res://assets/models/mina56", "sona": "res://assets/models/sona56", "angie": "res://assets/models/angie56",
  	"john": "res://assets/models/john56", "nine": "res://assets/models/nine56"}
  # ゲーム側の動き名 -> モーション集のクリップ（Quaternius Universal Animation Library, CC0）
-@@ -313,12 +313,13 @@
+@@ -313,12 +313,13 @@ func _setup_rigged(char_id: String) -> void:
  		m.shader = preload("res://shaders/char_toon.gdshader")
  		m.set_shader_parameter("atlas", load(_rpath + "_atlas.png"))
  		m.set_shader_parameter("edge_light", 0.55)
@@ -100,14 +93,35 @@
  		if char_id in ["ren", "john", "raiga"]:
  			m.set_shader_parameter("nose_z", Vector2(0.545, 0.655) if char_id in ["ren", "raiga"] else Vector2(0.40, 0.60))
  		var f3 := Face3D.has_shape(_rpath) or Face3D.SHARE.has(real_id)   # 立体の顔がある人は、顔の絵の束を読み込まない(1人あたり約90MBの節約)
+diff --git a/hand/game/scripts/link_scene.gd b/hand/game/scripts/link_scene.gd
+index e21688e..fddd4f9 100644
 --- a/hand/game/scripts/link_scene.gd
 +++ b/hand/game/scripts/link_scene.gd
-@@ -205,7 +205,7 @@
+@@ -205,11 +205,12 @@ func join() -> Array:
  	close(pal)
  	await _wait(1.1)
  	# 3 手元へ寄る。二人とも半歩近づき、相手の手が届く(腕の長さが足りないため)
 -	create_tween().tween_property(ren, "global_position", REN_AT + Vector3(0, 0, -0.17 if kneel else (-0.21 if who_l else -0.13)), 0.3)
-+	create_tween().tween_property(ren, "global_position", REN_AT + Vector3(0, 0, -0.26 if kneel else (-0.29 if who_l else -0.21)), 0.3)
- 	create_tween().tween_property(pal, "position", PAL_AT + Vector3(0, 0, -0.10 if kneel else (0.15 if who_l else 0.13)), 0.3)
+-	create_tween().tween_property(pal, "position", PAL_AT + Vector3(0, 0, -0.10 if kneel else (0.15 if who_l else 0.13)), 0.3)
  	# リリカは前に垂れた髪が手を隠すので、腕が手前に来る反対側から見る
  	if who_l: cut("hands", m + Vector3(-0.72, 0.24, 0.10), m + Vector3(0, 0.03, 0), 36.0, Vector3(-0.04, 0, -0.03))
+ 	else: cut("hands", m + Vector3(0.78, 0.20, 0.22), m, 36.0, Vector3(-0.05, 0, -0.03))
++	for _i in 4: await get_tree().process_frame   # 画面が切り替わってから歩み寄る(前の画面に脚が映り込む)
++	create_tween().tween_property(ren, "global_position", REN_AT + Vector3(0, 0, -0.26 if kneel else (-0.29 if who_l else -0.21)), 0.3)
++	create_tween().tween_property(pal, "position", PAL_AT + Vector3(0, 0, -0.10 if kneel else (0.15 if who_l else 0.13)), 0.3)
+ 	_hold_at(m)
+ 	await _wait(0.45)
+ 	create_tween().tween_property(self, "grip", 0.62, 0.35).set_trans(Tween.TRANS_SINE)
+diff --git a/hand/game/scripts/warm.gd b/hand/game/scripts/warm.gd
+index 2b6d253..afe23fb 100644
+--- a/hand/game/scripts/warm.gd
++++ b/hand/game/scripts/warm.gd
+@@ -4,7 +4,7 @@
+ class_name Warm
+ extends RefCounted
+ 
+-const S := ["additive", "aura", "char_face", "char_face_line", "char_ink", "char_toon", "dome", "fireball", "flame", "flash_overlay", "foe_ink", "foe_toon", "fx_graphic",
++const S := ["additive", "aura", "char_eye", "char_face", "char_face_ink", "char_face_line", "char_ink", "char_toon", "dome", "fireball", "flame", "flash_overlay", "foe_ink", "foe_toon", "fx_graphic",
+ 	"ghost_rim", "hand_body", "hand_ink", "ovl_back", "shard", "telegraph"]
+ const UI := ["cutin", "ui_slant", "ui_circle", "wipe"]
+ const M := [

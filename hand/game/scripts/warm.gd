@@ -4,7 +4,7 @@
 class_name Warm
 extends RefCounted
 
-const S := ["additive", "aura", "char_face", "char_face_line", "char_ink", "char_toon", "dome", "fireball", "flame", "flash_overlay", "foe_ink", "foe_toon", "fx_graphic",
+const S := ["additive", "aura", "char_eye", "char_face", "char_face_ink", "char_face_line", "char_ink", "char_toon", "dome", "fireball", "flame", "flash_overlay", "foe_ink", "foe_toon", "fx_graphic",
 	"ghost_rim", "hand_body", "hand_ink", "ovl_back", "shard", "telegraph"]
 const UI := ["cutin", "ui_slant", "ui_circle", "wipe"]
 const M := [

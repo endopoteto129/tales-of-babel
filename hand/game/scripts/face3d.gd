@@ -10,7 +10,9 @@ const M := {   # 口の番号 -> 口の形
 	5: {"a": 0.45, "smile": 0.2}, 6: {"o": 0.6}, 7: {"smile": 1.0, "grin": 0.12},
 }
 const REST := {   # 人物ごとの、ふだんの顔つき（表情 0 と 5 に足す）と眉の濃さ・髪越しの見え方
-	"ren": {"face": {"bsad": 0.28, "bup": 0.30, "wide": 0.12}, "mouth": {"smile": 0.28}, "brow": 0.95, "lift": 0.012},   # 主人公はやわらかい顔
+	"ren": {"face": {}, "mouth": {}, "brow": 0.95, "lift": 0.012, "gain": 0.69,
+		"E": {2: {"eangry": 1.0, "bangry": 1.0}, 3: {"esad": 0.9, "bsad": 1.0, "bup": 0.25}, 6: {"wide": 1.0, "bup": 1.0}},
+		"M": {2: {"a": 0.75, "msad": 0.6, "smile": -0.5}, 3: {"a": 0.22, "msad": 1.0, "smile": -0.6}, 20: {"msad": 0.95, "smile": -0.8}}},   # 設定画の顔つきが、もとの形に入っている
 	"raiga": {"face": {"eangry": 0.25, "bangry": 0.45}, "mouth": {"msad": 0.10}, "brow": 0.95, "lift": 0.012},
 	"john": {"face": {"eangry": 0.15, "bangry": 0.3}, "mouth": {"smile": 0.7}, "brow": 0.95, "lift": 0.006},
 	"angie": {"face": {"eangry": 0.2, "bangry": 0.25}, "mouth": {}, "brow": 0.85, "lift": 0.03},
@@ -25,7 +27,7 @@ const REST := {   # 人物ごとの、ふだんの顔つき（表情 0 と 5 に
 const ALIAS := {"raiga": "ren", "lilica": "angie", "bram": "bram", "sierra": "sierra"}
 # 村人は顔の形を仲間と共用し、絵だけ替える（配信の容量を抑える）。[形の持ち主, 頭の大きさ]
 const SHARE := {"oldo": ["bram", 1.0], "elder": ["bram", 1.0], "mina": ["sierra", 1.42]}
-const PARTS := {"skin": 0, "mouth": 1, "white": 2, "iris": 3, "line": 4, "lash": 4, "high": 5, "brow": 6}
+const PARTS := {"skin": 0, "mouth": 1, "white": 2, "iris": 3, "line": 4, "lash": 4, "high": 5, "brow": 6, "eyeL": 7, "eyeR": 7}
 var mi: MeshInstance3D
 var rest := {}
 var _w := {}
@@ -95,6 +97,8 @@ static func shape(path: String, warp := "") -> ArrayMesh:
 				b[Mesh.ARRAY_VERTEX] = q
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, bs)
 		am.surface_set_name(am.get_surface_count() - 1, s.name)
+	if d.has("map"):   # 骨の座標から頭の単位への変換（瞳と輪郭線のシェーダー用）
+		var q: PackedVector3Array = d.map; am.set_meta("to_head", Transform3D(Basis(q[0], q[1], q[2]).transposed(), q[3]))
 	_shapes[key] = am
 	return am
 
@@ -112,14 +116,20 @@ func setup(path: String, overlay: Material) -> Face3D:
 	mi.extra_cull_margin = 0.3
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # 影は髪と体の形で足りる
 	mi.material_overlay = overlay
+	var th: Variant = mi.mesh.get_meta("to_head") if mi.mesh.has_meta("to_head") else null
 	for i in mi.mesh.get_surface_count():
 		var k: String = (mi.mesh as ArrayMesh).surface_get_name(i)
 		var m := ShaderMaterial.new()
 		var p: int = PARTS[k]
 		m.shader = preload("res://shaders/char_face_line.gdshader") if p >= 4 else preload("res://shaders/char_face.gdshader")
 		m.set_shader_parameter("part", p)
-		m.set_shader_parameter("tex", load(path + "_f" + k + ".png"))
-		m.render_priority = {"line": 2, "lash": 3, "high": 1, "brow": 4}.get(k, 0)
+		if p != 7: m.set_shader_parameter("tex", load(path + "_f" + k + ".png"))
+		if p == 7:
+			m.shader = preload("res://shaders/char_eye.gdshader"); m.set_shader_parameter("tex", load(path + "_feye.png")); m.set_shader_parameter("iris", load(path + "_firis.png")); m.set_shader_parameter("to_head", Projection(th))
+		if k == "skin" and th != null:
+			var o := ShaderMaterial.new(); o.shader = preload("res://shaders/char_face_ink.gdshader"); o.set_shader_parameter("to_head", Projection(th)); m.next_pass = o
+		m.render_priority = {"eyeL": 1, "eyeR": 1, "line": 2, "lash": 3, "high": 1, "brow": 4}.get(k, 0)
+		if rest.has("gain") and p < 4: m.set_shader_parameter("gain", rest.gain)
 		if k == "high":
 			m.set_shader_parameter("glow", 0.5)
 		if k == "brow":
@@ -139,6 +149,10 @@ func tick(delta: float, f: int, mouth: int, gaze: Vector2) -> void:
 		eyes = rest.joy
 		if m == 4 or m <= 1: lips = rest.grin
 	if f == 2 and m <= 1: lips = {"mangry": 0.55, "msad": 0.45}   # 怒って黙っている時は口を結ぶ
+	if rest.has("E") and rest.E.has(f): eyes = rest.E[f]   # 笑みがもとの形に入っている顔は、怒りと悲しみを別に決める
+	if rest.has("M") and m in [5, 6]:   # 話している口。笑っていない時は、もとの笑みを引く
+		lips = lips.duplicate(); lips["smile"] = {4: 0.4, 7: 0.2, 2: -0.6, 3: -0.7}.get(f, -0.3); lips["msad"] = {2: 0.6, 3: 0.75}.get(f, 0.0)
+	elif rest.has("M"): lips = rest.M.get(20 if f == 2 and m <= 1 else (m if m > 1 else -1), lips)
 	for d: Dictionary in [eyes, lips]:
 		for k in d:
 			want[k] = d[k]
