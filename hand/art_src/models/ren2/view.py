@@ -4,7 +4,7 @@ import numpy as np, moderngl
 from PIL import Image
 VS='''#version 330
 uniform mat3 R; uniform vec3 C; uniform vec2 S; uniform float ol; in vec3 p; in vec3 n; in vec2 uv; in vec4 col; in float w; out vec3 N; out vec2 T; out vec4 K; 
-void main(){ vec3 q=R*(p-C); vec3 m=R*n; q+=normalize(m+1e-6)*ol*w; N=m; T=uv; K=col; gl_Position=vec4(q.x*S.x,q.z*S.y,q.y*.0016+(ol>0.?.004:0.),1.); }'''
+void main(){ vec3 q=R*(p-C); vec3 m=R*n; q+=normalize(m+1e-6)*ol*w; N=m; T=uv; K=col; gl_Position=vec4(q.x*S.x,q.z*S.y,q.y*.0016+(ol>0.?.004+col.a*.0016:0.),1.); }'''
 FS='''#version 330
 uniform sampler2D tex; uniform int mode; uniform vec3 L; uniform vec3 ink; uniform vec3 sh; uniform float th; uniform float soft; uniform float bias; in vec3 N; in vec2 T; in vec4 K; out vec4 o;
 void main(){ if(mode==1){ if(gl_FrontFacing) discard; o=vec4(ink,1); return; }
@@ -31,7 +31,8 @@ class Scene:
             if p.get('col') is not None: k[:,:3]=p['col']
             if p.get('ao') is not None: k[:,3]=p['ao']
             w=np.broadcast_to(np.asarray(p.get('ol',0.),float),(len(v),)); mk=lambda nn:c.vertex_array(c.P,[(c.buffer(np.hstack([v,nn,uv,k,w[:,None]]).astype('f4').tobytes()),'3f 3f 2f 4f 1f','p','n','uv','col','w')],c.buffer(f.astype('i4').tobytes()),skip_errors=True)
-            s.P.append((p,mk(n),mk(g) if w.max()>0 else None,tex(c,p.get('tex',(200,200,200)))))
+            va=mk(n); k[:,3]=p.get('back',0.)   # back=線だけを奥へ下げる量
+            s.P.append((p,va,mk(g) if w.max()>0 else None,tex(c,p.get('tex',(200,200,200)))))
     def shot(s,yaw=0,pitch=0,cx=(0,0,100),h=360,res=(700,700),light=(-.35,.75,.62),bg=(1,.94,.87),ss=2):
         """yaw 0=正面, 90=本人の左を見る, 180=後ろ。h=写す縦の範囲"""
         c=s.c; W,H=res[0]*ss,res[1]*ss; k=(W,H)

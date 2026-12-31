@@ -1,9 +1,9 @@
 # 確認用の画像と一周動画。設定画と並べる
 import view as V,face,hair,sys,subprocess,os; from PIL import Image
-o='/tmp/r2/ren56'; hair.texture('/tmp/r2/hair.png'); P=face.shape(); face.paint(P,face.CFG,o); S=V.Scene(face.scene(P,o)+[hair.neck()]+hair.scene('/tmp/r2/hair.png'))
+o='/tmp/r2/s%d'%os.getpid(); H=o+'_hair.png'; hair.texture(H); P=face.shape(); face.paint(P,face.CFG,o); S=V.Scene(face.scene(P,o)+[hair.neck()]+hair.scene(H))
 if 'video' in sys.argv:
     os.makedirs('/tmp/r2/f',exist_ok=True)
-    for i in range(240): S.shot(i*1.5,0,(0,0,140),350,(1080,1080)).save('/tmp/r2/f/%03d.png'%i)
+    for i in range(int(sys.argv[-1]),240,3): S.shot(i*1.5,0,(0,0,140),350,(1080,1080)).save('/tmp/r2/f/%03d.png'%i)
 else:
     R=(800,800); W=Image.new('RGB',(2400,1600)); B=(('front',(0,140,330)),('side',(-60,140,330)),('back',(0,140,330)))
     for i,(v,b) in enumerate(B):

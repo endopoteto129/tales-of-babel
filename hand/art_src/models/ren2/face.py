@@ -6,29 +6,41 @@ import numpy as np, basehead as B, facekit as K, eyeshape as ES
 from scipy.interpolate import PchipInterpolator as PI
 CHIN=87.
 WID=[(0,13),(3,18),(8,28),(14,37),(24,49),(35,57),(45,61.5),(60,64.5),(80,68),(97,71),(115,72),(140,70)]     # 正面の輪郭：高さ -> 半幅
-PRO=[(-2,-7),(4,-1),(12,2.5),(22,3.5),(30,7),(36,10),(40,9.5),(44,14),(50,14.5),(56,16.5),(63,24),(67.5,29),(72,25),(80,16),(90,10.5),(105,10),(125,10.5),(145,8),(170,-3)]   # 横顔：高さ -> あご先からの前後
+# 横顔：設定画の輪郭線を1画素ずつ読み取った値（高さ -> あご先からの前後。線の太さぶん内側）
+EDGE=[(1.1,-1.3),(3.2,1.4),(5.3,3.),(9.5,3.8),(13.7,4.5),(17.9,5.6),(22.2,7.1),(26.4,8.6),(30.6,11.5),(33.5,12.8),(36.,12.7),(39,14.),(41.1,16.2),(43.3,17.9),(47.5,18.7),(51.7,19.8),(55.9,21.7),(60.1,24.8),(64.4,28.4),(67.5,30.4),(70.7,31.),(72.8,30.1),(74.9,27.8),(77,24.8),(79.1,22.1),(81.2,19.9),(83.3,17.9),(85.5,16.1),(87.6,14.5),(91,13.3),(98,12.8),(110,13.),(125,13.2),(145,10.5),(170,0)]
+PRO=[(-4,-9.)]+[(z,y-2.6) for z,y in EDGE]
+TIP=69.5; SEAM=36.6
 def ss(a,b,x): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
 def contour(P):
     """今の頭の輪郭と横顔を測り、設定画の値へ寄せる変形を返す"""
     v=P['skin']['v']; zs=np.arange(0,142,4.); f=P['skin']['f']; ear=(np.abs(v[:,0])>60)&(v[:,1]<30)
     w=np.array([np.abs(v[(np.abs(v[:,2]-z)<3.5)&(v[:,1]>22),0]).max() for z in zs]); tw=PI(*np.array(WID,float).T)(zs)
-    m=np.abs(v[:,0])<1.6; zp=np.arange(-2,150,2.); yp=np.array([v[m&(np.abs(v[:,2]-z)<2.5)&(v[:,1]>10),1].max(initial=-1) for z in zp]); ok=yp>0; ty=PI(*np.array(PRO,float).T)(zp)+CHIN
-    if __name__=='__main__': print('半幅',np.c_[zs,w,tw][::4].round(0).tolist())
-    if __name__=='__main__': print('横顔',np.c_[zp,yp-CHIN,ty-CHIN][ok][::6].round(0).tolist())
-    from scipy.ndimage import gaussian_filter1d as g; r=g(tw/w,1.2); dy=g(np.interp(zp,zp[ok],(ty-yp)[ok]),1.0)
+    m=np.abs(v[:,0])<1.6; zp=np.arange(-2,150,1.); yp=np.array([v[m&(np.abs(v[:,2]-z)<1.6)&(v[:,1]>50),1].max(initial=-1) for z in zp]); ok=yp>0; ty=PI(*np.array(PRO,float).T)(zp)+CHIN
+    if __name__=='__main__': print('半幅',np.c_[zs,w,tw][::4].round(0).tolist(),'横顔の差',np.c_[zp,ty-yp][ok][::12].round(1).tolist())
+    from scipy.ndimage import gaussian_filter1d as g; r=g(tw/w,1.2); dy=g(np.interp(zp,zp[ok],(ty-yp)[ok]),1.2); br=g(dy,9); nr=dy-br
     def fn(p):
         p=p.copy(); a=np.abs(p[:,0]); z=p[:,2]; front=ss(-25,30,p[:,1]); k=np.interp(z,zs,r); p[:,0]*=1+(k-1)*front*ss(6,40,a)
-        d=np.interp(z,zp,dy); wide=np.interp(z,[0,20,40,60,70,85,100,130],[30,34,26,15,13,22,40,60]); p[:,1]+=d*np.exp(-(a/wide)**2)*front; return p
+        p[:,1]+=(np.interp(z,zp,br)*np.exp(-(a/52)**2)+np.interp(z,zp,nr)*np.exp(-(a/np.interp(z,[0,30,44,56,70,85,100],[34,26,20,13,11,16,40]))**2))*front; return p
+    return fn
+def lift(P):
+    """鼻先と口の高さを先に設定画へ合わせる（高さが違うまま前後だけ押すと、鼻がくちばしのように突き出る）"""
+    v=P['skin']['v']; m=(np.abs(v[:,0])<2)&(v[:,2]>45)&(v[:,2]<80); t=v[m][v[m][:,1].argmax(),2]; q=P['mouth']['v']; k=(np.abs(v[:,0])<3)&(v[:,2]>26)&(v[:,2]<48)&(v[:,1]>50); o=v[k]; h=np.histogram(o[:,2],bins=44,range=(26,48))[0]; print('鼻先の高さ',t)
+    f=PI([-60,0,37,48,t,92,160],[-60,0,37,51.5,TIP,92,160])
+    def fn(p): p=p.copy(); w=np.exp(-(np.maximum(np.abs(p[:,0])-9,0)/15)**2)*ss(20,50,p[:,1]); c=np.clip(p[:,2],-60,160); p[:,2]+=(f(c)-c)*w; return p
     return fn
 def soft(p):   # 頬は斜めから見てふっくら、こめかみは平らに
     p=p.copy(); a=np.abs(p[:,0]); k=np.exp(-((a-44)/20)**2-((p[:,2]-46)/22)**2)*ss(0,40,p[:,1]); p[:,1]+=5.*k; return p
 def grin(p):   # 口の線を、両端が上がる弧にする
-    p=p.copy(); a=np.abs(p[:,0]); p[:,2]+=(5.5*(np.minimum(a,27)/21)**2-1.5)*ss(42,24,a)*np.exp(-((p[:,2]-37)/9)**2)*ss(20,50,p[:,1]); return p
+    p=p.copy(); a=np.abs(p[:,0]); p[:,2]+=(3.2*(np.minimum(a,27)/21)**2-1.5)*ss(42,24,a)*np.exp(-((p[:,2]-37)/9)**2)*ss(20,50,p[:,1]); return p
+def lip(p):   # 下くちびるが前へかぶさるのを抑える
+    p=p.copy(); a=np.abs(p[:,0]); p[:,1]-=2.6*np.exp(-(a/20)**2-((p[:,2]-32.5)/3.6)**2)*ss(50,70,p[:,1]); p[:,1]-=4.5*(np.minimum(a,24)/21)**2*ss(66,24,a)*np.exp(-((p[:,2]-37)/17)**2)*ss(40,60,p[:,1]); return p
+def eyefwd(p):   # 横から見て瞳が前寄りに見えるよう、目の内側の面を前へ張る
+    p=p.copy(); a=np.abs(p[:,0]); p[:,1]+=5.*np.exp(-((a-43)/13)**2-((p[:,2]-96)/24)**2)*ss(40,60,p[:,1]); return p
 def ears(p):   # 設定画の耳：高さ 47〜104、張り出し 92
     p=p.copy(); a=np.abs(p[:,0]); e=ss(62,74,a)*ss(26,10,p[:,1]); s=np.sign(p[:,0]); t=np.stack([s*(74+(a-74)*1.0),(p[:,1]+0)*1.,76+(p[:,2]-76)*1.0],1); return p+(t-p)*e[:,None]
-CFG=dict(id='ren',vrm='Base_Male.vrm',eye=(40.,97.),y=96.,yz=122.,local=[((0,37),(24,12),(.92,1.),('skin','mouth'))],warp=[soft,ears],ball=(92,120,190),round=.55,
+CFG=dict(id='ren',vrm='Base_Male.vrm',eye=(40.,97.),y=96.,yz=122.,local=[((0,37),(24,12),(.92,1.),('skin','mouth'))],warp=[soft,eyefwd,ears],ball=(92,120,190),round=.55,
   skin='#ffd9b4',keep=[(0,41,24,7)],line_gain=1.2,paint=[('#b04a2e',.9,0,66,1.9,4.6),('#f7a07a',.16,48,62,20,11),('#f0a080',.18,42,114,24,7),('#e59880',.22,0,67,6,5),('#d9876a',.20,0,33.5,7,2.2)],
-  eyes=dict(up=[(24.5,96),(27,103),(31,109.5),(38,113.6),(46.5,113.6),(55,109.6),(61.5,102.5),(65,95)],lo=[(24.5,96),(26,88),(30,81.5),(37,78.4),(45,78.2),(53,80.8),(59.5,86.5),(65,95)],iris=(41.5,96.,11.8,16.),
+  eyes=dict(up=[(24.5,96),(27,103),(31,109.5),(38,113.6),(46.5,113.6),(55,109.6),(61.5,102.5),(65,95)],lo=[(24.5,96),(26,88),(30,81.5),(37,78.4),(45,78.2),(53,80.8),(59.5,86.5),(65,95)],iris=(40.2,96.,11.6,16.),
     wu=[(0,2.2),(.15,3.4),(.45,5.2),(.8,6.4),(.93,5.6),(1,3.4)],wl=[(0,.3),(.4,.35),(.8,.9),(1,3.6)],spu=[],spl=[],shade=6.5,reach=26.),
   fold=('#b06a50',.75,8.4,1.),nose=('#c0603f',1.2,1.),side=('#e8b088',.18,52,78),ear=.6,under=('#e9b08c',6,20),shadow=(.90,.70,.60),ink=('#1a0f0e','#2a1412','#8a4a38'),thick=(13,7),brow='#2a1814',
   brow_shape=[(20,129,2.),(27,131.5,3.),(38,133.5,3.2),(50,131.5,2.8),(60,126.,1.6)],iris=dict(dark='#33160f',mid='#5a2c1c',light='#c87a48',glow='#e8a468',pup='#160805'))
@@ -37,10 +49,10 @@ def shape(c=CFG):
     for k in ('skin','line','lash','white','iris','high','brow'): P[k]=B.sub(P[k])
     P['skin']=B.sub(P['skin'])
     for a in c['local']: B.local(P,*a)
-    K.warp(P,contour(P))
+    K.warp(P,lift(P)); K.warp(P,contour(P))
     for f in c['warp']: K.warp(P,f)
     K.warp(P,contour(P)); K.warp(P,ES.reshape(P,c['eyes'])); disc(P,c['eyes']['iris'])
-    K.warp(P,grin); smile(P,.6)
+    K.warp(P,lip); K.warp(P,grin); smile(P,.5)
     m=P['mouth']; u=m['uv'][m['f']].mean(1); m['f']=m['f'][~((u[:,0]<.5)&(u[:,1]<.5))]
     s=P['skin']; n=B.nrm(s['v'],s['f']); a,b,h=c['ball']; e=np.stack([s['v'][:,0]/a**2,(s['v'][:,1]+10)/b**2,(s['v'][:,2]-95)/h**2],1); e/=np.linalg.norm(e,axis=1,keepdims=True); k=c['round']; s['n']=n*(1-k)+e*k; return P
 def smile(P,k):
@@ -74,7 +86,7 @@ def scene(P,out,expr={}):
     S=[]; o=dict(skin=0,mouth=1,white=2,iris=3,high=6,line=4,brow=7)
     for k,i in o.items():
         d=P[k]; v=d['v']+sum(w*d['m'][a] for a,w in expr.items()) if expr else d['v']; q=dict(v=v,f=d['f'],uv=d['uv'],n=d.get('n'),tex=out+'_f%s.png'%k,order=i,sh=(.93,.72,.66),th=-.05,soft=.12)
-        if k=='skin': q.update(ol=2.0)
+        if k=='skin': a=np.abs(v[:,0]); q.update(ol=2.,back=60*ss(52,40,a)*ss(8,20,v[:,2])*ss(66,58,v[:,2])*(v[:,1]>50))   # 口もとの線は奥へ下げ、頬の手前には出さない
         elif k in ('mouth','white'): q.update(sh=(1,1,1))
         elif k=='iris': q.update(sh=(1,1,1),bias=.5)
         else: q.update(mode=2,bias=1.)
