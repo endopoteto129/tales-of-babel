@@ -256,7 +256,7 @@ func run() -> void:
 	if not await wait(1.35): return
 	# 8 レンが走る
 	hush()
-	ren.position = Vector3(-1.2, 0, 5.4); _look(ren, MINA_AT); ren.play("sprint", 1.25); ren.hum.act("angry", mina.hum)
+	ren.position = Vector3(-1.2, 0, 5.4); _look(ren, MINA_AT); ren.play("sprint", 1.25); ren.hum.act("shout", mina.hum)
 	var run_to := MINA_AT + Vector3(-0.75, 0, 1.35)
 	create_tween().tween_property(ren, "position", run_to, 0.95)
 	cut(Vector3(2.6, 0.75, 5.6), Vector3.ZERO, 44.0, Vector3(0.1, 0, -3.6), Vector3.ZERO, [ren, Vector3(0.1, 1.05, 0)])
@@ -309,12 +309,14 @@ func run() -> void:
 	if not await wait(0.3): return
 	say("レン", "この子に……")
 	if not await wait(0.85): return
-	# 叫ぶ顔
+	# 叫ぶ顔。設定画の叫び顔と同じ、前の下から(右手が顔を隠さない左側)
 	var fh := ren.hum.head_at()
-	cut(fh + Vector3(-0.62, -0.22, -1.0), fh + Vector3(0.02, -0.01, 0), 36.0, Vector3(0.05, 0, 0.18))
+	ren.hum.expr = "shout_l"
+	cut(fh + Vector3(-0.62, -0.22, -1.0), fh + Vector3(-0.02, 0.0, 0), 29.0, Vector3(0.05, 0, 0.18))
 	say("レン", "触るなッ！！", 2.0); shake(0.4)
 	if not await wait(0.85): return
 	to_hand(Vector3(1.9, 0.95, -4.15), f, pn, 0.75, Tween.TRANS_QUAD, Tween.EASE_IN)
+	ren.hum.expr = "shout"
 	cut(Vector3(-3.2, 1.45, -0.3), Vector3(1.9, 2.15, -2.7), 48.0, Vector3(0.35, 0, -0.05), Vector3(0, 0.2, 0))
 	if not await wait(0.75): return
 	# 12 触れた瞬間、金の光がはじける

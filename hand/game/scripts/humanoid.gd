@@ -108,7 +108,7 @@ var _clip := ""
 var anim_hit := -1.0      # 当たる時刻（秒）。攻撃で指定すると、武器が届く瞬間をここへ合わせる
 var rigged := false
 var expr := ""            # 会話やイベントで表情を固定する時に入れる（EXPRの名前）
-const EXPR := {"normal": 0, "blink": 1, "angry": 2, "hurt": 3, "smile": 4, "talk": 5, "surprise": 6, "smirk": 7}
+const EXPR := {"normal": 0, "blink": 1, "angry": 2, "hurt": 3, "smile": 4, "talk": 5, "surprise": 6, "smirk": 7, "shout": 8, "cry": 9, "shout_r": 10, "shout_l": 11}   # shout_r / shout_l=設定画の叫び顔の口。本人の右前 / 左前から撮るカット専用
 var _face_mi: MeshInstance3D
 var face3d: Face3D   # 土台のある顔（ある人物だけ）
 var _look: SkeletonModifier3D
