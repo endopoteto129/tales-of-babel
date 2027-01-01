@@ -19,7 +19,7 @@ def ear(path):
     d.polygon(P(loop(INNER,80)),fill='#eba574'); d.polygon(P(loop(LOWER,80)),fill='#cf5f45')
     for l,w in LINES:
         p=loop(l,120,False); [d.ellipse([x-e,y-e,x+e,y+e],fill='#5a1f22') for (x,y),e in zip(P(p),w*k/2*np.sin(np.linspace(.35,2.8,120))**.6)]
-    im.resize((sz[0]*12,sz[1]*12),3).save(path); return dict(q,tex=path,ol=2.6*np.clip((15-q['v'][:,1])/6,0,1),sh=(.95,.84,.8),th=-.7,soft=.05,rid=2,order=0)
+    im.resize((sz[0]*12,sz[1]*12),3).save(path); return dict(q,tex=path,ol=2.6*np.clip((15-q['v'][:,1])/6,0,1)*np.tile(np.arange(len(V))>=3*n,2),sh=(.95,.84,.8),th=-.7,soft=.05,rid=2,order=0)
 JAW=[(620.4,112),(620.9,114.5),(622.,118.3),(624.4,121.8),(630,125.2),(635,128.9),(638.2,132.6),(640.8,137)]
 def jaw(P,o,B):
     """耳の下からあご先へ続く線と、その下の影を、肌の絵に描く"""
