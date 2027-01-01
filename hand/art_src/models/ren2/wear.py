@@ -213,7 +213,7 @@ def thin(v,f,n,k):
     a,g=Q.simplify(v.astype('f4'),np.ascontiguousarray(f).astype('i4'),target_count=k); i=KD(v).query(a)[1]; return a.astype(float),g,n[i]
 def hand(m):
     """軽く握った手と、指先の出る手袋。右手の形を作り、左は鏡写し"""
-    q=1.1; g=np.meshgrid(np.arange(-136,-68,q),np.arange(-34,30,q),np.arange(432,540,q),indexing='ij'); Q=np.stack(g,-1).astype('f4')
+    q=1.1; g=np.meshgrid(np.arange(-136,-68,q),np.arange(-34,42,q),np.arange(432,540,q),indexing='ij'); Q=np.stack(g,-1).astype('f4')
     def cap(a,b,r0,r1): a,b=np.array(a,float),np.array(b,float); h=np.clip(((Q-a)@(b-a))/((b-a)@(b-a)),0,1); return np.linalg.norm(Q-a-h[...,None]*(b-a),axis=-1)-(r0+(r1-r0)*h)
     def un(l,k): return -k*np.log(sum(np.exp(-np.clip(d/k,-30,30)) for d in l))
     Y=[12.5,3.5,-6,-14.8]; R0=[5.7,5.9,5.5,4.8]; D=[1.5,-1,2.5,7]; skin=[]; gl=[]

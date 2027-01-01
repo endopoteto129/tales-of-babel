@@ -24,6 +24,18 @@ const REST := {   # 人物ごとの、ふだんの顔つき（表情 0 と 5 に
 			9: {"shut": {"cry": 1.0}, "a": {"cry": 1.0}, "b": {"cry": 0.6}, "A": {"cry": 1.0}, "B": {"cry": 0.75}},
 			10: {"shut": {"shout": 1.0}, "a": {"shout": 1.0}, "b": {"shout": 0.85}, "A": {"shout": 1.0}, "B": {"shout": 0.9}},
 			11: {"shut": {"shoutl": 1.0}, "a": {"shoutl": 1.0}, "b": {"shoutl": 0.85}, "A": {"shoutl": 1.0}, "B": {"shoutl": 0.9}}}},
+	"lilica": {"face": {}, "mouth": {}, "brow": 1.0, "lift": 0.012, "gain": 0.69, "iris_at": Vector4(43.5, 94.2, 12.8, 17.0),
+		"E": {2: {"eangry": 1.0, "bangry": 1.0}, 3: {"esad": 0.6, "bsad": 1.0, "bup": 0.25}, 4: {"blink": 0.14, "bup": 0.25}, 6: {"xshock": 1.0, "f_blush": 1.0, "f_tear": 1.0}, 7: {"xsmug": 1.0},
+			8: {"eangry": 1.0, "bangry": 1.0}, 9: {"esad": 1.0, "bsad": 1.0}, 12: {"blink": 1.0, "xchant": 1.0}},
+		"IK": {6: Vector2(0.70, 0.88), 7: Vector2(0.82, 0.90)},
+		"T": {
+			0: {"shut": {"smile": 0.35}, "a": {"a": 0.8}, "b": {"e": 0.8}, "A": {"a": 1.0}, "B": {"e": 1.0}},
+			2: {"shut": {"msad": 0.7}, "a": {"mangry": 0.85}, "b": {"mangry": 0.5}, "A": {"mangry": 1.0}, "B": {"a": 1.0}},
+			3: {"shut": {"msad": 0.85}, "a": {"mangry": 0.6}, "b": {"msad": 0.5, "e": 0.4}, "A": {"mangry": 0.9}, "B": {"msad": 0.5, "e": 0.5}},
+			4: {"shut": {"smile": 1.0}, "a": {"grin": 0.9}, "b": {"smile": 0.5, "e": 0.5}, "A": {"grin": 1.0}, "B": {"grin": 0.6}},
+			6: {"shut": {"shock": 1.0}, "a": {"shock": 1.0}, "b": {"shock": 0.75}, "A": {"shock": 1.0}, "B": {"shock": 0.85}},
+			7: {"shut": {"smug": 1.0}, "a": {"grin": 0.7}, "b": {"smile": 0.5, "e": 0.4}, "A": {"grin": 1.0}, "B": {"grin": 0.5}},
+			12: {"shut": {"chant": 0.35}, "a": {"chant": 1.0}, "b": {"chant": 0.6}, "A": {"chant": 1.0}, "B": {"chant": 0.7}}}},
 	"raiga": {"face": {"eangry": 0.25, "bangry": 0.45}, "mouth": {"msad": 0.10}, "brow": 0.95, "lift": 0.012},
 	"john": {"face": {"eangry": 0.15, "bangry": 0.3}, "mouth": {"smile": 0.7}, "brow": 0.95, "lift": 0.006},
 	"angie": {"face": {"eangry": 0.2, "bangry": 0.25}, "mouth": {}, "brow": 0.85, "lift": 0.03},
@@ -44,6 +56,8 @@ var rest := {}
 var _w := {}
 var _blend := {}
 var _fx: ShaderMaterial
+var _eyes: Array = []
+var _ik := Vector2.ONE
 
 static func has_shape(path: String) -> bool:
 	return FileAccess.file_exists(path + "_face.bin")
@@ -137,7 +151,8 @@ func setup(path: String, overlay: Material) -> Face3D:
 		m.set_shader_parameter("part", p)
 		if p != 7: m.set_shader_parameter("tex", load(path + "_f" + k + ".png"))
 		if p == 7:
-			m.shader = preload("res://shaders/char_eye.gdshader"); m.set_shader_parameter("tex", load(path + "_feye.png")); m.set_shader_parameter("iris", load(path + "_firis.png")); m.set_shader_parameter("to_head", Projection(th))
+			m.shader = preload("res://shaders/char_eye.gdshader"); m.set_shader_parameter("tex", load(path + "_feye.png")); m.set_shader_parameter("iris", load(path + "_firis.png")); m.set_shader_parameter("to_head", Projection(th)); _eyes.append(m)
+			if rest.has("iris_at"): m.set_shader_parameter("iris_at", rest.iris_at)
 		if p == 8: m.shader = preload("res://shaders/char_face_fx.gdshader"); _fx = m
 		if k == "skin" and th != null:
 			var o := ShaderMaterial.new(); o.shader = preload("res://shaders/char_face_ink.gdshader"); o.set_shader_parameter("to_head", Projection(th)); m.next_pass = o
@@ -163,6 +178,7 @@ func tick(delta: float, f: int, mouth: int, gaze: Vector2) -> void:
 		if m == 4 or m <= 1: lips = rest.grin
 	if f == 2 and m <= 1: lips = {"mangry": 0.55, "msad": 0.45}   # 怒って黙っている時は口を結ぶ
 	var f0 := f
+	if f == 12 and not rest.has("T"): f = 0; f0 = 0
 	if f in [8, 10, 11]: f = 2   # 専用の形を持たない顔は、怒りと悲しみで代える
 	elif f == 9: f = 3
 	if f0 >= 8 and not rest.has("T"): eyes = E[f]; lips = M[2 if f == 2 else 3]
@@ -172,12 +188,15 @@ func tick(delta: float, f: int, mouth: int, gaze: Vector2) -> void:
 	for d: Dictionary in [eyes, lips]:
 		for k in d:
 			want[k] = d[k]
+	if rest.has("IK"):
+		_ik = _ik.lerp(rest.IK.get(f, Vector2.ONE), 1.0 if delta <= 0.0 else 1.0 - exp(-14.0 * delta))
+		for m_: ShaderMaterial in _eyes: m_.set_shader_parameter("iris_k", _ik)
 	if _fx:
 		for k: String in ["blush", "tear"]:
 			_w[k] = lerpf(_w.get(k, 0.0), want.get("f_" + k, 0.0), 1.0 if delta <= 0.0 else 1.0 - exp(-6.0 * delta)); _fx.set_shader_parameter(k, _w[k])
 	for k: String in _blend:
 		var t: float = want.get(k, 0.0)
-		var fast := 26.0 if k in ["blink", "a", "i", "u", "e", "o", "roar", "shout", "shoutl", "cry", "grin", "mangry"] else 12.0
+		var fast := 26.0 if k in ["blink", "a", "i", "u", "e", "o", "roar", "shout", "shoutl", "cry", "grin", "mangry", "chant", "shock"] else 12.0
 		_w[k] = t if delta <= 0.0 else lerpf(_w.get(k, 0.0), t, 1.0 - exp(-fast * delta))
 		mi.set_blend_shape_value(_blend[k], _w[k])
 	mi.set_instance_shader_parameter("gaze", gaze)

@@ -22,6 +22,7 @@ var hands := {"Left": null, "Right": null}
 var _hw := {"Left": 0.0, "Right": 0.0}
 var _hd := {"Left": null, "Right": null}
 var _legs := 0.0
+var arms_out := 0.0          # 下ろした腕を体から離す角度（ラジアン）。袖とすそが広い人物だけ
 var sway := Vector2.ZERO     # 走りの体の傾き（x=前へ＋、y=右へ＋。ラジアン）。humanoid.gd が毎フレーム入れる
 
 func _pos(sk: Skeleton3D, bn: String) -> Vector3:
@@ -64,6 +65,9 @@ func _hand(sk: Skeleton3D, s: String, h: Dictionary, w: float) -> void:
 	if h.has("at"):
 		var wp: Vector3 = h.at
 		t = a + (sk.global_transform.affine_inverse() * wp - a).limit_length(ln * float(h.get("reach", 0.97)))
+	elif h.has("rel"):   # 上胸からの位置（本人の左、上、前。m）
+		var ub := sk.find_bone("UpperChest"); var ug := sk.get_bone_global_pose(ub)
+		t = ug.origin + ug.basis.orthonormalized() * sk.get_bone_global_rest(ub).basis.orthonormalized().inverse() * (h.rel as Vector3)
 	else:
 		t = Vector3(out * float(h.c), a.y + ln * float(h.y), a.z + ln * float(h.z))
 	t = c.lerp(t, w)
@@ -77,6 +81,16 @@ func _hand(sk: Skeleton3D, s: String, h: Dictionary, w: float) -> void:
 	_aim(sk, s + "UpperArm", e - a, elbow - a)
 	e = _pos(sk, s + "LowerArm")
 	_aim(sk, s + "LowerArm", _pos(sk, s + "Hand") - e, a + dir * d - e)
+	if h.has("fd"):   # 指の向き fd と、手の甲の向き bk（骨格の座標）。curl=指の曲げ
+		var hb := sk.find_bone(s + "Hand"); var fd0: Vector3 = (h.fd as Vector3).normalized(); var bk: Vector3 = h.bk; bk = (bk - fd0 * bk.dot(fd0)).normalized()
+		var rest_f := Vector3(out, 0, 0); var want_b := Basis(fd0, bk, fd0.cross(bk)) * Basis(rest_f, Vector3.UP, rest_f.cross(Vector3.UP)).inverse()
+		var gb := sk.get_bone_global_pose(hb).basis.orthonormalized(); var to_b := want_b * sk.get_bone_global_rest(hb).basis.orthonormalized()
+		var pb0 := sk.get_bone_global_pose(sk.get_bone_parent(hb)).basis.orthonormalized()
+		sk.set_bone_pose_rotation(hb, pb0.inverse().get_rotation_quaternion() * gb.get_rotation_quaternion().slerp(to_b.get_rotation_quaternion(), w))
+		for fg: String in ["Index", "Middle", "Ring", "Little"]:
+			for j: String in ["Proximal", "Intermediate", "Distal"]:
+				var b := sk.find_bone(s + fg + j)
+				if b >= 0: sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b).slerp(sk.get_bone_rest(b).basis.get_rotation_quaternion() * Quaternion(Vector3.RIGHT, float(h.curl)), w))
 	if h.has("palm"):   # 頭に置く手：手のひらを寝かせ、指を先へ伸ばす
 		var pd := Vector3(dir.x, 0.0, dir.z).normalized() + Vector3(0, float(h.palm), 0)
 		var fd := _pos(sk, s + "MiddleProximal") - _pos(sk, s + "Hand")
@@ -113,6 +127,15 @@ func _process_modification() -> void:
 	_legs = lerpf(_legs, legs_in * stand_w, 1.0 - exp(-dt * 9.0))
 	if _legs > 0.01:
 		_narrow(sk, _legs)
+	if arms_out > 0.0:
+		for s: String in ["Left", "Right"]:
+			var d := (_pos(sk, s + "Hand") - _pos(sk, s + "UpperArm")).normalized(); var o := 1.0 if s == "Left" else -1.0
+			var w := smoothstep(0.35, 0.85, -d.y) * (1.0 - smoothstep(0.15, 0.6, d.x * o)) * (1.0 - smoothstep(0.35, 0.8, absf(d.z)))
+			_turn(sk, s + "UpperArm", Quaternion(Vector3.BACK, o * arms_out * w))
+			for fg: String in ["Index", "Middle", "Ring", "Little"]:   # 下ろした手は、軽く握る
+				for j: String in ["Proximal", "Intermediate"]:
+					var fb := sk.find_bone(s + fg + j)
+					if fb >= 0: sk.set_bone_pose_rotation(fb, sk.get_bone_pose_rotation(fb).slerp(sk.get_bone_rest(fb).basis.get_rotation_quaternion() * Quaternion(Vector3.RIGHT, 0.75 if fg != "Index" else 0.55), w))
 	if sway.length() > 0.003:
 		# 腰から傾け、頭は起こして前を見たままにする
 		_turn(sk, "Hips", Quaternion(Vector3.RIGHT, sway.x * 0.55) * Quaternion(Vector3.BACK, sway.y * 0.6))
@@ -157,6 +180,17 @@ func _process_modification() -> void:
 		_turn(sk, "Neck", Quaternion(Vector3.RIGHT, -_lean * 0.35 * act_w))
 	_hands(sk, dt)
 
+# 広い袖口：腕を水平に近づけるほど、袖口の下側が重さで垂れる
+func _sleeves(sk: Skeleton3D) -> void:
+	for s: String in ["Left", "Right"]:
+		var b := sk.find_bone("Sleeve" + s.left(1) + "_0")
+		if b < 0: return
+		sk.set_bone_pose_rotation(b, sk.get_bone_rest(b).basis.get_rotation_quaternion())
+		var d := (_pos(sk, s + "Hand") - _pos(sk, s + "LowerArm")).normalized(); var ax := d.cross(Vector3.DOWN)
+		var lv := smoothstep(0.1, 1.0, ax.length())
+		sk.set_bone_pose_position(b, sk.get_bone_rest(b).origin + sk.get_bone_global_pose(sk.get_bone_parent(b)).basis.orthonormalized().inverse() * ((d * -0.035 + Vector3.UP * 0.022) * lv))   # 水平に上げると、袖が少しひじへずり落ちて手が出る
+		if ax.length() > 0.05: _turn(sk, sk.get_bone_name(b), Quaternion(ax.normalized(), 0.30 * lv))
+
 func _hands(sk: Skeleton3D, dt: float) -> void:
 	for s: String in ["Left", "Right"]:
 		var h = hands[s]
@@ -165,3 +199,4 @@ func _hands(sk: Skeleton3D, dt: float) -> void:
 		_hw[s] = move_toward(_hw[s], 1.0 if h != null else 0.0, dt * 3.2)
 		if _hw[s] > 0.0:
 			_hand(sk, s, _hd[s], smoothstep(0.0, 1.0, _hw[s]))
+	_sleeves(sk)

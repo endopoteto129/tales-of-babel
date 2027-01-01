@@ -138,6 +138,8 @@ func on_line(who: String, text: String) -> void:
 	elif _speaker == null or _shot == 1: two_shot()
 	else: close(_speaker)
 	if _speaker == me: me.expr = "hurt" if kneel and _grip.is_empty() else "smile"
+	if _speaker == pal and book and "消えちゃった" in text: pal.act("hurt", me, 0.0, 0.05)
+	if _speaker == pal and book and "戻ってくる" in text: pal.act("smile", book)
 	if _speaker == pal and book and pal_name in text: pal.act("smile", me); _book_to(Vector3(0.20, 1.02, 0.24), 0.01)   # 魔法を取り戻して、自信のある顔に
 	if _speaker == pal and kneel and _grip.is_empty(): pal.act("hurt", me, 0.0, -0.25, -0.35)
 	if _speaker:
@@ -175,7 +177,7 @@ func _reach(h: Humanoid, want: Vector3) -> void:
 func _hold_at(m: Vector3) -> void:
 	_m = m
 	_reach(me, m + Vector3(0.025, 0.0, 0.075))
-	_reach(pal, m + Vector3(-0.025, 0.0, -0.075))
+	_reach(pal, m + Vector3(-0.025, 0.0, -0.095 if book else -0.075))
 
 func _servo(delta: float) -> void:
 	for h in _grip:
@@ -201,7 +203,7 @@ func join() -> Array:
 	cut("offer", Vector3(1.55, m.y + 0.28, 4.05), m + Vector3(0, 0.10, 0.05), 40.0, Vector3(-0.10, 0, -0.05))
 	await _wait(0.9)
 	# 2 相手は手を見て、ためらう
-	pal.act("surprise", me if kneel else m, 0.0, -0.2 if kneel else 0.05, -0.6 if kneel else 0.0)
+	pal.act("surprise", me if kneel or who_l else m, 0.0, -0.2 if kneel else 0.05, -0.6 if kneel else 0.0)
 	close(pal)
 	await _wait(1.1)
 	# 3 手元へ寄る。二人とも半歩近づき、相手の手が届く(腕の長さが足りないため)
