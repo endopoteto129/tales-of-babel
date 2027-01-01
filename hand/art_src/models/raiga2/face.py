@@ -17,6 +17,8 @@ def cheek(p):   # 頬のくぼみは、真横から裏の面が見えるので�
     for c,h,r in (((51.5,81,69),1.7,7.),((32,82,32),1.6,7.)):   # 斜めから見た頬の輪郭の、小さなくぼみをうめる
         g=h*F.np.exp(-((a-c[0])**2+(p[:,1]-c[1])**2+(p[:,2]-c[2])**2)/(2*r*r)); p[:,0]+=F.np.sign(p[:,0])*.69*g; p[:,1]+=.72*g
     return p
+def scalp(p):   # 髪の下の頭の皮が、低くした髪のすき間から見えないように沈める
+    p=p.copy(); k=F.ss(164,186,p[:,2]); p[:,2]-=k*(.32*(p[:,2]-164)+4); k=F.ss(70,40,p[:,1])*F.ss(140,165,p[:,2]); p[:,:2]*=(1-.1*k)[:,None]; return p
 CFG=dict(F.CFG,warp=[F.soft,F.eyefwd,dent],id='raiga',ear=0.,eye=(40.,95.),skin='#fec996',keep=[(0,41,.01,.01)],brow='#2b1016',brow_shape=BROW,local=[((0,37),(24,12),(1.12,1.),('skin','mouth'))],
   paint=[('#f0a070',.14,49,58,20,11),('#f0a080',.14,42,112,24,7),('#d9876a',.20,0,26.5,7,2.)])
 def tuck(P,specs):
@@ -42,7 +44,7 @@ def shape(c=CFG,fit=True):
             
             if EAR[0] is None: EAR[0]=np.linalg.lstsq(Q(p[k]),a[k],rcond=None)[0]
             q=p.copy(); x=np.clip(Q(p)@EAR[0],50,68); q[:,0]=np.sign(p[:,0])*(a+(np.minimum(x,a)-a)*w); return q
-        H=P.pop('hole'); EAR.clear(); EAR.append(None); ear(P['skin']['v']); F.K.warp(P,ear); F.K.warp(P,cheek); P['hole']=H; s=P['skin']; n=F.B.nrm(s['v'],s['f']); a,b,h=c['ball']; e=F.np.stack([s['v'][:,0]/a**2,(s['v'][:,1]+10)/b**2,(s['v'][:,2]-95)/h**2],1); e/=F.np.linalg.norm(e,axis=1,keepdims=True); k=(F.ss(56,62,s['v'][:,2])*F.ss(88,82,s['v'][:,2])*F.ss(6,10,F.np.abs(s['v'][:,0]))*F.ss(55,62,s['v'][:,1]))[:,None]; n=n*(1-k)+e*k; n[:,0]+=F.np.sign(s['v'][:,0])*.6*k[:,0]*F.ss(34,22,F.np.abs(s['v'][:,0])); n=n*(1-c['round'])+e*c['round']; w=F.ss(34,16,s['v'][:,2])*F.ss(30,55,s['v'][:,1])*F.ss(40,22,F.np.abs(s['v'][:,0])); n[:,2]+=1.1*w; n[:,1]+=.5*w; np=F.np; v=s['v']; w=F.ss(50,56,np.abs(v[:,0]))*F.ss(34,26,v[:,1]); n=n*(1-w[:,None])+np.stack([np.sign(v[:,0]),0*w,0*w],1)*w[:,None]; s['n']=n   # あご先に影の帯を出さない（設定画と同じ）
+        H=P.pop('hole'); EAR.clear(); EAR.append(None); ear(P['skin']['v']); F.K.warp(P,ear); F.K.warp(P,cheek); F.K.warp(P,scalp); P['hole']=H; s=P['skin']; n=F.B.nrm(s['v'],s['f']); a,b,h=c['ball']; e=F.np.stack([s['v'][:,0]/a**2,(s['v'][:,1]+10)/b**2,(s['v'][:,2]-95)/h**2],1); e/=F.np.linalg.norm(e,axis=1,keepdims=True); k=(F.ss(56,62,s['v'][:,2])*F.ss(88,82,s['v'][:,2])*F.ss(6,10,F.np.abs(s['v'][:,0]))*F.ss(55,62,s['v'][:,1]))[:,None]; n=n*(1-k)+e*k; n[:,0]+=F.np.sign(s['v'][:,0])*.6*k[:,0]*F.ss(34,22,F.np.abs(s['v'][:,0])); n=n*(1-c['round'])+e*c['round']; w=F.ss(34,16,s['v'][:,2])*F.ss(30,55,s['v'][:,1])*F.ss(40,22,F.np.abs(s['v'][:,0])); n[:,2]+=1.1*w; n[:,1]+=.5*w; np=F.np; v=s['v']; w=F.ss(50,56,np.abs(v[:,0]))*F.ss(34,26,v[:,1]); n=n*(1-w[:,None])+np.stack([np.sign(v[:,0]),0*w,0*w],1)*w[:,None]; s['n']=n   # あご先に影の帯を出さない（設定画と同じ）
     if os.path.exists(_h+"/expr.py"): import mouth,expr; mouth.build(P,expr.SPECS); tuck(P,expr.SPECS); P["hole"]["own_mouth"]=True
     return P
 def brow(P,c,o,n=48):
@@ -54,7 +56,7 @@ def brow(P,c,o,n=48):
 NOSE=[(280.3,102),(282.4,109),(283.4,115),(284.6,120.2),(281.4,117.9),(280.1,114.8),(280.2,108.6)]   # 鼻すじの影（正面、叫び、照れの3枚で同じ側にある）
 def nose(P,o):
     from PIL import ImageDraw; import fit; np=F.np; q=np.load(_h+'/face_fit.npz')['q_front']; g=P['mface'].onto(np.array(NOSE,float),q,0.); pos,ok=F.B.posmap(P['hole']['skin']); x,z=pos[...,0],pos[...,2]; k=16; m=Image.new('L',(60*k,70*k)); ImageDraw.Draw(m).polygon([((u+30)*k,(w-45)*k) for u,w in g],fill=255); m=np.asarray(m.filter(ImageFilter.GaussianBlur(5)),float)/255
-    from scipy.ndimage import map_coordinates as mc; t=mc(m,[(z-45)*k,(x+30)*k],order=1,cval=0)*F.ss(-.4,0.,x+np.interp(z,[68,84],[4.,2.4]))*(pos[...,1]>60); I=Image.open(o+'_fskin.png').convert('RGB'); t=np.asarray(Image.fromarray((t*255).astype('uint8')).resize(I.size,Image.BICUBIC),float)[...,None]/255; a=np.asarray(I,float); Image.fromarray((a+(np.array([196,104,72.])-a)*t*.95).clip(0,255).astype('uint8')).save(o+'_fskin.png')
+    from scipy.ndimage import map_coordinates as mc; t=mc(m,[(z-45)*k,(x+30)*k],order=1,cval=0)*F.ss(-.4,0.,x+np.interp(z,[68,84],[4.,2.4]))*(pos[...,1]>60)*F.ss(92,84,z); I=Image.open(o+'_fskin.png').convert('RGB'); t=np.asarray(Image.fromarray((t*255).astype('uint8')).resize(I.size,Image.BICUBIC),float)[...,None]/255; a=np.asarray(I,float); Image.fromarray((a+(np.array([196,104,72.])-a)*t*.95).clip(0,255).astype('uint8')).save(o+'_fskin.png')
 def paint(P,c,o):
     F.paint(P,c,o); import mouth,expr; brow(P,c,o); mouth.brows(P,expr.SPECS,c['brow_shape']); mouth.fx(P,o,slash=-1.,marks=expr.MARKS); nose(P,o); import extra; extra.jaw(P,o,F.B); P['ear']=extra.ear(o+'_fear.png')
     for k,(l,r) in TILT.items():   # 目とまつ毛を左右別に上げ下げする

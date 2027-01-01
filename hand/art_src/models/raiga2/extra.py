@@ -20,15 +20,15 @@ def ear(path):
     for l,w in LINES:
         p=loop(l,120,False); [d.ellipse([x-e,y-e,x+e,y+e],fill='#5a1f22') for (x,y),e in zip(P(p),w*k/2*np.sin(np.linspace(.35,2.8,120))**.6)]
     im.resize((sz[0]*12,sz[1]*12),3).save(path); return dict(q,tex=path,ol=2.6*np.clip((15-q['v'][:,1])/6,0,1)*np.tile(np.arange(len(V))>=3*n,2),sh=(.95,.84,.8),th=-.7,soft=.05,rid=2,order=0)
-JAW=[(620.4,112),(620.9,114.5),(622.,118.3),(624.4,121.8),(630,125.2),(635,128.9),(638.2,132.6),(640.8,137)]
+JAW=[(619.6,109.5),(620.4,113),(622.,118.3),(624.4,121.8),(630,125.2),(635,128.9),(638.2,132.6),(640.8,137)]
 def jaw(P,o,B):
     """耳の下からあご先へ続く線と、その下の影を、肌の絵に描く"""
     pos,ok=B.posmap(P['hole']['skin']); x,y,z=pos[...,0],pos[...,1],pos[...,2]; k=12; W=Image.new('L',(130*k,90*k)); d=ImageDraw.Draw(W); D=Image.new('L',W.size); e=ImageDraw.Draw(D); p=loop(JAW,200,False); q=[((a+20)*k,(80-b)*k) for a,b in p]
-    w=np.interp(np.linspace(0,1,200),[0,.1,.14,.3,.42,.7,1],[0,0,.5,.9,1.5,2.,2.])*k/2; [d.ellipse([a-r,b-r,a+r,b+r],fill=255) for (a,b),r in zip(q,w)]
+    w=np.interp(np.linspace(0,1,200),[0,.15,.3,.42,.7,1],[.5,1.1,1.5,1.8,2.,2.])*k/2; [d.ellipse([a-r,b-r,a+r,b+r],fill=255) for (a,b),r in zip(q,w)]
     e.polygon(q[70:]+[(q[-1][0],90*k),(q[70][0],90*k)],fill=255)
-    from scipy.ndimage import map_coordinates as mc; s=lambda m:mc(np.asarray(m,float)/255,[(80-z)*k,(y+20)*k],order=1,cval=0)*(np.abs(x)>24)*(y>20)*np.clip((54-np.abs(x))/1.5,0,1)
+    from scipy.ndimage import map_coordinates as mc; s=lambda m,X=54:mc(np.asarray(m,float)/255,[(80-z)*k,(y+20)*k],order=1,cval=0)*(np.abs(x)>24)*(y>(4 if X>60 else 20))*np.clip((X-np.abs(x))/1.5,0,1)
     I=Image.open(o+'_fskin.png').convert('RGB'); a=np.asarray(I,float)
-    for m,c in ((D,(46,20,24)),(W,(46,16,20))): t=np.asarray(Image.fromarray((s(m)*255).astype('uint8')).resize(I.size,Image.BICUBIC),float)[...,None]/255; a=a+(np.array(c,float)-a)*t
+    for m,c in ((D,(46,20,24)),(W,(46,16,20))): t=np.asarray(Image.fromarray((s(m,62 if m is W else 54)*255).astype('uint8')).resize(I.size,Image.BICUBIC),float)[...,None]/255; a=a+(np.array(c,float)-a)*t
     Image.fromarray(a.clip(0,255).astype('uint8')).save(o+'_fskin.png')
 def neck(path):
     """首の絵。あごに沿う濃い影と、耳の下から首の前へ流れる影。どちらも一本のなめらかな曲線でふちを取る"""
