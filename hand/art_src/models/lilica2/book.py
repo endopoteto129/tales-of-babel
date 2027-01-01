@@ -36,14 +36,14 @@ def slab(C,N,t,front,back,side,h=H,y0=0.,flipu=False):
         g=C[1]-C[0] if i==0 else C[-1]-C[-2]; g=U(g)*s; v=np.array([[A[i,0],lo,A[i,1]],[B[i,0],lo,B[i,1]],[A[i,0],hi,A[i,1]],[B[i,0],hi,B[i,1]]]); O.append((v,np.array([[0,1,3],[0,3,2]]),np.tile([g[0],0,g[1]],(4,1)),np.tile([.5,.5],(4,1)),side))
     return O
 def quad(n): i=np.arange(n-1); return np.vstack([np.stack([i,i+1,i+1+n],1),np.stack([i,i+1+n,i+n],1)])
-def mesh(BACK=BACK,flat=False):
+def mesh(BACK=BACK,flat=False,shut=False):
     O=[]
     for m in (1,-1):
         d=np.array([m*np.cos(BACK),-np.sin(BACK)]); nn=np.array([m*np.sin(BACK),np.cos(BACK)]); o=np.array([m*SP/2,-1.]); C=o+d*np.linspace(0,W,2)[:,None]; O+=[(*q,.9) for q in slab(C,np.tile(nn,(2,1)),3.4,'cover','dark','dark')]
         # 紙：表紙の内側から、起き上がるように開いた何枚か
-        g=np.array([m*5.,-6. if flat else -3.])
-        for i,(a,w,b) in enumerate(((4,86,0),) if flat else ((44,80,0),(52,79,10),(59,78,18),(66,76,24),(74,74,28))):
-            t=np.linspace(0,1,9); ang=np.radians(a+(10 if flat else 18)*(1-t)**2+b*(1-t)*.5); st_=np.stack([m*np.cos(ang),-np.sin(ang)],1); P=g+np.r_[np.zeros((1,2)),np.cumsum((st_[1:]+st_[:-1])/2*w/8,0)]; T=U(np.gradient(P,axis=0)); N=np.stack([-T[:,1],T[:,0]],1)*m; N=N if N[4,1]>0 else -N; O+=[(*q,.55) for q in slab(P,N,2.4 if i else 9. if flat else 5.,'page','page','edge',H-7,3.5)]
+        g=np.array([m*(7. if shut else 5.),-6. if flat else -3.])
+        for i,(a,w,b) in enumerate(((86,86,0),) if shut else ((4,86,0),) if flat else ((44,80,0),(52,79,10),(59,78,18),(66,76,24),(74,74,28))):
+            t=np.linspace(0,1,9); ang=np.radians(a+(0 if shut else 10 if flat else 18)*(1-t)**2+b*(1-t)*.5); st_=np.stack([m*np.cos(ang),-np.sin(ang)],1); P=g+np.r_[np.zeros((1,2)),np.cumsum((st_[1:]+st_[:-1])/2*w/8,0)]; T=U(np.gradient(P,axis=0)); N=np.stack([-T[:,1],T[:,0]],1)*m; N=N if N[4,1]>0 else -N; O+=[(*q,.55) for q in slab(P,N,2.4 if i else 13. if shut else 9. if flat else 5.,'page','page','edge',H-7,3.5)]
     a=np.linspace(-1,1,5); C=np.stack([a*SP/2,1.5*(1-a*a)],1); N=U(np.stack([a*.35,0*a+1],1)); O+=[(*q,.9) for q in slab(C,N,4.,'spine','dark','dark')]
     return O
 def write(out,nm='lilica_book',**k):
@@ -57,4 +57,4 @@ def write(out,nm='lilica_book',**k):
         ac.append(e)
     G=dict(asset=dict(version='2.0'),scene=0,scenes=[dict(nodes=[0])],nodes=[dict(name='Book',mesh=0)],meshes=[dict(name='Book',primitives=[dict(attributes=dict(POSITION=0,NORMAL=1,TEXCOORD_0=2,TEXCOORD_1=3,COLOR_0=4),indices=5,material=0)])],materials=[dict(name='book')],buffers=[dict(byteLength=len(buf))],bufferViews=vw,accessors=ac); js=json.dumps(G).encode(); js+=b' '*(-len(js)%4)
     open(out+'/%s.glb'%nm,'wb').write(struct.pack('<III',0x46546C67,2,28+len(js)+len(buf))+struct.pack('<II',len(js),0x4E4F534A)+js+struct.pack('<II',len(buf),0x004E4942)+bytes(buf)); print('本の三角形',len(F)//3)
-if __name__=='__main__': os.makedirs(sys.argv[1],exist_ok=True); write(sys.argv[1]); write(sys.argv[1],'lilica_book_flat',BACK=np.radians(6),flat=True)   # 後のほうは、手のひらに載せて読む平らな形
+if __name__=='__main__': os.makedirs(sys.argv[1],exist_ok=True); write(sys.argv[1]); write(sys.argv[1],'lilica_book_flat',BACK=np.radians(6),flat=True); write(sys.argv[1],'lilica_book_shut',BACK=np.radians(88),shut=True,flat=True)   # 後のほうは、手のひらに載せて読む平らな形

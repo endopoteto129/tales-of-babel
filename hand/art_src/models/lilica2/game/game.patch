@@ -1,0 +1,460 @@
+diff -ru a/hand/game/scripts/ally.gd b/hand/game/scripts/ally.gd
+--- a/hand/game/scripts/ally.gd	2027-01-01 01:04:53.956936178 +0000
++++ b/hand/game/scripts/ally.gd	2027-01-01 01:04:53.958635626 +0000
+@@ -5,7 +5,7 @@
+ # reach=立つ間合い(敵の体の外から) side=レンから見て敵のどちら側に立つか wt=敵に狙われやすさ end=続けて耐えられる回数
+ const D := {
+ 	"raiga": {"reach": 1.2, "side": 1.45, "wt": 1.2, "end": 3, "cd": [1.3, 2.1], "clips": ["sw_a", "sw_b"], "dmg": 11, "hit": 0.16, "dur": 0.42},
+-	"lilica": {"reach": 6.0, "side": 2.0, "wt": 0.8, "end": 2, "cd": [2.2, 3.2], "clips": ["cast"], "dmg": 30, "hit": 0.40, "dur": 0.8, "mag": true},
++	"lilica": {"reach": 6.0, "side": 2.0, "wt": 0.8, "end": 2, "cd": [1.7, 2.7], "clips": ["cast_book"], "dmg": 30, "hit": 0.90, "dur": 1.3, "mag": true},
+ 	"bram": {"reach": 1.0, "side": -1.45, "wt": 2.2, "end": 5, "cd": [1.6, 2.6], "clips": ["shield"], "dmg": 13, "hit": 0.20, "dur": 0.55},
+ 	"sierra": {"reach": 6.6, "side": -2.0, "wt": 0.8, "end": 2, "cd": [1.6, 2.4], "clips": ["shoot", "shoot"], "dmg": 8, "hit": 0.08, "dur": 0.3},
+ }
+@@ -35,7 +35,7 @@
+ 	body = Body.new().setup_model(w); add_child(body)
+ 	var st: String = Styles.MATE[w].style
+ 	var src: Node3D = b.ren._weapons[st]
+-	var h := src.duplicate() as Node3D; h.visible = true
++	var h: Node3D = BookProp.new().setup(body) if st == "magic" else src.duplicate() as Node3D; h.visible = true
+ 	(body.hand_l if st in ["magic", "shield"] else body.hand_r).add_child(h)
+ 	for mi: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):   # 何人も立つので軽くする：細かさを落とし、影は足もとの丸だけ
+ 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.lod_bias = LOD; mi.material_overlay = null
+@@ -111,6 +111,7 @@
+ 			return
+ 	if foe == null or not is_instance_valid(foe) or not foe.alive() or _pick_t <= 0.0: _pick()
+ 	_pick_t -= delta; cd -= delta
++	if who == "lilica" and body.hum and body.hum.expr == "chant" and (state != "attack" or _hits > 0): body.hum.expr = ""
+ 	match state:
+ 		"move": _move(delta)
+ 		"attack":
+@@ -153,7 +154,9 @@
+ 	if cd <= 0.0 and ok:
+ 		state = "attack"; st_t = 0.0; _hits = 0
+ 		body.motion(Moves.BY_CLIP[d.clips[0]], d.dur)
+-		if who == "lilica": Se.play("cast", -18.0, 1.2)
++		if who == "lilica":
++			Se.play("cast", -18.0, 1.2)
++			if body.hum: body.hum.expr = "chant"   # 設定画の「詠唱中」
+ 		return
+ 	if v.length() > (1.6 if ok else 0.4):
+ 		global_position += v.normalized() * minf(SPEED * delta, v.length())
+diff -ru a/hand/game/scripts/face3d.gd b/hand/game/scripts/face3d.gd
+--- a/hand/game/scripts/face3d.gd	2027-01-01 01:04:53.969595633 +0000
++++ b/hand/game/scripts/face3d.gd	2027-01-01 01:04:53.971402776 +0000
+@@ -24,6 +24,18 @@
+ 			9: {"shut": {"cry": 1.0}, "a": {"cry": 1.0}, "b": {"cry": 0.6}, "A": {"cry": 1.0}, "B": {"cry": 0.75}},
+ 			10: {"shut": {"shout": 1.0}, "a": {"shout": 1.0}, "b": {"shout": 0.85}, "A": {"shout": 1.0}, "B": {"shout": 0.9}},
+ 			11: {"shut": {"shoutl": 1.0}, "a": {"shoutl": 1.0}, "b": {"shoutl": 0.85}, "A": {"shoutl": 1.0}, "B": {"shoutl": 0.9}}}},
++	"lilica": {"face": {}, "mouth": {}, "brow": 1.0, "lift": 0.012, "gain": 0.69, "iris_at": Vector4(43.5, 94.2, 12.8, 17.0),
++		"E": {2: {"eangry": 1.0, "bangry": 1.0}, 3: {"esad": 0.6, "bsad": 1.0, "bup": 0.25}, 4: {"blink": 0.14, "bup": 0.25}, 6: {"xshock": 1.0, "f_blush": 1.0, "f_tear": 1.0}, 7: {"xsmug": 1.0},
++			8: {"eangry": 1.0, "bangry": 1.0}, 9: {"esad": 1.0, "bsad": 1.0}, 12: {"blink": 1.0, "xchant": 1.0}},
++		"IK": {6: Vector2(0.70, 0.88), 7: Vector2(0.82, 0.90)},
++		"T": {
++			0: {"shut": {"smile": 0.35}, "a": {"a": 0.8}, "b": {"e": 0.8}, "A": {"a": 1.0}, "B": {"e": 1.0}},
++			2: {"shut": {"msad": 0.7}, "a": {"mangry": 0.85}, "b": {"mangry": 0.5}, "A": {"mangry": 1.0}, "B": {"a": 1.0}},
++			3: {"shut": {"msad": 0.85}, "a": {"mangry": 0.6}, "b": {"msad": 0.5, "e": 0.4}, "A": {"mangry": 0.9}, "B": {"msad": 0.5, "e": 0.5}},
++			4: {"shut": {"smile": 1.0}, "a": {"grin": 0.9}, "b": {"smile": 0.5, "e": 0.5}, "A": {"grin": 1.0}, "B": {"grin": 0.6}},
++			6: {"shut": {"shock": 1.0}, "a": {"shock": 1.0}, "b": {"shock": 0.75}, "A": {"shock": 1.0}, "B": {"shock": 0.85}},
++			7: {"shut": {"smug": 1.0}, "a": {"grin": 0.7}, "b": {"smile": 0.5, "e": 0.4}, "A": {"grin": 1.0}, "B": {"grin": 0.5}},
++			12: {"shut": {"chant": 0.35}, "a": {"chant": 1.0}, "b": {"chant": 0.6}, "A": {"chant": 1.0}, "B": {"chant": 0.7}}}},
+ 	"raiga": {"face": {"eangry": 0.25, "bangry": 0.45}, "mouth": {"msad": 0.10}, "brow": 0.95, "lift": 0.012},
+ 	"john": {"face": {"eangry": 0.15, "bangry": 0.3}, "mouth": {"smile": 0.7}, "brow": 0.95, "lift": 0.006},
+ 	"angie": {"face": {"eangry": 0.2, "bangry": 0.25}, "mouth": {}, "brow": 0.85, "lift": 0.03},
+@@ -44,6 +56,8 @@
+ var _w := {}
+ var _blend := {}
+ var _fx: ShaderMaterial
++var _eyes: Array = []
++var _ik := Vector2.ONE
+ 
+ static func has_shape(path: String) -> bool:
+ 	return FileAccess.file_exists(path + "_face.bin")
+@@ -137,7 +151,8 @@
+ 		m.set_shader_parameter("part", p)
+ 		if p != 7: m.set_shader_parameter("tex", load(path + "_f" + k + ".png"))
+ 		if p == 7:
+-			m.shader = preload("res://shaders/char_eye.gdshader"); m.set_shader_parameter("tex", load(path + "_feye.png")); m.set_shader_parameter("iris", load(path + "_firis.png")); m.set_shader_parameter("to_head", Projection(th))
++			m.shader = preload("res://shaders/char_eye.gdshader"); m.set_shader_parameter("tex", load(path + "_feye.png")); m.set_shader_parameter("iris", load(path + "_firis.png")); m.set_shader_parameter("to_head", Projection(th)); _eyes.append(m)
++			if rest.has("iris_at"): m.set_shader_parameter("iris_at", rest.iris_at)
+ 		if p == 8: m.shader = preload("res://shaders/char_face_fx.gdshader"); _fx = m
+ 		if k == "skin" and th != null:
+ 			var o := ShaderMaterial.new(); o.shader = preload("res://shaders/char_face_ink.gdshader"); o.set_shader_parameter("to_head", Projection(th)); m.next_pass = o
+@@ -163,6 +178,7 @@
+ 		if m == 4 or m <= 1: lips = rest.grin
+ 	if f == 2 and m <= 1: lips = {"mangry": 0.55, "msad": 0.45}   # 怒って黙っている時は口を結ぶ
+ 	var f0 := f
++	if f == 12 and not rest.has("T"): f = 0; f0 = 0
+ 	if f in [8, 10, 11]: f = 2   # 専用の形を持たない顔は、怒りと悲しみで代える
+ 	elif f == 9: f = 3
+ 	if f0 >= 8 and not rest.has("T"): eyes = E[f]; lips = M[2 if f == 2 else 3]
+@@ -172,12 +188,15 @@
+ 	for d: Dictionary in [eyes, lips]:
+ 		for k in d:
+ 			want[k] = d[k]
++	if rest.has("IK"):
++		_ik = _ik.lerp(rest.IK.get(f, Vector2.ONE), 1.0 if delta <= 0.0 else 1.0 - exp(-14.0 * delta))
++		for m_: ShaderMaterial in _eyes: m_.set_shader_parameter("iris_k", _ik)
+ 	if _fx:
+ 		for k: String in ["blush", "tear"]:
+ 			_w[k] = lerpf(_w.get(k, 0.0), want.get("f_" + k, 0.0), 1.0 if delta <= 0.0 else 1.0 - exp(-6.0 * delta)); _fx.set_shader_parameter(k, _w[k])
+ 	for k: String in _blend:
+ 		var t: float = want.get(k, 0.0)
+-		var fast := 26.0 if k in ["blink", "a", "i", "u", "e", "o", "roar", "shout", "shoutl", "cry", "grin", "mangry"] else 12.0
++		var fast := 26.0 if k in ["blink", "a", "i", "u", "e", "o", "roar", "shout", "shoutl", "cry", "grin", "mangry", "chant", "shock"] else 12.0
+ 		_w[k] = t if delta <= 0.0 else lerpf(_w.get(k, 0.0), t, 1.0 - exp(-fast * delta))
+ 		mi.set_blend_shape_value(_blend[k], _w[k])
+ 	mi.set_instance_shader_parameter("gaze", gaze)
+diff -ru a/hand/game/scripts/humanoid.gd b/hand/game/scripts/humanoid.gd
+--- a/hand/game/scripts/humanoid.gd	2027-01-01 01:04:53.980120619 +0000
++++ b/hand/game/scripts/humanoid.gd	2027-01-01 01:04:53.981755477 +0000
+@@ -51,7 +51,7 @@
+ const VRMS := {"ren": "res://assets/models/ren.vrm", "angie": "res://assets/models/angie.vrm", "sona": "res://assets/models/sona.vrm", "john": "res://assets/models/john.vrm", "nine": "res://assets/models/nine.vrm"}
+ # 設定画から直接作ったモデル（art_src/models/<id>56/rig.py で書き出し）。あればVRMより優先。--vroid で旧版に戻して比べられる
+ const ALIAS := {"raiga": "ren", "lilica": "angie", "bram": "john", "sierra": "sona", "oldo": "john", "elder": "john", "mina": "sona"}
+-const HAIR_RIM := {"ren": Vector3(0.26, 0.11, 0.07), "bram": Vector3(0.62, 0.58, 0.62), "sierra": Vector3(1.0, 0.92, 0.8), "elder": Vector3(0.95, 0.9, 0.95), "oldo": Vector3(0.3, 0.22, 0.2), "mina": Vector3(1.0, 0.62, 0.36)}
++const HAIR_RIM := {"lilica": Vector3(0.30, 0.16, 0.30), "ren": Vector3(0.26, 0.11, 0.07), "bram": Vector3(0.62, 0.58, 0.62), "sierra": Vector3(1.0, 0.92, 0.8), "elder": Vector3(0.95, 0.9, 0.95), "oldo": Vector3(0.3, 0.22, 0.2), "mina": Vector3(1.0, 0.62, 0.36)}
+ const RIGGED := {"ren": "res://assets/models/ren56", "raiga": "res://assets/models/raiga56", "lilica": "res://assets/models/lilica56", "bram": "res://assets/models/bram56", "sierra": "res://assets/models/sierra56", "oldo": "res://assets/models/oldo56", "elder": "res://assets/models/elder56", "mina": "res://assets/models/mina56", "sona": "res://assets/models/sona56", "angie": "res://assets/models/angie56",
+ 	"john": "res://assets/models/john56", "nine": "res://assets/models/nine56"}
+ # ゲーム側の動き名 -> モーション集のクリップ（Quaternius Universal Animation Library, CC0）
+@@ -108,7 +108,7 @@
+ var anim_hit := -1.0      # 当たる時刻（秒）。攻撃で指定すると、武器が届く瞬間をここへ合わせる
+ var rigged := false
+ var expr := ""            # 会話やイベントで表情を固定する時に入れる（EXPRの名前）
+-const EXPR := {"normal": 0, "blink": 1, "angry": 2, "hurt": 3, "smile": 4, "talk": 5, "surprise": 6, "smirk": 7, "shout": 8, "cry": 9, "shout_r": 10, "shout_l": 11}   # shout_r / shout_l=設定画の叫び顔の口。本人の右前 / 左前から撮るカット専用
++const EXPR := {"normal": 0, "blink": 1, "angry": 2, "hurt": 3, "smile": 4, "talk": 5, "surprise": 6, "smirk": 7, "shout": 8, "cry": 9, "shout_r": 10, "shout_l": 11, "chant": 12}   # shout_r / shout_l=設定画の叫び顔の口。本人の右前 / 左前から撮るカット専用
+ var _face_mi: MeshInstance3D
+ var face3d: Face3D   # 土台のある顔（ある人物だけ）
+ var _look: SkeletonModifier3D
+@@ -313,7 +313,7 @@
+ 		m.shader = preload("res://shaders/char_toon.gdshader")
+ 		m.set_shader_parameter("atlas", load(_rpath + "_atlas.png"))
+ 		m.set_shader_parameter("edge_light", 0.55)
+-		if real_id == "ren": m.set_shader_parameter("cloth_gain", 0.72); m.set_shader_parameter("edge_light", 0.32)   # 設定画の色をそのまま写した服なので、明るい場面で白茶けないよう抑える
++		if real_id in ["ren", "lilica"]: m.set_shader_parameter("cloth_gain", 0.72); m.set_shader_parameter("edge_light", 0.32)   # 設定画の色をそのまま写した服なので、明るい場面で白茶けないよう抑える
+ 		m.set_shader_parameter("hair_deep", {"ren": 0.9, "john": 2.2}.get(char_id, 1.5))   # 黒髪は暗がりを浅くして房を見せる
+ 		m.set_shader_parameter("hair_gloss", {"ren": 0.5}.get(char_id, 0.4))
+ 		m.set_shader_parameter("hair_rim", {"angie": Vector3(1.0, 0.42, 0.38), "sona": Vector3(1.0, 0.76, 0.5), "ren": Vector3(0.17, 0.12, 0.16)}.get(char_id, Vector3(1.0, 0.62, 0.2)))
+@@ -375,6 +375,7 @@
+ 	_look = preload("res://scripts/look_mod.gd").new()
+ 	sk.add_child(_look)
+ 	_look.legs_in = {"nine": 0.85, "angie": 0.7, "sona": 0.6, "ren": 0.4, "john": 0.15}.get(char_id, 0.0)
++	if real_id == "lilica": _look.arms_out = 0.30; _look.legs_in = 0.5
+ 	if look.weapon in ["sword", "rod"]:
+ 		_carry = preload("res://scripts/sword_carry.gd").new()
+ 		sk.add_child(_carry)
+@@ -407,6 +408,8 @@
+ 		if char_id == "nine" and chains[i].begins_with("Skirt") and chains[i].right(1).to_int() < 3:
+ 			sim.set_stiffness(i, 6.0)   # 前と横のスカートは太ももに乗せる。座っても走っても脚の上からずり落ちない
+ 			sim.set_gravity(i, 0.35)
++		if real_id == "lilica":   # 釣り鐘形のすそと波打つ髪は、設定画の形を保ったまま揺らす
++			sim.set_stiffness(i, 4.0 if hr else 5.0); sim.set_gravity(i, 0.18 if hr else 0.12); sim.set_drag(i, 0.7)
+ 		sim.set_radius(i, 0.03)
+ 		sim.set_enable_all_child_collisions(i, not (char_id == "nine" and chains[i].begins_with("Skirt") and chains[i].right(1).to_int() < 3))
+ 	_short_skirt = char_id == "nine"
+@@ -417,8 +420,9 @@
+ 			c[2] += 0.04
+ 	if char_id in ["angie", "nine"]:   # 長い髪が、後ろへ引いた腕と袖をよける
+ 		for c in cols:
+-			c[2] += (0.05 if "Upper" in c[0] else 0.07) if char_id == "angie" else (0.03 if "Upper" in c[0] else 0.0)   # 長いスカートは布が多いぶん、脚を厚めによける
+-		cols += [["LeftUpperArm", "LeftLowerArm", 0.085], ["RightUpperArm", "RightLowerArm", 0.085], ["LeftLowerArm", "LeftHand", 0.06], ["RightLowerArm", "RightHand", 0.06]]
++			c[2] += -0.03 if real_id == "lilica" else (0.05 if "Upper" in c[0] else 0.07) if char_id == "angie" else (0.03 if "Upper" in c[0] else 0.0)   # 長いスカートは布が多いぶん、脚を厚めによける
++		var ar := 0.04 if real_id == "lilica" else 0.085
++		cols += [["LeftUpperArm", "LeftLowerArm", ar], ["RightUpperArm", "RightLowerArm", ar], ["LeftLowerArm", "LeftHand", minf(ar, 0.06)], ["RightLowerArm", "RightHand", minf(ar, 0.06)]]
+ 	for c in cols:
+ 		var a := sk.find_bone(c[0])
+ 		var ln := sk.get_bone_rest(sk.find_bone(c[1])).origin.length()
+@@ -434,13 +438,13 @@
+ 					var nx := sim.get_exclude_collision_count(i)
+ 					sim.set_exclude_collision_count(i, nx + 1)
+ 					sim.set_exclude_collision_path(i, nx, sim.get_path_to(col))
+-	if char_id == "angie":   # 背中の長い髪は、胸の後ろの面より前へ回り込まない（肩の前の2房は別）
++	if char_id == "angie" and real_id != "lilica":   # 背中の長い髪は、胸の後ろの面より前へ回り込まない（肩の前の2房は別）
+ 		var pl := SpringBoneCollisionPlane3D.new()
+ 		sim.add_child(pl)
+ 		pl.bone_name = "Chest"
+ 		_hair_wall = pl
+ 		pl.rotation_offset = Quaternion(Vector3.RIGHT, -PI / 2)
+-		pl.position_offset = Vector3(0, 0, -0.1)
++		pl.position_offset = Vector3(0, 0, -0.16)
+ 		for i in chains.size():
+ 			if not chains[i].begins_with("CapeHB"):
+ 				sim.set_exclude_collision_count(i, 1)
+@@ -472,6 +476,29 @@
+ 				np.set_shader_parameter("_OutlineColor", Color(0.22, 0.14, 0.18))
+ 				np.set_shader_parameter("_OutlineLightingMix", 0.6)
+ 
++# リリカの魔導書。腕組みの立ち方(ual2/Idle_FoldArms)の時だけ、設定画のとおり開いて胸に抱える
++var book: MeshInstance3D
++const BOOK_AT := Vector3(-0.025, -0.108, 0.150)   # 上胸の骨から（本人の左、上、前）
++static func book_mesh(file: String) -> MeshInstance3D:   # リリカの材質ができた後に呼ぶ
++	var src: Node = (load("res://assets/models/%s.glb" % file) as PackedScene).instantiate()
++	var b: MeshInstance3D = src.find_children("*", "MeshInstance3D", true, false)[0]; b.owner = null; b.get_parent().remove_child(b); src.free()
++	var tx: Texture2D = load("res://assets/models/lilica_book.png")
++	var m := (_rig_mats.get(RIGGED.lilica, _rig_mats.get(RIGGED.ren)) as ShaderMaterial).duplicate() as ShaderMaterial; m.set_shader_parameter("atlas", tx)
++	var o := (m.next_pass as ShaderMaterial).duplicate() as ShaderMaterial; o.set_shader_parameter("atlas", tx); m.next_pass = o
++	b.material_override = m
++	return b
++func hold_book(on: bool) -> void:
++	if on and book == null and id == "lilica":
++		var sk := _face_mi.get_parent() as Skeleton3D
++		var ba := BoneAttachment3D.new(); ba.bone_name = "UpperChest"; sk.add_child(ba)
++		book = book_mesh("lilica_book"); book.material_overlay = _overlay; ba.add_child(book)
++		var rest := sk.get_bone_global_rest(sk.find_bone("UpperChest"))
++		book.transform = rest.affine_inverse() * Transform3D(Basis.from_euler(Vector3(deg_to_rad(25), deg_to_rad(7), deg_to_rad(-3))), rest.origin + BOOK_AT)
++	if book and book.visible != on or on:
++		book.visible = on
++		_look.hands["Left"] = {"rel": Vector3(-0.085, -0.025, 0.165), "el": Vector3(0.55, -1.0, 0.25), "fd": Vector3(-0.75, 0.62, -0.25), "bk": Vector3(0.25, 0.35, 0.9), "curl": 0.25} if on else null
++		_look.hands["Right"] = {"rel": Vector3(0.02, -0.10, 0.125), "el": Vector3(0.75, -1.0, 0.1), "fd": Vector3(1.0, 0.2, 0.1), "bk": Vector3(0.0, 0.3, 1.0), "curl": 0.3} if on else null
++
+ # 表情とまばたき、移動の風で布をなびかせる
+ func _rigged_tick(delta: float) -> void:
+ 	_blink -= delta
+diff -ru a/hand/game/scripts/link_scene.gd b/hand/game/scripts/link_scene.gd
+--- a/hand/game/scripts/link_scene.gd	2027-01-01 01:04:53.992010018 +0000
++++ b/hand/game/scripts/link_scene.gd	2027-01-01 01:04:53.994146521 +0000
+@@ -138,6 +138,8 @@
+ 	elif _speaker == null or _shot == 1: two_shot()
+ 	else: close(_speaker)
+ 	if _speaker == me: me.expr = "hurt" if kneel and _grip.is_empty() else "smile"
++	if _speaker == pal and book and "消えちゃった" in text: pal.act("hurt", me, 0.0, 0.05)
++	if _speaker == pal and book and "戻ってくる" in text: pal.act("smile", book)
+ 	if _speaker == pal and book and pal_name in text: pal.act("smile", me); _book_to(Vector3(0.20, 1.02, 0.24), 0.01)   # 魔法を取り戻して、自信のある顔に
+ 	if _speaker == pal and kneel and _grip.is_empty(): pal.act("hurt", me, 0.0, -0.25, -0.35)
+ 	if _speaker:
+@@ -175,7 +177,7 @@
+ func _hold_at(m: Vector3) -> void:
+ 	_m = m
+ 	_reach(me, m + Vector3(0.025, 0.0, 0.075))
+-	_reach(pal, m + Vector3(-0.025, 0.0, -0.075))
++	_reach(pal, m + Vector3(-0.025, 0.0, -0.095 if book else -0.075))
+ 
+ func _servo(delta: float) -> void:
+ 	for h in _grip:
+@@ -201,7 +203,7 @@
+ 	cut("offer", Vector3(1.55, m.y + 0.28, 4.05), m + Vector3(0, 0.10, 0.05), 40.0, Vector3(-0.10, 0, -0.05))
+ 	await _wait(0.9)
+ 	# 2 相手は手を見て、ためらう
+-	pal.act("surprise", me if kneel else m, 0.0, -0.2 if kneel else 0.05, -0.6 if kneel else 0.0)
++	pal.act("surprise", me if kneel or who_l else m, 0.0, -0.2 if kneel else 0.05, -0.6 if kneel else 0.0)
+ 	close(pal)
+ 	await _wait(1.1)
+ 	# 3 手元へ寄る。二人とも半歩近づき、相手の手が届く(腕の長さが足りないため)
+diff -ru a/hand/game/scripts/look_mod.gd b/hand/game/scripts/look_mod.gd
+--- a/hand/game/scripts/look_mod.gd	2027-01-01 01:04:54.004013996 +0000
++++ b/hand/game/scripts/look_mod.gd	2027-01-01 01:04:54.005636638 +0000
+@@ -22,6 +22,7 @@
+ var _hw := {"Left": 0.0, "Right": 0.0}
+ var _hd := {"Left": null, "Right": null}
+ var _legs := 0.0
++var arms_out := 0.0          # 下ろした腕を体から離す角度（ラジアン）。袖とすそが広い人物だけ
+ var sway := Vector2.ZERO     # 走りの体の傾き（x=前へ＋、y=右へ＋。ラジアン）。humanoid.gd が毎フレーム入れる
+ 
+ func _pos(sk: Skeleton3D, bn: String) -> Vector3:
+@@ -64,6 +65,9 @@
+ 	if h.has("at"):
+ 		var wp: Vector3 = h.at
+ 		t = a + (sk.global_transform.affine_inverse() * wp - a).limit_length(ln * float(h.get("reach", 0.97)))
++	elif h.has("rel"):   # 上胸からの位置（本人の左、上、前。m）
++		var ub := sk.find_bone("UpperChest"); var ug := sk.get_bone_global_pose(ub)
++		t = ug.origin + ug.basis.orthonormalized() * sk.get_bone_global_rest(ub).basis.orthonormalized().inverse() * (h.rel as Vector3)
+ 	else:
+ 		t = Vector3(out * float(h.c), a.y + ln * float(h.y), a.z + ln * float(h.z))
+ 	t = c.lerp(t, w)
+@@ -77,6 +81,16 @@
+ 	_aim(sk, s + "UpperArm", e - a, elbow - a)
+ 	e = _pos(sk, s + "LowerArm")
+ 	_aim(sk, s + "LowerArm", _pos(sk, s + "Hand") - e, a + dir * d - e)
++	if h.has("fd"):   # 指の向き fd と、手の甲の向き bk（骨格の座標）。curl=指の曲げ
++		var hb := sk.find_bone(s + "Hand"); var fd0: Vector3 = (h.fd as Vector3).normalized(); var bk: Vector3 = h.bk; bk = (bk - fd0 * bk.dot(fd0)).normalized()
++		var rest_f := Vector3(out, 0, 0); var want_b := Basis(fd0, bk, fd0.cross(bk)) * Basis(rest_f, Vector3.UP, rest_f.cross(Vector3.UP)).inverse()
++		var gb := sk.get_bone_global_pose(hb).basis.orthonormalized(); var to_b := want_b * sk.get_bone_global_rest(hb).basis.orthonormalized()
++		var pb0 := sk.get_bone_global_pose(sk.get_bone_parent(hb)).basis.orthonormalized()
++		sk.set_bone_pose_rotation(hb, pb0.inverse().get_rotation_quaternion() * gb.get_rotation_quaternion().slerp(to_b.get_rotation_quaternion(), w))
++		for fg: String in ["Index", "Middle", "Ring", "Little"]:
++			for j: String in ["Proximal", "Intermediate", "Distal"]:
++				var b := sk.find_bone(s + fg + j)
++				if b >= 0: sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b).slerp(sk.get_bone_rest(b).basis.get_rotation_quaternion() * Quaternion(Vector3.RIGHT, float(h.curl)), w))
+ 	if h.has("palm"):   # 頭に置く手：手のひらを寝かせ、指を先へ伸ばす
+ 		var pd := Vector3(dir.x, 0.0, dir.z).normalized() + Vector3(0, float(h.palm), 0)
+ 		var fd := _pos(sk, s + "MiddleProximal") - _pos(sk, s + "Hand")
+@@ -113,6 +127,15 @@
+ 	_legs = lerpf(_legs, legs_in * stand_w, 1.0 - exp(-dt * 9.0))
+ 	if _legs > 0.01:
+ 		_narrow(sk, _legs)
++	if arms_out > 0.0:
++		for s: String in ["Left", "Right"]:
++			var d := (_pos(sk, s + "Hand") - _pos(sk, s + "UpperArm")).normalized(); var o := 1.0 if s == "Left" else -1.0
++			var w := smoothstep(0.35, 0.85, -d.y) * (1.0 - smoothstep(0.15, 0.6, d.x * o)) * (1.0 - smoothstep(0.35, 0.8, absf(d.z)))
++			_turn(sk, s + "UpperArm", Quaternion(Vector3.BACK, o * arms_out * w))
++			for fg: String in ["Index", "Middle", "Ring", "Little"]:   # 下ろした手は、軽く握る
++				for j: String in ["Proximal", "Intermediate"]:
++					var fb := sk.find_bone(s + fg + j)
++					if fb >= 0: sk.set_bone_pose_rotation(fb, sk.get_bone_pose_rotation(fb).slerp(sk.get_bone_rest(fb).basis.get_rotation_quaternion() * Quaternion(Vector3.RIGHT, 0.75 if fg != "Index" else 0.55), w))
+ 	if sway.length() > 0.003:
+ 		# 腰から傾け、頭は起こして前を見たままにする
+ 		_turn(sk, "Hips", Quaternion(Vector3.RIGHT, sway.x * 0.55) * Quaternion(Vector3.BACK, sway.y * 0.6))
+@@ -157,6 +180,17 @@
+ 		_turn(sk, "Neck", Quaternion(Vector3.RIGHT, -_lean * 0.35 * act_w))
+ 	_hands(sk, dt)
+ 
++# 広い袖口：腕を水平に近づけるほど、袖口の下側が重さで垂れる
++func _sleeves(sk: Skeleton3D) -> void:
++	for s: String in ["Left", "Right"]:
++		var b := sk.find_bone("Sleeve" + s.left(1) + "_0")
++		if b < 0: return
++		sk.set_bone_pose_rotation(b, sk.get_bone_rest(b).basis.get_rotation_quaternion())
++		var d := (_pos(sk, s + "Hand") - _pos(sk, s + "LowerArm")).normalized(); var ax := d.cross(Vector3.DOWN)
++		var lv := smoothstep(0.1, 1.0, ax.length())
++		sk.set_bone_pose_position(b, sk.get_bone_rest(b).origin + sk.get_bone_global_pose(sk.get_bone_parent(b)).basis.orthonormalized().inverse() * ((d * -0.035 + Vector3.UP * 0.022) * lv))   # 水平に上げると、袖が少しひじへずり落ちて手が出る
++		if ax.length() > 0.05: _turn(sk, sk.get_bone_name(b), Quaternion(ax.normalized(), 0.30 * lv))
++
+ func _hands(sk: Skeleton3D, dt: float) -> void:
+ 	for s: String in ["Left", "Right"]:
+ 		var h = hands[s]
+@@ -165,3 +199,4 @@
+ 		_hw[s] = move_toward(_hw[s], 1.0 if h != null else 0.0, dt * 3.2)
+ 		if _hw[s] > 0.0:
+ 			_hand(sk, s, _hd[s], smoothstep(0.0, 1.0, _hw[s]))
++	_sleeves(sk)
+diff -ru a/hand/game/scripts/moves.gd b/hand/game/scripts/moves.gd
+--- a/hand/game/scripts/moves.gd	2027-01-01 01:04:54.014589909 +0000
++++ b/hand/game/scripts/moves.gd	2027-01-01 01:04:54.016635983 +0000
+@@ -63,6 +63,11 @@
+ 		"l": [[0, 0, _v(0.5, -0.6, 0.6), _v(-0.1, 0.35, 1), F], [0.20, 1, _v(0.5, -0.6, 0.6), _v(-0.1, 0.35, 1), F], [0.54, 1, _v(0.7, -0.6, 0.2), _v(0.3, 0.3, 1), F], [1.0, 0, _v(0.7, -0.6, 0.2), _v(0.3, 0.3, 1), F]],
+ 		"low": [[0, 0], [0.14, 0.14], [0.30, 0.0], [1, 0]], "wide": [[0, 0], [0.14, 0.12], [0.40, 0.10], [0.50, 0], [1, 0]], "y": [[0, 0], [0.38, 0.22], [0.46, 0.22], [0.54, 0], [1, 0]], "yaw": [[0, 0], [0.40, -0.3], [0.52, 0.35], [1, 0]], "lean": [[0, 0], [0.40, -0.38], [0.45, -0.4], [0.53, 0.42], [0.72, 0.3], [1, 0]],
+ 		"r": [[0, 0, _v(-0.5, 0.2, 0.6), _v(-0.1, 1, 0.2), F], [0.26, 1, _v(-0.35, 0.95, 0.1), _v(-0.05, 1, 0), F], [0.45, 1, _v(-0.3, 1, -0.1), _v(0, 1, -0.15), F], [0.53, 1, _v(-0.1, -0.35, 1), _v(0, -0.5, 1), F], [0.76, 1, _v(-0.1, -0.35, 1), _v(0, -0.5, 1), F], [1, 0, _v(-0.1, -0.5, 1), F, F]]},
++	# 仲間のリリカ: 開いた本を胸の前に載せ、目を閉じて唱えてから、右手を突き出す。背すじは伸ばして顔を見せる
++	"cast_book": {"seg": [[0.0, 0.84, SPELL, 0.0, 0.10, 1.0], [0.84, 0.96, SPELL, 0.10, 0.24, 1.0], [0.96, 1.30, SPELL, 0.24, 0.40, 0.7]],
++		"l": [[0, 0, _v(0.30, -0.85, 0.35), _v(-0.35, 0.2, 1), F], [0.16, 1, _v(0.30, -0.85, 0.35), _v(-0.35, 0.2, 1), F], [1.08, 1, _v(0.30, -0.85, 0.30), _v(-0.25, 0.2, 1), F], [1.30, 1, _v(0.30, -0.95, 0.10), _v(0.05, -0.75, 0.6), F]],
++		"yaw": [[0, 0], [0.20, 0.10], [0.80, 0.18], [0.94, -0.28], [1.30, 0]], "lean": [[0, 0], [0.30, -0.06], [0.84, -0.12], [0.95, 0.10], [1.30, 0]],
++		"r": [[0, 0, _v(-0.35, -0.6, 0.6), _v(0.25, 0.8, 0.6), F], [0.22, 1, _v(-0.35, -0.6, 0.6), _v(0.25, 0.8, 0.6), F], [0.80, 1, _v(-0.55, -0.3, 0.4), _v(0.1, 1, 0.25), F], [0.93, 1, _v(-0.15, -0.05, 1), _v(0.02, 0.12, 1), F], [1.12, 1, _v(-0.15, -0.05, 1), _v(0.02, 0.12, 1), F], [1.30, 0, _v(-0.15, -0.3, 1), _v(0.02, 0, 1), F]]},
+ 	# ---- 盾
+ 	"bash": {"seg": [[0.0, 0.14, SB, 0.02, 0.14, 0.6], [0.14, 0.22, SB, 0.14, 0.24, 1.0], [0.22, 0.55, SB, 0.24, 0.30, 0.6]],   # 盾を引きつけ、肩から体当たり
+ 		"l": [[0, 0.3, _v(0.6, -0.5, -0.2), _v(-0.4, 0.3, 0.9), F], [0.12, 1, _v(0.7, -0.4, -0.5), _v(-0.3, 0.5, 0.7), F], [0.21, 1, _v(0.25, -0.05, 1), _v(-0.35, 0.25, 0.9), F], [0.40, 1, _v(0.25, -0.05, 1), _v(-0.35, 0.25, 0.9), F], [0.55, 0, F, F, F]],
+@@ -111,7 +116,7 @@
+ 	"hook": {"seg": [[0.0, 0.17, HOOK, 0.0, 0.14, 0.6], [0.17, 0.25, HOOK, 0.14, 0.32, 1.0], [0.25, 0.50, HOOK, 0.32, 0.44, 0.5]], "yaw": [[0, 0], [0.16, -0.75], [0.25, 0.6], [0.5, 0.1]], "lean": [[0, 0], [0.16, 0.12], [0.25, 0.25], [0.5, 0]]},
+ }
+ # 段の clip から選ぶ、いつもの動き
+-const BY_CLIP := {"sw_a": "slash1", "sw_b": "slash2", "sw_c": "koga", "sw_big": "breaker", "cast": "cast_fire", "shoot": "shot1", "shield": "bash", "shield_hold": "ward", "throw": "shishi", "jab": "jab", "cross": "cross", "hook": "hook"}
++const BY_CLIP := {"sw_a": "slash1", "sw_b": "slash2", "sw_c": "koga", "sw_big": "breaker", "cast": "cast_fire", "cast_book": "cast_book", "shoot": "shot1", "shield": "bash", "shield_hold": "ward", "throw": "shishi", "jab": "jab", "cross": "cross", "hook": "hook"}
+ const BY_NAME := {"魔神剣": "majin", "虎牙破斬": "koga", "秋沙雨": "sazame", "散沙雨": "sansa", "閃空裂破": "senku", "オールブレイク": "allbreak", "アイシクル": "cast_ice", "ライトニング": "cast_bolt", "サンダーブレード": "cast_bolt", "インディグネイト": "cast_bolt",
+ 	"シールドスロー": "disc", "獅子戦吼": "shishi", "跳弾": "ricochet", "狙撃": "snipe", "再生封じ": "snipe", "封魔弾": "snipe"}
+ 
+diff -ru a/hand/game/scripts/ren.gd b/hand/game/scripts/ren.gd
+--- a/hand/game/scripts/ren.gd	2027-01-01 01:04:54.025836285 +0000
++++ b/hand/game/scripts/ren.gd	2027-01-01 01:04:54.027688638 +0000
+@@ -101,15 +101,8 @@
+ 	var sw: Node3D = load("res://assets/weapons/sword56.glb").instantiate()
+ 	sw.scale = Vector3.ONE * 1.0
+ 	_weapons["sword"] = _holder(sw, body.hand_r, Vector3(0, 0.05, 0), Vector3(0, 0, -90))
+-	# 魔導書：左手の前に浮かぶ
+-	var book := MeshInstance3D.new()
+-	var bm := BoxMesh.new(); bm.size = Vector3(0.32, 0.05, 0.24)
+-	book.mesh = bm; book.material_override = _wmat(Color(0.25, 0.2, 0.5))
+-	var pages := MeshInstance3D.new()
+-	var pm := BoxMesh.new(); pm.size = Vector3(0.3, 0.06, 0.2)
+-	pages.mesh = pm; pages.material_override = _wmat(Color(1, 0.96, 0.86)); pages.position.y = 0.01
+-	book.add_child(pages)
+-	_weapons["magic"] = _holder(book, body.hand_l, Vector3(0, 0.12, 0.15), Vector3(20, 0, 0))
++	# 魔導書：左手に持ち、魔法の時に開く
++	_weapons["magic"] = BookProp.new().setup(body); body.hand_l.add_child(_weapons["magic"]); _weapons["magic"].visible = false
+ 	# 盾：左腕
+ 	var sh := MeshInstance3D.new()
+ 	var sm := BoxMesh.new(); sm.size = Vector3(0.62, 0.95, 0.07)
+diff -ru a/hand/game/scripts/spell_book.gd b/hand/game/scripts/spell_book.gd
+--- a/hand/game/scripts/spell_book.gd	2027-01-01 01:04:54.037240311 +0000
++++ b/hand/game/scripts/spell_book.gd	2027-01-01 01:04:54.039374928 +0000
+@@ -7,6 +7,8 @@
+ var _m: ShaderMaterial
+ var hand: Node3D       # この手の上に載せる
+ var look := Vector3.ZERO   # 読む人の顔
++var face: Node3D       # この体の向きに合わせる(会話の場面では使わない)
++var grow := 1.0
+ var flip := 0.0        # めくっている紙(0〜1)
+ var _leaf: Node3D
+ const SH := """shader_type spatial; render_mode unshaded, cull_disabled, fog_disabled;
+@@ -36,29 +38,25 @@
+ 
+ func _init() -> void:
+ 	top_level = true
+-	var kit := preload("res://scripts/village_kit.gd").new(); kit.at(Vector3.ZERO)
+-	var cv := Color(0.30, 0.16, 0.42); var au := Color(0.92, 0.72, 0.32)
+-	for s in [-1.0, 1.0]:
+-		kit.box(Vector3(s * 0.088, -0.006, 0), Vector3(0.172, 0.012, 0.236), cv, Vector3(0, 0, s * 0.10)); kit.box(Vector3(s * 0.083, 0.010, 0), Vector3(0.156, 0.020, 0.216), Color(0.93, 0.88, 0.76), Vector3(0, 0, s * 0.10))
+-		for z in [-1.0, 1.0]: kit.box(Vector3(s * 0.160, 0.003, z * 0.104), Vector3(0.034, 0.018, 0.034), au, Vector3(0, 0, s * 0.10))
+-	kit.box(Vector3(0, -0.012, 0), Vector3(0.03, 0.012, 0.238), au)
+-	kit.done(self)
++	var bk := Humanoid.book_mesh("lilica_book_flat"); add_child(bk); bk.basis = Basis(Vector3(-1, 0, 0), Vector3(0, 0, -1), Vector3(0, -1, 0)); bk.position = Vector3(0, 0.0, 0.098)   # 設定画と同じ、えんじの表紙
+ 	var sh := Shader.new(); sh.code = SH; _m = ShaderMaterial.new(); _m.shader = sh
+ 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+ 	for i in 8:   # ゆるく盛り上がった見開き
+ 		var a := i / 8.0; var b := (i + 1) / 8.0
+ 		var y := func(u: float) -> float: return 0.022 + 0.016 * absf(u - 0.5) * 2.0 + 0.010 * sin(absf(u - 0.5) * 2.0 * PI)
+ 		for t in [[a, 0.0], [b, 0.0], [b, 1.0], [a, 0.0], [b, 1.0], [a, 1.0]]:
+-			st.set_uv(Vector2(t[0], t[1])); st.add_vertex(Vector3((t[0] - 0.5) * 0.316, y.call(t[0]), (t[1] - 0.5) * 0.212))
+-	var pg := MeshInstance3D.new(); pg.mesh = st.commit(); pg.material_override = _m; pg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(pg)
+-	_leaf = Node3D.new(); add_child(_leaf); _leaf.position.y = 0.024
+-	var lf := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(0.15, 0.208); lf.mesh = pm; lf.position.x = 0.075
++			st.set_uv(Vector2(t[0], t[1])); st.add_vertex(Vector3((t[0] - 0.5) * 0.316, y.call(t[0]), (t[1] - 0.5) * 0.180))
++	var pg := MeshInstance3D.new(); pg.mesh = st.commit(); pg.material_override = _m; pg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(pg); pg.position.y = 0.007
++	_leaf = Node3D.new(); add_child(_leaf); _leaf.position.y = 0.031
++	var lf := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(0.15, 0.176); lf.mesh = pm; lf.position.x = 0.075
+ 	var lm := StandardMaterial3D.new(); lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lm.albedo_color = Color(0.95, 0.90, 0.78); lm.cull_mode = BaseMaterial3D.CULL_DISABLED; lf.material_override = lm; _leaf.add_child(lf)
+ 
+ func _process(_d: float) -> void:
+ 	_leaf.visible = flip > 0.01 and flip < 0.99; _leaf.rotation.z = flip * PI
+ 	if hand == null: return
+-	var p := hand.global_position + Vector3(-0.07, 0.045, 0.05)
++	var p := hand.global_position + hand.global_basis.y.normalized() * 0.085 + Vector3(-0.03, 0.045, 0.0)   # 手のひらの上
+ 	var up := (look - p).normalized().lerp(Vector3.UP, 0.45).normalized()   # 頁は読む人の顔を向く
+-	var x := Vector3.LEFT; x = (x - up * x.dot(up)).normalized()
+-	global_transform = Transform3D(Basis(x, up, x.cross(up)), p)
++	var x := Vector3.LEFT if face == null else -face.global_basis.x.normalized()
++	if face: p = hand.global_position + hand.global_basis.y.normalized() * 0.085 + face.global_basis.orthonormalized() * Vector3(0.03, 0.040, 0.0)
++	x = (x - up * x.dot(up)).normalized()
++	global_transform = Transform3D(Basis(x, up, x.cross(up)).scaled_local(Vector3.ONE * grow), p)
+diff -ru a/hand/game/shaders/char_eye.gdshader b/hand/game/shaders/char_eye.gdshader
+--- a/hand/game/shaders/char_eye.gdshader	2027-01-01 01:04:54.049860757 +0000
++++ b/hand/game/shaders/char_eye.gdshader	2027-01-01 01:04:54.052090574 +0000
+@@ -6,6 +6,7 @@
+ uniform mat4 to_head;   // 骨の座標 -> 頭の単位（x=本人の左、y=前、z=上、あご先が0）
+ uniform vec4 iris_at = vec4(39.8, 93.9, 10.6, 15.0);
+ uniform float gain = 0.62;
++uniform vec2 iris_k = vec2(1.0);   // 表情ごとの瞳の大きさ（驚きで小さくなる）
+ instance uniform vec2 gaze : instance_index(0) = vec2(0.0);
+ varying vec3 q;
+ void vertex() {
+@@ -16,9 +17,10 @@
+ 	vec4 w = texture(tex, UV);
+ 	float s = sign(q.x), k = length(to_head[0].xyz);
+ 	vec2 p = vec2(q.x - s * iris_at.x, q.z - iris_at.y) - gaze * k;
+-	vec2 u = vec2(p.x / iris_at.z, -p.y / iris_at.w) / 2.4 + 0.5;
++	vec2 u = vec2(p.x / (iris_at.z * iris_k.x), -p.y / (iris_at.w * iris_k.y)) / 2.4 + 0.5;
+ 	vec4 i = texture(iris, clamp(u, vec2(0.0), vec2(1.0)));
+ 	ALBEDO = mix(w.rgb, i.rgb, i.a) * gain;
++	if (w.a < 0.01) discard;   // 影つきの灯りは加算で重なるので、透明な所は描かない
+ 	ALPHA = w.a;
+ 	ROUGHNESS = 1.0;
+ 	SPECULAR = 0.0;
+diff -ru a/hand/game/shaders/char_face_fx.gdshader b/hand/game/shaders/char_face_fx.gdshader
+--- a/hand/game/shaders/char_face_fx.gdshader	2027-01-01 01:04:54.062074144 +0000
++++ b/hand/game/shaders/char_face_fx.gdshader	2027-01-01 01:04:54.063848687 +0000
+@@ -19,6 +19,7 @@
+ 	c = over(c, vec3(0.188, 0.117, 0.156), max(t.a - 0.01, 0.0) * tear * 0.55);
+ 	c = over(c, vec3(1.0), t.b * tear);
+ 	ALBEDO = c.rgb * gain;
++	if (c.a < 0.01) discard;   // 影つきの灯りは加算で重なるので、透明な所は描かない
+ 	ALPHA = c.a;
+ 	ROUGHNESS = 1.0;
+ 	SPECULAR = 0.0;
+diff -ru a/hand/game/shaders/char_face_line.gdshader b/hand/game/shaders/char_face_line.gdshader
+--- a/hand/game/shaders/char_face_line.gdshader	2027-01-01 01:04:54.072325915 +0000
++++ b/hand/game/shaders/char_face_line.gdshader	2027-01-01 01:04:54.074484346 +0000
+@@ -16,6 +16,7 @@
+ 	vec4 c = texture(tex, UV);
+ 	ALBEDO = c.rgb * tint;
+ 	EMISSION = c.rgb * glow;
++	if (c.a * alpha < 0.01) discard;
+ 	ALPHA = c.a * alpha;
+ 	ROUGHNESS = 1.0;
+ 	SPECULAR = 0.0;
