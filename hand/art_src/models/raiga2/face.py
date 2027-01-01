@@ -12,6 +12,8 @@ exec(open(_h+'/eyeset.py').read())   # 目の形と色（Y の設定）
 EAR=[]   # 耳を外した頬の面の式
 def dent(p):   # 口の両わきを少し奥へ。横顔で口の線が設定画の長さに見えるように
     p=p.copy(); a=F.np.abs(p[:,0]); p[:,1]-=3.*F.np.exp(-((a-24)/10)**2-((p[:,2]-37)/11)**2)*F.ss(40,60,p[:,1]); return p
+def cheek(p):   # 頬のくぼみは、真横から裏の面が見えるのでうめる
+    p=p.copy(); a=F.np.abs(p[:,0]); k=F.ss(10,15,a)*F.ss(42,36,a)*F.ss(56,64,p[:,2])*F.ss(84,77,p[:,2])*F.ss(66,72,p[:,1]); p[:,1]+=k*F.np.maximum(81.6-.05*(a-12)-p[:,1],0); return p
 CFG=dict(F.CFG,warp=[F.soft,F.eyefwd,dent],id='raiga',ear=0.,eye=(40.,95.),skin='#fec996',keep=[(0,41,.01,.01)],brow='#2b1016',brow_shape=BROW,local=[((0,37),(24,12),(1.12,1.),('skin','mouth'))],
   paint=[('#f0a070',.14,49,58,20,11),('#f0a080',.14,42,112,24,7),('#d9876a',.20,0,26.5,7,2.)])
 def tuck(P,specs):
@@ -37,7 +39,7 @@ def shape(c=CFG,fit=True):
             
             if EAR[0] is None: EAR[0]=np.linalg.lstsq(Q(p[k]),a[k],rcond=None)[0]
             q=p.copy(); x=np.clip(Q(p)@EAR[0],50,68); q[:,0]=np.sign(p[:,0])*(a+(np.minimum(x,a)-a)*w); return q
-        H=P.pop('hole'); EAR.clear(); EAR.append(None); ear(P['skin']['v']); F.K.warp(P,ear); P['hole']=H; s=P['skin']; n=F.B.nrm(s['v'],s['f']); a,b,h=c['ball']; e=F.np.stack([s['v'][:,0]/a**2,(s['v'][:,1]+10)/b**2,(s['v'][:,2]-95)/h**2],1); e/=F.np.linalg.norm(e,axis=1,keepdims=True); k=(F.ss(56,62,s['v'][:,2])*F.ss(88,82,s['v'][:,2])*F.ss(6,10,F.np.abs(s['v'][:,0]))*F.ss(55,62,s['v'][:,1]))[:,None]; n=n*(1-k)+e*k; n[:,0]+=F.np.sign(s['v'][:,0])*.6*k[:,0]*F.ss(34,22,F.np.abs(s['v'][:,0])); n=n*(1-c['round'])+e*c['round']; w=F.ss(34,16,s['v'][:,2])*F.ss(30,55,s['v'][:,1])*F.ss(40,22,F.np.abs(s['v'][:,0])); n[:,2]+=1.1*w; n[:,1]+=.5*w; np=F.np; v=s['v']; w=F.ss(50,56,np.abs(v[:,0]))*F.ss(34,26,v[:,1]); n=n*(1-w[:,None])+np.stack([np.sign(v[:,0]),0*w,0*w],1)*w[:,None]; s['n']=n   # あご先に影の帯を出さない（設定画と同じ）
+        H=P.pop('hole'); EAR.clear(); EAR.append(None); ear(P['skin']['v']); F.K.warp(P,ear); F.K.warp(P,cheek); P['hole']=H; s=P['skin']; n=F.B.nrm(s['v'],s['f']); a,b,h=c['ball']; e=F.np.stack([s['v'][:,0]/a**2,(s['v'][:,1]+10)/b**2,(s['v'][:,2]-95)/h**2],1); e/=F.np.linalg.norm(e,axis=1,keepdims=True); k=(F.ss(56,62,s['v'][:,2])*F.ss(88,82,s['v'][:,2])*F.ss(6,10,F.np.abs(s['v'][:,0]))*F.ss(55,62,s['v'][:,1]))[:,None]; n=n*(1-k)+e*k; n[:,0]+=F.np.sign(s['v'][:,0])*.6*k[:,0]*F.ss(34,22,F.np.abs(s['v'][:,0])); n=n*(1-c['round'])+e*c['round']; w=F.ss(34,16,s['v'][:,2])*F.ss(30,55,s['v'][:,1])*F.ss(40,22,F.np.abs(s['v'][:,0])); n[:,2]+=1.1*w; n[:,1]+=.5*w; np=F.np; v=s['v']; w=F.ss(50,56,np.abs(v[:,0]))*F.ss(34,26,v[:,1]); n=n*(1-w[:,None])+np.stack([np.sign(v[:,0]),0*w,0*w],1)*w[:,None]; s['n']=n   # あご先に影の帯を出さない（設定画と同じ）
     if os.path.exists(_h+"/expr.py"): import mouth,expr; mouth.build(P,expr.SPECS); tuck(P,expr.SPECS); P["hole"]["own_mouth"]=True
     return P
 def brow(P,c,o,n=48):
