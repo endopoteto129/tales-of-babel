@@ -19,6 +19,7 @@ UPN=(150,180)   # まつ毛の線(240点)のうち、上まぶたとして使う
 UNDER=False   # 下まぶたの線は、上まぶたの動きに付いていかせず、下まぶたと一緒に動かす
 DEPTH=([0,14,25,40,55,62,70,80,95],[84,83.4,82,77.5,66,58.5,48,33,10])   # 目の面の前後（|x| -> y）
 LOW=False   # ゲーム用に面を減らす
+RISE=None   # 目の面に足す前後の直し (|x|,z)->y（ライガ: 眉の下を目より前に出す）
 def ss(a,b,x): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
 def curve(q,n=160,close=False):
     q=np.array(q,float); q=np.vstack([q,q[:1]]) if close else q; t,_=splprep(q[:,:2].T,s=0,per=close); return np.array(splev(np.linspace(0,1,n),t)).T
@@ -48,7 +49,7 @@ def paint(out,n=1024):
 def surface(v):
     """目のまわりの、くぼみのない丸み y(|x|,z)"""
     x=np.abs(v[:,0]); r=np.hypot((x-MID[0])/26,(v[:,2]-MID[1])/26); k=(r>.92)&(r<1.35)&(v[:,1]>25); F=lambda x,z:np.stack([np.ones_like(x),x,z,x*x,x*z,z*z],-1); q=np.linalg.lstsq(F(x[k],v[k,2]),v[k,1],rcond=None)[0]; c=MID[0]*np.ones(1)
-    G=PI(*DEPTH); return lambda x,z:G(np.clip(np.abs(x),0,95))+F(np.full(np.shape(z),float(MID[0])),np.asarray(z,float))@q-F(c,np.array([float(MID[1])]))@q   # 左右の丸みは、設定画の横顔で見える目の前後に合わせる
+    G=PI(*DEPTH); return lambda x,z:G(np.clip(np.abs(x),0,95))+F(np.full(np.shape(z),float(MID[0])),np.asarray(z,float))@q-F(c,np.array([float(MID[1])]))@q+(RISE(np.abs(x),np.asarray(z,float)) if RISE else 0.)   # 左右の丸みは、設定画の横顔で見える目の前後に合わせる
 def inside(q,p):
     a,b=q,np.roll(q,-1,0); x,z=p[:,:1],p[:,1:]; c=(a[None,:,1]>z)!=(b[None,:,1]>z); return ((c&(x<(b[None,:,0]-a[None,:,0])*(z-a[None,:,1])/np.where(a[:,1]==b[:,1],1e-9,b[:,1]-a[:,1])[None]+a[None,:,0])).sum(1)%2)==1
 def build(P,nrm):

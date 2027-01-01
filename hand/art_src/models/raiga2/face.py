@@ -49,7 +49,7 @@ def brow(P,c,o,n=48):
 NOSE=[(280.3,102),(281.8,109),(282.4,115),(283.7,120.2),(281.4,117.9),(280.1,114.8),(280.2,108.6)]   # 鼻すじの影（正面、叫び、照れの3枚で同じ側にある）
 def nose(P,o):
     from PIL import ImageDraw; import fit; np=F.np; q=np.load(_h+'/face_fit.npz')['q_front']; g=P['mface'].onto(np.array(NOSE,float),q,0.); pos,ok=F.B.posmap(P['hole']['skin']); x,z=pos[...,0],pos[...,2]; k=16; m=Image.new('L',(60*k,70*k)); ImageDraw.Draw(m).polygon([((u+30)*k,(w-45)*k) for u,w in g],fill=255); m=np.asarray(m.filter(ImageFilter.GaussianBlur(5)),float)/255
-    from scipy.ndimage import map_coordinates as mc; t=mc(m,[(z-45)*k,(x+30)*k],order=1,cval=0)*F.ss(-5.5,-4.5,x)*F.ss(-9,-7,pos[...,1]-87-np.interp(z,*np.array(F.EDGE,float).T)); I=Image.open(o+'_fskin.png').convert('RGB'); t=np.asarray(Image.fromarray((t*255).astype('uint8')).resize(I.size,Image.BICUBIC),float)[...,None]/255; a=np.asarray(I,float); Image.fromarray((a+(np.array([196,104,72.])-a)*t*.95).clip(0,255).astype('uint8')).save(o+'_fskin.png')
+    from scipy.ndimage import map_coordinates as mc; t=mc(m,[(z-45)*k,(x+30)*k],order=1,cval=0)*F.ss(-6.5,-4,x)*(pos[...,1]>60); I=Image.open(o+'_fskin.png').convert('RGB'); t=np.asarray(Image.fromarray((t*255).astype('uint8')).resize(I.size,Image.BICUBIC),float)[...,None]/255; a=np.asarray(I,float); Image.fromarray((a+(np.array([196,104,72.])-a)*t*.95).clip(0,255).astype('uint8')).save(o+'_fskin.png')
 def paint(P,c,o):
     F.paint(P,c,o); import mouth,expr; brow(P,c,o); mouth.brows(P,expr.SPECS,c['brow_shape']); mouth.fx(P,o,slash=-1.,marks=expr.MARKS); nose(P,o); import extra; extra.jaw(P,o,F.B); P['ear']=extra.ear(o+'_fear.png')
     for k,(l,r) in TILT.items():   # 目とまつ毛を左右別に上げ下げする
