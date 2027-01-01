@@ -41,7 +41,7 @@ class Face:
     def onto(s,px,q,depth):
         """設定画の画素を、面(depth だけ奥)へ写す"""
         import sys; y,p,r,k,tx,ty=q; a,b=np.radians(y),np.radians(p); fw=np.array([np.sin(a)*np.cos(b),np.cos(a)*np.cos(b),np.sin(b)]); rt=np.array([np.cos(a),-np.sin(a),0]); up=np.cross(rt,fw); up*=np.sign(up[2]); c,z=np.cos(np.radians(r)),np.sin(np.radians(r)); px=np.array(px,float)-(tx,ty)
-        X=(px[:,0]*c+px[:,1]*z)/k; Y=-(-px[:,0]*z+px[:,1]*c)/k; o=X[:,None]*rt+Y[:,None]*up; T=np.linspace(160,30,261); g=np.array([(o+fw*t)[:,1]-(s.y((o+fw*t)[:,[0,2]])-depth) for t in T]); r_=np.array([(o+fw*t)[:,[0,2]] for t in T]); g=np.where((np.abs(r_[...,0])<63)&(r_[...,1]>-24)&(r_[...,1]<150),g,np.abs(g)+.1); i=np.argmax(g<0,0); j=np.arange(len(o)); g0,g1=g[np.maximum(i-1,0),j],g[i,j]; t=T[np.maximum(i-1,0)]+(T[i]-T[np.maximum(i-1,0)])*g0/np.where(g0==g1,1,g0-g1); return (o+fw*t[:,None])[:,[0,2]]
+        X=(px[:,0]*c+px[:,1]*z)/k; Y=-(-px[:,0]*z+px[:,1]*c)/k; o=X[:,None]*rt+Y[:,None]*up; T=np.linspace(160,-30,381); g=np.array([(o+fw*t)[:,1]-(s.y((o+fw*t)[:,[0,2]])-depth) for t in T]); r_=np.array([(o+fw*t)[:,[0,2]] for t in T]); g=np.where((np.abs(r_[...,0])<63)&(r_[...,1]>-24)&(r_[...,1]<150),g,np.abs(g)+.1); i=np.argmax(g<0,0); j=np.arange(len(o)); g0,g1=g[np.maximum(i-1,0),j],g[i,j]; t=T[np.maximum(i-1,0)]+(T[i]-T[np.maximum(i-1,0)])*g0/np.where(g0==g1,1,g0-g1); return (o+fw*t[:,None])[:,[0,2]]
 def shapes(F,spec):
     if spec.get('mirror'):   # 左前から見る場面用に、左右を入れ替える
         u,l,B=shapes(F,{**spec,'mirror':False}); f=lambda c:c[::-1]*[-1,1]; return f(u),f(l),{k:(f(a),f(b)) for k,(a,b) in B.items()}
@@ -112,10 +112,13 @@ def brows(P,specs,shape):
     for k,sp in specs.items():
         if 'brow' not in sp: continue
         e=np.zeros_like(bv)
-        for sg,c in ((-1,sp['brow']),(1,sp['brow'])):   # 手前に見える本人の右の眉をなぞり、左は左右対称にする
-            t=F.onto(res(c,40),sp.get('q_brow',sp.get('q')),-1.); t=t[np.abs(t[:,0])<64]; t=t[np.argsort(np.abs(t[:,0]))]; m=np.flatnonzero(bv[:,0]*sg>0); a=np.abs(q[m,0]); at,az=np.abs(t[:,0]),t[:,1]; n=np.array(shape,float); a_=np.clip(a,n[0,0],n[-1,0]); cz=np.interp(a_,n[:,0],n[:,1])
+        c0,c1=sp['brow'],sp.get('brow_l',sp['brow'])
+        for sg,c in ((-1,c1),(1,c0)) if sp.get('mirror') else ((-1,c0),(1,c1)):   # brow=本人の右の眉。左は brow_l があればなぞり、なければ左右対称
+            on=lambda c:(lambda t:t[np.abs(t[:,0])<64])(F.onto(res(c,40),sp.get('q_brow',sp.get('q')),-1.)); t=res(c,40) if np.abs(np.array(c)).max()<200 else on(c)   # 絵の画素でなく、頭の座標で書いた線はそのまま使う
+            if len(t)<5: print('眉の線が面に当たらない',k,sg,c); continue
+            t=t[np.argsort(np.abs(t[:,0]))]; m=np.flatnonzero(bv[:,0]*sg>0); a=np.abs(q[m,0]); at,az=np.abs(t[:,0]),t[:,1]; n=np.array(shape,float); a_=np.clip(a,n[0,0],n[-1,0]); cz=np.interp(a_,n[:,0],n[:,1])
             c2=np.polyfit(at,az,2 if at[-1]-at[0]>16 else 1); u_=np.clip((a_-n[0,0])/(n[-1,0]-n[0,0]),0,1); to=at[0]+u_*(at[-1]-at[0]); tz=np.polyval(c2,to); print('眉',k,sg,at[[0,-1]].round(),az[[0,len(az)//2,-1]].round())   # 眉頭と眉尻も、設定画の位置へ動かす
-            wd=sp.get('brow_w',1.); e[m,0]=sg*(to-a_); e[m,2]=tz-cz+(q[m,1]-cz)*(np.interp(u_,[0,.3,1.],[wd,wd,1.])-1); nq=q[m]+e[m][:,[0,2]]; e[m,1]=F.y(nq)-F.y(q[m])
+            wd=sp.get('brow_w',1.); e[m,0]=sg*(to-a_); e[m,2]=tz-cz+(q[m,1]-cz)*(np.interp(u_,[0,.15,.4,1.],[.55*wd,wd,wd,sp['brow_t']] if 'brow_t' in sp else [wd,wd,wd+(1-wd)/7,1.])-1); nq=q[m]+e[m][:,[0,2]]; e[m,1]=F.y(nq)-F.y(q[m])
         P['brow']['m'][k]=e
 
 FXBOX=(-66.,66.,0.,104.)

@@ -11,6 +11,8 @@ CORE=[(24,92),(26,103),(33,111),(43,114),(53,110),(62,100),(65,92),(60,85),(50,7
 COL=dict(base='#7a4128',lo='#c67a42',glow='#e0a05c',up='#33191a',pup='#1c0f10',rim='#2a1412',lash='#1a0f10',fold='#b0694c',shade='#b9a3b4')
 XR=(24,63); LOP=[(24.6,98),(26.6,92),(29.5,83.5),(34,79.2),(40,77.6),(47,78.6),(54,81.8),(59.5,87.2),(63,94)]   # 目の横の範囲と、下まぶたの線
 SHUT=(42,82.5); ARCH=(43,96); MID=(43,95); GRID=(8,78)   # 閉じた目の底、笑い目の頂点、目の中心、張り直す面の横の範囲
+SHK=(.010,.010)   # 閉じた目の反り(目がしら側, 目じり側)
+SPIKE={}   # 閉じた目や細めた目にだけ出る、まつ毛のとげ 名前:[三角形の3点(x,z)…]。ふだんは点につぶれていて見えない
 FLICK=[]   # 目じりのはね（リリカなど。[(x,z,太さ)…] の並び）
 RAD=26.   # 目のまわりを平らな丸みへ直す広さ
 LID={}   # 表情ごとのまぶた 名前:(上まぶたの下げ量(x)->, 下まぶたの上げ量, まつ毛の太さの倍率)
@@ -60,7 +62,7 @@ def build(P,nrm):
     for sg in (1,-1):
         p=np.stack([sg*g[:,0],S(g[:,0],g[:,1])-.5,g[:,1]],1); t=q; cr=np.cross(p[t[:,1]]-p[t[:,0]],p[t[:,2]]-p[t[:,0]])[:,1].sum(); V.append(p); F.append((t if cr>0 else t[:,::-1])+o); U.append(np.repeat(u[None],len(p),0)); o+=len(p)
     N=len(np.vstack(V))-len(v); s.update(v=np.vstack(V),f=np.vstack(F),uv=np.vstack(U),m={k:np.vstack([m,np.zeros((N,3))]) for k,m in s['m'].items()})
-    lc,_=brush(LASH); up=lambda a:np.interp(a,lc[:UPN[0],0],lc[:UPN[0],1]); low=lambda a:SHUT[1]+.010*(a-SHUT[0])**2; arch=lambda a:ARCH[1]-.022*(a-ARCH[0])**2
+    lc,_=brush(LASH); up=lambda a:np.interp(a,lc[:UPN[0],0],lc[:UPN[0],1]); low=lambda a:SHUT[1]+np.where(a<SHUT[0],*SHK)*(a-SHUT[0])**2; arch=lambda a:ARCH[1]-.022*(a-ARCH[0])**2
     n,m=(21,19) if LOW else (33,29); gx,gz=np.meshgrid(np.linspace(BOX[0],BOX[1],n),np.linspace(BOX[2],BOX[3],m)); gx,gz=gx.ravel(),gz.ravel(); T=np.array([t for i in range(m-1) for j in range(n-1) for a in (i*n+j,) for t in ((a,a+1,a+n+1),(a,a+n+1,a+n))]); uv=np.stack([(gx-BOX[0])/(BOX[1]-BOX[0]),(BOX[3]-gz)/(BOX[3]-BOX[2])],1); z={k:np.zeros((len(gx),3)) for k in s['m']}
     def patch(sg,lift,mv):
         p=np.stack([sg*gx,S(gx,gz)+lift,gz],1); e={k:a.copy() for k,a in z.items()}
@@ -72,13 +74,19 @@ def build(P,nrm):
     shut=lambda t:lambda a,b:t(a)+(b-t(a))*.03
     E={k:shut(f) if k in ('blink','joy') else lid(f,DN[k]) for k,f in UP.items()}; thin=lambda t:np.where(t<0,np.maximum(t,-4.)*.55,t*.8); M={k:((lambda a,b,f=f:f(cl(a))+thin(b-up(cl(a)))) if k in ('blink','joy') else (lambda a,b,f=f:b+f(cl(a))-up(cl(a)))) for k,f in UP.items()}   # 閉じた目は、目じりの縦の線をたたんで細くする
     for k,(dn,lw,th) in LID.items():
-        if lw is None: E[k]=shut(dn); M[k]=(lambda a,b,f=dn,th=th:f(cl(a))+thin(b-up(cl(a)))*th); z[k]=np.zeros((len(gx),3)); s['m'][k]=np.zeros_like(s['v']); continue   # 閉じた目
-        f=(lambda a,dn=dn:up(a)-(dn(a) if callable(dn) else dn*(up(a)-low(a)))); E[k]=lid(f,lambda a,lw=lw:LO(a)+lw); M[k]=(lambda a,b,f=f,th=th:f(cl(a))+(b-up(cl(a)))*np.where(b>up(cl(a)),th,1.)); z[k]=np.zeros((len(gx),3)); s['m'][k]=np.zeros_like(s['v'])
+        if lw is None: E[k]=shut(dn); M[k]=(lambda a,b,f=dn,th=th:f(cl(a))+thin(b-up(cl(a)))*(th(cl(a)) if callable(th) else th)); z[k]=np.zeros((len(gx),3)); s['m'].setdefault(k,np.zeros_like(s['v'])); continue   # 閉じた目
+        f=(lambda a,dn=dn:up(a)-(dn(a) if callable(dn) else dn*(up(a)-low(a)))); E[k]=lid(f,lambda a,lw=lw:LO(a)+(lw(a) if callable(lw) else lw)); M[k]=(lambda a,b,f=f,th=th:f(cl(a))+(b-up(cl(a)))*np.where(b>up(cl(a)),th,1.)); z[k]=np.zeros((len(gx),3)); s['m'].setdefault(k,np.zeros_like(s['v']))
     if UNDER:
         kt=lambda a,b:np.clip((b-LO(cl(a))-.5)/np.maximum(up(cl(a))-LO(cl(a))-2.,2.),0,1)
         for k in M:
-            lo=DN[k] if k in DN else (lambda a,lw=(LID[k][1] if k in LID else None):LO(a)+lw) if k in LID and LID[k][1] is not None else None
+            lo=DN[k] if k in DN else (lambda a,lw=(LID[k][1] if k in LID else None):LO(a)+(lw(a) if callable(lw) else lw)) if k in LID and LID[k][1] is not None else None
             if lo is not None: M[k]=(lambda a,b,f=M[k],lo=lo:b+(f(a,b)-b)*kt(a,b)+(lo(cl(a))-LO(cl(a)))*(1-kt(a,b)))
     P['eyeL']=patch(1,.45,E); P['eyeR']=patch(-1,.45,E); A,B=patch(1,.9,M),patch(-1,.9,M); k=len(A['v']); P['lash']=dict(v=np.vstack([A['v'],B['v']]),f=np.vstack([A['f'],B['f']+k]),uv=np.vstack([uv,uv]),m={a:np.vstack([A['m'][a],B['m'][a]]) for a in s['m']})
+    L=P['lash']; u0=brush(LASH)[0][130]; u0=[(u0[0]-BOX[0])/(BOX[1]-BOX[0]),(BOX[3]-u0[1])/(BOX[3]-BOX[2])]
+    for e,tr in SPIKE.items():
+        for sg in (1,-1):
+            for t in tr:
+                t=np.array(t,float); at=lambda q:np.stack([sg*q[:,0],S(q[:,0],q[:,1])+1.1,q[:,1]],1); o=len(L['v']); b=np.repeat(at(t[:1]),3,0); c=at(t); d=np.cross(c[1]-c[0],c[2]-c[0])[1]; L['v']=np.vstack([L['v'],b]); L['uv']=np.vstack([L['uv'],[u0]*3]); L['f']=np.vstack([L['f'],[(o,o+1,o+2) if d>0 else (o,o+2,o+1)]])
+                for k in L['m']: L['m'][k]=np.vstack([L['m'][k],c-b if k==e else b*0])
     for k in ('line','white','iris','high'): P.pop(k,None)
     print('目の面の前後',[(a,round(float(S(np.array([a*1.]),np.array([95.]))[0]),1)) for a in (15,25,40,55,65)]); return P
