@@ -1,0 +1,1 @@
+cd /tmp/g2; timeout 110 xvfb-run -a -s "-screen 0 1280x720x24" /tmp/Godot_v4.5.1-stable_linux.x86_64 --path . --rendering-method gl_compatibility --rendering-driver opengl3 --fixed-fps 60 res://scenes/dev_ren.tscn -- --who=${WH:-lilica} $DX "--shots=$1" --out=$2 --cols=$3 --cell=$4 2>&1 | grep -E "SCRIPT|SHADER|gdshader" | head
