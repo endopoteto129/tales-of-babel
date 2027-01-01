@@ -5,6 +5,7 @@ from scipy.interpolate import splprep,splev,RegularGridInterpolator,griddata
 from scipy.ndimage import gaussian_filter
 from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import dijkstra
 N=33; PARTS=dict(dark=(3.6,'#5c1a26'),mid=(2.7,'#b8483f'),tongue=(1.8,'#f0907a'),teeth=(1.0,'#fffaf2'))   # 奥から順に（面からの深さ、色）
+OUT=.45   # 唇の線を、肌の面からどれだけ前へ出すか
 LINE='#4a1f1c'; NAMES=('a','i','u','e','o','smile','grin','mangry','msad')
 def ss(a,b,x): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
 def res(q,n=N,s=0.):
@@ -48,7 +49,7 @@ def shapes(F,spec):
     q=spec.get('q'); m=lambda c,d=0.,n=N:res(F.onto(res(c,60),q,d) if q is not None else c,n); fl=lambda a:a if a[0,0]<a[-1,0] else a[::-1]
     if q is not None and 'line' in spec: u=fl(m(spec['line'])); u=(u+u[::-1]*[-1,1])/2 if spec.get('even') else u; return u,u.copy(),{}   # even=左右をそろえる
     u,l=fl(m(spec['up'])),fl(m(spec['lo'])); c0,c1=(u[0]+l[0])/2,(u[-1]+l[-1])/2; u[0]=l[0]=c0; u[-1]=l[-1]=c1; B=dict(dark=(u,l))
-    for k in ('mid','tongue','teeth'):
+    for k in list(PARTS)[1:]:
         if k in spec: a,b=spec[k]; dp=PARTS[k][0]; B[k]=(fl(m(a,dp)),fl(m(b,dp)))
     if 'h' in spec:   # 歯の高さだけ決める
         t=spec.get('t',(.16,.84)); i=np.linspace(t[0],t[1],N)*(N-1); a=np.stack([np.interp(i,np.arange(N),u[:,j]) for j in (0,1)],1); B['teeth']=(a+[0,1.5],a-np.c_[np.zeros(N),spec['h']*np.sin(np.pi*np.linspace(.12,.88,N))**.5])
@@ -99,7 +100,7 @@ def build(P,specs,closed=(.55,.55),opened=(1.05,.85),jawline=((0,0),(8,20),(16,3
         if e is None: return ribbon(F,se,se,cw,cw*.6)
         U,L,B,sp=O[e]; a=float(np.clip(np.abs(U-L).max()/6,0,1)); return ribbon(F,U,L,cw*(1-a)+a*opened[0],cw*.6*(1-a)+a*opened[1])
     r=rib(None)
-    for i,rev in ((0,True),(2,False)): band('line',r[i:i+2],lambda e,i=i:rib(e)[i:i+2],-.45,rev)
+    for i,rev in ((0,True),(2,False)): band('line',r[i:i+2],lambda e,i=i:rib(e)[i:i+2],-OUT,rev)
     im=np.zeros((16,128,3),'uint8')
     for i,c in enumerate([PARTS[k][1] for k in PARTS]+[LINE]): im[:,i*16:(i+1)*16]=[int(c[j:j+2],16) for j in (1,3,5)]
     v=np.vstack(V); f=np.vstack(T); 

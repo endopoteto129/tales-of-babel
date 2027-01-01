@@ -14,6 +14,8 @@ SHUT=(42,82.5); ARCH=(43,96); MID=(43,95); GRID=(8,78)   # 閉じた目の底、
 FLICK=[]   # 目じりのはね（リリカなど。[(x,z,太さ)…] の並び）
 RAD=26.   # 目のまわりを平らな丸みへ直す広さ
 LID={}   # 表情ごとのまぶた 名前:(上まぶたの下げ量(x)->, 下まぶたの上げ量, まつ毛の太さの倍率)
+IOFF={}   # 表情ごとの、瞳の上下のずれ 名前:(本人の左, 右)
+UPN=(150,180)   # まつ毛の線(240点)のうち、上まぶたとして使う点の数
 LOW=False   # ゲーム用に面を減らす
 def ss(a,b,x): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
 def curve(q,n=160,close=False):
@@ -23,15 +25,15 @@ def brush(q,n=240):
 def shown(P,expr,out,n=1024,size=(1.,1.)):
     """確認描画用。表情で動いたまぶたの中に、つぶれていない瞳を描き直す（ゲームではシェーダーが同じことをする）"""
     k=n/(BOX[1]-BOX[0]); h=int((BOX[3]-BOX[2])*k); a0=np.asarray(Image.open(out+'_feye.png').convert('RGBA').resize((n,h),Image.LANCZOS),float); ir=np.asarray(Image.open(out+'_firis.png').convert('RGBA'),float); from scipy.ndimage import map_coordinates as mc
-    X,Z=np.meshgrid(BOX[0]+(np.arange(n)+.5)/k,BOX[3]-(np.arange(h)+.5)/k); g=(21,19) if LOW else (33,29); dz=sum(w*P['eyeL']['m'][e][:,2] for e,w in expr.items() if e in P['eyeL']['m']); dz=np.zeros(g) if np.isscalar(dz) else dz.reshape(g[1],g[0]).T; Zn=Z+mc(dz,[(X-BOX[0])/(BOX[1]-BOX[0])*(g[0]-1),(Z-BOX[2])/(BOX[3]-BOX[2])*(g[1]-1)],order=1)
+    X,Z=np.meshgrid(BOX[0]+(np.arange(n)+.5)/k,BOX[3]-(np.arange(h)+.5)/k); g=(21,19) if LOW else (33,29); DZ=lambda n:sum(w*P[n]['m'][e][:,2] for e,w in expr.items() if e in P[n]['m']); fit=lambda d:np.zeros(g) if np.isscalar(d) else d.reshape(g[1],g[0]).T; ZN={q:Z+mc(fit(DZ('eye'+q)),[(X-BOX[0])/(BOX[1]-BOX[0])*(g[0]-1),(Z-BOX[2])/(BOX[3]-BOX[2])*(g[1]-1)],order=1) for q in 'LR'}
     for side,sg in (('L',1),('R',-1)):
-        x=sg*(X-IRIS[0])/IRIS[2]/size[0]; y=(Zn-IRIS[1])/IRIS[3]/size[1]; c=np.stack([mc(ir[...,i],[(1.2-y)*160-.5,(x+1.2)*160-.5],order=1) for i in range(4)],-1); w=c[...,3:]/255; Image.fromarray(np.dstack([a0[...,:3]*(1-w)+c[...,:3]*w,a0[...,3]]).clip(0,255).astype('uint8')).save(out+'_feye%s_x.png'%side)
+        Zn=ZN[side]; x=sg*(X-IRIS[0])/IRIS[2]/size[0]; y=(Zn-IRIS[1]-sum(w*IOFF[e][0 if sg>0 else 1] for e,w in expr.items() if e in IOFF))/IRIS[3]/size[1]; c=np.stack([mc(ir[...,i],[(1.2-y)*160-.5,(x+1.2)*160-.5],order=1) for i in range(4)],-1); w=c[...,3:]/255; Image.fromarray(np.dstack([a0[...,:3]*(1-w)+c[...,:3]*w,a0[...,3]]).clip(0,255).astype('uint8')).save(out+'_feye%s_x.png'%side)
 def paint(out,n=1024):
     """左右それぞれの絵。光は左右とも画面の同じ側に入る"""
     k=n/(BOX[1]-BOX[0]); h=int((BOX[3]-BOX[2])*k); ssn=3; px=lambda q:[((x-BOX[0])*k*ssn,(BOX[3]-z)*k*ssn) for x,z in q]
     def poly(q): m=Image.new('L',(n*ssn,h*ssn)); ImageDraw.Draw(m).polygon(px(q),fill=255); return np.asarray(m.resize((n,h),Image.LANCZOS),float)/255
     def stroke(Q): m=Image.new('L',(n*ssn,h*ssn)); d=ImageDraw.Draw(m); c,w=brush(Q); [d.ellipse([x-r,y-r,x+r,y+r],fill=255) for (x,y),r in zip(px(c),w*k*ssn/2)]; return np.asarray(m.resize((n,h),Image.LANCZOS),float)/255
-    X,Z=np.meshgrid(BOX[0]+(np.arange(n)+.5)/k,BOX[3]-(np.arange(h)+.5)/k); rgb=lambda s:np.array([int(s[i:i+2],16) for i in (1,3,5)],float); op=poly(curve(OPEN,300,True)); la=np.maximum.reduce([stroke(q) for q in [LASH]+FLICK]); fo=stroke(FOLD); c,w=brush(LASH); up=np.interp(X,c[:180,0],c[:180,1])
+    X,Z=np.meshgrid(BOX[0]+(np.arange(n)+.5)/k,BOX[3]-(np.arange(h)+.5)/k); rgb=lambda s:np.array([int(s[i:i+2],16) for i in (1,3,5)],float); op=poly(curve(OPEN,300,True)); la=np.maximum.reduce([stroke(q) for q in [LASH]+FLICK]); fo=stroke(FOLD); c,w=brush(LASH); up=np.interp(X,c[:UPN[1],0],c[:UPN[1],1])
     for side,sg in (('L',1),('R',-1)):
         a=np.empty((h,n,3)); a[:]=rgb('#fffaf5'); mix=lambda a,q,t:a+(rgb(q)-a)*np.clip(t,0,1)[...,None]; a=mix(a,COL['shade'],.75*ss(9.5,3.5,up-Z))
         x=(X-IRIS[0])/IRIS[2]; y=(Z-IRIS[1])/IRIS[3]; r=np.hypot(x,y); i=np.empty_like(a); i[:]=rgb(COL['base']); i=mix(i,COL['lo'],ss(.0,-.75,y)); i=mix(i,COL['glow'],.75*np.exp(-(x/.5)**2-((y+.62)/.2)**2)); i=mix(i,COL['up'],ss(-.02,.42,y)); i=mix(i,COL['pup'],ss(.44,.38,np.hypot(x,(y-.02)/.95))); i=mix(i,COL['rim'],ss(.76,.90,r))
@@ -55,7 +57,7 @@ def build(P,nrm):
     for sg in (1,-1):
         p=np.stack([sg*g[:,0],S(g[:,0],g[:,1])-.5,g[:,1]],1); t=q; cr=np.cross(p[t[:,1]]-p[t[:,0]],p[t[:,2]]-p[t[:,0]])[:,1].sum(); V.append(p); F.append((t if cr>0 else t[:,::-1])+o); U.append(np.repeat(u[None],len(p),0)); o+=len(p)
     N=len(np.vstack(V))-len(v); s.update(v=np.vstack(V),f=np.vstack(F),uv=np.vstack(U),m={k:np.vstack([m,np.zeros((N,3))]) for k,m in s['m'].items()})
-    lc,_=brush(LASH); up=lambda a:np.interp(a,lc[:150,0],lc[:150,1]); low=lambda a:SHUT[1]+.010*(a-SHUT[0])**2; arch=lambda a:ARCH[1]-.022*(a-ARCH[0])**2
+    lc,_=brush(LASH); up=lambda a:np.interp(a,lc[:UPN[0],0],lc[:UPN[0],1]); low=lambda a:SHUT[1]+.010*(a-SHUT[0])**2; arch=lambda a:ARCH[1]-.022*(a-ARCH[0])**2
     n,m=(21,19) if LOW else (33,29); gx,gz=np.meshgrid(np.linspace(BOX[0],BOX[1],n),np.linspace(BOX[2],BOX[3],m)); gx,gz=gx.ravel(),gz.ravel(); T=np.array([t for i in range(m-1) for j in range(n-1) for a in (i*n+j,) for t in ((a,a+1,a+n+1),(a,a+n+1,a+n))]); uv=np.stack([(gx-BOX[0])/(BOX[1]-BOX[0]),(BOX[3]-gz)/(BOX[3]-BOX[2])],1); z={k:np.zeros((len(gx),3)) for k in s['m']}
     def patch(sg,lift,mv):
         p=np.stack([sg*gx,S(gx,gz)+lift,gz],1); e={k:a.copy() for k,a in z.items()}
