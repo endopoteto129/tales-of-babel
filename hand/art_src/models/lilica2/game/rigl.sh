@@ -1,0 +1,1 @@
+cd /home/user/tales-of-babel/3d/art_src/models/ren56 && xvfb-run -a python3 rig.py /tmp/hlil/lilica56.glb ../../../../hand/art_src/models/lilica2 > /tmp/l2/rig.log 2>&1; tail -${1:-14} /tmp/l2/rig.log

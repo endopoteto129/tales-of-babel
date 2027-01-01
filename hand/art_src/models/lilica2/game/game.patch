@@ -318,7 +318,7 @@ diff -ru a/hand/game/scripts/look_mod.gd b/hand/game/scripts/look_mod.gd
 +	_sleeves(sk)
 diff -ru a/hand/game/scripts/moves.gd b/hand/game/scripts/moves.gd
 --- a/hand/game/scripts/moves.gd	2027-01-01 01:04:54.014589909 +0000
-+++ b/hand/game/scripts/moves.gd	2027-01-01 01:04:54.016635983 +0000
++++ b/hand/game/scripts/moves.gd	2027-01-01 01:08:59.185665794 +0000
 @@ -63,6 +63,11 @@
  		"l": [[0, 0, _v(0.5, -0.6, 0.6), _v(-0.1, 0.35, 1), F], [0.20, 1, _v(0.5, -0.6, 0.6), _v(-0.1, 0.35, 1), F], [0.54, 1, _v(0.7, -0.6, 0.2), _v(0.3, 0.3, 1), F], [1.0, 0, _v(0.7, -0.6, 0.2), _v(0.3, 0.3, 1), F]],
  		"low": [[0, 0], [0.14, 0.14], [0.30, 0.0], [1, 0]], "wide": [[0, 0], [0.14, 0.12], [0.40, 0.10], [0.50, 0], [1, 0]], "y": [[0, 0], [0.38, 0.22], [0.46, 0.22], [0.54, 0], [1, 0]], "yaw": [[0, 0], [0.40, -0.3], [0.52, 0.35], [1, 0]], "lean": [[0, 0], [0.40, -0.38], [0.45, -0.4], [0.53, 0.42], [0.72, 0.3], [1, 0]],
@@ -415,7 +415,7 @@ diff -ru a/hand/game/scripts/spell_book.gd b/hand/game/scripts/spell_book.gd
 +	global_transform = Transform3D(Basis(x, up, x.cross(up)).scaled_local(Vector3.ONE * grow), p)
 diff -ru a/hand/game/shaders/char_eye.gdshader b/hand/game/shaders/char_eye.gdshader
 --- a/hand/game/shaders/char_eye.gdshader	2027-01-01 01:04:54.049860757 +0000
-+++ b/hand/game/shaders/char_eye.gdshader	2027-01-01 01:04:54.052090574 +0000
++++ b/hand/game/shaders/char_eye.gdshader	2027-01-01 01:08:59.183819980 +0000
 @@ -6,6 +6,7 @@
  uniform mat4 to_head;   // 骨の座標 -> 頭の単位（x=本人の左、y=前、z=上、あご先が0）
  uniform vec4 iris_at = vec4(39.8, 93.9, 10.6, 15.0);
@@ -424,7 +424,7 @@ diff -ru a/hand/game/shaders/char_eye.gdshader b/hand/game/shaders/char_eye.gdsh
  instance uniform vec2 gaze : instance_index(0) = vec2(0.0);
  varying vec3 q;
  void vertex() {
-@@ -16,9 +17,10 @@
+@@ -16,7 +17,7 @@
  	vec4 w = texture(tex, UV);
  	float s = sign(q.x), k = length(to_head[0].xyz);
  	vec2 p = vec2(q.x - s * iris_at.x, q.z - iris_at.y) - gaze * k;
@@ -432,29 +432,4 @@ diff -ru a/hand/game/shaders/char_eye.gdshader b/hand/game/shaders/char_eye.gdsh
 +	vec2 u = vec2(p.x / (iris_at.z * iris_k.x), -p.y / (iris_at.w * iris_k.y)) / 2.4 + 0.5;
  	vec4 i = texture(iris, clamp(u, vec2(0.0), vec2(1.0)));
  	ALBEDO = mix(w.rgb, i.rgb, i.a) * gain;
-+	if (w.a < 0.01) discard;   // 影つきの灯りは加算で重なるので、透明な所は描かない
  	ALPHA = w.a;
- 	ROUGHNESS = 1.0;
- 	SPECULAR = 0.0;
-diff -ru a/hand/game/shaders/char_face_fx.gdshader b/hand/game/shaders/char_face_fx.gdshader
---- a/hand/game/shaders/char_face_fx.gdshader	2027-01-01 01:04:54.062074144 +0000
-+++ b/hand/game/shaders/char_face_fx.gdshader	2027-01-01 01:04:54.063848687 +0000
-@@ -19,6 +19,7 @@
- 	c = over(c, vec3(0.188, 0.117, 0.156), max(t.a - 0.01, 0.0) * tear * 0.55);
- 	c = over(c, vec3(1.0), t.b * tear);
- 	ALBEDO = c.rgb * gain;
-+	if (c.a < 0.01) discard;   // 影つきの灯りは加算で重なるので、透明な所は描かない
- 	ALPHA = c.a;
- 	ROUGHNESS = 1.0;
- 	SPECULAR = 0.0;
-diff -ru a/hand/game/shaders/char_face_line.gdshader b/hand/game/shaders/char_face_line.gdshader
---- a/hand/game/shaders/char_face_line.gdshader	2027-01-01 01:04:54.072325915 +0000
-+++ b/hand/game/shaders/char_face_line.gdshader	2027-01-01 01:04:54.074484346 +0000
-@@ -16,6 +16,7 @@
- 	vec4 c = texture(tex, UV);
- 	ALBEDO = c.rgb * tint;
- 	EMISSION = c.rgb * glow;
-+	if (c.a * alpha < 0.01) discard;
- 	ALPHA = c.a * alpha;
- 	ROUGHNESS = 1.0;
- 	SPECULAR = 0.0;
