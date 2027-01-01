@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://kuwvwawh68gn"
-path="res://.godot/imported/lilica56_fline.png-c34080bbe857066a08872ce1ac6c2f10.ctex"
+uid="uid://clxqdg8surlya"
+path="res://.godot/imported/lilica_book.png-07f5095c0c5663617183849ac53f7d7e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/models/lilica56_fline.png"
-dest_files=["res://.godot/imported/lilica56_fline.png-c34080bbe857066a08872ce1ac6c2f10.ctex"]
+source_file="res://assets/models/lilica_book.png"
+dest_files=["res://.godot/imported/lilica_book.png-07f5095c0c5663617183849ac53f7d7e.ctex"]
 
 [params]
 

@@ -101,15 +101,8 @@ func _make_weapons() -> void:
 	var sw: Node3D = load("res://assets/weapons/sword56.glb").instantiate()
 	sw.scale = Vector3.ONE * 1.0
 	_weapons["sword"] = _holder(sw, body.hand_r, Vector3(0, 0.05, 0), Vector3(0, 0, -90))
-	# 魔導書：左手の前に浮かぶ
-	var book := MeshInstance3D.new()
-	var bm := BoxMesh.new(); bm.size = Vector3(0.32, 0.05, 0.24)
-	book.mesh = bm; book.material_override = _wmat(Color(0.25, 0.2, 0.5))
-	var pages := MeshInstance3D.new()
-	var pm := BoxMesh.new(); pm.size = Vector3(0.3, 0.06, 0.2)
-	pages.mesh = pm; pages.material_override = _wmat(Color(1, 0.96, 0.86)); pages.position.y = 0.01
-	book.add_child(pages)
-	_weapons["magic"] = _holder(book, body.hand_l, Vector3(0, 0.12, 0.15), Vector3(20, 0, 0))
+	# 魔導書：左手に持ち、魔法の時に開く
+	_weapons["magic"] = BookProp.new().setup(body); body.hand_l.add_child(_weapons["magic"]); _weapons["magic"].visible = false
 	# 盾：左腕
 	var sh := MeshInstance3D.new()
 	var sm := BoxMesh.new(); sm.size = Vector3(0.62, 0.95, 0.07)

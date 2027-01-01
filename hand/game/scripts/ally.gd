@@ -5,7 +5,7 @@ extends Node3D
 # reach=立つ間合い(敵の体の外から) side=レンから見て敵のどちら側に立つか wt=敵に狙われやすさ end=続けて耐えられる回数
 const D := {
 	"raiga": {"reach": 1.2, "side": 1.45, "wt": 1.2, "end": 3, "cd": [1.3, 2.1], "clips": ["sw_a", "sw_b"], "dmg": 11, "hit": 0.16, "dur": 0.42},
-	"lilica": {"reach": 6.0, "side": 2.0, "wt": 0.8, "end": 2, "cd": [2.2, 3.2], "clips": ["cast"], "dmg": 30, "hit": 0.40, "dur": 0.8, "mag": true},
+	"lilica": {"reach": 6.0, "side": 2.0, "wt": 0.8, "end": 2, "cd": [1.7, 2.7], "clips": ["cast_book"], "dmg": 30, "hit": 0.90, "dur": 1.3, "mag": true},
 	"bram": {"reach": 1.0, "side": -1.45, "wt": 2.2, "end": 5, "cd": [1.6, 2.6], "clips": ["shield"], "dmg": 13, "hit": 0.20, "dur": 0.55},
 	"sierra": {"reach": 6.6, "side": -2.0, "wt": 0.8, "end": 2, "cd": [1.6, 2.4], "clips": ["shoot", "shoot"], "dmg": 8, "hit": 0.08, "dur": 0.3},
 }
@@ -35,7 +35,7 @@ func setup(b: Node, w: String) -> Ally:
 	body = Body.new().setup_model(w); add_child(body)
 	var st: String = Styles.MATE[w].style
 	var src: Node3D = b.ren._weapons[st]
-	var h := src.duplicate() as Node3D; h.visible = true
+	var h: Node3D = BookProp.new().setup(body) if st == "magic" else src.duplicate() as Node3D; h.visible = true
 	(body.hand_l if st in ["magic", "shield"] else body.hand_r).add_child(h)
 	for mi: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):   # 何人も立つので軽くする：細かさを落とし、影は足もとの丸だけ
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.lod_bias = LOD; mi.material_overlay = null
@@ -111,6 +111,7 @@ func _process(delta: float) -> void:
 			return
 	if foe == null or not is_instance_valid(foe) or not foe.alive() or _pick_t <= 0.0: _pick()
 	_pick_t -= delta; cd -= delta
+	if who == "lilica" and body.hum and body.hum.expr == "chant" and (state != "attack" or _hits > 0): body.hum.expr = ""
 	match state:
 		"move": _move(delta)
 		"attack":
@@ -153,7 +154,9 @@ func _move(delta: float) -> void:
 	if cd <= 0.0 and ok:
 		state = "attack"; st_t = 0.0; _hits = 0
 		body.motion(Moves.BY_CLIP[d.clips[0]], d.dur)
-		if who == "lilica": Se.play("cast", -18.0, 1.2)
+		if who == "lilica":
+			Se.play("cast", -18.0, 1.2)
+			if body.hum: body.hum.expr = "chant"   # 設定画の「詠唱中」
 		return
 	if v.length() > (1.6 if ok else 0.4):
 		global_position += v.normalized() * minf(SPEED * delta, v.length())

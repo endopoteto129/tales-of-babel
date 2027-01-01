@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b5et1q8q18otu"
-path="res://.godot/imported/lilica56_fhigh.png-fed9723e56b2ef0b16c24f1caa4a704a.ctex"
+uid="uid://4p8xi74xhkvy"
+path="res://.godot/imported/lilica56_feye.png-77920dc866e47e661875e5be87e925ec.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/models/lilica56_fhigh.png"
-dest_files=["res://.godot/imported/lilica56_fhigh.png-fed9723e56b2ef0b16c24f1caa4a704a.ctex"]
+source_file="res://assets/models/lilica56_feye.png"
+dest_files=["res://.godot/imported/lilica56_feye.png-77920dc866e47e661875e5be87e925ec.ctex"]
 
 [params]
 

@@ -51,7 +51,7 @@ var _hip_y := 1.0
 const VRMS := {"ren": "res://assets/models/ren.vrm", "angie": "res://assets/models/angie.vrm", "sona": "res://assets/models/sona.vrm", "john": "res://assets/models/john.vrm", "nine": "res://assets/models/nine.vrm"}
 # 設定画から直接作ったモデル（art_src/models/<id>56/rig.py で書き出し）。あればVRMより優先。--vroid で旧版に戻して比べられる
 const ALIAS := {"raiga": "ren", "lilica": "angie", "bram": "john", "sierra": "sona", "oldo": "john", "elder": "john", "mina": "sona"}
-const HAIR_RIM := {"ren": Vector3(0.26, 0.11, 0.07), "bram": Vector3(0.62, 0.58, 0.62), "sierra": Vector3(1.0, 0.92, 0.8), "elder": Vector3(0.95, 0.9, 0.95), "oldo": Vector3(0.3, 0.22, 0.2), "mina": Vector3(1.0, 0.62, 0.36)}
+const HAIR_RIM := {"lilica": Vector3(0.30, 0.16, 0.30), "ren": Vector3(0.26, 0.11, 0.07), "bram": Vector3(0.62, 0.58, 0.62), "sierra": Vector3(1.0, 0.92, 0.8), "elder": Vector3(0.95, 0.9, 0.95), "oldo": Vector3(0.3, 0.22, 0.2), "mina": Vector3(1.0, 0.62, 0.36)}
 const RIGGED := {"ren": "res://assets/models/ren56", "raiga": "res://assets/models/raiga56", "lilica": "res://assets/models/lilica56", "bram": "res://assets/models/bram56", "sierra": "res://assets/models/sierra56", "oldo": "res://assets/models/oldo56", "elder": "res://assets/models/elder56", "mina": "res://assets/models/mina56", "sona": "res://assets/models/sona56", "angie": "res://assets/models/angie56",
 	"john": "res://assets/models/john56", "nine": "res://assets/models/nine56"}
 # ゲーム側の動き名 -> モーション集のクリップ（Quaternius Universal Animation Library, CC0）
@@ -108,7 +108,7 @@ var _clip := ""
 var anim_hit := -1.0      # 当たる時刻（秒）。攻撃で指定すると、武器が届く瞬間をここへ合わせる
 var rigged := false
 var expr := ""            # 会話やイベントで表情を固定する時に入れる（EXPRの名前）
-const EXPR := {"normal": 0, "blink": 1, "angry": 2, "hurt": 3, "smile": 4, "talk": 5, "surprise": 6, "smirk": 7, "shout": 8, "cry": 9, "shout_r": 10, "shout_l": 11}   # shout_r / shout_l=設定画の叫び顔の口。本人の右前 / 左前から撮るカット専用
+const EXPR := {"normal": 0, "blink": 1, "angry": 2, "hurt": 3, "smile": 4, "talk": 5, "surprise": 6, "smirk": 7, "shout": 8, "cry": 9, "shout_r": 10, "shout_l": 11, "chant": 12}   # shout_r / shout_l=設定画の叫び顔の口。本人の右前 / 左前から撮るカット専用
 var _face_mi: MeshInstance3D
 var face3d: Face3D   # 土台のある顔（ある人物だけ）
 var _look: SkeletonModifier3D
@@ -313,7 +313,7 @@ func _setup_rigged(char_id: String) -> void:
 		m.shader = preload("res://shaders/char_toon.gdshader")
 		m.set_shader_parameter("atlas", load(_rpath + "_atlas.png"))
 		m.set_shader_parameter("edge_light", 0.55)
-		if real_id == "ren": m.set_shader_parameter("cloth_gain", 0.72); m.set_shader_parameter("edge_light", 0.32)   # 設定画の色をそのまま写した服なので、明るい場面で白茶けないよう抑える
+		if real_id in ["ren", "lilica"]: m.set_shader_parameter("cloth_gain", 0.72); m.set_shader_parameter("edge_light", 0.32)   # 設定画の色をそのまま写した服なので、明るい場面で白茶けないよう抑える
 		m.set_shader_parameter("hair_deep", {"ren": 0.9, "john": 2.2}.get(char_id, 1.5))   # 黒髪は暗がりを浅くして房を見せる
 		m.set_shader_parameter("hair_gloss", {"ren": 0.5}.get(char_id, 0.4))
 		m.set_shader_parameter("hair_rim", {"angie": Vector3(1.0, 0.42, 0.38), "sona": Vector3(1.0, 0.76, 0.5), "ren": Vector3(0.17, 0.12, 0.16)}.get(char_id, Vector3(1.0, 0.62, 0.2)))
@@ -375,6 +375,7 @@ func _setup_rigged(char_id: String) -> void:
 	_look = preload("res://scripts/look_mod.gd").new()
 	sk.add_child(_look)
 	_look.legs_in = {"nine": 0.85, "angie": 0.7, "sona": 0.6, "ren": 0.4, "john": 0.15}.get(char_id, 0.0)
+	if real_id == "lilica": _look.arms_out = 0.30; _look.legs_in = 0.5
 	if look.weapon in ["sword", "rod"]:
 		_carry = preload("res://scripts/sword_carry.gd").new()
 		sk.add_child(_carry)
@@ -407,6 +408,8 @@ func _setup_rigged(char_id: String) -> void:
 		if char_id == "nine" and chains[i].begins_with("Skirt") and chains[i].right(1).to_int() < 3:
 			sim.set_stiffness(i, 6.0)   # 前と横のスカートは太ももに乗せる。座っても走っても脚の上からずり落ちない
 			sim.set_gravity(i, 0.35)
+		if real_id == "lilica":   # 釣り鐘形のすそと波打つ髪は、設定画の形を保ったまま揺らす
+			sim.set_stiffness(i, 4.0 if hr else 5.0); sim.set_gravity(i, 0.18 if hr else 0.12); sim.set_drag(i, 0.7)
 		sim.set_radius(i, 0.03)
 		sim.set_enable_all_child_collisions(i, not (char_id == "nine" and chains[i].begins_with("Skirt") and chains[i].right(1).to_int() < 3))
 	_short_skirt = char_id == "nine"
@@ -417,8 +420,9 @@ func _setup_rigged(char_id: String) -> void:
 			c[2] += 0.04
 	if char_id in ["angie", "nine"]:   # 長い髪が、後ろへ引いた腕と袖をよける
 		for c in cols:
-			c[2] += (0.05 if "Upper" in c[0] else 0.07) if char_id == "angie" else (0.03 if "Upper" in c[0] else 0.0)   # 長いスカートは布が多いぶん、脚を厚めによける
-		cols += [["LeftUpperArm", "LeftLowerArm", 0.085], ["RightUpperArm", "RightLowerArm", 0.085], ["LeftLowerArm", "LeftHand", 0.06], ["RightLowerArm", "RightHand", 0.06]]
+			c[2] += -0.03 if real_id == "lilica" else (0.05 if "Upper" in c[0] else 0.07) if char_id == "angie" else (0.03 if "Upper" in c[0] else 0.0)   # 長いスカートは布が多いぶん、脚を厚めによける
+		var ar := 0.04 if real_id == "lilica" else 0.085
+		cols += [["LeftUpperArm", "LeftLowerArm", ar], ["RightUpperArm", "RightLowerArm", ar], ["LeftLowerArm", "LeftHand", minf(ar, 0.06)], ["RightLowerArm", "RightHand", minf(ar, 0.06)]]
 	for c in cols:
 		var a := sk.find_bone(c[0])
 		var ln := sk.get_bone_rest(sk.find_bone(c[1])).origin.length()
@@ -434,13 +438,13 @@ func _setup_rigged(char_id: String) -> void:
 					var nx := sim.get_exclude_collision_count(i)
 					sim.set_exclude_collision_count(i, nx + 1)
 					sim.set_exclude_collision_path(i, nx, sim.get_path_to(col))
-	if char_id == "angie":   # 背中の長い髪は、胸の後ろの面より前へ回り込まない（肩の前の2房は別）
+	if char_id == "angie" and real_id != "lilica":   # 背中の長い髪は、胸の後ろの面より前へ回り込まない（肩の前の2房は別）
 		var pl := SpringBoneCollisionPlane3D.new()
 		sim.add_child(pl)
 		pl.bone_name = "Chest"
 		_hair_wall = pl
 		pl.rotation_offset = Quaternion(Vector3.RIGHT, -PI / 2)
-		pl.position_offset = Vector3(0, 0, -0.1)
+		pl.position_offset = Vector3(0, 0, -0.16)
 		for i in chains.size():
 			if not chains[i].begins_with("CapeHB"):
 				sim.set_exclude_collision_count(i, 1)
@@ -471,6 +475,29 @@ func _tune_mtoon() -> void:
 				np.set_shader_parameter("_OutlineColorMode", 1.0)
 				np.set_shader_parameter("_OutlineColor", Color(0.22, 0.14, 0.18))
 				np.set_shader_parameter("_OutlineLightingMix", 0.6)
+
+# リリカの魔導書。腕組みの立ち方(ual2/Idle_FoldArms)の時だけ、設定画のとおり開いて胸に抱える
+var book: MeshInstance3D
+const BOOK_AT := Vector3(-0.025, -0.108, 0.150)   # 上胸の骨から（本人の左、上、前）
+static func book_mesh(file: String) -> MeshInstance3D:   # リリカの材質ができた後に呼ぶ
+	var src: Node = (load("res://assets/models/%s.glb" % file) as PackedScene).instantiate()
+	var b: MeshInstance3D = src.find_children("*", "MeshInstance3D", true, false)[0]; b.owner = null; b.get_parent().remove_child(b); src.free()
+	var tx: Texture2D = load("res://assets/models/lilica_book.png")
+	var m := (_rig_mats.get(RIGGED.lilica, _rig_mats.get(RIGGED.ren)) as ShaderMaterial).duplicate() as ShaderMaterial; m.set_shader_parameter("atlas", tx)
+	var o := (m.next_pass as ShaderMaterial).duplicate() as ShaderMaterial; o.set_shader_parameter("atlas", tx); m.next_pass = o
+	b.material_override = m
+	return b
+func hold_book(on: bool) -> void:
+	if on and book == null and id == "lilica":
+		var sk := _face_mi.get_parent() as Skeleton3D
+		var ba := BoneAttachment3D.new(); ba.bone_name = "UpperChest"; sk.add_child(ba)
+		book = book_mesh("lilica_book"); book.material_overlay = _overlay; ba.add_child(book)
+		var rest := sk.get_bone_global_rest(sk.find_bone("UpperChest"))
+		book.transform = rest.affine_inverse() * Transform3D(Basis.from_euler(Vector3(deg_to_rad(25), deg_to_rad(7), deg_to_rad(-3))), rest.origin + BOOK_AT)
+	if book and book.visible != on or on:
+		book.visible = on
+		_look.hands["Left"] = {"rel": Vector3(-0.085, -0.025, 0.165), "el": Vector3(0.55, -1.0, 0.25), "fd": Vector3(-0.75, 0.62, -0.25), "bk": Vector3(0.25, 0.35, 0.9), "curl": 0.25} if on else null
+		_look.hands["Right"] = {"rel": Vector3(0.02, -0.10, 0.125), "el": Vector3(0.75, -1.0, 0.1), "fd": Vector3(1.0, 0.2, 0.1), "bk": Vector3(0.0, 0.3, 1.0), "curl": 0.3} if on else null
 
 # 表情とまばたき、移動の風で布をなびかせる
 func _rigged_tick(delta: float) -> void:
