@@ -13,7 +13,7 @@ Y.LASH=[(20.5,95.5,.6),(23.5,100.5,3.),(30,106.,5.6),(37,110.,7.2),(45,112.8,8.2
 Y.FLICK=[[(62,111,5.),(68,111.,5.6),(73.5,113.6,3.6),(78,118.5,.4)],[(66,104.4,5.),(70,104.6,4.6),(74,106.2,3.),(77.5,109,.4)]]; Y.BOX=(8.,82.,66.,128.)
 Y.OPEN=[(22.3,95.5),(23.6,89.6),(27.5,82.8),(33.5,79),(41,77.4),(49,77.9),(57,80.6),(63.4,85.8),(68,93),(69,100.4),(66.4,106.2),(61,110.2),(54,111.8),(45,111.4),(37,108.8),(30,105.),(25,100.6)]
 Y.LOP=[(21,97),(23.6,90),(27.5,82.8),(33.5,79),(41,77.4),(49,77.9),(57,80.6),(63.4,85.8),(69.6,95)]
-Y.FOLD=[(24,110.5,.5),(31,115.,1.1),(39,118.6,1.3),(48,121.,1.1),(57,121.4,.4)]; Y.LID=dict(smug=(lambda a:Y.np.interp(a,[20,30,45,60,70],[2.,6.5,10.,9.,4.]),lambda a:Y.np.interp(a,[21,27,33,41,49,57,63,69],[0,2.,4.6,5.8,5.4,3.,1.,0.]),1.1),shock=(lambda a:0*a-2.2,-1.,1.)); Y.SHK=(.010,.022); Y.SPIKE=dict(blink=[[(63,90),(69,95.5),(80,101.5)],[(58,87),(65,92),(74,89)],[(50,83.5),(57,86.5),(64,82.5)]],smug=[[(61,105),(72,102),(69.5,88)],[(66,103),(70.5,98),(80,103)],[(67,99),(69.5,94),(77.5,95)]]); Y.IRIS=(43.5,94.2,12.8,17.); Y.HI=(-3.6,7.6,3.5,4.2)
+Y.FOLD=[(24,110.5,.5),(31,115.,1.1),(39,118.6,1.3),(48,121.,1.1),(57,121.4,.4)]; Y.LID=dict(smug=(lambda a:Y.np.interp(a,[20,30,45,60,70],[2.,6.5,10.,9.,4.]),lambda a:Y.np.interp(a,[21,27,33,41,49,57,63,69],[0,2.,4.6,5.8,5.4,3.,1.,0.]),1.1),shock=(lambda a:0*a-2.2,-1.,1.)); Y.SHK=(.010,.022); Y.SPIKE=dict(blink=[[(63,90),(69,95.5),(80,101.5)],[(58,87),(65,92),(74,89)],[(50,83.5),(57,86.5),(64,82.5)]],smug=[[(57,106),(73,102),(67.5,87)],[(66,103),(70.5,98),(80,103)],[(67,99),(69.5,94),(77.5,95)]]); Y.IRIS=(43.5,94.2,12.8,17.); Y.HI=(-3.6,7.6,3.5,4.2)
 Y.CORE=[(20,92),(22,102),(31,111),(43,115.5),(55,114),(66,105),(71,94),(65,84),(52,77),(40,75),(27,79)]
 Y.COL=dict(base='#a65fae',lo='#e79ad2',glow='#ffc4ea',up='#653274',pup='#26102f',rim='#34153c',lash='#170d14',fold='#b0644c',shade='#bfa6c4')
 F.SMALL=dict(shock=(.70,.88),smug=(.82,.9))
@@ -26,10 +26,10 @@ def shape(c=CFG,fit=True):
         H=P.pop('hole'); F.K.warp(P,fn); F.K.warp(H,fn); P['hole']=H
         def ear(p): q=p.copy(); w=(F.ss(62,74,F.np.abs(p[:,0]))*F.ss(26,10,p[:,1])); q[:,1]-=8*w; q[:,2]+=((p[:,2]-54)*.82+54-p[:,2])*w; return q   # 耳は横の設定画に合わせ、小さく、低く、後ろへ（絵を描く元の面は動かさない）
         H=P.pop('hole'); F.K.warp(P,ear); P['hole']=H; s=P['skin']; n=F.B.nrm(s['v'],s['f']); a,b,h=c['ball']; e=F.np.stack([s['v'][:,0]/a**2,(s['v'][:,1]+10)/b**2,(s['v'][:,2]-95)/h**2],1); e/=F.np.linalg.norm(e,axis=1,keepdims=True); k=c['round']; n=n*(1-k)+e*k; w=F.ss(34,16,s['v'][:,2])*F.ss(30,55,s['v'][:,1])*F.ss(40,22,F.np.abs(s['v'][:,0])); n[:,2]+=1.1*w; n[:,1]+=.5*w; s['n']=n   # あご先に影の帯を出さない（設定画と同じ）
-    import mouth,expr; mouth.build(P,expr.SPECS); P['hole']['own_mouth']=True
+    import mouth,expr; mouth.build(P,expr.SPECS); Y.PUSH=dict(smug=11.,shock=9.); Y.push(P); P['hole']['own_mouth']=True
     return P
 def paint(P,c,o):
-    F.paint(P,c,o); import mouth,expr; mouth.brows(P,expr.SPECS,c['brow_shape']); mouth.fx(P,o,slash=1.,marks=expr.MARKS)
+    F.paint(P,c,o); import mouth,expr; mouth.brows(P,expr.SPECS,c['brow_shape']); Y.push(P,('brow',)); mouth.fx(P,o,slash=1.,marks=expr.MARKS); Y.push(P,('fx',))
 scene=F.scene; CHIN=F.CHIN; LINE=F.LINE
 if __name__=='__main__':
     import view as V; from PIL import Image; o='/tmp/l2/fc'; P=shape(); paint(P,CFG,o); W=Image.new('RGB',(2400,1200))

@@ -2,7 +2,7 @@
 import sys,os; import face,hair,view as V,numpy as np; from PIL import Image
 C=os.path.dirname(os.path.abspath(__file__))+'/../../concept/'; o='/tmp/rg/s%d'%os.getpid(); HT=o+'_hair.png'; hair.texture(HT); P=face.shape(); face.paint(P,face.CFG,o); HR=hair.scene(HT); NK=hair.neck(o+'_neck.png')
 JL=hair.ink([P['skin'],NK],views=(('j',hair.QS,hair.MS),('jm',hair.QS,hair.MS)))
-S=lambda y,e={}:face.scene(P,o,e,y)+[NK]+HR
+S=lambda y,e={}:face.scene(P,o,e,y)+[NK]+hair.posed(HR,e)
 if 'video' in sys.argv:
     os.makedirs('/tmp/rg/f',exist_ok=True)
     for i in range(int(sys.argv[-1]),200,4): y=i*1.8; V.Scene(S(y)).shot(y,0,(0,-15,120),400,(1080,1080),light=V.follow(y)).save('/tmp/rg/f/%03d.png'%i)

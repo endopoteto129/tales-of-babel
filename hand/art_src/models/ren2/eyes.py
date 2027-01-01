@@ -54,6 +54,13 @@ def surface(v):
     G=PI(*DEPTH); return lambda x,z:G(np.clip(np.abs(x),0,95))+F(np.full(np.shape(z),float(MID[0])),np.asarray(z,float))@q-F(c,np.array([float(MID[1])]))@q+(RISE(np.abs(x),np.asarray(z,float)) if RISE else 0.)   # 左右の丸みは、設定画の横顔で見える目の前後に合わせる
 def inside(q,p):
     a,b=q,np.roll(q,-1,0); x,z=p[:,:1],p[:,1:]; c=(a[None,:,1]>z)!=(b[None,:,1]>z); return ((c&(x<(b[None,:,0]-a[None,:,0])*(z-a[None,:,1])/np.where(a[:,1]==b[:,1],1e-9,b[:,1]-a[:,1])[None]+a[None,:,0])).sum(1)%2)==1
+PUSH={}   # 表情の時だけ、目の外側の面を前へ起こす 名前:量、または (本人の左,右)（斜めから見た奥の目が、設定画のようにつぶれず見える。正面の見た目は変わらない）
+def pushed(k,x,z): p=PUSH[k] if np.isscalar(PUSH[k]) else np.where(x>0,*PUSH[k]); x=np.abs(x); return p*(ss(38,62,x)*ss(88,70,x)-.25*ss(34,20,x)*ss(8,20,x))*ss(52,74,z)*ss(142,122,z)
+def push(P,parts=('skin','eyeL','eyeR','lash')):
+    for n in parts:
+        d=P[n]
+        for k in PUSH:
+            if k in d['m']: m=d['m'][k]=d['m'][k].copy(); q=d['v']+m; m[:,1]+=pushed(k,q[:,0],q[:,2])*ss(18,36,d['v'][:,1])
 def build(P,nrm):
     """まぶたの穴をふさいで一枚の丸い面にし、目とまつ毛の面を重ねる"""
     s=P['skin']; v=s['v'].copy(); x=np.abs(v[:,0]); S=surface(v); core=curve(CORE,120,True); c=core.mean(0); r=np.hypot((x-MID[0])/RAD,(v[:,2]-MID[1])/(RAD-1)); w=ss(1.3,.9,r)*(v[:,1]>25); v[:,1]+=(S(x,v[:,2])-v[:,1])*w; s['m']={k:m*0. if k in ('blink','joy','eangry','esad','wide') else m for k,m in s['m'].items()}
@@ -86,7 +93,7 @@ def build(P,nrm):
     for e,tr in SPIKE.items():
         for sg in (1,-1):
             for t in tr:
-                t=np.array(t,float); at=lambda q:np.stack([sg*q[:,0],S(q[:,0],q[:,1])+1.1,q[:,1]],1); o=len(L['v']); b=np.repeat(at(t[:1]),3,0); c=at(t); d=np.cross(c[1]-c[0],c[2]-c[0])[1]; L['v']=np.vstack([L['v'],b]); L['uv']=np.vstack([L['uv'],[u0]*3]); L['f']=np.vstack([L['f'],[(o,o+1,o+2) if d>0 else (o,o+2,o+1)]])
+                t=np.array(t,float); at=lambda q:np.stack([sg*q[:,0],S(q[:,0],q[:,1])+2.2,q[:,1]],1); o=len(L['v']); b=np.repeat(at(t[:1]),3,0); c=at(t); d=np.cross(c[1]-c[0],c[2]-c[0])[1]; L['v']=np.vstack([L['v'],b]); L['uv']=np.vstack([L['uv'],[u0]*3]); L['f']=np.vstack([L['f'],[(o,o+1,o+2) if d>0 else (o,o+2,o+1)]])
                 for k in L['m']: L['m'][k]=np.vstack([L['m'][k],c-b if k==e else b*0])
     for k in ('line','white','iris','high'): P.pop(k,None)
     print('目の面の前後',[(a,round(float(S(np.array([a*1.]),np.array([95.]))[0]),1)) for a in (15,25,40,55,65)]); return P

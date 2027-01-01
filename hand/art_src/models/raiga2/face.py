@@ -62,6 +62,7 @@ def paint(P,c,o):
     for k,(l,r) in TILT.items():   # 目とまつ毛を左右別に上げ下げする
         for n in ('eyeL','eyeR','lash'): v=P[n]['v']; d=F.np.where(v[:,0]>0,l,r); g=lambda z:P['mface'].y(F.np.c_[v[:,0],z]); P[n]['m'].setdefault(k,F.np.zeros_like(v)); P[n]['m'][k][:,1]+=g(v[:,2]+d)-g(v[:,2]); P[n]['m'][k][:,2]+=d
         b=P['brow']; z=b['v']; d=F.np.where(z[:,0]>0,l,r+2.5); u=P['mface'].y(F.np.c_[z[:,0],z[:,2]+d])-P['mface'].y(z[:,[0,2]]); b['m'][k]=F.np.c_[u*0,u,d]   # 眉は、ふだんの形のまま目と一緒に上下する
+    Y.PUSH=dict(smirk=(10.,0.)); Y.push(P,('skin','eyeL','eyeR','lash','brow'))   # にやりの絵のように、斜めから見た奥の目がつぶれない
 def scene(P,out,expr={},yaw=0):
     np=F.np; ss=F.ss; S=F.scene(P,out,expr,yaw); q=S[0]; v=q['v']; a=np.abs(v[:,0]); z=v[:,2]; y=v[:,1]   # 顔の内側へ入る線は奥へ下げる
     q['th']=-.62   # 斜め後ろから見た頬に、にじんだ影を出さない

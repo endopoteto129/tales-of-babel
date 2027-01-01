@@ -69,7 +69,7 @@ def shape(c=CFG):
     m=P['mouth']; u=m['uv'][m['f']].mean(1); m['f']=m['f'][~((u[:,0]<.5)&(u[:,1]<.5))]
     P['hole']={k:(dict(d) if isinstance(d,dict) else d) for k,d in P.items()}; Y.build(P,B.nrm)   # hole=まぶたの穴がある元の面（肌の絵を描く時だけ使う）
     s=P['skin']; n=B.nrm(s['v'],s['f']); a,b,h=c['ball']; e=np.stack([s['v'][:,0]/a**2,(s['v'][:,1]+10)/b**2,(s['v'][:,2]-95)/h**2],1); e/=np.linalg.norm(e,axis=1,keepdims=True); k=c['round']; s['n']=n*(1-k)+e*k
-    if c['id']=='ren': import mouth,expr_ren; mouth.build(P,expr_ren.specs()); P['hole']['own_mouth']=True
+    if c['id']=='ren': import mouth,expr_ren; mouth.build(P,expr_ren.specs()); Y.PUSH=dict(shout=11.,shoutl=11.,roar=11.); Y.push(P); P['hole']['own_mouth']=True
     return P
 def smile(P,k):
     """設定画の口もとは、ふだんから少し笑っている。笑顔の動きの一部を、もとの形に含める"""
@@ -87,7 +87,7 @@ def disc(P,e):
 def paint(P,c,out):
     draw(P,c,out)
     if c['id']=='ren':
-        import mouth,expr_ren; mouth.brows(P,expr_ren.specs(),c['brow_shape']); mouth.fx(P,out,slash=-1.,marks=expr_ren.MARKS())
+        import mouth,expr_ren; mouth.brows(P,expr_ren.specs(),c['brow_shape']); Y.push(P,('brow',)); mouth.fx(P,out,slash=-1.,marks=expr_ren.MARKS()); Y.push(P,('fx',))
 def draw(P,c,out):
     Y.paint(out); full,P=P,P['hole']; K.skin(P,c,out+'_fskin.png')
     I=Image.open(out+'_fskin.png').convert('RGB'); a=np.asarray(I.resize((1024,1024)),float); pos,ok=B.posmap(P['skin']); x,y,z=np.moveaxis(pos,-1,0); e=K.ss(74,79,np.abs(x))*K.ss(16,10,y)   # 耳の内側：影の面と、ふちの線
@@ -113,7 +113,7 @@ def scene(P,out,expr={},yaw=0):
         else: q.update(mode=2,bias=2.)
         q['rid']=dict(skin=2,mouth=2).get(k,0); S.append(q)
     if 'fx' in P and any(expr.get(k) for k in ('f_blush','f_tear')):
-        import mouth; mouth.fx_show(out,expr.get('f_blush',0.),expr.get('f_tear',0.)); d=P['fx']; S.append(dict(v=d['v'],f=d['f'],uv=d['uv'],tex=out+'_ffx_x.png',order=8,mode=2,bias=1.5,sh=(1,1,1),rid=0))
+        import mouth; mouth.fx_show(out,expr.get('f_blush',0.),expr.get('f_tear',0.)); d=P['fx']; S.append(dict(v=d['v']+sum(w*d['m'][a] for a,w in expr.items() if a in d['m']),f=d['f'],uv=d['uv'],tex=out+'_ffx_x.png',order=8,mode=2,bias=1.5,sh=(1,1,1),rid=0))
     return S
 if __name__=='__main__':
     import view as V,time; o='/tmp/r2/ren56'; os.makedirs('/tmp/r2',exist_ok=True); P=shape(); paint(P,CFG,o); S=V.Scene(scene(P,o)); V.compare(S,'/tmp/r2/cmp.jpg')
