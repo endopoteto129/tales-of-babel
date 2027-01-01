@@ -52,7 +52,7 @@ for n in B:
     elif n.endswith('Foot') or n.endswith('Toes'): M[n]=Ro.identity()
     elif nxt(n): d=m0.apply(Q[n].apply([0,1,0])); M[n]=rot(d,C(J[nxt(n)])-C(J[n]))*m0
     elif n=='Head': M[n]=Ro.from_euler('x',9,degrees=True)   # モーション集はうつむき気味なので、顔を9度起こす
-    else: M[n]=m0 if ('Skirt' in n or 'Cape' in n) else Ro.identity()
+    else: M[n]=m0 if ('Skirt' in n or 'Cape' in n or 'Sleeve' in n) else Ro.identity()
     pr[n]=C(J[n]) if not p else pr[p]+M[p].inv().apply(C(J[n])-C(J[p]))
 dy=C(J['LeftFoot'])[1]-pr['LeftFoot'][1]     # 脚がまっすぐになる分だけ腰を上げ、足裏を地面に合わせる
 for n in B:
@@ -86,7 +86,7 @@ def chainW(V,sel,W,pw=3,DT=None):
         W[:,bi['Hips' if n[:5]=='Skirt' else p]]+=d*(1-ss(0,0.3,t))   # 前の裾は太ももに乗って動くが、腰の縫い目は腰に留める
 def shoulderW(V,W,s,a):   # a=腕へついていく割合
     a=np.clip(a,0,1); X=np.zeros_like(W); spineW(V[:,2],X); W+=X*(1-a)[:,None]; W[:,bi[s+'UpperArm']]+=a
-TL=types.SimpleNamespace(ss=ss,spineW=spineW,chainW=chainW,lockDT=lockDT,shoulderW=shoulderW,CH=CH)
+TL=types.SimpleNamespace(ss=ss,spineW=spineW,chainW=chainW,lockDT=lockDT,shoulderW=shoulderW,CH=CH,bi=bi)
 def weights(p):
     V=p.v; W=np.zeros((len(V),len(B))); g=p.grp; x,y,z=V.T; L=lambda n,w:W.__setitem__((slice(None),bi[n]),W[:,bi[n]]+w)
     if char.weight(p,W,L,TL): pass
@@ -160,7 +160,7 @@ for ip,p in enumerate(P):
     VV.append(C(p.v)); NN.append(np.nan_to_num(C(n)/SC)); T0.append(T); T1.append(np.c_[lash_rec(p)*SC,np.full(len(p.v),2.7)] if hasattr(p,'lash') else np.c_[face_rec(p.v)*SC,np.full(len(p.v),2.0)+.4*getattr(p,'under',0.)] if p.mat=='face' else np.tile([p.th if p.mat=='skin' and getattr(p,'th',None) else s.get('th',0.02),0.1 if p.name.startswith(char.THIN) else KIND.get(p.mat,0.0)],(len(p.v),1)))
     if p.mat=='napeg' and ip in AO: AO[ip]=np.clip(AO[ip]*.45,0,.4)   # えり足は上の髪の陰に入って一色につぶれるので、暗さを抑えて毛筋を残す
     if ip in AO: T1[-1][:,0]=2+np.clip(AO[ip],0,.98)
-    elif ip in CAO and not hasattr(p,'lash'): T1[-1][:,0]=np.minimum(T1[-1][:,0]+np.clip(CAO[ip]-.30,0,.6)*1.5,1.2)
+    elif ip in CAO and not hasattr(p,'lash'): T1[-1][:,0]=np.minimum(T1[-1][:,0]+np.clip(CAO[ip]-.30,0,.1 if p.name.startswith(('hand','finger')) else .6)*1.5,1.2)   # 指先は、開いた時に暗いまま残らないよう浅くする
    
     ol=p.ol*getattr(p,'olw',np.ones(len(p.v))); ol=np.maximum(ol,.05) if ol.max()>.05 else ol; CO.append(np.tile([p.lash[0]/10,0,0,0],(len(p.v),1)) if hasattr(p,'lash') else np.c_[np.tile(sh,(len(p.v),1)),np.clip(ol/2,0,1)]); JJ.append(j); WW.append(wt); FF.append(tri(p.f)[:,::-1]+o); o+=len(p.v)
 VV,NN,T0,T1,CO,JJ,WW,FF=[np.concatenate(q) for q in (VV,NN,T0,T1,CO,JJ,WW,FF)]

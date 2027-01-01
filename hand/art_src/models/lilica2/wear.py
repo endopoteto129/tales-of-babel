@@ -32,7 +32,7 @@ def body(tab,p=2.):
         """a=方角（0=前、pi=後ろ。右側へ回る）"""
         w,b,y=q(z); s,c=np.sin(a),np.cos(a); m=(abs(s)**p+abs(c)**p)**(-1/p); return np.array([-(w+g)*s*m,(y+g)*c*m if c>0 else (g-b)*c*m,z],float)   # b は負
     return f
-COAT=body([(548,45,-44,40),(536,47,-46,42),(520,55,-52,48),(500,66,-62,57),(480,74,-73,65),(460,85,-83,71),(440,98,-93,77),(420,112,-103,82),(400,127,-113,87),(380,141,-124,91),(360,152,-134,96),(340,162,-143,100),(320,171,-151,104),(300,178,-158,107),(280,184,-164,109),(260,188,-169,111),(230,192,-172,113),(200,195,-174,114)])
+COAT=body([(548,45,-44,40),(536,47,-46,42),(520,55,-52,48),(500,66,-62,57),(480,74,-73,65),(460,85,-83,71),(440,98,-93,81),(420,112,-103,86),(400,127,-113,91),(380,141,-124,99),(360,152,-134,104),(340,162,-143,108),(320,171,-151,112),(300,178,-158,115),(280,184,-164,117),(260,188,-169,119),(230,192,-172,121),(200,195,-174,122)])
 TORS=body([(706,24,-26,22),(696,46,-34,28),(684,66,-42,33),(665,72,-46,42),(640,68,-48,52),(615,62,-46,58),(595,57,-44,57),(570,49,-42,50),(548,43,-40,41),(530,46,-42,40),(505,54,-46,42),(480,56,-46,42)],2.2)
 CAPE=body([(712,22,-28,18),(704,40,-38,30),(694,62,-46,38),(680,80,-53,45),(664,85,-57,50),(640,91,-60,54),(615,103,-62,57),(586,114,-62,60),(560,120,-60,61),(540,126,-58,61)],2.15)
 def panel(nm,f,a0,a1,ztop,hem,mat,back,nu,nv,g=0.,wave=(0,0,0),pw=1.,th=1.6,ol=1.):
@@ -61,7 +61,7 @@ def coat():
     # 前の開きに沿う生成りの帯
     s=panel('coats-1',COAT,AO,lambda z:AS(z)+D(7),541,HEM((0,280),(.6,283),(1,288)),'coats','lining',11,30,g=3.); q=Paint(s[0].grid,CREAM,(256,1024)); vs=np.linspace(0,.93,60); q.poly([(0,0),(1,0),(1,.09),(.5,.13),(0,.10)],CRSH); q.line([(.46,v) for v in vs]+[(.62,.945),(1,.925)],3.2,'#ee9a48'); W.BAKE and q.save(T+'coats.png'); R+=s
     # 赤い裏の布：横から斜め後ろで、かどが下がる
-    s=panel('lin-1',COAT,lambda z:D(116)+0*z,lambda z:D(153)+0*z,420,(lambda u:float(I(u,[0,.3,.70,.78,1],[276,246,198,222,232]))),'lin','lin',29,16,g=lambda u,v:-3-60*float(st(.45,1.,u)),wave=(2.5,4.,.2)); q=Paint(s[0].grid,REDD,(512,256)); [q.poly([(u,.45),(u-w,1),(u+w*1.2,1)],'#7c2438') for u,w in ((.45,.16),(.86,.08))]; W.BAKE and q.save(T+'lin.png'); R+=s
+    s=panel('lin-1',COAT,lambda z:D(106)+0*z,lambda z:D(141)+0*z,420,(lambda u:float(I(u,[0,.3,.70,.78,1],[276,246,198,222,232]))),'lin','lin',29,16,g=lambda u,v:-3-float(I(u,[0,.25,.6,1],[27,27,28,34]))*min(1,v*1.6),wave=(2.5,4.,.2)); q=Paint(s[0].grid,REDD,(512,256)); [q.poly([(u,.45),(u-w,1),(u+w*1.2,1)],'#7c2438') for u,w in ((.45,.16),(.86,.08))]; W.BAKE and q.save(T+'lin.png'); R+=s
     return P+mir(R)
 def frill(nm,f,a0,a1,ztop,hem,n,dep,mat='frill',nu=121,nv=9,g=0.,lift=4.,flare=8.):
     """ひだ飾り：山と谷を交互に折った布。山は丸く、谷は細い"""
@@ -77,7 +77,7 @@ def skirt():
     s=panel('apron',COAT,lambda z:-a+0*z,lambda z:a+0*z,546,HEM((0,366),(.22,372),(.5,392),(.78,372),(1,366)),'apron','frill',33,24,g=lambda u,v:-7+7*v,wave=(3.,2.,.25)); q=Paint(s[0].grid,CREAM,(1024,768)); us=np.linspace(0,1,60); h=lambda u,k:1-k+.05*(np.exp(-((u-.5)/.05)**2)*0)
     q.poly([(0,0),(1,0),(1,.25),(.7,.30),(.5,.26),(.3,.31),(0,.25)],CRSH); q.fold([(.33,.3),(.35,.6),(.34,.8)],7,tones(CREAM,(.84,.76,1.)),1); q.fold([(.66,.3),(.64,.55),(.66,.82)],7,tones(CREAM,(.84,.76,1.)),-1)
     q.poly([(0,.945),(1,.945),(1,1),(0,1)],'#4a3454'); q.line([(0,.945),(1,.945)],1.6,'#1d1524'); q.line([(0,.84),(.3,.835),(.42,.79),(.5,.745),(.58,.79),(.7,.835),(1,.84)],4.6,'#ee9f4e'); W.BAKE and q.save(T+'apron.png'); P+=s
-    t=PI([0,.14,.30,.5,.72,.88,1],[350,344,310,284,250,232,224]); P+=frill('frill',COAT,-np.pi,np.pi,lambda u:t(abs(2*u-1))+float(I(abs(2*u-1),[0,.2,.4],[52,48,64])),lambda u:t(abs(2*u-1)),21,5.,nu=211,g=lambda u:float(I(abs(2*u-1),[0,.10,.2,.45,.75,1],[4,0,-18,-36,-46,-40]))); return P
+    t=PI([0,.14,.30,.5,.72,.88,1],[350,344,310,284,250,232,224]); P+=frill('frill',COAT,-np.pi,np.pi,lambda u:t(abs(2*u-1))+float(I(abs(2*u-1),[0,.2,.4],[52,48,64])),lambda u:t(abs(2*u-1)),21,5.,nu=211,g=lambda u:float(I(abs(2*u-1),[0,.10,.2,.45,.62,.76,1],[4,0,-16,-24,-16,-9,-12]))); return P
 # ---- 胴、首まわり
 def torso():
     s=panel('torso',TORS,lambda z:-np.pi+0*z,lambda z:np.pi+0*z,704,lambda u:500,'torso',None,41,30); G=s[0].grid; q=Paint(G,NAVY,(1024,768)); q.poly([(.36,0),(.64,0),(.64,1),(.36,1)],CREAM)
@@ -128,14 +128,14 @@ def sash():
     R=stream('tailf-1',[(-4,46,534),(-13,62,506),(-22,80,466),(-29,92,428)],[8,18,28,34],(-.5,1,.3),'redc',6,ol=.9); b=np.array([-4,48,536.]); c=np.array([b+[-x,y,z] for x,y,z in ((0,0,0),(8,7,-3),(18,13,-14),(26,14,-28))]); p=path3(np.c_[c,[6,13,18,17]],10); R+=ribbon('loopf-1',p[:,:3],np.tile([-.3,1,.4],(10,1)),p[:,3],5.,'redc',.8); P+=mir(R)+ball('knotf',np.array([0,49,537.]),(7,6,8),'redc'); return P
 # ---- 腕
 def arm():
-    P=[]; S=[((-70,672),(-44,664),-22,22),((-83,648),(-48,640),-24,25),((-92,615),(-51,606),-25,28),((-103,575),(-53,566),-25,31),((-113,546),(-55,538),-24,32),((-122,527),(-57,519),-24,33),((-136,503),(-59,494),-33,42),((-152,481),(-67,458),-47,58),((-168,459),(-79,408),-61,68)]
+    P=[]; S=[((-70,672),(-44,664),-22,22),((-83,648),(-48,640),-24,25),((-92,615),(-51,606),-25,28),((-103,575),(-53,566),-25,31),((-113,546),(-55,538),-24,32),((-122,527),(-57,519),-24,33),((-136,503),(-59,494),-33,42),((-152,481),(-67,458),-47,58),((-168,457),(-77,396),-61,68)]
     s=W.loft('sleeve-1',S,'sleeve',36,34,2.15,back='navyin'); G=s[0].grid; bake('sleeve',G,'navy',CN,size=(896,896),views=('back','side'),fix=rim(G,'b',12.,wipe=99,then=lambda L,Q,n:np.where((abs(Q[...,1]-(6+(523-Q[...,2])*.06))<.8+(516-Q[...,2])*.055)&(Q[...,0]<-100)&(Q[...,2]<516),3,L))); P+=edge(s,.9)
     a=np.linspace(-.25,np.pi+.25,27); r=lambda t,g,dz:np.array([-90.5-(32.5+g)*np.sin(t),4.5+(30.+g)*np.cos(t),523+4.2*np.sin(t)+dz]); q=np.array([r(t,.5,0) for t in a]); n=np.stack([-np.sin(a),np.cos(a),.12+.40*np.maximum(np.sin(a),0)],1); P+=ribbon('strap',q,n,20,3.,'strap',.8); [P.extend(ribbon('strapg',np.array([r(t,1.0-k*(.12+.40*max(np.sin(t),0)),k) for t in a]),n,2.4,3.1,'gold',0.)) for k in (8.6,-8.6)]
-    t=D(82); ax=U(np.array([-np.cos(t),-np.sin(t),0])); nn=U(np.array([-np.sin(t),np.cos(t),.5])); P+=boxframe(r(t,3.8,1),ax,np.cross(ax,nn)*np.sign(np.cross(ax,nn)[2]),nn,25,24,3.6,3.,'gold')[:4]; P+=ribbon('prong',np.array([r(t,5.-k*.5,k)-ax*3 for k in (9,0,-9)]),np.tile(nn,(3,1)),3.,2.,'gold',.4)
+    t=D(82); ax=U(np.array([-np.cos(t),-np.sin(t),0])); nn=U(np.array([-np.sin(t),np.cos(t),.5])); P+=boxframe(r(t,3.8,1),ax,np.cross(ax,nn)*np.sign(np.cross(ax,nn)[2]),nn,28,28,4.,3.,'gold')[:4]; P+=ribbon('prong',np.array([r(t,5.-k*.5,k)-ax*3 for k in (9,0,-9)]),np.tile(nn,(3,1)),3.,2.,'gold',.4)
     f=lambda ang,z,g=0.:np.array([0,0,0.])
     ZC=lambda v:v
     def cuff(ang,v,g):   # 袖口からのぞく、ひだの袖。傾いた輪にそって広がる
-        o,zo,i,zi,b,y=[I(v,[0,.45,1],k) for k in ((-148,-158,-172),(474,452,428),(-86,-84,-86),(446,424,397),(-22,-26,-30),(48,52,57))]; s,c=np.sin(ang),np.cos(ang); return np.array([(o+i)/2-(i-o)/2*s-g*s,(b+y)/2+(y-b)/2*c+g*c,(zo+zi)/2+(zo-zi)/2*s])
+        o,zo,i,zi,b,y=[I(v,[0,.45,1],k) for k in ((-148,-158,-172),(474,452,428),(-86,-84,-86),(441,414,385),(-22,-26,-30),(48,52,57))]; s,c=np.sin(ang),np.cos(ang); return np.array([(o+i)/2-(i-o)/2*s-g*s,(b+y)/2+(y-b)/2*c+g*c,(zo+zi)/2+(zo-zi)/2*s])
     n=9; ph=lambda u:2*np.pi*n*u; w=lambda u:np.sin(ph(u)+.7*np.sin(ph(u))); s=edge(W._sheet('cuff-1',lambda u,v:cuff(2*np.pi*u,v,3.4*w(u)*(.2+.8*v))+np.array([0,0,2.2*np.sin(ph(u)+1.1)*v]),W._n(100),9,'cufff','cufff',1.3,closed=True,ol=.9,out=lambda V:np.stack([V[:,0]*0-122,V[:,1]*0+13,V[:,2]],1)),.9); P+=s
     if W.BAKE: H,Q=192,1536; u=(np.arange(Q)+.5)/Q; v=((np.arange(H)+.5)/H)[:,None]; m=N.gaussian_filter(((w(u)[None]<-.86+.3*(1-v))|(v<.34+.08*np.cos(ph(u))[None])).astype(float),2.)[...,None]; C=hx(CREAM)*(1-m)+hx(CRSH)*m; ln=(abs(((ph(u)/(2*np.pi)+.80)%1)-.5)<.012)[None]&(v>.3); C[np.broadcast_to(ln,(H,Q))]=hx('#8a5a50'); Image.fromarray(C.astype('uint8')).save(T+'cufff.png')
     P+=W.loft('fore-1',[((-113,512),(-79,506),-10,22),((-133,470),(-101,462),-4,28),((-141,440),(-115,434),2,29),((-143,424),(-120,419),4,28)],'fore',18,10,2.1); P+=hand(); return mir(P)
@@ -143,7 +143,7 @@ def joints():
     '''右手の関節。手首は (-131,16,424)。手のひらは内側（+x）を向く'''
     F=[]; k=.80; c=np.array([-109,-8,500.]); O=np.array([-131.5,16,424.]); FJ,TH=W.finger_joints(); m=lambda p:O+(np.asarray(p)-c)*k*np.array([1,1.08,.92]); return [[m(p) for p in f] for f in FJ],[m(p) for p in TH]
 def hand():
-    FJ,TH=joints(); q=.8; lo=np.array([-160,-14,340.]); g=np.meshgrid(*[np.arange(a,b,q) for a,b in zip(lo,(-100,46,440))],indexing='ij'); Q=np.stack(g,-1).astype('f4')
+    FJ,TH=joints(); q=.8; lo=np.array([-160,-14,340.]); g=np.meshgrid(*[np.arange(a,b,q) for a,b in zip(lo,(-92,62,440))],indexing='ij'); Q=np.stack(g,-1).astype('f4')
     def cap(a,b,r0,r1): a,b=np.array(a,float),np.array(b,float); h=np.clip(((Q-a)@(b-a))/((b-a)@(b-a)),0,1); return np.linalg.norm(Q-a-h[...,None]*(b-a),axis=-1)-(r0+(r1-r0)*h)
     un=lambda l,k:-k*np.log(sum(np.exp(-np.clip(d/k,-30,30)) for d in l)); wr=np.array([-131.5,16,424]); L=[]
     fs=[]
@@ -168,7 +168,7 @@ def boot():
     q.line([(u,top(u)) for u in us],1.6,'#2a1a24'); q.border(5.,'b'); [q.line([(.5+m*.012,.80),(.5+m*.030,1.)],5.,GOLDC) for m in (-1,1)]; q.line([(.5,.28),(.5,.74)],4.6,GOLDC,'both'); [q.line([(.5+m*.055,.34),(.5+m*.03,.62),(.5,.82)],3.2,GOLDC,'both') for m in (-1,1)]; [q.line([((m*.02)%1,.22),((m*.004)%1,.6)],3.,GOLDC,'both') for m in (-1,1)]; W.BAKE and q.save(T+'bcuff.png'); P+=s
     P+=star('bstar-1',(-61,8.9,121),(1,0,0),(0,.10,1),11.5,20.,t=.6,k=.33); P+=star('bstarn-1',(-61,9.6,120),(1,0,0),(0,.10,1),5.,9.,'navy',.2,.4)
     a=np.linspace(-np.pi,np.pi,37); r=lambda t,g,dz:np.array([-63.2-(21.5+g)*np.sin(t),-16+(21.5+g)*np.cos(t),78+dz]); n=np.stack([-np.sin(a),np.cos(a),0*a],1); P+=ribbon('bstrap',np.array([r(t,0,0) for t in a]),n,18,3.6,'strap',.8,closed=True); [P.extend(ribbon('bstrapg',np.array([r(t,.8,k) for t in a]),n,2.2,3.6,'gold',0.,closed=True)) for k in (8.,-8.)]
-    t=D(45); ax=U(np.array([-np.cos(t),-np.sin(t),0])); nn=np.array([-np.sin(t),np.cos(t),0]); P+=boxframe(r(t,3.6,0),ax,(0,0,1),nn,19,21,3.2,3.,'gold')[:4]; P+=ribbon('prong',np.array([r(t,4.5,0)+ax*k for k in (-9,0,6)]),np.tile(nn,(3,1)),3.,2.,'gold',.4)
+    t=D(58); ax=U(np.array([-np.cos(t),-np.sin(t),0])); nn=np.array([-np.sin(t),np.cos(t),0]); P+=boxframe(r(t,3.6,0),ax,(0,0,1),nn,25,26,3.8,3.,'gold')[:4]; P+=ribbon('prong',np.array([r(t,4.5,0)+ax*k for k in (-9,0,6)]),np.tile(nn,(3,1)),3.,2.,'gold',.4)
     # 足
     X=-59.; R=lambda p:(X+p[0]*np.cos(AL)+(p[1]+15)*np.sin(AL),-15+(p[1]+15)*np.cos(AL)-p[0]*np.sin(AL),p[2])
     Wd=lambda y:I(y,[-46.5,-44,-36,-15,10,30,48,60,66,68.5],[.4,11,17.5,22,23.5,25.5,26,22.5,16,7]); Hh=lambda y:I(y,[-46.5,-44,-38,-20,2,12,20,30,40,52,60,66,68.5],[34,52,62,67,66,58,50,41.5,36.5,33.5,30,23,16]); B=lambda y:I(y,[-47,-18,-4,10,24,69],[27.5,26,22,15,12,14.5])
