@@ -24,9 +24,9 @@ JAW=[(620.4,112),(620.9,114.5),(622.,118.3),(624.4,121.8),(630,125.2),(635,128.9
 def jaw(P,o,B):
     """耳の下からあご先へ続く線と、その下の影を、肌の絵に描く"""
     pos,ok=B.posmap(P['hole']['skin']); x,y,z=pos[...,0],pos[...,1],pos[...,2]; k=12; W=Image.new('L',(130*k,90*k)); d=ImageDraw.Draw(W); D=Image.new('L',W.size); e=ImageDraw.Draw(D); p=loop(JAW,200,False); q=[((a+20)*k,(80-b)*k) for a,b in p]
-    w=np.interp(np.linspace(0,1,200),[0,.3,.42,.7,1],[.2,.9,1.5,2.,2.])*k/2; [d.ellipse([a-r,b-r,a+r,b+r],fill=255) for (a,b),r in zip(q,w)]
+    w=np.interp(np.linspace(0,1,200),[0,.1,.14,.3,.42,.7,1],[0,0,.5,.9,1.5,2.,2.])*k/2; [d.ellipse([a-r,b-r,a+r,b+r],fill=255) for (a,b),r in zip(q,w)]
     e.polygon(q[70:]+[(q[-1][0],90*k),(q[70][0],90*k)],fill=255)
-    from scipy.ndimage import map_coordinates as mc; s=lambda m:mc(np.asarray(m,float)/255,[(80-z)*k,(y+20)*k],order=1,cval=0)*(np.abs(x)>24)*(y>20)*np.clip((57-np.abs(x))/1.5,0,1)
+    from scipy.ndimage import map_coordinates as mc; s=lambda m:mc(np.asarray(m,float)/255,[(80-z)*k,(y+20)*k],order=1,cval=0)*(np.abs(x)>24)*(y>20)*np.clip((54-np.abs(x))/1.5,0,1)
     I=Image.open(o+'_fskin.png').convert('RGB'); a=np.asarray(I,float)
     for m,c in ((D,(46,20,24)),(W,(46,16,20))): t=np.asarray(Image.fromarray((s(m)*255).astype('uint8')).resize(I.size,Image.BICUBIC),float)[...,None]/255; a=a+(np.array(c,float)-a)*t
     Image.fromarray(a.clip(0,255).astype('uint8')).save(o+'_fskin.png')
