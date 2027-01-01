@@ -13,7 +13,10 @@ EAR=[]   # 耳を外した頬の面の式
 def dent(p):   # 口の両わきを少し奥へ。横顔で口の線が設定画の長さに見えるように
     p=p.copy(); a=F.np.abs(p[:,0]); p[:,1]-=3.*F.np.exp(-((a-24)/10)**2-((p[:,2]-37)/11)**2)*F.ss(40,60,p[:,1]); return p
 def cheek(p):   # 頬のくぼみは、真横から裏の面が見えるのでうめる
-    p=p.copy(); a=F.np.abs(p[:,0]); k=F.ss(10,15,a)*F.ss(42,36,a)*F.ss(56,64,p[:,2])*F.ss(84,77,p[:,2])*F.ss(66,72,p[:,1]); p[:,1]+=k*F.np.maximum(81.6-.05*(a-12)-p[:,1],0); return p
+    p=p.copy(); a=F.np.abs(p[:,0]); k=F.ss(10,15,a)*F.ss(42,36,a)*F.ss(56,64,p[:,2])*F.ss(84,77,p[:,2])*F.ss(66,72,p[:,1]); p[:,1]+=k*F.np.maximum(81.6-.05*(a-12)-p[:,1],0)
+    for c,h,r in (((51.5,81,69),1.7,7.),((32,82,32),1.6,7.)):   # 斜めから見た頬の輪郭の、小さなくぼみをうめる
+        g=h*F.np.exp(-((a-c[0])**2+(p[:,1]-c[1])**2+(p[:,2]-c[2])**2)/(2*r*r)); p[:,0]+=F.np.sign(p[:,0])*.69*g; p[:,1]+=.72*g
+    return p
 CFG=dict(F.CFG,warp=[F.soft,F.eyefwd,dent],id='raiga',ear=0.,eye=(40.,95.),skin='#fec996',keep=[(0,41,.01,.01)],brow='#2b1016',brow_shape=BROW,local=[((0,37),(24,12),(1.12,1.),('skin','mouth'))],
   paint=[('#f0a070',.14,49,58,20,11),('#f0a080',.14,42,112,24,7),('#d9876a',.20,0,26.5,7,2.)])
 def tuck(P,specs):
@@ -48,7 +51,7 @@ def brow(P,c,o,n=48):
     for i,s in enumerate((1,-1)):
         p=np.vstack([np.stack([x-g[:,1]*w*k,z+g[:,0]*w*k],1) for k in (-1,-.5,0,.5,1)])*[s,1]; V.append(np.c_[p[:,0],P['mface'].y(p)+1.5,p[:,1]]); f=np.array([u for r in range(4) for j in range(n-1) for a in (r*n+j,) for u in ((a,a+1,a+n+1),(a,a+n+1,a+n))]); T.append((f if s<0 else f[:,::-1])+i*5*n)
     v=np.vstack(V); f=np.vstack(T); k=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]])[:,1].sum(); P['brow']=dict(v=v,f=f if k>0 else f[:,::-1],uv=np.full((len(v),2),.5),m={k:np.zeros_like(v) for k in P['skin']['m']}); Image.new('RGBA',(8,8),c['brow']).save(o+'_fbrow.png')
-NOSE=[(280.3,102),(281.8,109),(282.4,115),(283.7,120.2),(281.4,117.9),(280.1,114.8),(280.2,108.6)]   # 鼻すじの影（正面、叫び、照れの3枚で同じ側にある）
+NOSE=[(280.3,102),(282.4,109),(283.4,115),(284.6,120.2),(281.4,117.9),(280.1,114.8),(280.2,108.6)]   # 鼻すじの影（正面、叫び、照れの3枚で同じ側にある）
 def nose(P,o):
     from PIL import ImageDraw; import fit; np=F.np; q=np.load(_h+'/face_fit.npz')['q_front']; g=P['mface'].onto(np.array(NOSE,float),q,0.); pos,ok=F.B.posmap(P['hole']['skin']); x,z=pos[...,0],pos[...,2]; k=16; m=Image.new('L',(60*k,70*k)); ImageDraw.Draw(m).polygon([((u+30)*k,(w-45)*k) for u,w in g],fill=255); m=np.asarray(m.filter(ImageFilter.GaussianBlur(5)),float)/255
     from scipy.ndimage import map_coordinates as mc; t=mc(m,[(z-45)*k,(x+30)*k],order=1,cval=0)*F.ss(-.4,0.,x+np.interp(z,[68,84],[4.,2.4]))*(pos[...,1]>60); I=Image.open(o+'_fskin.png').convert('RGB'); t=np.asarray(Image.fromarray((t*255).astype('uint8')).resize(I.size,Image.BICUBIC),float)[...,None]/255; a=np.asarray(I,float); Image.fromarray((a+(np.array([196,104,72.])-a)*t*.95).clip(0,255).astype('uint8')).save(o+'_fskin.png')

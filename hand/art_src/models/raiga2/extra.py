@@ -35,5 +35,5 @@ def neck(path):
     H,W=512,1024; A=np.degrees(np.linspace(0,2*np.pi,W)); A=np.where(A>180,A-360,A)[None]; Z=np.linspace(60,-70,H)[:,None]; c=np.tile(np.array([254,201,150.]),(H,W,1)); a=np.abs(A)
     R=PI([0,12,30,48,60,68,90],[-64,-52,-26,2,28,62,62])(np.clip(a,0,90)); L=PI([0,8,22,40,56,67,90],[-64,-40,-20,0,26,62,62])(np.clip(a,0,90)); b=np.where(A<0,R,L); dk=PI([0,15,32,48,60,67,90],[-16,-11,2,18,34,62,62])(np.clip(a,0,90))
     S=lambda t:np.clip(t/1.2+.5,0,1)[...,None]
-    for e,q in ((b,(201,113,79)),(dk,(46,20,24))): t=S(Z-e)*(a<90)[...,None]; c=c+(np.array(q,float)-c)*t
+    for e,q in ((b,(201,113,79)),(dk,(46,20,24))): t=S(Z-e)*(a<(62 if q[0]<100 else 90))[...,None]; c=c+(np.array(q,float)-c)*t
     Image.fromarray(c.clip(0,255).astype('uint8')).save(path)
